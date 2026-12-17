@@ -248,6 +248,10 @@ func _get_ocean() -> Ocean:
 # INIT
 # ============================================================
 func _ready() -> void:
+	var smoother := preload("res://scripts/camera_smoother.gd").new()
+	smoother.name = "CameraSmoother"
+	add_child(smoother)
+	smoother.setup(self, cam_pivot)
 	var services := preload("res://scripts/survival_services.gd").new()
 	services.name="SurvivalServices"
 	add_child(services)

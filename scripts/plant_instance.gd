@@ -26,6 +26,7 @@ const CARROT_SCENE: PackedScene = preload("res://models/carrot_plant.glb")
 const ONION_STAGES := [preload("res://models/onion_sprout.glb"),preload("res://models/onion_young.glb"),preload("res://models/onion_growing.glb"),preload("res://models/onion_plant.glb")]
 const BANANA_VISUAL := preload("res://scripts/banana_visual.gd")
 const VEGETATION_VISUAL := preload("res://scripts/vegetation_visual.gd")
+const TREE_SPECIES := preload("res://scripts/tree_species_visual.gd")
 const OBJECT_MATERIALS := preload("res://scripts/object_materials.gd")
 const PRODUCE_VISUAL := preload("res://scripts/produce_visual.gd")
 const COCONUT_SCENE: PackedScene = preload("res://models/kenney_coconut.glb")
@@ -437,6 +438,20 @@ func _build_tree_visual(stage: int) -> void:
 	if plant_id == "Coconut":
 		_build_coconut_palm_visual(stage)
 		return
+	if TREE_SPECIES.is_species(plant_id):
+		var tree := TREE_SPECIES.build(plant_id, int(get_instance_id()) % TREE_SPECIES.VARIANTS, stage < Stage.GROWING)
+		tree.scale = Vector3.ONE * _hvar
+		tree.rotation.y = _rng.randf_range(0.0, TAU)
+		_container.add_child(tree)
+		var marker := tree.get_node_or_null("Canopy") as Node3D
+		if marker != null:
+			# Fruit slots look the marker up directly under the container.
+			var at := tree.transform * marker.position
+			tree.remove_child(marker)
+			marker.position = at
+			_container.add_child(marker)
+		_update_collision()
+		return
 	if plant_id == "Banana":
 		var banana := BANANA_VISUAL.create(_banana_cut_leaves,stage >= Stage.MATURE)
 		banana.scale = Vector3.ONE*_hvar
@@ -759,6 +774,8 @@ func _make_fruit_mesh() -> Node3D:
 	if plant_id=="Papaya":return preload("res://scripts/garden_visual.gd").produce(plant_id)
 	if plant_id == "Banana":
 		return _make_banana_bunch()
+	if TREE_SPECIES.is_species(plant_id):
+		return _species_fruit_mesh()
 	var root := Node3D.new()
 	root.name = "FruitVisual"
 	var fruit_scene: PackedScene = null
@@ -1276,3 +1293,47 @@ func _drop_coconut(fruit: Dictionary, amount: int) -> void:
 	var outward:=Vector3(at.x,0,at.z).normalized()
 	if outward.length_squared()<.01:outward=Vector3.RIGHT
 	pickup.global_position=_container.to_global(Vector3(outward.x*.82,maxf(.6,at.y),outward.z*.82))
+
+
+func _species_fruit_mesh() -> Node3D:
+	# Mango fruit, kapok fibre pod or a cut bamboo cane hanging on its stalk.
+	var root := Node3D.new()
+	root.name = "FruitVisual"
+	var body := MeshInstance3D.new()
+	var stalk := MeshInstance3D.new()
+	var stalk_mesh := CylinderMesh.new()
+	stalk_mesh.top_radius = 0.006
+	stalk_mesh.bottom_radius = 0.006
+	stalk_mesh.height = 0.12
+	stalk.mesh = stalk_mesh
+	stalk.position.y = 0.06
+	stalk.material_override = OBJECT_MATERIALS.make(OBJECT_MATERIALS.Kind.WOOD, Color(0.25, 0.2, 0.1), 0.9)
+	var colour: Color = _def.get("fruit_color", Color(0.8, 0.5, 0.1))
+	match plant_id:
+		"Mango":
+			var mango := SphereMesh.new()
+			mango.radius = 0.065
+			mango.height = 0.17
+			body.mesh = mango
+			body.scale = Vector3(1.0, 1.0, 0.82)
+			body.rotation.z = 0.25
+			body.position.y = -0.07
+		"Kapok":
+			var pod := CapsuleMesh.new()
+			pod.radius = 0.045
+			pod.height = 0.24
+			body.mesh = pod
+			body.position.y = -0.12
+		_:
+			var cane := CylinderMesh.new()
+			cane.top_radius = 0.045
+			cane.bottom_radius = 0.05
+			cane.height = 0.55
+			body.mesh = cane
+			body.rotation.z = 0.35
+			body.position.y = -0.2
+			stalk.visible = false
+	body.material_override = OBJECT_MATERIALS.make(OBJECT_MATERIALS.Kind.FOOD if plant_id == "Mango" else OBJECT_MATERIALS.Kind.WOOD, colour, 0.55)
+	root.add_child(stalk)
+	root.add_child(body)
+	return root

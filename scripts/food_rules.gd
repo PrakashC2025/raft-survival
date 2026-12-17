@@ -2,7 +2,7 @@ extends RefCounted
 ## One editable configuration: effects are [hunger, thirst, health].
 const RAW := {
 	"Bell Pepper":[7,4,0],"Cucumber":[5,10,0],"Pumpkin":[6,1,0],"Strawberry":[6,4,0],"Corn":[9,1,0],"Papaya":[11,8,0],
-	"Potato":[5,-1,-3],"Tomato":[6,3,-2],"Banana":[8,1,0],"Partly Ripe Banana":[6,1,0],"Coconut":[7,12,-1],
+	"Mango":[10,9,2],"Potato":[5,-1,-3],"Tomato":[6,3,-2],"Banana":[8,1,0],"Partly Ripe Banana":[6,1,0],"Coconut":[7,12,-1],
 	"Carrot":[5,1,-2],"Onion":[4,-1,-2],"Fish":[7,-2,-8],"Raw Bird":[7,-2,-10],
 	"Raw Meat":[8,-2,-10],"Raw Crab":[6,-2,-7],"Water":[0,40,0],
 	"Dirty Water Can":[0,12,-8],"Clean Water Can":[0,100,0],

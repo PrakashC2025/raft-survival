@@ -1,0 +1,57 @@
+extends Node
+## Smooths the player camera between physics ticks.
+## The body moves at 30 or 60 physics ticks a second, but phones rarely draw
+## frames exactly on those ticks. When a frame comes early or late the camera
+## used to jump by a whole tick of movement, which reads as stutter while
+## walking, swimming or riding the raft. This node remembers where the body was
+## on the last two ticks and, every drawn frame, slides the camera pivot back
+## to the in-between point for that moment. Look rotation is left untouched so
+## aiming stays instant. Big jumps (respawn, boarding, fast travel) snap.
+
+const SNAP_DISTANCE := 2.5
+
+var player: Node3D
+var pivot: Node3D
+var _base_offset := Vector3.ZERO
+var _prev := Vector3.ZERO
+var _curr := Vector3.ZERO
+var _ready_ticks := 0
+
+
+func setup(owner_player: Node3D, cam_pivot: Node3D) -> void:
+	player = owner_player
+	pivot = cam_pivot
+	_base_offset = pivot.position
+	_prev = player.global_position
+	_curr = _prev
+	# Run after the player's own physics step so the recorded spot is final.
+	process_physics_priority = 1000
+	process_priority = 1000
+
+
+func _physics_process(_delta: float) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	_prev = _curr
+	_curr = player.global_position
+	if _prev.distance_to(_curr) > SNAP_DISTANCE:
+		_prev = _curr
+	_ready_ticks = mini(_ready_ticks + 1, 2)
+
+
+func _process(_delta: float) -> void:
+	if pivot == null or not is_instance_valid(pivot) or player == null:
+		return
+	if _ready_ticks < 2 or not player.is_inside_tree():
+		pivot.position = _base_offset
+		return
+	# A teleport inside the current tick is not recorded yet: never trail it.
+	if player.global_position.distance_to(_curr) > SNAP_DISTANCE:
+		_prev = player.global_position
+		_curr = _prev
+		pivot.position = _base_offset
+		return
+	var fraction := clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
+	var shown := _prev.lerp(_curr, fraction)
+	var lag := shown - player.global_position
+	pivot.position = _base_offset + player.global_basis.inverse() * lag

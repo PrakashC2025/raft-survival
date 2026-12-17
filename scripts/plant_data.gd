@@ -108,6 +108,28 @@ func _build_defs() -> void:
 	})
 
 
+	# ------------- NEW TREE SPECIES (procedural realistic visuals) -----------
+	# Built by tree_species_visual.gd. Each one fills a different survival need.
+	_add({"id":"Mango","display_name":"Mango Tree","category":Category.FRUIT_TREE,
+		"harvest_type":HarvestType.PICK,"seed_item":"Mango Seed","yield_item":"Mango",
+		"yield_min":1,"yield_max":2,"grow_stage_time":[35.0,55.0,45.0],"fruit_regrow_time":75.0,
+		"fruit_count":5,"trunk_height":3.0,"trunk_radius":0.24,"canopy_radius":1.05,
+		"fruit_color":Color(0.93,0.62,0.12),"fruit_radius":0.09,"chop_hits_required":5,"wood_yield":6,
+		"fell_drops":[["Wood",5,7],["Mango",1,2],["Mango Seed",1,1]],"planter_categories":["tree_pot"]})
+	_add({"id":"Kapok","display_name":"Kapok Tree","category":Category.FRUIT_TREE,
+		"harvest_type":HarvestType.PICK,"seed_item":"Kapok Seed","yield_item":"Rope",
+		"yield_min":1,"yield_max":2,"grow_stage_time":[40.0,60.0,50.0],"fruit_regrow_time":80.0,
+		"fruit_count":4,"trunk_height":6.4,"trunk_radius":0.30,"canopy_radius":1.0,
+		"fruit_color":Color(0.46,0.42,0.24),"fruit_radius":0.11,"chop_hits_required":7,"wood_yield":12,
+		"fell_drops":[["Wood",9,13],["Kapok Seed",1,2]],"planter_categories":["tree_pot"]})
+	_add({"id":"Bamboo","display_name":"Bamboo Clump","category":Category.FRUIT_TREE,
+		"harvest_type":HarvestType.PICK,"seed_item":"Bamboo Seed","yield_item":"Wood",
+		"yield_min":2,"yield_max":3,"grow_stage_time":[18.0,28.0,22.0],"fruit_regrow_time":40.0,
+		"fruit_count":3,"trunk_height":5.6,"trunk_radius":0.32,"canopy_radius":0.45,
+		"fruit_color":Color(0.50,0.60,0.24),"fruit_radius":0.12,"chop_hits_required":3,"wood_yield":6,
+		"fell_drops":[["Wood",5,8],["Bamboo Seed",1,2]],"planter_categories":["tree_pot"]})
+
+
 func _add(d: Dictionary) -> void:
 	d["planter_categories"].append("ground")
 	defs[d["id"]] = d

@@ -93,6 +93,21 @@ func _spawn_pickups() -> void:
 			cache.set("pickup_id", cache_id)
 			add_child(cache)
 			cache.global_position = Vector3(hit["position"]) + Vector3.UP * 0.38
+	# Every island also hides one bag of tree seeds (mango, kapok or bamboo).
+	# A separate ID keeps older saves' pickup progress valid.
+	var tree_seed: String = ["Mango Seed", "Kapok Seed", "Bamboo Seed"][absi(hash(name)) % 3]
+	var tree_seed_id := "%s:%d:treeseed" % [name, pickup_seed]
+	if not Inventory.has_collected_island_pickup(tree_seed_id):
+		var seed_at := to_global(Vector3(-1.5, 10, 3.6))
+		var seed_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(seed_at, seed_at + Vector3.DOWN * 28, 1))
+		if not seed_hit.is_empty():
+			var seed_cache := PICKUP_SCENE.instantiate() as Node3D
+			seed_cache.name = "TreeSeedCache"
+			seed_cache.set("item_name", tree_seed)
+			seed_cache.set("amount", 2)
+			seed_cache.set("pickup_id", tree_seed_id)
+			add_child(seed_cache)
+			seed_cache.global_position = Vector3(seed_hit["position"]) + Vector3.UP * 0.38
 
 
 ## Blocks until island_setup.gd has finished cooking this island's collider, so
