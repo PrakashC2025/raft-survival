@@ -51,7 +51,7 @@ func board(actor: CharacterBody3D,restoring: bool=false) -> bool:
 	if not restoring and actor.global_position.distance_to(global_position)>4.5:return false
 	var cargo:=actor.get_node("HuntingCargo")
 	if is_instance_valid(cargo.held) and not cargo.load_boat(self):return false
-	_transition_start=actor.global_position;transition_kind="" if restoring else "board";transition_progress=1 if restoring else 0.0;_transition_end=global_position+Vector3(0,.42,0)
+	_transition_start=actor.global_position;transition_kind="" if restoring else "board";transition_progress=1.0 if restoring else 0.0;_transition_end=global_position+Vector3(0,.42,0)
 	driver=actor;driver.boat_vehicle=self;driver.is_swimming=false;driver.velocity=Vector3.ZERO
 	driver.add_collision_exception_with(self);add_collision_exception_with(driver)
 	driver.get_node("SurvivalEquipment").cancel_draw();driver.get_node("SurvivalEquipment").set_aiming(false)

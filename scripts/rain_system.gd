@@ -352,6 +352,9 @@ func _build_audio() -> void:
 	_thunder_audio = AudioStreamPlayer.new()
 	_thunder_audio.name = "ThunderAudio"
 	add_child(_thunder_audio)
+	# Lightning used to flash in silence because no scene assigned thunder.
+	if thunder_sounds.is_empty():
+		thunder_sounds = [load("res://audio/thunder_near.wav"), load("res://audio/thunder_far.wav")]
 
 	if enable_lightning:
 		_lightning_timer = Timer.new()
@@ -676,7 +679,9 @@ func _update_intensity(delta: float) -> void:
 	elif _sky != null and _orig_fog_density >= 0.0:
 		_sky.set("fog_density", lerpf(_orig_fog_density, _orig_fog_density + 0.01, _intensity))
 	# OceanAtmosphere owns sky lighting when present, using this same intensity.
-	var atmosphere := get_tree().current_scene.get_node_or_null("OceanAtmosphere")
+	var scene_root := get_tree().current_scene
+	# current_scene is briefly null while the game changes scenes.
+	var atmosphere := scene_root.get_node_or_null("OceanAtmosphere") if scene_root != null else null
 	if atmosphere == null and _env != null and _orig_ambient_energy >= 0.0:
 		_env.ambient_light_energy = lerpf(_orig_ambient_energy, _orig_ambient_energy * 0.7, _intensity)
 	if _ocean != null and _orig_wave_height >= 0.0:

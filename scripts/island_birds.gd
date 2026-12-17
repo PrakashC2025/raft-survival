@@ -18,6 +18,9 @@ var _birds: Array[Dictionary] = []
 var _destinations: Array[Vector3] = []
 var FADE_START_DISTANCE := 80.0
 var FADE_END_DISTANCE := 120.0
+const GULL_CALLS: Array[AudioStream] = [preload("res://audio/gull_call1.wav"), preload("res://audio/gull_call2.wav")]
+var _call_audio: AudioStreamPlayer3D
+var _call_timer := 0.0
 
 func _ready() -> void:
 	_raft=get_tree().get_first_node_in_group("raft") as Node3D
@@ -29,6 +32,12 @@ func _ready() -> void:
 	var packed := GULL
 	if not sketchfab_bird_model.is_empty() and ResourceLoader.exists(sketchfab_bird_model):
 		packed = load(sketchfab_bird_model) as PackedScene
+	_call_audio = AudioStreamPlayer3D.new()
+	_call_audio.name = "GullCall"
+	_call_audio.unit_size = 14.0
+	_call_audio.max_distance = 95.0
+	_call_audio.volume_db = -9.0
+	_call_timer = randf_range(3.0, 9.0)
 	for i in range(bird_count):
 		var bird := Node3D.new()
 		bird.name = "IslandBird_%02d" % i
@@ -56,6 +65,10 @@ func _ready() -> void:
 			"height": flight_height + i % 2 * 1.2, "state": "flying", "cooldown": 0.0, "fall_speed": 0.0,
 			"origin": global_position, "travel": 0.0})
 
+	# Keep the flock's own children to the birds; the call player rides on the first bird.
+	if not _birds.is_empty():
+		(_birds[0]["root"] as Node3D).add_child(_call_audio)
+
 func hit_bird(index: int) -> bool:
 	if index < 0 or index >= _birds.size() or _birds[index]["state"] != "flying" or not (_birds[index].root as Node3D).visible:
 		return false
@@ -67,6 +80,7 @@ func hit_bird(index: int) -> bool:
 
 func _physics_process(delta: float) -> void:
 	_time += delta
+	_update_calls(delta)
 	var cycle:=floori((_time+12.0)/MIGRATION_PERIOD)
 	if migrating and cycle!=_migration_cycle:
 		_migration_cycle=cycle
@@ -148,3 +162,22 @@ func flight_position(data: Dictionary, at_time: float) -> Vector3:
 func bird_velocity(index: int) -> Vector3:
 	if index<0 or index>=_birds.size():return Vector3.ZERO
 	return (flight_position(_birds[index],_time+.05)-flight_position(_birds[index],_time))/.05
+
+
+## Gulls call now and then from a random flying bird, so islands sound alive.
+func _update_calls(delta: float) -> void:
+	_call_timer -= delta
+	if _call_timer > 0.0 or _call_audio == null or not _call_audio.is_inside_tree():
+		return
+	_call_timer = randf_range(7.0, 16.0)
+	var flying: Array[Node3D] = []
+	for data in _birds:
+		var bird := data["root"] as Node3D
+		if data["state"] == "flying" and bird.visible:
+			flying.append(bird)
+	if flying.is_empty():
+		return
+	_call_audio.global_position = flying.pick_random().global_position
+	_call_audio.stream = GULL_CALLS.pick_random()
+	_call_audio.pitch_scale = randf_range(0.9, 1.12)
+	_call_audio.play()

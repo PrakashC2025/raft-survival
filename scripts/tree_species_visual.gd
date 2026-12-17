@@ -1,0 +1,260 @@
+extends RefCounted
+## Procedural, realistic-looking trees for the planted species that have no
+## supplied model: Mango, Kapok and Bamboo. Each tree is one bark mesh and one
+## leaf mesh, built once per species and shape variant and then shared, so a
+## whole orchard costs two draw calls per tree. Leaves are drawn by
+## shaders/broadleaf.gdshader and sway in the wind; bark by tree_bark.gdshader.
+##
+## build(species, variant, sapling) returns a Node3D whose origin is the base of
+## the trunk. It holds "Bark" and "Leaves" meshes and, for full trees, a
+## "Canopy" marker that plant_instance.gd uses to hang fruit and pods.
+
+const SPECIES := ["Mango", "Kapok", "Bamboo"]
+const VARIANTS := 3
+
+static var _mesh_cache := {}
+static var _materials := {}
+
+
+static func is_species(id: String) -> bool:
+	return id in SPECIES
+
+
+static func build(species: String, variant: int, sapling: bool) -> Node3D:
+	var key := "%s:%d:%s" % [species, variant % VARIANTS, sapling]
+	if not _mesh_cache.has(key):
+		_mesh_cache[key] = _generate(species, variant % VARIANTS, sapling)
+	var data: Dictionary = _mesh_cache[key]
+	var root := Node3D.new()
+	root.name = species + "Tree"
+	var bark := MeshInstance3D.new()
+	bark.name = "Bark"
+	bark.mesh = data["bark"]
+	bark.material_override = _bark_material(species)
+	root.add_child(bark)
+	var leaves := MeshInstance3D.new()
+	leaves.name = "Leaves"
+	leaves.mesh = data["leaves"]
+	leaves.material_override = _leaf_material(species)
+	# Leaf cards are thin; their shadow adds cost on phones for little gain.
+	leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if sapling else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(leaves)
+	if not sapling:
+		var canopy := Node3D.new()
+		canopy.name = "Canopy"
+		canopy.position = data["fruit_center"]
+		root.add_child(canopy)
+	return root
+
+
+# ------------------------------------------------------------------ materials
+static func _bark_material(species: String) -> ShaderMaterial:
+	var key := "bark:" + species
+	if _materials.has(key):
+		return _materials[key]
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/tree_bark.gdshader")
+	match species:
+		"Mango":
+			m.set_shader_parameter("bark_color", Color(0.36, 0.29, 0.22))
+			m.set_shader_parameter("bark_dark", Color(0.16, 0.12, 0.09))
+			m.set_shader_parameter("furrows", 16.0)
+		"Kapok":
+			m.set_shader_parameter("bark_color", Color(0.55, 0.55, 0.48))
+			m.set_shader_parameter("bark_dark", Color(0.33, 0.33, 0.28))
+			m.set_shader_parameter("furrows", 7.0)
+		"Bamboo":
+			m.set_shader_parameter("bark_color", Color(0.46, 0.58, 0.22))
+			m.set_shader_parameter("ring_spacing", 0.42)
+			m.set_shader_parameter("gloss", 0.6)
+	_materials[key] = m
+	return m
+
+
+static func _leaf_material(species: String) -> ShaderMaterial:
+	var key := "leaf:" + species
+	if _materials.has(key):
+		return _materials[key]
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/broadleaf.gdshader")
+	match species:
+		"Mango":
+			m.set_shader_parameter("leaf_color", Color(0.07, 0.22, 0.06))
+			m.set_shader_parameter("leaf_young_color", Color(0.30, 0.42, 0.13))
+			m.set_shader_parameter("leaf_width", 0.085)
+			m.set_shader_parameter("leaf_length", 0.50)
+			m.set_shader_parameter("leaves_per_card", 7)
+			m.set_shader_parameter("gloss", 0.6)
+			m.set_shader_parameter("wind_strength", 0.05)
+		"Kapok":
+			m.set_shader_parameter("leaf_color", Color(0.17, 0.36, 0.11))
+			m.set_shader_parameter("leaf_young_color", Color(0.42, 0.56, 0.20))
+			m.set_shader_parameter("leaf_width", 0.07)
+			m.set_shader_parameter("leaf_length", 0.40)
+			m.set_shader_parameter("leaves_per_card", 8)
+			m.set_shader_parameter("gloss", 0.3)
+			m.set_shader_parameter("wind_strength", 0.08)
+		"Bamboo":
+			m.set_shader_parameter("leaf_color", Color(0.20, 0.40, 0.12))
+			m.set_shader_parameter("leaf_young_color", Color(0.50, 0.62, 0.22))
+			m.set_shader_parameter("leaf_width", 0.035)
+			m.set_shader_parameter("leaf_length", 0.62)
+			m.set_shader_parameter("leaves_per_card", 6)
+			m.set_shader_parameter("gloss", 0.35)
+			m.set_shader_parameter("wind_strength", 0.12)
+	_materials[key] = m
+	return m
+
+
+# --------------------------------------------------------------- generation
+static func _generate(species: String, variant: int, sapling: bool) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(species) + variant * 7919 + (101 if sapling else 0)
+	var bark := SurfaceTool.new()
+	bark.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var leaves := SurfaceTool.new()
+	leaves.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var fruit_center := Vector3.ZERO
+	match species:
+		"Mango":
+			fruit_center = _mango(bark, leaves, rng, sapling)
+		"Kapok":
+			fruit_center = _kapok(bark, leaves, rng, sapling)
+		_:
+			fruit_center = _bamboo(bark, leaves, rng, sapling)
+	bark.generate_normals()
+	return {"bark": bark.commit(), "leaves": leaves.commit(), "fruit_center": fruit_center}
+
+
+static func _mango(bark: SurfaceTool, leaves: SurfaceTool, rng: RandomNumberGenerator, sapling: bool) -> Vector3:
+	if sapling:
+		_tube(bark, [Vector3.ZERO, Vector3(0.02, 0.5, 0), Vector3(-0.02, 0.9, 0.03)], [0.035, 0.025, 0.012], 6, Color.WHITE)
+		_leaf_ball(leaves, Vector3(0, 0.85, 0), Vector3(0.35, 0.25, 0.35), 10, 0.45, rng, Color(1, 1, 1, 0.5))
+		return Vector3(0, 0.6, 0)
+	# Short heavy trunk that forks into spreading limbs under a dense dome.
+	var fork := Vector3(rng.randf_range(-0.1, 0.1), 1.35, rng.randf_range(-0.1, 0.1))
+	_tube(bark, [Vector3(0, -0.1, 0), Vector3(0.03, 0.7, 0), fork], [0.30, 0.22, 0.19], 10, Color.WHITE)
+	var limbs := 4
+	var crown := Vector3(0, 3.1, 0)
+	for i in limbs:
+		var a := TAU * float(i) / limbs + rng.randf_range(-0.35, 0.35)
+		var dir := Vector3(cos(a), 0, sin(a))
+		var mid := fork + dir * 0.75 + Vector3.UP * 0.85
+		var tip := fork + dir * rng.randf_range(1.45, 1.8) + Vector3.UP * rng.randf_range(1.55, 1.95)
+		_tube(bark, [fork, mid, tip], [0.13, 0.08, 0.035], 7, Color(0.95, 0.95, 0.95))
+		_leaf_ball(leaves, tip + Vector3.UP * 0.25, Vector3(1.05, 0.75, 1.05), 26, 0.85, rng, Color(1, 1, 1, 0.8))
+	_leaf_ball(leaves, crown + Vector3.UP * 0.2, Vector3(1.6, 0.9, 1.6), 34, 0.9, rng, Color(1, 1, 1, 0.6))
+	return Vector3(0, 2.55, 0)
+
+
+static func _kapok(bark: SurfaceTool, leaves: SurfaceTool, rng: RandomNumberGenerator, sapling: bool) -> Vector3:
+	if sapling:
+		_tube(bark, [Vector3.ZERO, Vector3(0, 0.7, 0), Vector3(0, 1.2, 0)], [0.04, 0.03, 0.012], 6, Color.WHITE)
+		for i in 3:
+			var a := TAU * i / 3.0
+			_tube(bark, [Vector3(0, 0.9, 0), Vector3(cos(a) * 0.35, 1.0, sin(a) * 0.35)], [0.012, 0.006], 4, Color.WHITE)
+			_leaf_ball(leaves, Vector3(cos(a) * 0.35, 1.05, sin(a) * 0.35), Vector3(0.2, 0.1, 0.2), 4, 0.4, rng, Color(1, 1, 1, 0.5))
+		return Vector3(0, 0.8, 0)
+	# Tall straight grey trunk, buttress roots and tiers of level branches.
+	var height := 6.4 + rng.randf_range(-0.3, 0.3)
+	_tube(bark, [Vector3(0, -0.1, 0), Vector3(0, height * 0.5, 0), Vector3(0, height, 0)], [0.34, 0.24, 0.12], 10, Color.WHITE)
+	for i in 5:
+		var a := TAU * float(i) / 5.0 + rng.randf_range(-0.2, 0.2)
+		var out := Vector3(cos(a), 0, sin(a))
+		_tube(bark, [Vector3(0, 1.1, 0) + out * 0.12, out * 0.55 + Vector3.UP * 0.35, out * 0.95 + Vector3.DOWN * 0.05], [0.10, 0.09, 0.05], 5, Color(0.92, 0.92, 0.9))
+	var tiers := [height * 0.62, height * 0.78, height * 0.92]
+	for tier in tiers.size():
+		var y: float = tiers[tier]
+		var reach: float = 2.3 - tier * 0.5
+		var arms := 5 - tier
+		for i in arms:
+			var a := TAU * float(i) / arms + tier * 0.6 + rng.randf_range(-0.25, 0.25)
+			var dir := Vector3(cos(a), 0, sin(a))
+			var tip := Vector3(0, y, 0) + dir * reach + Vector3.UP * rng.randf_range(0.2, 0.5)
+			_tube(bark, [Vector3(0, y, 0), Vector3(0, y + 0.1, 0) + dir * reach * 0.5, tip], [0.08, 0.05, 0.02], 6, Color.WHITE)
+			_leaf_ball(leaves, tip + Vector3.UP * 0.15, Vector3(reach * 0.55, 0.32, reach * 0.55), 14, 0.7, rng, Color(1, 1, 1, 0.85))
+	return Vector3(0, height * 0.64, 0)
+
+
+static func _bamboo(bark: SurfaceTool, leaves: SurfaceTool, rng: RandomNumberGenerator, sapling: bool) -> Vector3:
+	var culms := 4 if sapling else 9
+	var top := 1.2 if sapling else 5.6
+	for i in culms:
+		var a := rng.randf_range(0, TAU)
+		var r := rng.randf_range(0.03, 0.42 if not sapling else 0.12)
+		var base := Vector3(cos(a) * r, -0.05, sin(a) * r)
+		var h := top * rng.randf_range(0.72, 1.08)
+		var lean := Vector3(cos(a), 0, sin(a)) * h * rng.randf_range(0.06, 0.16)
+		var thick := (0.035 if sapling else 0.06) * rng.randf_range(0.8, 1.15)
+		var tint := Color(1.0, rng.randf_range(0.92, 1.05), rng.randf_range(0.8, 1.0))
+		var pts := [base, base + Vector3.UP * h * 0.5 + lean * 0.3, base + Vector3.UP * h + lean]
+		_tube(bark, pts, [thick, thick * 0.9, thick * 0.55], 7, tint)
+		var sprays := 3 if sapling else 9
+		for s in sprays:
+			var t := 0.45 + 0.55 * float(s) / sprays
+			var at: Vector3 = pts[0].lerp(pts[2], t)
+			_leaf_ball(leaves, at, Vector3(0.45, 0.25, 0.45) * (0.5 if sapling else 1.0), 3, 0.65 if not sapling else 0.4, rng, Color(1, 1, 1, 0.9))
+	return Vector3(0, top * 0.7, 0)
+
+
+# ------------------------------------------------------------------ helpers
+static func _tube(st: SurfaceTool, pts: Array, radii: Array, sides: int, tint: Color) -> void:
+	# Bark tube through pts. Rings are joined into quads; UV.y is length in m.
+	var rings := []
+	var along := 0.0
+	for i in pts.size():
+		var p: Vector3 = pts[i]
+		if i > 0:
+			along += p.distance_to(pts[i - 1])
+		var dir: Vector3
+		if i == 0:
+			dir = (Vector3(pts[1]) - p).normalized()
+		elif i == pts.size() - 1:
+			dir = (p - Vector3(pts[i - 1])).normalized()
+		else:
+			dir = (Vector3(pts[i + 1]) - Vector3(pts[i - 1])).normalized()
+		var side := dir.cross(Vector3.FORWARD if absf(dir.y) > 0.9 else Vector3.UP).normalized()
+		var up := side.cross(dir).normalized()
+		var ring := []
+		for s in sides + 1:
+			var ang := TAU * float(s) / sides
+			ring.append([p + (side * cos(ang) + up * sin(ang)) * float(radii[i]), Vector2(float(s) / sides, along)])
+		rings.append(ring)
+	st.set_color(tint)
+	for i in rings.size() - 1:
+		for s in sides:
+			var a = rings[i][s]
+			var b = rings[i][s + 1]
+			var c = rings[i + 1][s + 1]
+			var d = rings[i + 1][s]
+			for v in [a, d, c, a, c, b]:
+				st.set_uv(v[1])
+				st.add_vertex(v[0])
+
+
+static func _leaf_ball(st: SurfaceTool, center: Vector3, extent: Vector3, cards: int, size: float, rng: RandomNumberGenerator, sway: Color) -> void:
+	# Crossed leaf cards spread through an ellipsoid. Normals point out from the
+	# ellipsoid's centre so the clump lights like one soft rounded crown.
+	for i in cards:
+		var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.6, 1), rng.randf_range(-1, 1)).normalized()
+		var at := center + dir * extent * rng.randf_range(0.35, 1.0)
+		var n := ((at - center) / extent).normalized()
+		var s := size * rng.randf_range(0.75, 1.2)
+		var yaw := rng.randf_range(0, TAU)
+		var tilt := rng.randf_range(-0.5, 0.5)
+		var shade := rng.randf_range(0.82, 1.12)
+		var col := Color(shade, shade * rng.randf_range(0.96, 1.04), shade * 0.95, sway.a)
+		for k in 2:
+			var b := Basis(Vector3.UP, yaw + k * PI * 0.5) * Basis(Vector3.RIGHT, tilt)
+			var right: Vector3 = b.x * s * 0.5
+			var up: Vector3 = b.y * s
+			# Card hangs from its twig base slightly below the leaf mass.
+			var base := at - up * 0.35
+			var quad := [
+				[base - right, Vector2(0, 1)], [base + right, Vector2(1, 1)],
+				[base + right + up, Vector2(1, 0)], [base - right + up, Vector2(0, 0)]]
+			st.set_color(col)
+			st.set_normal(n)
+			for idx in [0, 1, 2, 0, 2, 3]:
+				st.set_uv(quad[idx][1])
+				st.add_vertex(quad[idx][0])

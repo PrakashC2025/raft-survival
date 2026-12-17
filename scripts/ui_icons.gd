@@ -239,6 +239,12 @@ static func item_color(item: String) -> Color:
 			return Color(0.43, 0.27, 0.14)
 		"Banana":
 			return Color(0.96, 0.78, 0.22)
+		"Mango":
+			return Color(0.95, 0.62, 0.14)
+		"Kapok":
+			return Color(0.86, 0.84, 0.78)
+		"Bamboo":
+			return Color(0.47, 0.62, 0.24)
 		"Fish", "Cooked Fish":
 			return Color(0.45, 0.72, 0.82)
 		"Spear":
@@ -457,6 +463,23 @@ static func item_icon(c: CanvasItem, item: String, center: Vector2, r: float) ->
 		"Motor Kit":
 			c.draw_rect(Rect2(center.x - r * 0.35, center.y - r * 0.35, r * 0.62, r * 0.62), col)
 			_line(c, center + Vector2(-r * 0.05, r * 0.28), center + Vector2(r * 0.24, r * 0.58), maxf(r * 0.09, 1.4), col)
+		"Mango":
+			c.draw_set_transform(center, -0.35, Vector2(0.82, 1.0))
+			c.draw_circle(Vector2.ZERO, r * 0.52, Color(0.93, 0.58, 0.12))
+			c.draw_circle(Vector2(-r * 0.14, -r * 0.18), r * 0.26, Color(0.98, 0.78, 0.28))
+			c.draw_circle(Vector2(r * 0.22, r * 0.2), r * 0.2, Color(0.72, 0.42, 0.10))
+			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_line(c, center + Vector2(0, -r * 0.5), center + Vector2(r * 0.25, -r * 0.72), r * 0.07, Color(0.3, 0.42, 0.15))
+		"Kapok":
+			for i in 5:
+				var p := center + Vector2(cos(i * 1.26), sin(i * 1.26)) * r * 0.22
+				c.draw_circle(p, r * 0.3, Color(0.93, 0.92, 0.87))
+			c.draw_arc(center, r * 0.55, 0.3, 2.8, 16, Color(0.45, 0.38, 0.22), r * 0.1, true)
+		"Bamboo":
+			for i in 3:
+				var x := (i - 1) * r * 0.3
+				_line(c, center + Vector2(x, r * 0.62), center + Vector2(x + r * 0.08, -r * 0.62), r * 0.17, Color(0.47, 0.62, 0.24))
+				_line(c, center + Vector2(x - r * 0.1, r * 0.05), center + Vector2(x + r * 0.12, r * 0.05), r * 0.05, Color(0.33, 0.42, 0.15))
 		"Life Vest":
 			c.draw_rect(Rect2(center.x - r * 0.48, center.y - r * 0.44, r * 0.36, r * 0.88), col)
 			c.draw_rect(Rect2(center.x + r * 0.12, center.y - r * 0.44, r * 0.36, r * 0.88), col)
