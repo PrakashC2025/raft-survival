@@ -158,7 +158,7 @@ func _process(delta: float) -> void:
 	if scene==null:return
 	_update_back_tank()
 	if _air_refill>0:
-		var hud:=player.get_node_or_null("CanvasLayer/SurvivalHUD")
+		var _hud:=player.get_node_or_null("CanvasLayer/SurvivalHUD")
 		if player.is_swimming or GameSettings.is_open or Stats.damage_revision!=_refill_damage or player.global_position.distance_to(_refill_start)>.25:
 			_air_refill=0;player.get_node("SurvivalAction").call("stop")
 		else:

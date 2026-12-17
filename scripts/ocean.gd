@@ -67,7 +67,7 @@ func register_island_shore(island: Node3D, height_texture: Texture2D, extent: fl
 	var index: int = ["Island","ReefIsle","DriftwoodCay","FarCove","VolcanoIsle","WinterIsle","SpringIsle"].find(str(island.name))
 	if index < 0 or _mat == null: return
 	_shore_zones[index] = Vector4(island.global_position.x, island.global_position.z, extent, extent)
-	_mat.set_shader_parameter("shore_zones", _shore_zones)
+	_mat.set_shader_parameter("island_shores", _shore_zones)
 	_mat.set_shader_parameter("shore_height_" + str(index), height_texture)
 var _sun_light: DirectionalLight3D = null
 var _moon_light: DirectionalLight3D = null
@@ -175,10 +175,10 @@ func _process(delta: float) -> void:
 	# to fade its lights). Continuous curves, no hard day/night switch.
 	var sun_y := 1.0
 	var moon_y := -1.0
-	var st := _sky.get("sun_transform") as Transform3D
+	var st := _sky.get("_sun_transform") as Transform3D
 	if st != null:
 		sun_y = st.origin.y
-	var mt := _sky.get("moon_transform") as Transform3D
+	var mt := _sky.get("_moon_transform") as Transform3D
 	if mt != null:
 		moon_y = mt.origin.y
 	_sun_elev = sun_y

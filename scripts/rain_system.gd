@@ -352,6 +352,9 @@ func _build_audio() -> void:
 	_thunder_audio = AudioStreamPlayer.new()
 	_thunder_audio.name = "ThunderAudio"
 	add_child(_thunder_audio)
+	# Lightning used to flash in silence because no scene assigned thunder.
+	if thunder_sounds.is_empty():
+		thunder_sounds = [load("res://audio/thunder_near.wav"), load("res://audio/thunder_far.wav")]
 
 	if enable_lightning:
 		_lightning_timer = Timer.new()

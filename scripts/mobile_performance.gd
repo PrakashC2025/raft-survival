@@ -103,14 +103,19 @@ func _process(delta: float) -> void:
 	_frame_count += 1
 	if _sample_seconds < SAMPLE_WINDOW_SECONDS:
 		return
-	var target_frame_budget := (1.0 / float(GameSettings.target_fps)) if GameSettings.target_fps > 0 else (1.0 / 60.0)
-	var slow_threshold := target_frame_budget * 1.15
-	var fast_threshold := target_frame_budget * 0.85
 	var average_frame_time := _frame_seconds / maxf(1.0, float(_frame_count))
 	_sample_seconds = 0.0
 	_frame_seconds = 0.0
 	_frame_count = 0
+	_update_quality(average_frame_time)
 
+
+## One quality decision per sample window. Kept separate from _process so the
+## settings screen and tests can feed it a measured frame time.
+func _update_quality(average_frame_time: float) -> void:
+	var target_frame_budget := (1.0 / float(GameSettings.target_fps)) if GameSettings.target_fps > 0 else (1.0 / 60.0)
+	var slow_threshold := target_frame_budget * 1.15
+	var fast_threshold := target_frame_budget * 0.85
 	if average_frame_time > slow_threshold:
 		_slow_windows += 1
 		_fast_windows = 0

@@ -173,3 +173,6 @@ The sealed cargo cases, straps, lids, signal flags and chart symbols in `scripts
 
 ### Banana plant and food additions (2026-10-19)
 Original procedural geometry in scripts/banana_visual.gd and plant_instance.gd: pseudostem, broad ribbed leaves, connected hanging banana hands, stalk and flower bud; no external asset source. Existing original produce skin now interpolates green/yellow ripeness. Banana leaf plates and stem cores reuse this geometry. Cooked Green Banana and Cooked Banana Stem thumbnails are rendered from the actual original food models with the banana_tree_smoke.gd desktop preview. The previously supplied banana GLB and source/license record remain available but are superseded for planted/grove banana visuals.
+
+### Thunder and gull calls (2026-12-17)
+`audio/thunder_near.wav`, `audio/thunder_far.wav`, `audio/gull_call1.wav` and `audio/gull_call2.wav` are original offline synthesis by `tools/generate_weather_bird_audio.py` (seeded filtered noise for the rumble and crack, swept harmonic tones for the calls). They are not recordings. CC0 1.0. The broadleaf/bark tree shaders and the Mango, Kapok and Bamboo models in `scripts/tree_species_visual.gd` are original procedural code with no external assets.

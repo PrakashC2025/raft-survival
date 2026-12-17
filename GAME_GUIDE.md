@@ -1,12 +1,17 @@
 # Ocean Survival — game, code, and maintenance guide
 
-<<<<<<< HEAD
-Last updated: **2026-10-19**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
-=======
 Last updated: **2026-12-17**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
->>>>>>> 530f81aa86fa367b4472412b6d9abd24742e6c11
 
 ## Owner's requirements and current delivery
+
+### Realism pass 2: new trees, smoother camera, fixes to the banana update, sounds (2026-12-17)
+
+- **Three new trees with seeds.** Mango (fruit: `Mango`, food 10 / water 9), Kapok (chop for lots of Wood; its pods give `Rope`) and Bamboo (fast regrowth, gives Wood). Each grows from a `<Name> Seed` in a Tree Pot or on island ground (`scripts/plant_data.gd`). Every island has one tree-seed cache with 2 seeds of one of the three, chosen from the island name (`scripts/island_destination.gd`, id `<island>:<n>:treeseed`). Floating salvage still never carries planting packets. Models are built in code (`scripts/tree_species_visual.gd`) from one bark mesh and one leaf-card mesh per species, with `shaders/tree_bark.gdshader` (furrows, lichen, bamboo nodes) and `shaders/broadleaf.gdshader` (drawn leaf twigs, wind sway, back-lighting). Fruit hangs from the tree's `Canopy` marker.
+- **Smoother camera.** `scripts/camera_smoother.gd` is added to the player at start-up. It interpolates the camera position between physics ticks so movement looks smooth at 30 physics ticks on phones; turning the view is not delayed. Big jumps (over 2.5 m, such as teleports) snap.
+- **Tree felling.** A felled tree now creaks as it starts to lean, lands with a heavy thud, bounces slightly and throws a burst of leaves and bark where the crown hits (`plant_instance.gd`, `_fall_impact`). Rewards still arrive at the end of the fall.
+- **Sounds.** Lightning now has thunder (`audio/thunder_near.wav`, `audio/thunder_far.wav`); before this, `rain_system.gd` flashed with no sound because no scene set `thunder_sounds`. Island gulls call every 7 to 16 seconds from a flying bird (`audio/gull_call1.wav`, `gull_call2.wav`, `island_birds.gd`). These four sounds were synthesized for this project and are free to use.
+- **Fixes to the 2026-12-17 banana update.** Floating debris failed to load (`debris.gd` called a missing `OBJECT_MATERIALS.wood()`), which removed all floating loot, and the rewritten file also skipped the detailed weathered salvage models, so pickups showed only the placeholder mesh. `debris.gd` is back to the detailed-model version, keeping the new `amount` / `set_pickup_amount` so a full bag leaves the remainder floating. Day/night water colours and shore foam had stopped updating because `ocean.gd` read `sun_transform` and set `shore_zones`; Sky3D's real properties are `_sun_transform`/`_moon_transform` and the shader uniform is `island_shores`. `mobile_performance.gd` lost `_update_quality`, which the settings and tests call; the decision code is back in that function with the new thresholds kept. Strict-warning fixes in `rowboat.gd`, `survival_progression.gd` and `survival_machine.gd`.
+- **Caution.** `apply_fixes.py` and `RESTORE_AND_FIX.bat` run `git checkout -- scripts/`, which throws away uncommitted script changes. Commit or stash before running them.
 
 ### Fresh-download fixes, Sculta low-poly models, ocean crests and story chapters (2026-12-17)
 

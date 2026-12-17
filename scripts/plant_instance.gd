@@ -22,6 +22,7 @@ const CAT_ROOT := "ROOT"
 const CAT_FRUIT := "FRUIT_TREE"
 const PALM_TALL_SCENE: PackedScene = preload("res://models/coconut_palm_single.glb")
 const MODEL_FALLBACK := preload("res://scripts/model_fallback.gd")
+const CONTACT_AUDIO := preload("res://scripts/contact_audio.gd")
 const CARROT_SCENE: PackedScene = preload("res://models/carrot_plant.glb")
 const ONION_STAGES := [preload("res://models/onion_sprout.glb"),preload("res://models/onion_young.glb"),preload("res://models/onion_growing.glb"),preload("res://models/onion_plant.glb")]
 const BANANA_VISUAL := preload("res://scripts/banana_visual.gd")
@@ -70,6 +71,8 @@ var _hold_kind: String = ""
 var _hold_contact := false
 var _health: int = 0
 var _fell_axis: Vector3 = Vector3.FORWARD
+var _fall_away: Vector3 = Vector3.FORWARD
+var _fall_length := 3.0
 var _pending_dig_drop: Dictionary = {}
 var _harvesting := false
 var _pending_fell_drops: Dictionary = {}
@@ -1190,12 +1193,59 @@ func _start_fall() -> void:
 		if d.length() > 0.1:
 			away = Vector3(d.x, 0.0, d.z).normalized()
 	_fell_axis = Vector3(away.z, 0.0, -away.x).normalized()
+	_fall_away = away
+	_fall_length = _measure_tree_height()
 	_visual.rotation = Vector3.ZERO
+	var actor := _get_player()
+	if actor != null and actor.has_method("play_world_sfx"):
+		actor.call("play_world_sfx", CONTACT_AUDIO.pick("wood"), -5.0, global_position + Vector3.UP)
 	var tw := create_tween()
 	var target_ang: float = PI * 0.5 * 0.95
+	# A slow lean, a fast drop, then a short rebound when the crown hits the ground.
 	tw.tween_method(_apply_fall, 0.0, target_ang, 1.0) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(_fall_impact)
+	tw.tween_method(_apply_fall, target_ang, target_ang - 0.11, 0.14) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_method(_apply_fall, target_ang - 0.11, target_ang, 0.2) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(_finish_fell)
+
+
+func _measure_tree_height() -> float:
+	var top := 1.5
+	if not is_instance_valid(_container):
+		return top
+	for node in _container.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		var box := mesh_instance.global_transform * mesh_instance.get_aabb()
+		top = maxf(top, box.end.y - global_position.y)
+	return clampf(top, 1.0, 14.0)
+
+
+func _fall_impact() -> void:
+	var actor := _get_player()
+	var crown := global_position + _fall_away * _fall_length * 0.8 + Vector3.UP * 0.3
+	if actor != null and actor.has_method("play_world_sfx"):
+		actor.call("play_world_sfx", CONTACT_AUDIO.pick_action("body_impact"), -2.0, crown)
+	var leaf: Color = _def.get("leaf_color", Color(0.24, 0.42, 0.16))
+	var local_crown := to_local(crown)
+	for i in 14:
+		var bit := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.09, 0.06) * _rng.randf_range(0.7, 1.5)
+		bit.mesh = quad
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = leaf.lightened(_rng.randf_range(-0.1, 0.15)) if i % 3 != 0 else Color(0.55, 0.48, 0.36)
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bit.material_override = mat
+		bit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bit.position = local_crown + Vector3(_rng.randf_range(-0.8, 0.8), 0.0, _rng.randf_range(-0.8, 0.8))
+		bit.rotation = Vector3(_rng.randf() * TAU, _rng.randf() * TAU, 0.0)
+		add_child(bit)
+		var vel := Vector3(_rng.randf_range(-1.4, 1.4), _rng.randf_range(1.0, 2.6), _rng.randf_range(-1.4, 1.4))
+		_chips.append({"node": bit, "vel": vel, "life": _rng.randf_range(0.6, 1.1)})
 
 
 func _apply_fall(a: float) -> void:

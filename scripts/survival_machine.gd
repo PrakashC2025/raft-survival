@@ -241,7 +241,7 @@ func _advance_lamp(step: float) -> void:
 	else:
 		led_battery = maxf(0.0, led_battery - step * 0.05)
 
-func _advance_radio(step: float) -> void:
+func _advance_radio(_step: float) -> void:
 	pass
 
 func exposed() -> bool:
