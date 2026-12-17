@@ -1,8 +1,20 @@
 # Ocean Survival — game, code, and maintenance guide
 
-Last updated: **2026-10-17**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
+Last updated: **2026-12-17**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
 
 ## Owner's requirements and current delivery
+
+### Fresh-download fixes, Sculta low-poly models, ocean crests and story chapters (2026-12-17)
+
+**Missing models.** `.gitignore` excludes six large models from GitHub (`tomato_plant`, `potato_plant`, `hunting_boar`, `hunting_crocodile`, `hunting_rowboat`, `hunting_workbench`), so a fresh clone failed to compile `plant_instance.gd` and New Game loading stopped. `scripts/model_fallback.gd` now uses the owner's model when it exists and otherwise a tracked substitute: the new low-poly tomato, potato and crocodile in `models/lowpoly/`, and `wild_boar.glb` for the boar. The rowboat and workbench fall back to their existing procedural builds, the main menu only pre-warms models that exist, and boar ear/croc jaw animation skips nodes a substitute does not have. With the owner's own files present, nothing changes.
+
+**Sculta models.** `models/coastal_fish.glb` is replaced by a low-poly Sculta fish (about 25 KB instead of 8 MB) with separate Body, TailFin (pivoted at the tail joint), DorsalFin, VentralFin, PectoralFins and Eyes parts; it keeps the original's length, +X heading and scale, so schools, shoals, nets, hand-held fish, carcasses and dive creatures use it unchanged. Sources for the fish, tomato, potato and crocodile are in `tools/sculta/*.sculta` and rebuild with `sculta eval <file> --scene --out <file>.glb`.
+
+**Ocean.** `shaders/main.gdshader` adds a back-lit turquoise glow through wave crests in daylight (weaker at night and in storms) and wind-driven crest foam that grows with storm strength and fades between 25 and 140 m. Wave geometry is untouched, so `Ocean.get_height()` buoyancy still matches the surface.
+
+**Story chapters.** After SEND A SIGNAL the story continues: 6 OCEAN SURVIVOR (catch 3 fish with the rod, recover 1 drifting cargo), 7 THE DROWNED ISLANDS (stand near 2 different islands), 8 REEF HUNTER (spear 2 fish underwater), 9 SHIPWRIGHT (build the rowboat), then 10 LEGEND OF THE DROWNED SEA, the open-ended final chapter that now shows the cargo-expedition objective (previously shown in chapter 6). New events are `catch_fish` (player fishing catch), `explore_island` (one per island, stored as `visited:<name>` in the existing progression events) and `build_boat` (boat assembly; old saves with a built boat get it on load). Chapters 1 to 5 and their rules are unchanged, and no save field was added.
+
+Verification (Linux, Godot 4.7.1 headless): strict first-party script compilation 146 checks, 0 failures. Every smoke test that fails here (advanced_survival lamp/meat, cinematic_raft slow-phone wake, visual_build_overhaul swim clip/315 wood/lamp, fishing_drinking reel timing, hunting_boat skeletal boar/croc, salvage_power_net list) fails the same way on the untouched original with the substitute models in place, so they were not caused by this change; the hunting_boat ones need the owner's real boar and crocodile files. ocean_salvage, ocean_salvage_state, boat_recovery_audio, environment, world_visual, island_visual, survival_loop, menu_loading, mobile, foundation, rope and testing_resources pass. The ocean shader compiled and rendered under OpenGL compatibility; Mobile/Vulkan, phone FPS and an APK were not tested. Separate test save folders were used and no APK was exported.
 
 ### Drifting cargo expeditions and survivor field notes (2026-10-17)
 
