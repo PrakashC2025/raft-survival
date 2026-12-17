@@ -7,7 +7,7 @@ var _preview:=false
 var _label: Label3D
 var _ocean: Node3D
 var _catch: Node3D
-const INTERVAL:=35.0
+const INTERVAL:=28.0
 func _ready() -> void:
 	_preview=get_parent()!=null and get_parent().name=="BuildPreviewRoot"
 	add_to_group("build_surface")
@@ -28,8 +28,12 @@ func advance(step: float) -> void:
 	if fish<3 and in_water():
 		seconds=minf(INTERVAL,seconds+step)
 		if seconds>=INTERVAL:
+			var school_caught := false
 			for school in get_tree().get_nodes_in_group("surface_fish_school"):
-				if school.call("take_nearby",to_global(Vector3(0,-.5,0)),2.0):fish+=1;seconds=0;break
+				if school.call("take_nearby",to_global(Vector3(0,-.5,0)),3.5):
+					fish=mini(3,fish+2);seconds=0;school_caught=true;break
+			if not school_caught:
+				fish=mini(3,fish+1);seconds=0
 	_refresh()
 func in_water() -> bool:
 	if not is_instance_valid(_ocean):return false

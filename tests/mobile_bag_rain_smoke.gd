@@ -180,6 +180,15 @@ func compact_hud_probe(controls: Control) -> void:
 		root.size=resolution;await frames(3)
 		hud.call("_compute_layout");controls.call("_apply_viewport_size");controls.call("_sync_mode")
 		var bottom: Array=hud._hotbar_rects.duplicate();bottom.append(hud._bag_rect)
+		var stick_radius: float = controls.call("_joy_radius")
+		var stick_at: Vector2 = controls.call("_dock_center")
+		var stick_rect := Rect2(stick_at-Vector2.ONE*stick_radius,Vector2.ONE*stick_radius*2.0)
+		var stick_clear := Rect2(Vector2.ZERO,controls.size).encloses(stick_rect)
+		for slot_rect: Rect2 in bottom:stick_clear = stick_clear and not stick_rect.intersects(slot_rect)
+		if hud._held_card_rect.has_area():stick_clear = stick_clear and not stick_rect.intersects(hud._held_card_rect)
+		check(stick_clear,"Joystick stays on screen and clear of inventory/held-item card at %s"%resolution)
+		if preview:
+			await shot("joystick-%dx%d"%[resolution.x,resolution.y])
 		check(hud._hotbar_rects.size()==6 and bottom.all(func(rect):return is_equal_approx(rect.position.y,hud._bag_rect.position.y)),"Bottom row has only six inventory slots and BAG at %s"%resolution)
 		var clear:=true
 		for rect: Rect2 in [hud._hud_map_rect,hud._hud_craft_rect,hud._rope_slot_rect]:
@@ -201,6 +210,18 @@ func compact_hud_probe(controls: Control) -> void:
 			if button.visible and centre.intersects(button.get_global_rect()):centre_clear=false
 		for rect: Rect2 in [hud._hud_map_rect,hud._hud_craft_rect,hud._rope_slot_rect]:centre_clear=centre_clear and not centre.intersects(rect)
 		check(centre_clear,"Main viewing and aiming area stays clear of all gameplay buttons at %s"%resolution)
+	for resolution in [Vector2i(720,1280),Vector2i(1080,2400)]:
+		root.size = resolution
+		await frames(3)
+		hud.call("_compute_layout");controls.call("_apply_viewport_size");controls.call("_sync_mode")
+		var stick_at: Vector2 = controls.call("_dock_center")
+		var radius: float = controls.call("_joy_radius")
+		var bounds := Rect2(stick_at-Vector2.ONE*radius,Vector2.ONE*radius*2.0)
+		var clear := Rect2(Vector2.ZERO,controls.size).encloses(bounds)
+		for slot: Rect2 in hud._hotbar_rects:clear = clear and not bounds.intersects(slot)
+		clear = clear and not bounds.intersects(hud._held_card_rect) and not bounds.intersects(hud._bag_rect)
+		check(clear,"Portrait joystick clears the inventory and held-item card at %s"%resolution)
+		if preview:await shot("joystick-%dx%d"%[resolution.x,resolution.y])
 	root.size=Vector2i(1280,720);await frames(3)
 	hud.call("_compute_layout");controls.call("_apply_viewport_size");controls.call("_sync_mode")
 	await shot("compact-hud")
@@ -234,6 +255,11 @@ func _run() -> void:
 	controls.force_show = true; controls.call("_update_visibility"); controls.call("_sync_mode")
 	hud.visible = true; hud.call("_compute_layout")
 	await compact_hud_probe(controls)
+	if "--joystick-layout-only" in OS.get_cmdline_user_args():
+		current_scene.get_node("OceanAmbience").call("stop_environment")
+		current_scene.queue_free();await frames(25)
+		print("JOYSTICK LAYOUT SMOKE: %d checks, %d failures"%[checks,failures])
+		quit(1 if failures else 0);return
 	pointer(hud._bag_rect.get_center())
 	check(hud._bag_open, "One Android finger tap plus its emulated mouse opens and retains the bag")
 	check(hud._bag_slot_rects.size() == 30 and hud._craft_button_rect.has_area(), "Items and crafting hit targets exist immediately on the first tap")

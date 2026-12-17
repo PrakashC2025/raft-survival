@@ -52,29 +52,25 @@ func _ready() -> void:
 	if old_deck != null: old_deck.hide()
 	set_anchored(bool(Inventory.loaded_meta.get("raft_anchored",false)),false)
 
-
 func _get_ocean() -> Ocean:
 	if ocean == null or not is_instance_valid(ocean):
 		ocean = get_tree().get_first_node_in_group("ocean") as Ocean
 	return ocean
 
-
 func set_upgrade_tier(tier: int) -> void:
 	upgrade_tier = clampi(maxi(upgrade_tier, tier), 0, 2)
 	_refresh_upgrade_visuals()
 
-
 func get_navigation_speed() -> float:
 	match upgrade_tier:
 		1:
-			return 2.7  # canvas sail
+			return 2.7 # canvas sail
 		2:
-			return 4.8  # small outboard motor
+			return 4.8 # small outboard motor
 	return 1.8 if rowboat_built else 0.0
 
 func set_rowboat_built(value: bool) -> void:
 	rowboat_built=value
-	# Legacy map propulsion remains compatible; the usable hull is separate.
 	var old:=get_node_or_null("RowboatVisual")
 	if old!=null:old.queue_free()
 
@@ -94,7 +90,6 @@ func _build_rowboat_visual() -> void:
 	var seat:=BoxMesh.new();seat.size=Vector3(1.5,.12,.22)
 	var seat_mesh:=MeshInstance3D.new();seat_mesh.mesh=seat;seat_mesh.material_override=wood;seat_mesh.position=Vector3(0,.36,0);rig.add_child(seat_mesh)
 
-
 func set_course(target: Vector3,arrival: float=14.0) -> bool:
 	if anchored or get_navigation_speed() <= 0.0:
 		return false
@@ -104,7 +99,6 @@ func set_course(target: Vector3,arrival: float=14.0) -> bool:
 	_course_active = Vector2(_course_target.x - global_position.x,
 			_course_target.z - global_position.z).length() > _arrival_radius + 1.0
 	return true
-
 
 func clear_course() -> void:
 	_course_active = false
@@ -119,17 +113,16 @@ func skip_course() -> bool:
 	sync_to_physics=false;global_position=destination;force_update_transform()
 	PhysicsServer3D.body_set_state(get_rid(),PhysicsServer3D.BODY_STATE_TRANSFORM,global_transform)
 	reset_physics_interpolation();sync_to_physics=was_synced;_skip_settle_frames=2
-	actor.global_position+=movement;actor.reset_physics_interpolation()
+	if actor != null:
+		actor.global_position+=movement;actor.reset_physics_interpolation()
 	_motion_frame=-1;_sample_wave_time=-INF;_pending_motion_delta=0
 	return true
 
 func can_skip_course() -> bool:
 	return not anchored and COURSE_SKIP.can_skip(self,_arrival_radius)
 
-
 func has_active_course() -> bool:
 	return _course_active
-
 
 func get_course_distance() -> float:
 	if not _course_active:
@@ -137,35 +130,23 @@ func get_course_distance() -> float:
 	return Vector2(_course_target.x - global_position.x,
 			_course_target.z - global_position.z).length()
 
-
-# Called by player.gd after a piece is placed, passing one of the piece's
-# own corner/center markers so the raft's buoyancy sampling expands to
-# cover the growing structure.
 func register_sample_point(marker: Node3D) -> void:
 	_deck_sample_dirty=true
 	if marker != null and not _extra_sample_points.has(marker):
 		_extra_sample_points.append(marker)
 
-
-# Called when a piece is removed (Fix support for X / remove_build).
 func unregister_sample_point(marker: Node3D) -> void:
 	_deck_sample_dirty=true
 	_extra_sample_points.erase(marker)
 
-
 func _physics_process(delta: float) -> void:
 	_pending_motion_delta+=delta
-	# Let the server publish the teleported transform before queuing another
-	# animated platform move; elapsed sailing time is retained for the next tick.
 	if _skip_settle_frames>0:_skip_settle_frames-=1;return
 	var oc := _get_ocean()
 	var frame := Engine.get_process_frames()
 	var wave_time := oc._time if oc != null else 0.0
 	var actor := get_tree().get_first_node_in_group("player")
 	var level_deck := actor != null and (bool(actor.get("build_mode")) or is_instance_valid(actor.get("_editing")))
-	# Moving this parent invalidates every foundation collider/child transform.
-	# Catch-up ticks share one visible wave frame: move the compound raft once,
-	# carrying elapsed navigation/smoothing time forward to the next update.
 	if frame == _motion_frame and wave_time == _motion_wave_time and level_deck == _motion_level and not _deck_sample_dirty:
 		return
 	_motion_frame=frame
@@ -187,20 +168,12 @@ func _physics_process(delta: float) -> void:
 		_refresh_deck_samples()
 	var next_rotation := _swell_rotation(oc,delta,next_position)
 	var next_basis := (get_parent() as Node3D).global_basis*Basis.from_euler(next_rotation)
-	# Batch the same tilted-corner probes; the downhill edge keeps its full
-	# clearance without hundreds of separate Node calls each physics tick.
 	var crest := _deck_crest(oc,next_position,next_basis)
 	var time := float(oc.get("_time"))
 	var bob := sin(time*0.84)*0.003+sin(time*1.19+1.3)*0.002
 	var target_y := crest+clampf(float_height,0.035,0.07)+bob
 	var smooth_y := lerpf(global_position.y,target_y,1.0-exp(-follow_speed*delta))
-	# Safe freeboard takes precedence over smoothing on a rising crest. Lower
-	# gently after the swell; a large foundation must never follow its average.
-	# Rounded logs extend 14 cm below the deck plane. A 4.5 cm freeboard
-	# keeps their lower part submerged instead of lifting them clear of water.
 	next_position.y=clampf(smooth_y,crest+0.035,crest+0.085)
-	# AnimatableBody sync_to_physics queues a transform and restores the current
-	# one until the physics tick. Separate setters overwrite the queued tilt.
 	global_transform=Transform3D(next_basis,next_position)
 
 func _deck_crest(oc: Ocean, origin: Vector3, deck_basis: Basis) -> float:
@@ -211,9 +184,6 @@ func _deck_crest(oc: Ocean, origin: Vector3, deck_basis: Basis) -> float:
 	var horizontal := absf(motion.x)+absf(motion.z) \
 			+_deck_radius*(absf(dx.x)+absf(dx.z)+absf(dz.x)+absf(dz.z))
 	var vertical := _deck_radius*(absf(dx.y)+absf(dz.y))
-	# Ocean advances once per rendered frame. Physics may run several catch-up
-	# steps against that identical wave field: reuse its crest with a conservative
-	# bound for small raft movement/tilt, rather than resampling the whole deck.
 	if _sample_wave_time == oc._time and _sample_wave_settings == settings \
 			and horizontal <= 0.12 and vertical <= 0.025:
 		return _sample_crest+oc.get_wave_slope_bound()*horizontal+vertical
@@ -226,8 +196,6 @@ func _deck_crest(oc: Ocean, origin: Vector3, deck_basis: Basis) -> float:
 
 func _swell_rotation(oc: Ocean,delta: float,next_position: Vector3) -> Vector3:
 	var player := get_tree().get_first_node_in_group("player")
-	# Existing socket solvers use a level structural plane. Keep that exact
-	# plane during construction/editing rather than saving a counter-tilt.
 	if player!=null and (bool(player.get("build_mode")) or is_instance_valid(player.get("_editing"))):
 		return Vector3(0,rotation.y,0)
 	var yaw_basis := Basis(Vector3.UP,rotation.y)
@@ -237,11 +205,10 @@ func _swell_rotation(oc: Ocean,delta: float,next_position: Vector3) -> Vector3:
 	var dz := yaw_basis.z*span
 	var pitch := atan((oc.get_height(center-dz)-oc.get_height(center+dz))/(2.0*span))*0.45
 	var roll := atan((oc.get_height(center+dx)-oc.get_height(center-dx))/(2.0*span))*0.45
-	# Heavier expanded rafts rock less; their outer edges move at most 10 cm.
 	var limit := minf(0.028,0.10/maxf(_deck_radius,1.0))
 	var follow := 1.0-exp(-1.6*delta)
 	return Vector3(lerp_angle(rotation.x,clampf(pitch,-limit,limit),follow),rotation.y,
-		lerp_angle(rotation.z,clampf(roll,-limit,limit),follow))
+			lerp_angle(rotation.z,clampf(roll,-limit,limit),follow))
 
 func _refresh_deck_samples() -> void:
 	_deck_sample_dirty=false;_deck_sample_timer=0.0
@@ -266,7 +233,6 @@ func _refresh_deck_samples() -> void:
 		_deck_radius=maxf(_deck_radius,maxf(absf(at.x),absf(at.z)))
 	_deck_center=(low+high)*0.5
 
-
 func _course_position(delta: float) -> Vector3:
 	if anchored or not _course_active:
 		return global_position
@@ -285,7 +251,7 @@ func _course_position(delta: float) -> Vector3:
 func paddle_stroke(direction: Vector3) -> bool:
 	if anchored or not direction.is_finite():return false
 	direction.y=0
-	if direction.length_squared()<.01:return false
+	if direction.length_squared()<0.01:return false
 	clear_course()
 	_paddle_velocity=(_paddle_velocity+direction.normalized()*1.35).limit_length(2.3)
 	return true
@@ -297,11 +263,10 @@ func navigation_position(delta: float) -> Vector3:
 		var drag := exp(-.9*delta)
 		next+=_paddle_velocity*(1.0-drag)/.9
 		_paddle_velocity*=drag
-	# New large landmasses must stop a rowed hull at the shoreline.
 	for island in get_tree().get_nodes_in_group("biome_island"):
 		var local: Vector3=island.to_local(next)
 		if Vector2(local.x,local.z).length()>50:continue
-		if island.call("height_at",Vector2(local.x,local.z))> -1.6:
+		if island.call("height_at",Vector2(local.x,local.z)) > -1.6:
 			_paddle_velocity=Vector3.ZERO;clear_course();return global_position
 	return next
 
@@ -310,13 +275,18 @@ func set_anchored(enabled: bool,animate: bool=true) -> void:
 	if enabled:clear_course();_paddle_velocity=Vector3.ZERO
 	if _anchor_rig==null and enabled:
 		_anchor_rig=Node3D.new();_anchor_rig.name="AnchorRig";_anchor_rig.position=Vector3(.85,0,.7);add_child(_anchor_rig)
-		var anchor:=preload("res://scripts/survival_tool_visual.gd").create("Anchor");anchor.name="IronAnchor";_anchor_rig.add_child(anchor)
+		var anchor:=preload("res://scripts/survival_tool_visual.gd").create("Anchor");anchor.name="Anchor";_anchor_rig.add_child(anchor)
 		var rope_mat:=OBJECT_MATERIALS.make(OBJECT_MATERIALS.Kind.CLOTH,Color(.35,.25,.13),.98)
 		var new_rope:=preload("res://scripts/machine_visual.gd").cylinder(_anchor_rig,Vector3(0,-2,0),.012,4,rope_mat);new_rope.name="AnchorRope"
 	if _anchor_rig==null:return
 	if _anchor_tween!=null and _anchor_tween.is_valid():_anchor_tween.kill()
-	var iron:=_anchor_rig.get_node("IronAnchor") as Node3D
-	var rope:=_anchor_rig.get_node("AnchorRope") as Node3D
+	var iron:=_anchor_rig.get_node_or_null("IronAnchor") as Node3D
+	if iron == null:
+		iron = _anchor_rig.find_child("IronAnchor", true, false) as Node3D
+	if iron == null:
+		iron = _anchor_rig.get_node_or_null("Anchor") as Node3D
+	var rope:=_anchor_rig.get_node_or_null("AnchorRope") as Node3D
+	if iron == null or rope == null: return
 	rope.show()
 	_anchor_rig.show()
 	if animate:
@@ -328,7 +298,6 @@ func set_anchored(enabled: bool,animate: bool=true) -> void:
 	else:
 		iron.position.y=-4.0 if enabled else .02;rope.visible=enabled;_anchor_rig.visible=enabled
 
-
 func _carry_passenger(raft_before_move: Vector3, movement: Vector3) -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	if player == null or player.get("is_swimming") == true:
@@ -339,7 +308,6 @@ func _carry_passenger(raft_before_move: Vector3, movement: Vector3) -> void:
 		return
 	player.global_position += movement
 
-
 func _refresh_upgrade_visuals() -> void:
 	var decoration := get_node_or_null("StarterRaftVisual/DecorativeRig") as Node3D
 	if decoration != null: decoration.visible = upgrade_tier == 0
@@ -347,7 +315,6 @@ func _refresh_upgrade_visuals() -> void:
 		_build_sail_visual()
 	if upgrade_tier >= 2 and get_node_or_null("MotorUpgradeVisual") == null:
 		_build_motor_visual()
-
 
 func _build_sail_visual() -> void:
 	var rig := Node3D.new()
@@ -378,14 +345,12 @@ func _build_sail_visual() -> void:
 	boom.radial_segments = 7
 	_add_mesh(rig, "Boom", boom, wood, Vector3(0.0, 1.18, -0.05), Vector3(0.0, 0.0, PI * 0.5))
 
-
 func _build_motor_visual() -> void:
 	var rig := Node3D.new()
 	rig.name = "MotorUpgradeVisual"
 	rig.position = Vector3(0.0, 0.05, 1.02)
 	add_child(rig)
 
-	# Realistic marine motor materials using the salvage motor atlas
 	var atlas_tex: Texture2D = null
 	if ResourceLoader.exists("res://textures/salvage/motor_machinery_atlas.jpg"):
 		atlas_tex = load("res://textures/salvage/motor_machinery_atlas.jpg")
@@ -420,7 +385,6 @@ func _build_motor_visual() -> void:
 	rubber_mat.albedo_color = Color(0.08, 0.08, 0.08)
 	rubber_mat.roughness = 0.88
 
-	# 1. Main streamlined engine cowling with recoil starter & air vents
 	var case_mesh := BoxMesh.new()
 	case_mesh.size = Vector3(0.44, 0.48, 0.40)
 	_add_mesh(rig, "EngineCase", case_mesh, cowl_mat, Vector3(0.0, 0.16, 0.0))
@@ -443,10 +407,10 @@ func _build_motor_visual() -> void:
 		vent.size = Vector3(0.24, 0.015, 0.008)
 		_add_mesh(rig, "AirVent%d" % vent_i, vent, iron_mat, Vector3(0.0, 0.22 - vent_i * 0.035, -0.205))
 
-	# 2. Transom mounting bracket with brass clamp screws
 	var clamp_mesh := BoxMesh.new()
 	clamp_mesh.size = Vector3(0.34, 0.22, 0.18)
 	_add_mesh(rig, "TransomBracket", clamp_mesh, iron_mat, Vector3(0.0, 0.02, -0.16))
+
 	for screw_side in [-0.11, 0.11]:
 		var screw := CylinderMesh.new()
 		screw.top_radius = 0.018
@@ -454,7 +418,6 @@ func _build_motor_visual() -> void:
 		screw.height = 0.12
 		_add_mesh(rig, "ClampScrew", screw, brass_mat, Vector3(screw_side, 0.04, -0.24), Vector3(PI * 0.5, 0, 0))
 
-	# 3. Steering tiller arm with rubber twist throttle
 	var tiller := CylinderMesh.new()
 	tiller.top_radius = 0.016
 	tiller.bottom_radius = 0.016
@@ -466,7 +429,6 @@ func _build_motor_visual() -> void:
 	grip.height = 0.14
 	_add_mesh(rig, "ThrottleGrip", grip, rubber_mat, Vector3(-0.19, 0.23, -0.46), Vector3(-0.25, 0.15, 0))
 
-	# 4. Streamlined midsection driveshaft housing
 	var shaft := CylinderMesh.new()
 	shaft.top_radius = 0.065
 	shaft.bottom_radius = 0.052
@@ -474,7 +436,6 @@ func _build_motor_visual() -> void:
 	shaft.radial_segments = 12
 	_add_mesh(rig, "Shaft", shaft, iron_mat, Vector3(0.0, -0.32, 0.08))
 
-	# 5. Torpedo gearcase, anti-ventilation plate & protective skeg
 	var anti_plate := BoxMesh.new()
 	anti_plate.size = Vector3(0.30, 0.022, 0.36)
 	_add_mesh(rig, "CavitationPlate", anti_plate, iron_mat, Vector3(0.0, -0.58, 0.14))
@@ -490,22 +451,18 @@ func _build_motor_visual() -> void:
 	skeg.size = Vector3(0.022, 0.22, 0.28)
 	_add_mesh(rig, "SkegFin", skeg, iron_mat, Vector3(0.0, -0.83, 0.12))
 
-	# 6. Polished 3-blade stainless steel hydrofoil propeller
 	var prop_hub := CylinderMesh.new()
 	prop_hub.top_radius = 0.046
 	prop_hub.bottom_radius = 0.046
 	prop_hub.height = 0.09
 	_add_mesh(rig, "PropellerHub", prop_hub, prop_mat, Vector3(0.0, -0.72, 0.33), Vector3(PI * 0.5, 0, 0))
 
-	# Retain named PropellerA and PropellerB meshes for backwards compatibility
 	var prop := BoxMesh.new()
 	prop.size = Vector3(0.50, 0.045, 0.09)
 	_add_mesh(rig, "PropellerA", prop, prop_mat, Vector3(0.0, -0.72, 0.33), Vector3(0, 0, 0.35))
 	var prop_cross := BoxMesh.new()
 	prop_cross.size = Vector3(0.09, 0.045, 0.50)
 	_add_mesh(rig, "PropellerB", prop_cross, prop_mat, Vector3(0.0, -0.72, 0.33), Vector3(0, 0, -0.35))
-
-
 
 func _add_mesh(parent: Node3D, node_name: String, mesh: Mesh, material: Material,
 		at: Vector3, euler: Vector3 = Vector3.ZERO) -> void:
@@ -517,7 +474,6 @@ func _add_mesh(parent: Node3D, node_name: String, mesh: Mesh, material: Material
 	instance.rotation = euler
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(instance)
-
 
 func _mat(color: Color, roughness: float, metallic: float = 0.0) -> Material:
 	var kind := OBJECT_MATERIALS.Kind.METAL if metallic > 0.5 else OBJECT_MATERIALS.Kind.WOOD

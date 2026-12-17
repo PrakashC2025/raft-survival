@@ -17,7 +17,8 @@ static func aboard(vehicle: Node3D,actor: CharacterBody3D) -> bool:
 	var support:=hit.get("collider") as Node
 	return support!=null and (support==vehicle or vehicle.is_ancestor_of(support))
 
-static func can_skip(vehicle: Node3D,arrival: float) -> bool:
+static func can_skip(vehicle: Node3D, arrival_or_target: Variant, maybe_arrival: float = -1.0) -> bool:
+	var arrival: float = maybe_arrival if maybe_arrival >= 0.0 else float(arrival_or_target)
 	return bool(vehicle.call("has_active_course")) and float(vehicle.call("get_course_distance"))>arrival+approach_distance(vehicle)+MIN_SKIPPED
 
 static func landing(vehicle: Node3D,target: Vector3,arrival: float) -> Vector3:

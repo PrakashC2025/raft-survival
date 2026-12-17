@@ -25,12 +25,11 @@ const TOMATO_SCENE: PackedScene = preload("res://models/tomato_plant.glb")
 const POTATO_SCENE: PackedScene = preload("res://models/potato_plant.glb")
 const CARROT_SCENE: PackedScene = preload("res://models/carrot_plant.glb")
 const ONION_STAGES := [preload("res://models/onion_sprout.glb"),preload("res://models/onion_young.glb"),preload("res://models/onion_growing.glb"),preload("res://models/onion_plant.glb")]
-const BANANA_PLANT_SCENE: PackedScene = preload("res://models/banana_plant.glb")
+const BANANA_VISUAL := preload("res://scripts/banana_visual.gd")
 const VEGETATION_VISUAL := preload("res://scripts/vegetation_visual.gd")
 const OBJECT_MATERIALS := preload("res://scripts/object_materials.gd")
 const PRODUCE_VISUAL := preload("res://scripts/produce_visual.gd")
 const COCONUT_SCENE: PackedScene = preload("res://models/kenney_coconut.glb")
-const BANANA_SCENE: PackedScene = preload("res://models/kenney_banana.glb")
 const CHOP_SOUND: AudioStream = preload("res://audio/contact/hammer.wav")
 const HARVEST_SOUND: AudioStream = preload("res://audio/contact/cloth.wav")
 const ITEM_PICKUP_SCENE: PackedScene = preload("res://scenes/food_pickup.tscn")
@@ -60,6 +59,8 @@ var _wind_freq: float = 1.0
 # One entry per fruit slot:
 # {"pos": Vector3 (local), "elapsed": float, "regrow": float, "mesh": Node3D}
 var _fruits: Array = []
+var _banana_cut_leaves := 0
+var _banana_leaf_hits: Array[CollisionShape3D] = []
 
 # Hold-to-harvest state (chop / dig / stump removal)
 var _holding: bool = false
@@ -154,7 +155,8 @@ func save_state() -> Dictionary:
 		"timer": _stage_timer,
 		"health": saved_health,
 		"fruits": fruit_states,
-		"fruit_layout": 2 if plant_id == "Coconut" else 0,
+		"fruit_layout": 3 if plant_id == "Banana" else (2 if plant_id == "Coconut" else 0),
+		"banana_cut_leaves": _banana_cut_leaves,
 	}
 
 
@@ -167,6 +169,7 @@ func restore_state(state: Dictionary) -> void:
 		_health = 1
 	else:
 		_health = maxi(0, int(state.get("health", _health)))
+	_banana_cut_leaves = clampi(int(state.get("banana_cut_leaves",0)),0,255)
 	_stage_timer = maxf(0.0, float(state.get("timer", 0.0)))
 	if _stage < Stage.MATURE:
 		_stage_timer = minf(_stage_timer, _stage_time(_stage))
@@ -197,12 +200,19 @@ func restore_state(state: Dictionary) -> void:
 			var coordinates: Array = saved_fruit.get("p", [])
 			# Legacy coconut positions belong to the former 3.37m tree. Keep
 			# ripeness/timers, using new crown sockets rather than floating fruit.
-			if coordinates.size() >= 3 and (plant_id != "Coconut" or int(state.get("fruit_layout",0)) == 2):
+			if coordinates.size() >= 3 and plant_id != "Banana" and (plant_id != "Coconut" or int(state.get("fruit_layout",0)) == 2):
 				fruit["pos"] = Vector3(float(coordinates[0]), float(coordinates[1]), float(coordinates[2]))
-			fruit["rotation_y"] = float(saved_fruit.get("r", fruit.get("rotation_y", 0.0)))
+			if plant_id != "Banana":fruit["rotation_y"] = float(saved_fruit.get("r", fruit.get("rotation_y", 0.0)))
 			fruit["regrow"] = maxf(0.1, float(saved_fruit.get("g", fruit.get("regrow", 60.0))))
 			fruit["elapsed"] = clampf(float(saved_fruit.get("e", 0.0)), 0.0, float(fruit["regrow"]))
 			_fruits[i] = fruit
+	if plant_id == "Banana" and not _fruits.is_empty() and fruit_states is Array:
+		# Collapse legacy scattered fruit into one bunch without losing readiness.
+		var progress := 0.0
+		for saved in fruit_states:
+			if saved is Dictionary:progress = maxf(progress, clampf(float(saved.get("e",0.0))/maxf(0.1,float(saved.get("g",45.0))),0.0,1.0))
+		_fruits[0]["regrow"] = float(_def.get("fruit_regrow_time",45.0))
+		_fruits[0]["elapsed"] = progress*float(_fruits[0]["regrow"])
 	_update_fruits(0.0)
 
 
@@ -286,6 +296,9 @@ func _update_wind(_delta: float) -> void:
 # VISUALS
 # ============================================================
 func _rebuild_visual() -> void:
+	for hit in _banana_leaf_hits:
+		if is_instance_valid(hit):remove_child(hit);hit.queue_free()
+	_banana_leaf_hits.clear()
 	for c in _container.get_children():
 		_container.remove_child(c)
 		c.queue_free()
@@ -426,25 +439,23 @@ func _build_tree_visual(stage: int) -> void:
 		_build_coconut_palm_visual(stage)
 		return
 	if plant_id == "Banana":
-		var banana := BANANA_PLANT_SCENE.instantiate() as Node3D
-		banana.name = "BananaPlantModel"
+		var banana := BANANA_VISUAL.create(_banana_cut_leaves,stage >= Stage.MATURE)
+		banana.scale = Vector3.ONE*_hvar
 		_container.add_child(banana)
-		for candidate in banana.find_children("*","MeshInstance3D",true,false):
-			var mesh := candidate as MeshInstance3D
-			for surface in mesh.mesh.get_surface_count():
-				var material := mesh.get_active_material(surface) as StandardMaterial3D
-				if material != null:material.vertex_color_use_as_albedo=true
-		VEGETATION_VISUAL.apply_crop(banana)
-		var target_height: float = _grow_y(float(_def.get("trunk_height",2.2)))
-		var bounds := _node_local_aabb(banana)
-		var model_scale := target_height/maxf(bounds.size.y,0.01)
-		banana.scale = Vector3.ONE*model_scale
-		banana.position = Vector3(-bounds.get_center().x,-bounds.position.y,-bounds.get_center().z)*model_scale
 		if stage >= Stage.MATURE:
 			var crown := Node3D.new()
 			crown.name = "Canopy"
-			crown.position = Vector3(0,target_height*0.84,0)
+			crown.position = BANANA_VISUAL.CROWN*_hvar
 			_container.add_child(crown)
+			for index in 8:
+				if _banana_cut_leaves & (1 << index):continue
+				var hit := CollisionShape3D.new()
+				var sphere := SphereShape3D.new()
+				sphere.radius = 0.30*_hvar
+				hit.shape = sphere
+				hit.set_meta("banana_leaf",index)
+				add_child(hit)
+				_banana_leaf_hits.append(hit)
 		_update_collision()
 		return
 	var trunk_h: float = _grow_y(float(_def.get("trunk_height", 2.2)))
@@ -592,7 +603,7 @@ func _init_fruit_slots() -> void:
 	var canopy: Node3D = _container.get_node_or_null("Canopy")
 	if canopy == null:
 		return
-	var count: int = int(_def.get("fruit_count", 4))
+	var count: int = 1 if plant_id == "Banana" else int(_def.get("fruit_count", 4))
 	var canopy_r: float = .5 if plant_id=="Coconut" else _grow_y(float(_def.get("canopy_radius", 0.9)))
 	var regrow: float = float(_def.get("fruit_regrow_time", 60.0))
 	for i in count:
@@ -600,15 +611,16 @@ func _init_fruit_slots() -> void:
 		var jitter: float = _rng.randf_range(0.62, 0.82)
 		var local_pos: Vector3 = canopy.position \
 			+ Vector3(cos(ang) * canopy_r * jitter, -canopy_r * _rng.randf_range(0.1, 0.25), sin(ang) * canopy_r * jitter)
-		# Staggered start so fruits reach ripeness at different times.
-		var slot_regrow: float = regrow * _rng.randf_range(0.9, 1.1)
+		if plant_id == "Banana":local_pos = BANANA_VISUAL.BUNCH*_hvar
+		# Other trees retain individual fruit timers.
+		var slot_regrow: float = regrow if plant_id == "Banana" else regrow * _rng.randf_range(0.9, 1.1)
 		var fruit_hit := CollisionShape3D.new()
-		var sphere := SphereShape3D.new();sphere.radius = maxf(0.13,float(_def.get("fruit_radius",0.1))*1.3)
+		var sphere := SphereShape3D.new();sphere.radius = 0.34 if plant_id == "Banana" else maxf(0.13,float(_def.get("fruit_radius",0.1))*1.3)
 		fruit_hit.shape = sphere;fruit_hit.position = local_pos;fruit_hit.disabled = true
 		add_child(fruit_hit)
 		_fruits.append({
 			"pos": local_pos,
-			"rotation_y": ang + _rng.randf_range(-0.6, 0.6),
+			"rotation_y": 0.0 if plant_id == "Banana" else ang + _rng.randf_range(-0.6, 0.6),
 			"elapsed": _rng.randf_range(0.0, regrow * 0.5),
 			"regrow": slot_regrow,
 			"mesh": null,
@@ -617,14 +629,20 @@ func _init_fruit_slots() -> void:
 
 
 func _update_fruits(delta: float) -> void:
+	if plant_id == "Banana":
+		for hit in _banana_leaf_hits:
+			if is_instance_valid(hit):
+				var index := int(hit.get_meta("banana_leaf"))
+				var blade := _container.get_node_or_null("BananaPlantModel/BananaLeaf%d"%index) as Node3D
+				if blade != null:hit.position = to_local(blade.to_global(Vector3(0.85,0.05,0)))
 	for f in _fruits:
 		f["elapsed"] = float(f["elapsed"]) + delta
 		var regrow: float = float(f["regrow"])
 		var prog: float = clampf(float(f["elapsed"]) / regrow, 0.0, 1.0)
 		var fruit_hit: CollisionShape3D = f.get("hit_shape")
 		if is_instance_valid(fruit_hit):
-			fruit_hit.position = f["pos"]
-			fruit_hit.set_deferred("disabled",prog<1.0)
+			fruit_hit.position = to_local(_container.to_global(f["pos"]))
+			fruit_hit.set_deferred("disabled",prog < (0.06 if plant_id == "Banana" else 1.0))
 		var m := f.get("mesh") as Node3D
 		if prog < 0.06:
 			if m != null and is_instance_valid(m):
@@ -640,19 +658,113 @@ func _update_fruits(delta: float) -> void:
 		var size_t := clampf((prog - 0.06) / 0.94, 0.0, 1.0)
 		size_t = size_t * size_t * (3.0 - 2.0 * size_t)
 		m.scale = Vector3.ONE * (0.12 + 0.88 * size_t)
+		if plant_id == "Banana":
+			m.scale *= _hvar
+			(m.get_meta("skin") as ShaderMaterial).set_shader_parameter("banana_ripeness",clampf((prog-0.50)/0.40,0.0,1.0))
+
+
+func _banana_stalk(parent: Node3D, start: Vector3, end: Vector3, radius: float) -> void:
+	var stem := MeshInstance3D.new()
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = radius
+	cylinder.bottom_radius = radius
+	cylinder.height = start.distance_to(end)
+	cylinder.radial_segments = 8
+	stem.mesh = cylinder
+	stem.material_override = BANANA_VISUAL.material(false)
+	parent.add_child(stem)
+	stem.position = (start+end)*0.5
+	stem.quaternion = Quaternion(Vector3.UP,(end-start).normalized())
+
+
+func _make_banana_bunch() -> Node3D:
+	var bunch := Node3D.new()
+	bunch.name = "BananaBunch"
+	var skin := ShaderMaterial.new()
+	skin.shader = preload("res://shaders/produce_skin.gdshader")
+	skin.set_shader_parameter("produce_kind",2)
+	bunch.set_meta("skin",skin)
+	if BANANA_VISUAL.bunch_mesh != null:
+		var visual := MeshInstance3D.new()
+		visual.name = "ConnectedFruitHands"
+		visual.mesh = BANANA_VISUAL.bunch_mesh
+		visual.set_surface_override_material(BANANA_VISUAL.bunch_skin_surface,skin)
+		bunch.add_child(visual)
+		return bunch
+	# Rachis belongs to the bunch, so every tier remains joined while growing.
+	_banana_stalk(bunch,Vector3.ZERO,Vector3(0,-0.62,0),0.022)
+	for row in 5:
+		var height := -float(row)*0.095
+		for finger in 7:
+			var angle := float(finger)*TAU/7.0 + float(row)*0.35
+			var joint := Vector3(cos(angle)*0.075,height,sin(angle)*0.075)
+			var banana := PRODUCE_VISUAL.create("Banana")
+			(banana.get_child(0) as MeshInstance3D).material_override = skin
+			var pivot := Node3D.new()
+			bunch.add_child(pivot)
+			pivot.position = joint
+			pivot.rotation.y = -angle
+			pivot.add_child(banana)
+			# Fruit fingers turn upward from the hanging central rachis.
+			banana.rotation.z = 1.15
+			banana.scale = Vector3(0.85,1.45,1.45)*(1.0-float(row)*0.035)
+			banana.position = -(banana.transform.basis*Vector3(-sin(1.1)*0.16,(1.0-cos(1.1))*0.16,0))
+			_banana_stalk(bunch,Vector3(0,height,0),joint,0.009)
+	# Tapered purple flower bud under the last hand.
+	var flower := MeshInstance3D.new()
+	var bud := SphereMesh.new()
+	bud.radius = 0.065
+	bud.height = 0.20
+	flower.mesh = bud
+	flower.position.y = -0.65
+	var purple := StandardMaterial3D.new()
+	purple.albedo_color = Color(0.30,0.055,0.12)
+	flower.material_override = purple
+	bunch.add_child(flower)
+	BANANA_VISUAL.merge_bunch(bunch,skin)
+	return bunch
+
+
+func banana_stage(fruit: Dictionary) -> String:
+	var progress := float(fruit.get("elapsed",0.0))/maxf(0.1,float(fruit.get("regrow",45.0)))
+	return "Green Banana" if progress < 0.60 else ("Partly Ripe Banana" if progress < 0.90 else "Banana")
+
+
+func _nearest_banana_leaf() -> int:
+	var point := _aim_local()
+	var distance := 0.42
+	var selected := -1
+	for hit in _banana_leaf_hits:
+		if not is_instance_valid(hit) or hit.disabled:continue
+		var candidate := point.distance_to(hit.position)
+		if candidate < distance:
+			distance = candidate
+			selected = int(hit.get_meta("banana_leaf"))
+	return selected
+
+
+func _cut_banana_leaf(index: int) -> void:
+	if index < 0 or index >= 8 or _banana_cut_leaves & (1 << index):return
+	if not Inventory.can_store_rewards({"Banana Leaf":1}):_notify_bag_full();return
+	Inventory.add("Banana Leaf",1)
+	_banana_cut_leaves |= 1 << index
+	var blade := _container.get_node_or_null("BananaPlantModel/BananaLeaf%d"%index)
+	if blade != null:blade.visible = false
+	for hit in _banana_leaf_hits:
+		if int(hit.get_meta("banana_leaf")) == index:hit.set_deferred("disabled",true)
+	var actor := _get_player()
+	if actor != null:actor.call("play_action","chop",0.85,global_position,"Banana Leaf")
 
 
 func _make_fruit_mesh() -> Node3D:
 	if plant_id=="Papaya":return preload("res://scripts/garden_visual.gd").produce(plant_id)
 	if plant_id == "Banana":
-		return preload("res://scripts/produce_visual.gd").create("Banana")
+		return _make_banana_bunch()
 	var root := Node3D.new()
 	root.name = "FruitVisual"
 	var fruit_scene: PackedScene = null
 	if plant_id == "Coconut":
 		fruit_scene = COCONUT_SCENE
-	elif plant_id == "Banana":
-		fruit_scene = BANANA_SCENE
 	if fruit_scene != null:
 		var model := fruit_scene.instantiate() as Node3D
 		if model != null:
@@ -806,9 +918,10 @@ func _nearest_ripe_fruit() -> Dictionary:
 	var best_f = null
 	for f in _fruits:
 		var regrow: float = float(f["regrow"])
-		if float(f["elapsed"]) < regrow:
+		if float(f["elapsed"]) < regrow*(0.06 if plant_id == "Banana" else 1.0):
 			continue  # not ripe yet
-		var d: float = (f["pos"] - aim_local).length()
+		var fruit_at: Vector3 = to_local(_container.to_global(f["pos"]))
+		var d: float = (fruit_at - aim_local).length()
 		if d < best:
 			best = d
 			best_f = f
@@ -846,13 +959,19 @@ func _update_interaction(delta: float) -> void:
 		return
 
 	if cat == CAT_FRUIT and _stage == Stage.MATURE:
+		if plant_id == "Banana":
+			var leaf_index := _nearest_banana_leaf()
+			if leaf_index >= 0:
+				_show_prompt("E — Cut Banana Leaf · serve cooked food on it")
+				if Input.is_action_just_pressed("interact"):_cut_banana_leaf(leaf_index)
+				return
 		var near := _nearest_ripe_fruit()
 		if near["fruit"] != null:
-			_show_prompt("E — Pick " + str(_def.get("display_name", "Fruit")))
+			_show_prompt("E — Harvest "+banana_stage(near["fruit"])+" Bunch" if plant_id == "Banana" else "E — Pick " + str(_def.get("display_name", "Fruit")))
 			if Input.is_action_just_pressed("interact"):
 				_pick_fruit(near["fruit"])
 			return
-		_show_prompt("Hold E — Chop for Wood")
+		_show_prompt("Hold E — Cut Stem · cook the tender core" if plant_id == "Banana" else "Hold E — Chop for Wood")
 		_run_hold("chop", 0.9, delta)
 		return
 
@@ -930,6 +1049,10 @@ func _pick_fruit(fruit) -> void:
 		return
 	var yield_item: String = str(_def.get("yield_item", ""))
 	var amount: int = randi_range(int(_def.get("yield_min", 1)), int(_def.get("yield_max", 1)))
+	if plant_id == "Banana":
+		if float(fruit.get("elapsed",0.0)) < float(fruit.get("regrow",45.0))*0.06:return
+		yield_item = banana_stage(fruit)
+		amount *= int(_def.get("fruit_count",5))
 	if plant_id!="Coconut" and not yield_item.is_empty() and not Inventory.can_store_rewards({yield_item: amount}):
 		_notify_bag_full()
 		return
@@ -1041,6 +1164,8 @@ func _start_fall() -> void:
 		var extra:=int(_pending_fell_drops.get("Coconut",0));_pending_fell_drops.erase("Coconut")
 		if extra>0:_drop_coconut({"pos":Vector3(0,1,0)},extra)
 	_stage = Stage.FALLING
+	for hit in _banana_leaf_hits:
+		if is_instance_valid(hit):hit.set_deferred("disabled",true)
 	# Fall away from the player.
 	var p := _get_player()
 	var away := Vector3.FORWARD
@@ -1064,6 +1189,15 @@ func _apply_fall(a: float) -> void:
 
 func _roll_fell_drops() -> Dictionary:
 	var rewards: Dictionary = {}
+	if plant_id == "Banana":
+		rewards["Banana Stem"] = 3
+		var leaves := 0
+		for index in 8:
+			if not (_banana_cut_leaves & (1 << index)):leaves += 1
+		if leaves > 0:rewards["Banana Leaf"] = leaves
+		for fruit in _fruits:
+			if float(fruit["elapsed"]) >= float(fruit["regrow"])*0.06:rewards[banana_stage(fruit)] = 10
+		return rewards
 	var drops: Array = _def.get("fell_drops", [])
 	for drop in drops:
 		if not (drop is Array) or drop.size() < 3:
@@ -1111,6 +1245,9 @@ func _finish_fell() -> void:
 	_pending_fell_drops.clear()
 	_spawn_chips(_def.get("trunk_color", Color(0.5, 0.36, 0.2)).darkened(0.1), 6, 0.5)
 	_stage = Stage.STUMP
+	for hit in _banana_leaf_hits:
+		if is_instance_valid(hit):hit.queue_free()
+	_banana_leaf_hits.clear()
 	for c in _container.get_children():
 		c.queue_free()
 	for fruit in _fruits:

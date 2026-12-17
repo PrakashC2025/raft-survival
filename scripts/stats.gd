@@ -45,6 +45,8 @@ func _process(delta: float) -> void:
 		stat_changed.emit("thirst", thirst)
 	if hunger <= 0.0 or thirst <= 0.0:
 		change_health(-DEPRIVATION_DAMAGE_PER_SECOND * delta)
+	elif hunger >= 80.0 and thirst >= 80.0 and health < MAX_VALUE:
+		change_health(0.10 * delta)
 	if health<=0.0 and not _dead:
 		_dead=true
 		player_died.emit()

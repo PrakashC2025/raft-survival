@@ -1,10 +1,11 @@
 param(
     [string]$GodotPath = 'C:\Program Files\Godot\Godot_v4.7.1-stable_mono_win64\Godot_v4.7.1-stable_mono_win64_console.exe',
-    [ValidateSet('ocean_salvage_smoke.gd','weather_render_smoke.gd','storm_predator_smoke.gd','trip_skip_smoke.gd','item_clarity_smoke.gd','hunting_cargo_smoke.gd','boat_recovery_audio_smoke.gd','hunting_boat_smoke.gd','survival_repairs_smoke.gd','fishing_drinking_smoke.gd','swim_jump_smoke.gd','free_assets_smoke.gd','mixamo_character_smoke.gd','jump_smoke.gd','render_stability_smoke.gd','single_coconut_smoke.gd','torch_distance_smoke.gd','craft_ocean_hitch_smoke.gd','held_tools_garden_smoke.gd','ocean_surface_preview.gd','underwater_reference_smoke.gd','garden_cycle_smoke.gd','salvage_power_net_smoke.gd','ocean_menu_preview.gd','equipment_repair_smoke.gd','portable_electronics_smoke.gd','current_wind_build_smoke.gd','meals_night_supplies_smoke.gd','camp_fire_smoke.gd','survival_services_smoke.gd','loading_performance_smoke.gd','edit_tree_smoke.gd','stairs_sky_smoke.gd','food_action_smoke.gd','cinematic_native_preview.gd','realism_polish_smoke.gd','tumbler_smoke.gd','survival_tools_biomes_smoke.gd','night_sky_smoke.gd','underwater_expansion_smoke.gd','mobile_bag_rain_smoke.gd')][string]$TestScript = 'survival_services_smoke.gd',
+    [ValidateSet('banana_tree_smoke.gd','ocean_salvage_smoke.gd','weather_render_smoke.gd','storm_predator_smoke.gd','trip_skip_smoke.gd','item_clarity_smoke.gd','hunting_cargo_smoke.gd','boat_recovery_audio_smoke.gd','hunting_boat_smoke.gd','survival_repairs_smoke.gd','fishing_drinking_smoke.gd','swim_jump_smoke.gd','free_assets_smoke.gd','mixamo_character_smoke.gd','jump_smoke.gd','render_stability_smoke.gd','single_coconut_smoke.gd','torch_distance_smoke.gd','craft_ocean_hitch_smoke.gd','held_tools_garden_smoke.gd','ocean_surface_preview.gd','underwater_reference_smoke.gd','garden_cycle_smoke.gd','salvage_power_net_smoke.gd','ocean_menu_preview.gd','equipment_repair_smoke.gd','portable_electronics_smoke.gd','current_wind_build_smoke.gd','meals_night_supplies_smoke.gd','camp_fire_smoke.gd','survival_services_smoke.gd','loading_performance_smoke.gd','edit_tree_smoke.gd','stairs_sky_smoke.gd','food_action_smoke.gd','cinematic_native_preview.gd','realism_polish_smoke.gd','tumbler_smoke.gd','survival_tools_biomes_smoke.gd','night_sky_smoke.gd','underwater_expansion_smoke.gd','mobile_bag_rain_smoke.gd')][string]$TestScript = 'survival_services_smoke.gd',
     [ValidateRange(60,600)][int]$TimeoutSeconds = 120,
     [switch]$SilentAudio,
     [switch]$SurfaceClearance,
     [switch]$HudLayoutOnly,
+    [switch]$JoystickLayoutOnly,
     [ValidateSet('mobile','gl_compatibility')][string]$Renderer = 'mobile'
 )
 $ErrorActionPreference = 'Stop'
@@ -20,6 +21,7 @@ if ($TestScript -eq 'hunting_boat_smoke.gd') { $logPrefix = 'hunting-boat' }
 if ($TestScript -eq 'boat_recovery_audio_smoke.gd') { $logPrefix = 'boat-update' }
 if ($TestScript -eq 'hunting_cargo_smoke.gd') { $logPrefix = 'hunting-cargo' }
 if ($TestScript -eq 'item_clarity_smoke.gd') { $logPrefix = 'item-clarity' }
+if ($TestScript -eq 'banana_tree_smoke.gd') { $logPrefix = 'banana-tree' }
 if ($TestScript -eq 'trip_skip_smoke.gd') { $logPrefix = 'trip-skip' }
 if ($TestScript -eq 'storm_predator_smoke.gd') { $logPrefix = 'storm-predator' }
 if ($TestScript -eq 'weather_render_smoke.gd') { $logPrefix = 'weather-render' }
@@ -36,6 +38,10 @@ $errorLog = Join-Path $projectRoot "build/$logPrefix-native-final-errors.log"
 $arguments = @('--path', ('"' + $stage + '"'), '--script', ('"' + (Join-Path $projectRoot ('tests/' + $TestScript)) + '"'), '--rendering-method', $Renderer, '--rendering-driver', $(if ($Renderer -eq 'gl_compatibility') { 'opengl3' } else { 'd3d12' }))
 if ($SilentAudio) { $arguments += @('--audio-driver','Dummy') }
 $arguments += @('--', '--preview', '--mobile-effects', '--profile-loading')
+if ($JoystickLayoutOnly) {
+    if ($TestScript -ne 'mobile_bag_rain_smoke.gd') { throw 'JoystickLayoutOnly requires the mobile HUD fixture.' }
+    $arguments += '--joystick-layout-only'
+}
 if ($HudLayoutOnly) {
     if ($TestScript -ne 'mobile_bag_rain_smoke.gd') { throw 'HudLayoutOnly requires the mobile bag/HUD fixture.' }
     $arguments += '--hud-layout-only'

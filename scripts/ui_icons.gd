@@ -255,6 +255,24 @@ static func item_color(item: String) -> Color:
 
 
 static func item_icon(c: CanvasItem, item: String, center: Vector2, r: float) -> void:
+	if item == "Banana Leaf" or item.begins_with("Leaf Plate "):
+		var points := PackedVector2Array([center+Vector2(-r,0),center+Vector2(-r*.45,-r*.45),center+Vector2(r*.55,-r*.32),center+Vector2(r,0),center+Vector2(r*.40,r*.42),center+Vector2(-r*.6,r*.32)])
+		c.draw_colored_polygon(points,Color(.21,.46,.075))
+		c.draw_line(center+Vector2(-r,0),center+Vector2(r,0),Color(.58,.70,.27),2,true)
+		for index in 5:
+			var x := (float(index)/4.0-.5)*r*1.3
+			c.draw_line(center+Vector2(x,0),center+Vector2(x+r*.17,-r*.3),Color(.38,.58,.13),1,true)
+		if item.begins_with("Leaf Plate "):item_icon(c,item.trim_prefix("Leaf Plate "),center,r*.54)
+		return
+	if item in ["Green Banana","Partly Ripe Banana"]:
+		var green := Color(.29,.56,.08) if item == "Green Banana" else Color(.75,.76,.10)
+		c.draw_arc(center+Vector2(0,-r*.3),r*.72,0.15,PI-.15,24,green,r*.34,true)
+		c.draw_circle(center+Vector2(-r*.71,-r*.19),r*.08,Color(.22,.21,.06))
+		return
+	if item == "Banana Stem":
+		c.draw_style_box(preload("res://scripts/ocean_ui.gd").box(Color(.55,.66,.28),Color(.74,.80,.48),5),Rect2(center-Vector2(r*.38,r*.80),Vector2(r*.76,r*1.6)))
+		c.draw_line(center+Vector2(-r*.13,-r*.68),center+Vector2(-r*.13,r*.68),Color(.83,.85,.65),2,true)
+		return
 	if item=="Cooking Foil" or item.begins_with("Wrapped "):
 		var rect:=Rect2(center-Vector2(r*.72,r*.48),Vector2(r*1.44,r*.96));c.draw_style_box(preload("res://scripts/ocean_ui.gd").box(Color("abb8bc"),Color("edf4f5"),4),rect)
 		for index in 4:c.draw_line(rect.position+Vector2(index*r*.35,0),rect.position+Vector2((index+.5)*r*.3,rect.size.y),Color(.9,.95,1,.7),1,true)

@@ -5,7 +5,7 @@ static var meshes: Dictionary = {}
 static var materials: Dictionary = {}
 
 static func create(item: String) -> Node3D:
-	var kind := "Potato" if item == "Baked Potato" else item
+	var kind := "Banana" if item in ["Green Banana","Partly Ripe Banana"] else ("Potato" if item == "Baked Potato" else item)
 	var root := Node3D.new();root.name=kind+"Produce"
 	var mesh := MeshInstance3D.new()
 	if not meshes.has(kind): meshes[kind] = _banana() if kind == "Banana" else _round(kind == "Tomato")
@@ -14,6 +14,9 @@ static func create(item: String) -> Node3D:
 		skin.set_shader_parameter("produce_kind",2 if kind=="Banana" else (1 if kind=="Tomato" else 0))
 		materials[kind]=skin
 	mesh.mesh=meshes[kind];mesh.material_override=materials[kind];root.add_child(mesh)
+	if item in ["Green Banana","Partly Ripe Banana"]:
+		mesh.material_override = materials[kind].duplicate()
+		(mesh.material_override as ShaderMaterial).set_shader_parameter("banana_ripeness",0.0 if item == "Green Banana" else 0.5)
 	if kind == "Tomato":
 		var green := StandardMaterial3D.new();green.albedo_color=Color(0.12,0.24,0.025);green.roughness=0.85
 		var stem := MeshInstance3D.new();var cylinder := CylinderMesh.new()

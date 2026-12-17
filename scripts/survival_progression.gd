@@ -3,10 +3,10 @@ extends Node3D
 const UNLOCKS := {"WaterPurifier": 2, "WindGenerator": 3, "ElectricLamp": 3,
 	"ElectricPurifier": 4, "RescueRadio": 5}
 const CHAPTERS := [
-	["MAKE CAMP", "Craft a fishing rod and spear; build a campfire.", {"craft:Fishing Rod": 1, "craft:Spear": 1, "build:Bonfire": 1}],
+	["MAKE CAMP", "Craft a fishing rod and spear; build a campfire.", {"craft:Fishing Rod": 1, "craft:Spear": 1, "build:Campfire": 1}],
 	["SAFE WATER", "Build a Water Purifier; collect two distilled waters.", {"build:WaterPurifier": 1, "purify": 2}],
 	["HARNESS THE WIND", "Build a Wind Generator; generate power.", {"build:WindGenerator": 1, "power": 1}],
-	["POWERED CAMP", "Build an Electric Purifier; collect two powered waters.", {"build:ElectricPurifier": 1, "electric_water": 2}],
+	["POWERED CAMP", "Build an Electric Purifier; collect two powered waters.", {"build:ElectricPurifier": 1, "electric_purify": 2}],
 	["SEND A SIGNAL", "Build a Rescue Radio; power and transmit an SOS.", {"build:RescueRadio": 1, "signal": 1}],
 	["OCEAN SURVIVOR", "Rescue signal sent. Explore, hunt and expand your camp.", {}]
 ]
@@ -70,15 +70,15 @@ func _ready() -> void:
 	_crackle.max_distance = 8
 	add_child(_crackle)
 	_mount_preview=MeshInstance3D.new()
-	var ghost:=CylinderMesh.new();ghost.top_radius=.04;ghost.bottom_radius=.02;ghost.height=.72;ghost.radial_segments=8;_mount_preview.mesh=ghost
-	var material:=StandardMaterial3D.new();material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;material.albedo_color=Color(.2,1,.4,.45);material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	var ghost:=CylinderMesh.new();ghost.top_radius=.04;ghost.bottom_radius=.02;ghost.height=.72;ghost.radial_segments=8
+	var material:=StandardMaterial3D.new();material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;material.albedo_color=Color(0.2,0.8,1.0,0.45);_mount_preview.mesh=ghost
 	_mount_preview.material_override=material;_mount_preview.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_mount_preview);_mount_preview.hide()
 	_back_tank=preload("res://scripts/dive_visual.gd").tank()
 	_back_tank.name="EquippedAirTank";player.get_node("Body").add_child(_back_tank)
 	_back_tank.position=Vector3(0,.20,.23)
 	_back_tank.hide()
-	for candidate in player.get_node("Body").find_children("*","Skeleton3D",true,false):
+	for candidate in player.get_node("Body").find_children("*", "Skeleton3D", true, false):
 		var rig := candidate as Skeleton3D
 		var chest := rig.find_bone("Chest")
 		if chest>=0:_tank_rig=rig;_tank_chest=chest;break
@@ -87,10 +87,10 @@ func _update_back_tank() -> void:
 	if not is_instance_valid(_back_tank): return
 	_back_tank.visible=diving_tank and player.cam_mode>=1
 	if not _back_tank.visible or not is_instance_valid(_tank_rig) or _tank_chest<0: return
-	var chest := _tank_rig.global_transform*_tank_rig.get_bone_global_pose(_tank_chest)
+	var chest := _tank_rig.global_transform * _tank_rig.get_bone_global_pose(_tank_chest)
 	var orientation := chest.basis.orthonormalized()
 	# Match the recorded torso pitch, without inheriting FBX bone scale.
-	_back_tank.global_transform=Transform3D(orientation*Basis(Vector3.UP,PI),chest.origin+orientation*Vector3(0,-.05,-.20))
+	_back_tank.global_transform=Transform3D(orientation*Basis(Vector3.UP,PI),chest.origin+orientation*Vector3(0,-.02,.05))
 
 func _recover_existing_camp() -> void:
 	await get_tree().physics_frame
@@ -111,7 +111,7 @@ func record(event: String, amount: int = 1) -> void:
 		level += 1
 	if level != previous:
 		player.call("_hud_toast", "LEVEL %d · %s" % [level, CHAPTERS[level - 1][0]])
-	player.call("_queue_save")
+		player.call("_queue_save")
 
 func chapter_complete() -> bool:
 	var needs: Dictionary = CHAPTERS[level - 1][2]
@@ -135,7 +135,7 @@ func objective() -> String:
 		match event:
 			"purify": description = "Collect distilled water"
 			"power": description = "Generate wind electricity"
-			"electric_water": description = "Collect powered water"
+			"electric_purify": description = "Collect powered water"
 			"signal": description = "Transmit powered SOS"
 		return "%s · %d/%d" % [description, have, int(needs[event])]
 	var salvage:=player.get_node_or_null("OceanSalvage")
@@ -147,12 +147,12 @@ func _process(delta: float) -> void:
 	_update_back_tank()
 	if _air_refill>0:
 		var hud:=player.get_node_or_null("CanvasLayer/SurvivalHUD")
-		if player.is_swimming or GameSettings.is_open or Stats.damage_revision!=_refill_damage or player.global_position.distance_squared_to(_refill_start)>1 or (hud!=null and hud.call("gameplay_input_blocked")):
+		if player.is_swimming or GameSettings.is_open or Stats.damage_revision!=_refill_damage or player.global_position.distance_to(_refill_start)>.25:
 			_air_refill=0;player.get_node("SurvivalAction").call("stop")
 		else:
-			_air_refill=maxf(0,_air_refill-delta)
-			if _air_refill==0:air_tank_seconds=AIR_CAPACITY;player.call("_hud_toast","AIR TANK REFILLED · 3:00");player.call("_queue_save")
-	var equipped := str(player.get("active_item")) in ["Torch","Burning Torch"]
+			_air_refill=maxf(0, _air_refill-delta)
+			if _air_refill==0:air_tank_seconds=AIR_CAPACITY;player.call("_hud_toast","AIR TANK REFILLED · 3:00");player.get_node("SurvivalAction").call("stop")
+	var equipped := str(player.get("active_item")) in ["Torch", "Burning Torch"]
 	var construction: bool = bool(player.get("build_mode")) or is_instance_valid(player.get("_editing"))
 	if torch_fuel>0 or torch_end_time>0:
 		if torch_end_time<=0:torch_end_time=TORCH_CYCLE.next_dawn(player)
@@ -162,7 +162,7 @@ func _process(delta: float) -> void:
 	if str(player.get("active_item"))=="Burning Torch" and torch_fuel<=0:extinguish_torch()
 	sync_torch_effects()
 	var lit := is_held_lit() and Stats.health > 0
-	var fire_pose: bool=player.get_node("SurvivalAction").kind in ["ignite_fire","snuff_fire","torch_light","torch_off","torch_mount"]
+	var fire_pose: bool=player.get_node("SurvivalAction").kind in ["ignite_fire","snuff_fire","torch_light","torch_extinguish"]
 	_preview_tick+=delta
 	if _preview_tick>=.1:
 		_preview_tick=0.0;_update_mount_preview(equipped and not construction and not fire_pose)
@@ -185,10 +185,10 @@ func _process(delta: float) -> void:
 		extinguish_torch()
 		player.call("_hud_toast","TORCH WET · RELIGHT AT A SHELTERED CAMPFIRE")
 	stamina = clampf(stamina + (-5.0 if swimming and moving > 1.8 else (-3.0 if moving > 4.0 else 7.0)) * step, 0, 100)
-	wetness = clampf(wetness + (12.0 if swimming else (3.0*clampf(float(rain.get("_intensity")),0.0,1.0) if exposed else (-3.0 if lit else -0.8))) * step, 0, 100)
+	wetness = clampf(wetness + (12.0 if swimming else (3.0*clampf(float(rain.get("_intensity")),0.0,1.0) if exposed else -5.0)) * step, 0, 100)
 	var camera := player.get_node("CamPivot/SpringArm3D/Camera3D") as Camera3D
 	var ocean := scene.get_node_or_null("Ocean")
-	var underwater := ocean != null and camera.global_position.y < float(ocean.call("get_height", camera.global_position)) - 0.30
+	var underwater := ocean != null and camera.global_position.y < float(ocean.call("get_height", camera.global_position))
 	var supplied := underwater and diving_tank and air_tank_seconds>0
 	if supplied: air_tank_seconds=maxf(0,air_tank_seconds-step)
 	var breath_rate := (1.0 if supplied else -5.0) if underwater else 18.0
@@ -206,13 +206,13 @@ func _notification(what: int) -> void:
 
 func refill_air() -> bool:
 	if not can_refill_air(): return false
-	_air_refill=6.0;_refill_damage=Stats.damage_revision;_refill_start=player.global_position
+	_air_refill=6.0; _refill_damage=Stats.damage_revision; _refill_start=player.global_position
 	player.call("play_action","pump",6.0,player.global_position)
 	return true
 
 func save_state() -> Dictionary:
 	return {"level": level, "events": events.duplicate(), "diving_tank": diving_tank,
-		"oxygen": oxygen,"air_tank_seconds":air_tank_seconds, "stamina": stamina, "wetness": wetness, "torch_fuel": torch_fuel,"torch_end_time":torch_end_time,"legacy_torch":legacy_torch}
+		"oxygen": oxygen, "air_tank_seconds": air_tank_seconds, "stamina": stamina, "wetness": wetness, "torch_fuel": torch_fuel, "torch_end_time": torch_end_time, "legacy_torch": legacy_torch}
 
 func restore_state(data: Dictionary) -> void:
 	level = clampi(int(data.get("level", 1)), 1, CHAPTERS.size())
@@ -222,13 +222,16 @@ func restore_state(data: Dictionary) -> void:
 		for key in stored:
 			events[str(key)] = clampi(int(stored[key]), 0, 10000)
 	diving_tank = bool(data.get("diving_tank", false))
-	air_tank_seconds=clampf(float(data.get("air_tank_seconds",AIR_CAPACITY if diving_tank else 0.0)),0,AIR_CAPACITY)
+	air_tank_seconds = clampf(float(data.get("air_tank_seconds", AIR_CAPACITY if diving_tank else 0.0)), 0, AIR_CAPACITY)
 	oxygen = clampf(float(data.get("oxygen", 100)), 10, 100)
 	stamina = clampf(float(data.get("stamina", 100)), 10, 100)
 	wetness = clampf(float(data.get("wetness", 0)), 0, 100)
 	torch_fuel = clampf(float(data.get("torch_fuel",0)),0,86400)
-	torch_end_time=clampf(float(data.get("torch_end_time",0)),0,240000000.0)
+	torch_end_time=clampf(float(data.get("torch_end_time",0)),0,2400000000.0)
 	legacy_torch=bool(data.get("legacy_torch",torch_fuel>0 and torch_end_time<=0))
+
+func load_state(data: Dictionary) -> void:
+	restore_state(data)
 
 func is_held_lit() -> bool:
 	return torch_fuel>0 and (str(player.active_item)=="Burning Torch" or (legacy_torch and str(player.active_item)=="Torch"))
@@ -237,15 +240,13 @@ func sync_torch_effects() -> void:
 	var lit := is_held_lit() and Stats.health > 0
 	var construction: bool = bool(player.get("build_mode")) or is_instance_valid(player.get("_editing"))
 	var action := player.get_node_or_null("SurvivalAction")
-	var fire_pose: bool = action != null and action.kind in ["ignite_fire","snuff_fire","torch_light","torch_off","torch_mount"]
+	var fire_pose: bool = action != null and action.kind in ["ignite_fire","snuff_fire","torch_light","torch_off","torch_extinguish"]
 	var first: bool = int(player.get("cam_mode")) == 0
 	var source: Node3D = null
 	if is_instance_valid(_third_torch):
 		_third_torch.visible = str(player.active_item) in ["Torch","Burning Torch"] and not first and not construction and not fire_pose
 		_third_torch.call("set_burning",lit)
 		if not first: source = _third_torch
-	# Item swaps defer freeing the old Torch. Godot may rename its replacement,
-	# so update the live model by script instead of looking up a fixed node name.
 	var hand := player.get("_hand_item") as Node3D
 	if is_instance_valid(hand):
 		for held in hand.get_children():
@@ -267,7 +268,7 @@ func sync_torch_effects() -> void:
 		elif not lit and _crackle.playing: _crackle.stop()
 
 func held_torch_caption() -> String:
-	var selected:=str(player.active_item)
+	var selected:=str(player.get("active_item"))
 	if selected not in ["Torch","Burning Torch"] or not Inventory.has(selected,1):return ""
 	var target := player.get("aim_collider") as Node3D
 	if bool(player.aim_valid) and is_instance_valid(target):
@@ -320,7 +321,7 @@ func _update_mount_preview(lit: bool) -> void:
 	var valid:=bool(placement.get("valid",false))
 	if valid:_mount_preview.global_transform=placement.transform;_mount_preview.global_position+=_mount_preview.global_basis.y*.13
 	else:_mount_preview.global_position=player.aim_point+player.aim_normal*.2
-	(_mount_preview.material_override as StandardMaterial3D).albedo_color=Color(.2,1,.4,.45) if valid else Color(1,.15,.1,.45)
+	(_mount_preview.material_override as StandardMaterial3D).albedo_color=Color(.2,1.,.4,.45) if valid else Color(1.,.15,.1,.45)
 	_mount_preview.show()
 
 func fire_source_ready(target: Node3D) -> bool:

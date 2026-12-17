@@ -170,3 +170,6 @@ The deterministic underwater terrain, natural arch, hollow tube sponges, branchi
 ## Drifting expedition cargo (2026-10-17)
 
 The sealed cargo cases, straps, lids, signal flags and chart symbols in `scripts/drift_cache.gd` / `scripts/survival_hud.gd` are original procedural geometry and drawing code. They reuse the project's original `object_materials.gd` wood surface and existing credited contact recordings. No downloaded art, new audio recording, font or third-party asset was added for this feature.
+
+### Banana plant and food additions (2026-10-19)
+Original procedural geometry in scripts/banana_visual.gd and plant_instance.gd: pseudostem, broad ribbed leaves, connected hanging banana hands, stalk and flower bud; no external asset source. Existing original produce skin now interpolates green/yellow ripeness. Banana leaf plates and stem cores reuse this geometry. Cooked Green Banana and Cooked Banana Stem thumbnails are rendered from the actual original food models with the banana_tree_smoke.gd desktop preview. The previously supplied banana GLB and source/license record remain available but are superseded for planted/grove banana visuals.

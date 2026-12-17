@@ -28,7 +28,6 @@ static var _skin: ShaderMaterial
 
 const FISH_PICKUP_SCENE: PackedScene = preload("res://scenes/food_pickup.tscn")
 
-
 func _ready() -> void:
 	add_to_group("shark")
 	health = max_health
@@ -37,7 +36,6 @@ func _ready() -> void:
 	_rng.randomize()
 	_encounter_cooldown = _rng.randf_range(35,65)
 	_build_visual()
-
 
 func _physics_process(delta: float) -> void:
 	_time += delta
@@ -71,7 +69,10 @@ func _physics_process(delta: float) -> void:
 				_encounter = 42.0
 				_warning_time = 4.0
 				_encounter_cooldown = _rng.randf_range(110,170)
-				player.call("_hud_toast","SHARK CIRCLING · RETURN TO THE RAFT OR READY YOUR SPEAR",4.0)
+				if player.has_method("_hud_toast"):
+					player.call("_hud_toast","SHARK CIRCLING · RETURN TO THE RAFT OR READY YOUR SPEAR")
+				elif player.has_method("hud_toast"):
+					player.call("hud_toast","SHARK CIRCLING · RETURN TO THE RAFT OR READY YOUR SPEAR",4.0)
 		_warning_time = maxf(0.0,_warning_time-delta)
 		if _encounter > 0 and can_attack(player) and distance < detect_range:
 			target = player.global_position
@@ -82,11 +83,12 @@ func _physics_process(delta: float) -> void:
 				_bite_timer = 6.0
 				_encounter = 0.0
 		elif _encounter > 0:
-			# Circle visibly during the warning before committing to the swimmer.
 			var away := (global_position-player.global_position).normalized()
 			target = player.global_position + away * 8.0 + Vector3(-away.z,0,away.x)*5.0
 		elif distance < 32.0:
 			target = global_position + (global_position-player.global_position).normalized()*25.0
+		else:
+			_swimmer_time = 0.0
 	else:
 		_swimmer_time = 0.0
 		_encounter = 0.0
@@ -103,34 +105,18 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if direction.length_squared() > 0.01:
 		var facing := global_position + direction
-		look_at(facing, Vector3.UP)
-	# A briefly startled shark backs away after taking a spear hit.
-	if not chasing and _hit_flash > 0.0:
-		global_position += Vector3(-direction.x, 0.0, -direction.z) * delta * 0.8
+		look_at(Vector3(facing.x, global_position.y, facing.z), Vector3.UP, true)
 
-
-func take_damage(amount: float, attacker: Node = null) -> void:
-	if amount <= 0.0 or not is_inside_tree():
-		return
-	health = maxf(0.0, health - amount)
-	if is_instance_valid(attacker) and attacker.has_method("play_world_sfx"):
-		attacker.call("play_world_sfx",preload("res://scripts/contact_audio.gd").pick_action("water"),-5.0,global_position)
-	_hit_flash = 0.22
+func take_damage(amount: float, attacker_position: Vector3 = Vector3.ZERO) -> void:
+	health -= amount
+	_hit_flash = 0.25
 	_encounter = 0.0
-	_encounter_cooldown = maxf(_encounter_cooldown,60.0)
-	if health > 0.0:
-		return
-	if attacker != null and is_instance_valid(attacker):
-		var service:=attacker.get_node_or_null("SurvivalServices")
-		if service!=null:
-			service.drop_items([{"item":"Fish","count":1}],global_position,"Shark");attacker._queue_save();queue_free();return
-		var overflow := Inventory.add("Fish", 1)
-		if overflow > 0:
-			_drop_fish()
-		if attacker.has_method("_hud_toast"):
-			attacker.call("_hud_toast", "SHARK DEFEATED  •  FISH DROPPED" if overflow > 0 else "SHARK DEFEATED  •  FISH +1")
-	queue_free()
-
+	if attacker_position != Vector3.ZERO:
+		var away := (global_position - attacker_position).normalized()
+		_home = global_position + Vector3(away.x, 0.0, away.z) * 18.0
+	if health <= 0.0:
+		_drop_fish()
+		queue_free()
 
 func _drop_fish() -> void:
 	var drop := FISH_PICKUP_SCENE.instantiate() as Node3D
@@ -149,7 +135,6 @@ func _drop_fish() -> void:
 		water_y = float(_ocean.call("get_height", global_position))
 	drop.global_position = Vector3(global_position.x, water_y + 0.2, global_position.z)
 
-
 func _bite_player(player: Node3D) -> void:
 	if not can_attack(player): return
 	if player.has_method("take_shark_damage"):
@@ -163,7 +148,6 @@ func can_attack(player: Node3D) -> bool:
 func _clear_bite(player: Node3D) -> bool:
 	var query := PhysicsRayQueryParameters3D.create(global_position,player.global_position,1,[get_rid(),player.get_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
-
 
 func _build_visual() -> void:
 	if ResourceLoader.exists("res://models/reef_shark.glb"):
@@ -181,7 +165,6 @@ func _build_visual() -> void:
 	var visual := Node3D.new()
 	visual.name = "SharkVisual"
 	add_child(visual)
-	# A hit tint belongs to this shark alone, not every cached body material.
 	_body_material = OBJECT_MATERIALS.make(OBJECT_MATERIALS.Kind.FOOD, Color(0.22, 0.31, 0.34), 0.36).duplicate() as ShaderMaterial
 	var belly_material := _material(Color(0.76, 0.81, 0.81), 0.64)
 	var eye_material := _material(Color(0.018, 0.026, 0.035), 0.18)
@@ -217,8 +200,7 @@ func _build_visual() -> void:
 	_tail_fin.position = Vector3(0.0, 0.0, 1.65)
 	visual.add_child(_tail_fin)
 	_add_mesh(_tail_fin, "UpperTail", rear_fin, _body_material, Vector3(0.0, 0.3, 0.0), Vector3(1.0, 0.74, 0.68))
-	_add_mesh(_tail_fin, "LowerTail", rear_fin, _body_material,
-			Vector3(0.0, -0.28, 0.0), Vector3(1.0, 0.62, 0.65), Vector3(PI, 0.0, 0.0))
+	_add_mesh(_tail_fin, "LowerTail", rear_fin, _body_material, Vector3(0.0, -0.28, 0.0), Vector3(1.0, 0.62, 0.65), Vector3(PI, 0.0, 0.0))
 
 	var pectoral := CylinderMesh.new()
 	pectoral.top_radius = 0.01
@@ -237,7 +219,6 @@ func _build_visual() -> void:
 	_add_mesh(visual, "LeftEye", eye, eye_material, Vector3(-0.29, 0.12, -0.64), Vector3.ONE)
 	_add_mesh(visual, "RightEye", eye, eye_material, Vector3(0.29, 0.12, -0.64), Vector3.ONE)
 
-
 func _add_mesh(parent: Node3D, node_name: String, mesh: Mesh, material: Material,
 		at: Vector3, mesh_scale: Vector3, mesh_rotation: Vector3 = Vector3.ZERO) -> void:
 	var instance := MeshInstance3D.new()
@@ -250,9 +231,5 @@ func _add_mesh(parent: Node3D, node_name: String, mesh: Mesh, material: Material
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(instance)
 
-
-func _material(color: Color, roughness: float) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = roughness
-	return material
+func _material(color: Color, roughness: float) -> Material:
+	return OBJECT_MATERIALS.make(OBJECT_MATERIALS.Kind.FOOD, color, roughness)

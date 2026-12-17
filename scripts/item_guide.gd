@@ -9,6 +9,11 @@ const NAMES := {"Rope Gun":"Rope Launcher", "Torch":"Fire Torch", "Diving Tank":
 	"ElectricPurifier":"Electric Purifier", "RescueRadio":"Rescue Radio", "SeedDryingTray":"Seed Drying Tray",
 	"BoatWorkshop":"Boat Workshop", "StorageBox":"Storage Box", "CookingSetup":"Cooking Setup", "FishingNet":"Fishing Net"}
 const PURPOSES := {
+	"Banana":"Ripe yellow banana. Eat directly, cook, or plant in a Tree Pot or island soil.",
+	"Green Banana":"Unripe green banana. Cook at a bonfire or Cooking Setup before eating.",
+	"Partly Ripe Banana":"Turning yellow. Eat directly or wait for fully yellow fruit on the plant.",
+	"Banana Leaf":"Aim at a mature banana leaf and CUT LEAF. At a cooking fire, serve a cooked solid meal on it as a plate.",
+	"Banana Stem":"Soft pseudostem from cutting a banana plant. Cook its tender inner core at a fire; it is not timber.",
 	"Wood":"Build your raft, make tools, or fuel a cooking fire.",
 	"Rope":"Tie tools and structures together. ROPE on the right equips your permanent launcher.",
 	"Plastic":"Make water containers, fishing equipment and floating gear.",
@@ -57,6 +62,7 @@ static func category(item: String) -> String:
 	return "Materials"
 
 static func purpose(item: String) -> String:
+	if item.begins_with("Leaf Plate "):return "Cooked food on a banana leaf plate. Use to eat; the leaf is discarded with the serving."
 	if PURPOSES.has(item):return str(PURPOSES[item])
 	return HINTS.for_item(item)
 

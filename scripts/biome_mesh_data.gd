@@ -22,17 +22,24 @@ static func height_at(point: Vector2,biome: String,radius: float) -> float:
 func build(biome: String,grid: int,radius: float) -> void:
 	var vertices:=PackedVector3Array();var normals:=PackedVector3Array()
 	var uv:=PackedVector2Array();var indices:=PackedInt32Array()
-	for z in range(grid+1):
-		for x in range(grid+1):
+	var stride:=grid+1
+	var heights:=PackedFloat32Array()
+	heights.resize(stride*stride)
+	for z in range(stride):
+		for x in range(stride):
 			var point:=Vector2((float(x)/grid*2-1)*radius,(float(z)/grid*2-1)*radius)
-			vertices.append(Vector3(point.x,height_at(point,biome,radius),point.y))
+			heights[z*stride+x]=height_at(point,biome,radius)
+	for z in range(stride):
+		for x in range(stride):
+			var point:=Vector2((float(x)/grid*2-1)*radius,(float(z)/grid*2-1)*radius)
+			vertices.append(Vector3(point.x,heights[z*stride+x],point.y))
 			var dx:=height_at(point+Vector2(.3,0),biome,radius)-height_at(point-Vector2(.3,0),biome,radius)
 			var dz:=height_at(point+Vector2(0,.3),biome,radius)-height_at(point-Vector2(0,.3),biome,radius)
 			normals.append(Vector3(-dx,.6,-dz).normalized());uv.append(point*.1)
 			if x<grid and z<grid:
-				var index:=z*(grid+1)+x
-				indices.append_array(PackedInt32Array([index,index+1,index+grid+1,index+1,index+grid+2,index+grid+1]))
-	var result:=[];result.resize(Mesh.ARRAY_MAX)
+				var index:=z*stride+x
+				indices.append_array(PackedInt32Array([index,index+1,index+stride,index+1,index+stride+1,index+stride]))
+	var result=[];result.resize(Mesh.ARRAY_MAX)
 	result[Mesh.ARRAY_VERTEX]=vertices;result[Mesh.ARRAY_NORMAL]=normals
 	result[Mesh.ARRAY_TEX_UV]=uv;result[Mesh.ARRAY_INDEX]=indices;arrays=result
 	var shore:=PackedFloat32Array()

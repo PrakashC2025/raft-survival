@@ -2,7 +2,7 @@ extends MeshInstance3D
 class_name Ocean
 
 # ============================================================
-# OCEAN — day/night driver
+# OCEAN - day/night driver
 # Reads the Sky3D SkyDome's sun/moon state each frame and pushes
 # time-of-day uniforms to the ocean shader (main.gdshader).
 # get_height() MUST mirror the shader's vertex wave formula exactly
@@ -10,15 +10,15 @@ class_name Ocean
 # ============================================================
 
 # --- Time-of-day water palette (tune in the inspector) ---
-# TRUE LINEAR HDR colors — the shader uniforms are deliberately NOT
+# TRUE LINEAR HDR colors - the shader uniforms are deliberately NOT
 # source_color (that hint silently converts pushed colors sRGB->linear and
 # darkens the water ~3x). The scene uses ACES tonemapping (mode 3, white 6.0).
 # Calibrated for a VIVID realistic blue: rich cobalt body at the horizon,
 # deep navy in the foreground/troughs, saturated blue-cyan crests:
-#   day (0.035, 0.28, 0.58)     -> deep cobalt mid sea
-#   horizon (0.04, 0.45, 0.72)  -> bright azure toward the horizon
-#   deep (0.012, 0.10, 0.22)    -> blue navy foreground/troughs
-#   night (0.022, 0.078, 0.17)  -> readable navy under the moon
+#   day (0.035, 0.28, 0.58)    -> deep cobalt mid sea
+#   horizon (0.04, 0.45, 0.72) -> bright azure toward the horizon
+#   deep (0.012, 0.10, 0.22)   -> blue navy foreground/troughs
+#   night (0.022, 0.078, 0.17) -> readable navy under the moon
 # Compatibility converts these linear values to display space in the shader.
 @export var day_color := Color(0.035, 0.28, 0.58)
 @export var twilight_color := Color(0.035, 0.16, 0.33)
@@ -49,7 +49,6 @@ var _surface_background_color := Color.BLACK
 @export var wave_height := 0.68
 @export var wave_speed := 0.52
 var _time := 0.0
-
 var _sky3d: Node = null
 var _sky: Node = null
 var _mat: ShaderMaterial = null
@@ -66,7 +65,7 @@ func register_island_shore(island: Node3D, height_texture: Texture2D, extent: fl
 	var index: int = ["Island","ReefIsle","DriftwoodCay","FarCove","VolcanoIsle","WinterIsle","SpringIsle"].find(str(island.name))
 	if index < 0 or _mat == null: return
 	_shore_zones[index] = Vector4(island.global_position.x, island.global_position.z, extent, extent)
-	_mat.set_shader_parameter("island_shores", _shore_zones)
+	_mat.set_shader_parameter("shore_zones", _shore_zones)
 	_mat.set_shader_parameter("shore_height_" + str(index), height_texture)
 var _sun_light: DirectionalLight3D = null
 var _moon_light: DirectionalLight3D = null
@@ -88,7 +87,7 @@ func _ready() -> void:
 	# Displaced water must never project a moving wave silhouette onto a deck.
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Shader-displaced waves need bounds beyond the flat CPU mesh.
-	extra_cull_margin = maxf(extra_cull_margin,absf(wave_height)*0.75+0.05)
+	extra_cull_margin = maxf(extra_cull_margin, absf(wave_height)*0.75+0.05)
 	ignore_occlusion_culling = true
 	# The broad, slow ocean swells do not need a 160x160 grid on a phone.
 	# Keep enough tessellation for a smooth silhouette while cutting roughly
@@ -109,7 +108,7 @@ func _ready() -> void:
 	if _sky3d != null:
 		# The SkyDome child carries the live sun/moon transforms the addon
 		# recomputes each time tick. (Reading it by node path, not the "sky"
-		# property — that property is not bound in this scene and was silently
+		# property - that property is not bound in this scene and was silently
 		# null, which froze the water at day colors forever.)
 		_sky = _sky3d.get_node_or_null("SkyDome") as Node
 		if _sky == null:
@@ -122,7 +121,7 @@ func _ready() -> void:
 		# A huge fixed grid undersamples the waves and exposes flat strip seams.
 		_mat = (mesh as PlaneMesh).material as ShaderMaterial
 		mesh = _ocean_patch()
-		mesh.surface_set_material(0,_mat)
+		mesh.surface_set_material(0, _mat)
 	if _mat != null:
 		if _wave_normals == null:
 			var noise := FastNoiseLite.new()
@@ -170,14 +169,14 @@ func _process(delta: float) -> void:
 	if _mat == null or _sky == null:
 		return
 	# Smooth factors from the SkyDome's own sun/moon directions (origin.y is
-	# +1 at zenith / -1 at nadir in world space — the same value the addon uses
+	# +1 at zenith / -1 at nadir in world space - the same value the addon uses
 	# to fade its lights). Continuous curves, no hard day/night switch.
 	var sun_y := 1.0
 	var moon_y := -1.0
-	var st := _sky.get("_sun_transform") as Transform3D
+	var st := _sky.get("sun_transform") as Transform3D
 	if st != null:
 		sun_y = st.origin.y
-	var mt := _sky.get("_moon_transform") as Transform3D
+	var mt := _sky.get("moon_transform") as Transform3D
 	if mt != null:
 		moon_y = mt.origin.y
 	_sun_elev = sun_y
@@ -198,9 +197,9 @@ func _create_far_water() -> void:
 	var inner := Vector2(400,400)
 	var extent := 12000.0
 	var corners: Array[Vector3] = [Vector3(-inner.x, 0, -inner.y), Vector3(inner.x, 0, -inner.y),
-		Vector3(inner.x, 0, inner.y), Vector3(-inner.x, 0, inner.y)]
+			Vector3(inner.x, 0, inner.y), Vector3(-inner.x, 0, inner.y)]
 	var outer: Array[Vector3] = [Vector3(-extent, 0, -extent), Vector3(extent, 0, -extent),
-		Vector3(extent, 0, extent), Vector3(-extent, 0, extent)]
+			Vector3(extent, 0, extent), Vector3(-extent, 0, extent)]
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for edge in range(4):
@@ -259,15 +258,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				if _label != null:
 					_label.visible = _show_debug
 
-# Dev shortcut: jump straight to a time of day (Sky3D -> TimeOfDay recomputes
-# the sun/moon coords immediately).
 func _force_time(hour: float) -> void:
 	_sky3d.set("current_time", hour)
 
-# ---------------------------------------------------------------- underwater
-# Lightweight camera-underwater look: when the view dips below the wave
-# surface a blue veil fades in (darker with depth). Pure 2D overlay — no
-# gameplay rendering changes — with a smooth cross-fade at the surface.
 func _update_underwater(delta: float=0.0) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
@@ -285,14 +278,14 @@ func _update_underwater(delta: float=0.0) -> void:
 		else:
 			_env.background_mode=_surface_background;_env.background_color=_surface_background_color
 	var amt := clampf(depth / 1.4, 0.0, 1.0)
-	amt = amt * amt * (3.0 - 2.0 * amt)  # smoothstep-like ramp
+	amt = amt * amt * (3.0 - 2.0 * amt) # smoothstep-like ramp
 	_dive_blend=lerpf(_dive_blend,amt,1.0-exp(-delta*6.0)) if delta>0 else amt
 	amt=_dive_blend
 	if amt <= 0.001:
 		if _under_layer != null:
 			_under_layer.visible = _veil_warm_frames>0
-		_veil_warm_frames=maxi(0,_veil_warm_frames-1)
-		return
+			_veil_warm_frames=maxi(0,_veil_warm_frames-1)
+			return
 	_ensure_underwater()
 	_under_layer.visible = true
 	var deep:=smoothstep(8.0,65.0,maxf(0,depth))
@@ -343,9 +336,9 @@ func _update_debug_hud(night: float, twilight: float, moon_factor: float) -> voi
 	var lines: PackedStringArray = []
 	lines.append("Time: %s" % str(_sky3d.get("game_time") if _sky3d else "?"))
 	if _sun_light != null:
-		lines.append("Sun:   elev=%+.2f  energy=%.2f" % [_sun_elev, _sun_light.light_energy])
+		lines.append("Sun:  elev=%+.2f  energy=%.2f" % [_sun_elev, _sun_light.light_energy])
 	if _moon_light != null:
-		lines.append("Moon:  elev=%+.2f  energy=%.2f" % [_moon_elev, _moon_light.light_energy])
+		lines.append("Moon: elev=%+.2f  energy=%.2f" % [_moon_elev, _moon_light.light_energy])
 	if _env != null:
 		lines.append("Ambient: energy=%.2f color=%s" % [_env.ambient_light_energy, _env.ambient_light_color.to_html(false)])
 	if _sky != null:
@@ -355,20 +348,13 @@ func _update_debug_hud(night: float, twilight: float, moon_factor: float) -> voi
 	if text != _label.text:
 		_label.text = text
 
-# Wave-field constants. MUST stay identical to main.gdshader's vertex wave
-# formula (same dirs/freqs/amps/speeds) so buoyancy matches the visible waves.
-# Tuned for a SMOOTH sea: two long rolling swells dominate, fine chop is tiny.
 const _WAVES := [
 	[Vector2(1.0, 0.15), 0.18, 1.0, 0.80],
 	[Vector2(-0.4, 0.92), 0.33, 0.75, 1.10],
 	[Vector2(0.8, -0.5), 0.59, 0.38, 1.55],
 	[Vector2(-0.75, -0.65), 0.95, 0.13, 1.90],
-]  # [dir, freq, amp, time_speed]
+] # [dir, freq, amp, time_speed]
 
-# Organic-field constants. MUST stay identical to main.gdshader's meander and
-# swell-envelope so buoyancy follows the same warped surface (see vertex()).
-# Low frequencies = huge slow bending crests; the gentler envelope floor
-# (0.75 + 0.25) keeps wave sets arriving evenly — calm, never choppy.
 const _M1_DIR := Vector2(0.21, 0.98)
 const _M2_DIR := Vector2(0.85, -0.53)
 const _M1_F := 0.020
@@ -384,12 +370,20 @@ const _E2_F := 0.026
 const _E1_S := 0.06
 const _E2_S := 0.10
 
-# Returns the exact water surface height (world Y) at any given world position.
-func get_height(world_pos: Vector3) -> float:
-	return global_position.y + _sample_wave(Vector2(world_pos.x,world_pos.z),_time*wave_speed)*wave_height*0.33
+func get_height(world_pos: Variant, z: Variant = null) -> float:
+	var sample_xz: Vector2 = Vector2.ZERO
+	if z != null:
+		sample_xz = Vector2(float(world_pos), float(z))
+	elif world_pos is Vector3:
+		var wp: Vector3 = world_pos as Vector3
+		sample_xz = Vector2(wp.x, wp.z)
+	elif world_pos is Vector2:
+		sample_xz = world_pos as Vector2
+	return global_position.y + _sample_wave(sample_xz, _time * wave_speed) * wave_height * 0.33
 
-# Evaluate a whole deck without repeated Node transform lookups or Variant
-# wave-array iteration for every corner. Keep every probe and its tilted Y.
+func get_water_height(world_pos: Variant, z: Variant = null) -> float:
+	return get_height(world_pos, z)
+
 func get_deck_crest(origin: Vector3, deck_basis: Basis, points: PackedVector3Array) -> float:
 	var tt := _time*wave_speed
 	var water_y := global_position.y
@@ -402,9 +396,6 @@ func get_deck_crest(origin: Vector3, deck_basis: Basis, points: PackedVector3Arr
 	return crest
 
 func get_wave_slope_bound() -> float:
-	# Four wave gradients sum below .764; envelope adds < .022, and
-	# the meander Jacobian magnifies by < 1.39. After the .33 amplitude
-	# factor, .5*height safely bounds world-space slope for this formula.
 	return absf(wave_height)*0.5
 
 func _sample_wave(p: Vector2, tt: float) -> float:
@@ -413,8 +404,6 @@ func _sample_wave(p: Vector2, tt: float) -> float:
 	var pw := p+Vector2(_M_AMP*sin(phase1)+_M_AMP2*sin(phase2),
 			_M_AMP*sin(phase1+2.1)+_M_AMP2*sin(phase2+4.2))
 	var env := 0.75 + 0.25 * sin(pw.dot(_E1_DIR) * _E1_F + tt * _E1_S) * sin(pw.dot(_E2_DIR) * _E2_F + tt * _E2_S)
-	# The four fixed shader waves, explicitly typed instead of unpacking four
-	# untyped arrays in this hot path. _WAVES remains the reference constants.
 	var h := sin(pw.dot(Vector2(1.0,0.15))*0.18+tt*0.80)
 	h += 0.75*sin(pw.dot(Vector2(-0.4,0.92))*0.33+tt*1.10)
 	h += 0.38*sin(pw.dot(Vector2(0.8,-0.5))*0.59+tt*1.55)
@@ -455,8 +444,6 @@ func _update_deck_displacement(delta: float) -> void:
 	_mat.set_shader_parameter("raft_displacement",true)
 
 static func _ocean_patch() -> ArrayMesh:
-	# Same 128-square budget, concentrated within 80m of the camera. Uniform
-	# 800m grids had 6m spacing and flattened all the visible medium waves.
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()

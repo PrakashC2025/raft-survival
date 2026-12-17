@@ -3,11 +3,25 @@ static var _bowl_mesh: CylinderMesh
 static var _bowl_material: StandardMaterial3D
 static var _pan_meshes: Dictionary={}
 static func create(item: String) -> Node3D:
+	if item == "Banana Leaf":return preload("res://scripts/banana_visual.gd").plate()
+	if item.begins_with("Leaf Plate "):
+		var plate := preload("res://scripts/banana_visual.gd").plate()
+		var holder := Node3D.new()
+		holder.name = "MealOnBananaLeaf"
+		holder.add_child(plate)
+		var meal := preload("res://scripts/meal_visual.gd").create(item.trim_prefix("Leaf Plate "),0.13)
+		meal.position.y = 0.015
+		holder.add_child(meal)
+		return holder
+	if item == "Banana Stem":
+		var core := Node3D.new()
+		preload("res://scripts/banana_visual.gd").segment(core,Vector3(0,-0.12,0),Vector3(0,0.12,0),0.055)
+		return core
 	if item=="Cooking Foil" or item.begins_with("Wrapped "):return foil(item)
 	if preload("res://scripts/garden_items.gd").icon_cell(item).y>=0 and item!="Tomato" or not preload("res://scripts/garden_items.gd").box_crop(item).is_empty():return preload("res://scripts/garden_visual.gd").produce(item)
 	if item=="Repair Kit":return preload("res://scripts/electronics_visual.gd").repair_kit()
 	if item.ends_with("Tumbler"):return _tumbler(item)
-	if item in ["Banana","Tomato","Potato","Baked Potato"]:
+	if item in ["Banana","Green Banana","Partly Ripe Banana","Tomato","Potato","Baked Potato"]:
 		return preload("res://scripts/produce_visual.gd").create(item)
 	if item=="Carrot":
 		var carrot_root:=Node3D.new();carrot_root.name="CarrotFood"

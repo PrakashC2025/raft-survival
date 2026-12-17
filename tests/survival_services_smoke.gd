@@ -133,7 +133,27 @@ func _run() -> void:
 		check(RULES.effects(dish)[0]>=17 and RULES.effects(dish)[1]>0 and RULES.effects(dish)[2]>0,dish+" has stronger cooked nutrition, water and healing")
 	player.get_node("SurvivalAction").stop()
 	hold("Banana");stats.call("load_state",{"health":60,"hunger":20,"thirst":20});service.use_item("Banana")
-	check(stats.hunger==28 and stats.health==59,"Banana can be eaten raw with configured nutrition and small damage")
+	check(stats.hunger==28 and stats.health==60,"Ripe banana can be eaten directly without health damage")
+	player.get_node("SurvivalAction").stop()
+	for dish in ["Cooked Green Banana","Cooked Banana Stem"]:
+		var raw: String = RULES.RECIPES[dish].ingredients.keys()[0]
+		put(raw)
+		fire.burning = true
+		service.open_cooking(fire)
+		check(service.start_cooking(dish),dish+" starts at the real cooking station")
+		job.advance(float(RULES.RECIPES[dish].seconds))
+		service.finish_station_job(job)
+		check(inv.call("total",dish)==1 and inv.call("total",raw)==0,dish+" consumes its ingredient and awards cooked food once")
+		service.close_menu()
+		put("Banana Leaf")
+		service.open_cooking(fire)
+		for row in service.ui._rows:
+			if row.dish==dish:row.leaf.pressed.emit();break
+		check(inv.call("total","Leaf Plate "+dish)==1,dish+" can be served using the kitchen leaf-plate button")
+		service.close_menu()
+		hold("Leaf Plate "+dish)
+		check(service.use_item("Leaf Plate "+dish),"Eat "+dish+" from its visible banana leaf plate")
+		player.get_node("SurvivalAction").stop()
 	check(RULES.effects("Fish")[2]<RULES.effects("Potato")[2],"Raw fish carries more health damage than raw vegetables")
 	check(service.ui._popups.size()==4,"Stat change popups reuse a fixed pool")
 	var box:=station("storage_box",Vector3(0,0,-1));service.open_storage(box)

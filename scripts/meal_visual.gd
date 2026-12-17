@@ -4,7 +4,7 @@ const RULES := preload("res://scripts/food_rules.gd")
 const SKIN := preload("res://shaders/meal_surface.gdshader")
 const COLORS := {"Potato":Color(.80,.65,.37),"Tomato":Color(.72,.075,.025),"Carrot":Color(.94,.31,.035),
 	"Bell Pepper":Color(.64,.075,.03),"Cucumber":Color(.63,.77,.36),"Pumpkin":Color(.87,.46,.08),"Strawberry":Color(.77,.10,.065),"Corn":Color(.88,.68,.18),"Papaya":Color(.88,.54,.12),
-	"Onion":Color(.84,.78,.57),"Banana":Color(.91,.77,.43),"Coconut":Color(.91,.86,.73),
+	"Green Banana":Color(.85,.83,.59),"Banana Stem":Color(.88,.89,.72),"Onion":Color(.84,.78,.57),"Banana":Color(.91,.77,.43),"Coconut":Color(.91,.86,.73),
 	"Fish":Color(.75,.67,.49),"Raw Meat":Color(.49,.14,.065),"Raw Bird":Color(.71,.44,.24),"Raw Crab":Color(.83,.27,.095)}
 static var _meshes: Dictionary={}
 static var _materials: Dictionary={}

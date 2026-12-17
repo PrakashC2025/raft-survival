@@ -196,7 +196,15 @@ func _build_cooking_recipes(list: GridContainer, rows: Array[Dictionary]) -> voi
 		wrap_button.pressed.connect(func():
 			if _recipe_dragging or Time.get_ticks_msec()<_recipe_suppress_until:return
 			service.close_menu();service.player.get_node("HuntingCargo").wrap_meal(dish))
-		rows.append({"dish":dish,"ingredients":ingredients,"button":button,"card":card,"wrap":wrap_button})
+		var leaf_button := Button.new()
+		leaf_button.text = "SERVE ON BANANA LEAF · 1 LEAF + COOKED MEAL"
+		leaf_button.custom_minimum_size.y = 44
+		leaf_button.visible = not recipe.ingredients.has("Clean Water Can")
+		content.add_child(leaf_button)
+		leaf_button.pressed.connect(func():
+			if _recipe_dragging or Time.get_ticks_msec() < _recipe_suppress_until:return
+			if Inventory.try_exchange({str(dish):1,"Banana Leaf":1},{"Leaf Plate "+str(dish):1}):_refresh_cooking_rows(rows))
+		rows.append({"dish":dish,"ingredients":ingredients,"button":button,"card":card,"wrap":wrap_button,"leaf":leaf_button})
 		_forward_recipe_swipes(card)
 		_refresh_cooking_rows([rows[-1]])
 		batch+=1
@@ -253,6 +261,7 @@ func _refresh_cooking_rows(rows: Array[Dictionary]) -> void:
 			text_value+="[color="+("#8dd49c" if have>=need else "#f28b7f")+"]"+item+"  %d / %d"%[have,need]+"[/color]   "
 		if row.ingredients.text!=text_value:row.ingredients.text=text_value
 		row.button.disabled=not service.can_cook(row.dish)
+		if row.has("leaf"):row.leaf.disabled = not Inventory.can_exchange({str(row.dish):1,"Banana Leaf":1},{"Leaf Plate "+str(row.dish):1})
 		if row.has("wrap"):row.wrap.disabled=not Inventory.can_exchange({str(row.dish):1,"Cooking Foil":1},{"Wrapped "+str(row.dish):1})
 func show_filter() -> void:
 	_begin("FILTER WATER CAN","filter")

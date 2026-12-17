@@ -4,12 +4,12 @@ extends Node
 ## and recovers quality when there is headroom. The 30/60 FPS setting determines
 ## the frame budget. Canvas rendering remains clear at every quality level.
 
-const MIN_RENDER_SCALE := 0.65
+const MIN_RENDER_SCALE := 0.58
 const MAX_RENDER_SCALE := 1.0
 const MOBILE_AUTO_MAX_RENDER_SCALE := 0.90
 const SCALE_STEP_DOWN := 0.08
 const SCALE_STEP_UP := 0.04
-const SAMPLE_WINDOW_SECONDS := 0.75
+const SAMPLE_WINDOW_SECONDS := 0.55
 const SLOW_WINDOWS_BEFORE_SCALE := 2
 const FAST_WINDOWS_BEFORE_RECOVERY := 5
 
@@ -39,6 +39,7 @@ func _ready() -> void:
 	# A 30 FPS phone must not simulate the full world twice for every frame.
 	# All movement/buoyancy use delta; 60 FPS and desktop retain 60 Hz physics.
 	Engine.physics_ticks_per_second = 30 if _mobile and GameSettings.target_fps == 30 else 60
+
 	_viewport = get_viewport()
 	_can_scale_3d = _has_viewport_property("scaling_3d_scale")
 	if _can_scale_3d:
@@ -65,7 +66,7 @@ func _apply_profile() -> void:
 	_viewport.msaa_3d = Viewport.MSAA_DISABLED if GameSettings.quality == 1 or (_mobile and GameSettings.quality == 0) else Viewport.MSAA_2X
 	# Smooth silhouettes and alpha-cut foliage even when Auto reduces the 3D buffer.
 	_viewport.scaling_3d_mode=Viewport.SCALING_3D_MODE_BILINEAR
-	_viewport.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if _viewport.msaa_3d==Viewport.MSAA_DISABLED and RenderingServer.get_current_rendering_method()!="gl_compatibility" else Viewport.SCREEN_SPACE_AA_DISABLED
+	_viewport.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if _viewport.msaa_3d==Viewport.MSAA_DISABLED and RenderingServer.get_rendering_device()!=null else Viewport.SCREEN_SPACE_AA_DISABLED
 	_viewport.texture_mipmap_bias=.25 if _viewport.screen_space_aa==Viewport.SCREEN_SPACE_AA_FXAA else 0.0
 	_sample_seconds = 0.0
 	_frame_seconds = 0.0
@@ -78,7 +79,7 @@ func _apply_profile() -> void:
 		_set_render_scale(1.0)
 		_set_cumulus_visible(true)
 		return
-	var initial_scale: float = [0.82, 0.65, 0.82, 1.0, 1.0][GameSettings.quality]
+	var initial_scale: float = [0.80, 0.62, 0.80, 1.0, 1.0][GameSettings.quality]
 	_set_render_scale(initial_scale)
 	_set_cumulus_visible(GameSettings.quality >= 3)
 	var scene := get_tree().current_scene
@@ -89,64 +90,54 @@ func _apply_profile() -> void:
 			if water_material != null:
 				water_material.set_shader_parameter("surface_detail", 0.45 if GameSettings.quality == 1 else 1.0)
 		var environment_node := scene.get_node_or_null("Sky3D") as WorldEnvironment
-		if environment_node != null and environment_node.environment != null and _mobile:
+		if environment_node != null and environment_node.environment != null:
 			environment_node.environment.glow_enabled = false
 
 
 func _process(delta: float) -> void:
+	if GameSettings.quality != 0:
+		set_process(false)
+		return
 	_sample_seconds += delta
 	_frame_seconds += delta
 	_frame_count += 1
 	if _sample_seconds < SAMPLE_WINDOW_SECONDS:
 		return
-
-	var avg_frame_seconds := _frame_seconds / float(maxi(_frame_count, 1))
+	var target_frame_budget := (1.0 / float(GameSettings.target_fps)) if GameSettings.target_fps > 0 else (1.0 / 60.0)
+	var slow_threshold := target_frame_budget * 1.15
+	var fast_threshold := target_frame_budget * 0.85
+	var average_frame_time := _frame_seconds / maxf(1.0, float(_frame_count))
 	_sample_seconds = 0.0
 	_frame_seconds = 0.0
 	_frame_count = 0
-	_update_quality(avg_frame_seconds)
 
-
-func _update_quality(avg_frame_seconds: float) -> void:
-	var frame_budget := 1.0 / float(GameSettings.target_fps)
-	if avg_frame_seconds >= frame_budget * 1.58 \
-			and _sky_material != null and not _cumulus_reduced:
-		# A severe slowdown is usually fill-rate bound on a phone. Skip only the
-		# 10-step volumetric cloud march; the atmospheric sky and cirrus remain.
-		_set_cumulus_visible(false)
-		_slow_windows = 0
-		_fast_windows = 0
-		return
-
-	if avg_frame_seconds > frame_budget * 1.12:
+	if average_frame_time > slow_threshold:
 		_slow_windows += 1
 		_fast_windows = 0
-		if _slow_windows >= SLOW_WINDOWS_BEFORE_SCALE:
-			if _render_scale <= 0.66 and not _foliage_reduced:
+		if _slow_windows >= SLOW_WINDOWS_BEFORE_SCALE or average_frame_time > target_frame_budget * 1.50:
+			_slow_windows = 0
+			if _can_scale_3d and _render_scale > MIN_RENDER_SCALE:
+				_set_render_scale(maxf(_render_scale - SCALE_STEP_DOWN, MIN_RENDER_SCALE))
+			elif not _cumulus_reduced and (_mobile or GameSettings.quality < 3):
+				_set_cumulus_visible(false)
+			elif not _foliage_reduced:
 				_foliage_reduced = true
 				refresh_foliage()
-			if _can_scale_3d and _render_scale > MIN_RENDER_SCALE:
-				_set_render_scale(_render_scale - SCALE_STEP_DOWN)
-			elif not _cumulus_reduced:
-				_set_cumulus_visible(false)
-			_slow_windows = 0
-		return
-
-	_slow_windows = 0
-	if avg_frame_seconds < frame_budget * 1.035:
+	elif average_frame_time < fast_threshold:
 		_fast_windows += 1
+		_slow_windows = 0
 		if _fast_windows >= FAST_WINDOWS_BEFORE_RECOVERY:
-			if _foliage_reduced and _render_scale >= 0.78:
+			if _foliage_reduced:
 				_foliage_reduced = false
 				refresh_foliage()
-			# Restore resolution slowly. Mobile Auto keeps volumetric clouds off;
-			# only the explicitly selected High profile enables that expensive pass.
-			var recovery_limit := MOBILE_AUTO_MAX_RENDER_SCALE if _mobile else MAX_RENDER_SCALE
-			if _can_scale_3d and _render_scale < recovery_limit:
-				_set_render_scale(minf(_render_scale + SCALE_STEP_UP,recovery_limit))
-			elif _cumulus_reduced and (not _mobile or GameSettings.quality >= 3):
-				_set_cumulus_visible(true)
-			_fast_windows = 0
+				_fast_windows = 0
+			else:
+				var recovery_limit := MOBILE_AUTO_MAX_RENDER_SCALE if _mobile else MAX_RENDER_SCALE
+				if _can_scale_3d and _render_scale < recovery_limit:
+					_set_render_scale(minf(_render_scale + SCALE_STEP_UP, recovery_limit))
+				elif _cumulus_reduced and (not _mobile or GameSettings.quality >= 3):
+					_set_cumulus_visible(true)
+				_fast_windows = 0
 	else:
 		_fast_windows = 0
 
@@ -206,7 +197,7 @@ func _set_cumulus_visible(visible: bool) -> void:
 		return
 	_sky_material.set_shader_parameter("cumulus_visible", visible)
 	# Visible clouds keep moving; reflection lighting only needs their average.
-	_sky_material.set_shader_parameter("fast_radiance_enabled",GameSettings.quality in [1,2] or (_mobile and GameSettings.quality==0))
+	_sky_material.set_shader_parameter("fast_radiance_enabled", GameSettings.quality in [1, 2] or (_mobile and GameSettings.quality == 0))
 	_cumulus_reduced = not visible
 
 

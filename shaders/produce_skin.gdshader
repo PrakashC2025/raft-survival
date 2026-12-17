@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform int produce_kind = 0;
+uniform float banana_ripeness = 1.0;
 float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float noise(vec2 p) {
 	vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
@@ -24,6 +25,7 @@ void fragment() {
 	} else {
 		float rib = pow(abs(sin(UV.x*3.14159265*6.0)),12.0);
 		ALBEDO = mix(vec3(0.55,0.31,0.026),vec3(0.90,0.70,0.10),0.55+broad*0.3);
+		ALBEDO = mix(mix(vec3(0.09,0.24,0.015),vec3(0.27,0.48,0.045),broad),ALBEDO,smoothstep(0.0,1.0,banana_ripeness));
 		float ends = 1.0-smoothstep(0.015,0.09,min(UV.y,1.0-UV.y));
 		ALBEDO *= 1.0-spots*0.65-rib*0.07;
 		ALBEDO = mix(ALBEDO,vec3(0.12,0.065,0.018),ends*0.85);

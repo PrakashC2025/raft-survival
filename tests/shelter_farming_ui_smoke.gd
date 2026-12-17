@@ -131,7 +131,7 @@ func _run() -> void:
 				view_camera.global_position=raft.to_global(Vector3(-3.6,1.0,0.9));view_camera.look_at(bed.global_position+Vector3.UP*0.15)
 				await shot("carrot-sapling-countdown")
 		if crop=="Banana":
-			check(plant._container.find_child("BananaPlantModel",true,false)!=null,"Planted banana uses the supplied FBX derivative")
+			check(plant._container.find_child("BananaPlantModel",true,false)!=null,"Planted banana uses the connected original plant geometry")
 			if preview:
 				view_camera.global_position=raft.to_global(Vector3(-3,1.35,1.7));view_camera.look_at(bed.global_position+Vector3.UP*0.35)
 				await shot("banana-sapling-countdown")
@@ -142,13 +142,21 @@ func _run() -> void:
 		if crop=="Banana":
 			plant.call("_update_fruits",100.0);await frames()
 			var fruit:Dictionary=plant._fruits[0]
-			var at:Vector3=plant.to_global(fruit.pos)
-			var query:=PhysicsRayQueryParameters3D.create(at+Vector3.UP*0.4,at,1)
+			check(plant._fruits.size()==1,"Bananas grow as one synchronized bunch")
+			check(fruit.mesh.name=="BananaBunch" and fruit.mesh.get_child_count()==1 and fruit.mesh.get_node("ConnectedFruitHands").mesh.get_surface_count()==3,"Bunch has 35 attached fingers and pedicels")
+			check(fruit.pos.distance_to(preload("res://scripts/banana_visual.gd").BUNCH*plant._hvar)<0.001,"Bunch is attached below the crown stalk")
+			var at:Vector3=fruit.hit_shape.global_position
+			var query:=PhysicsRayQueryParameters3D.create(at+Vector3.BACK*0.6,at,1)
 			var hit:Dictionary=current_scene.get_world_3d().direct_space_state.intersect_ray(query)
 			check(not hit.is_empty() and hit.collider==plant,"Ripe bananas have reachable aiming collision separate from the stem")
+			var leaf_hit: CollisionShape3D = plant._banana_leaf_hits[0]
+			player.aim_point = leaf_hit.global_position
+			player.aim_collider = plant
+			player.aim_valid = true
+			check(plant._nearest_banana_leaf()==int(leaf_hit.get_meta("banana_leaf")),"Crosshair targeting identifies the attached leaf")
 			var before:int=inventory.call("total","Banana")
 			player.aim_collider=plant;player.aim_point=at;plant.call("_pick_fruit",fruit)
-			check(inventory.call("total","Banana")>before and fruit.elapsed==0.0,"Picking ripe banana gives edible planting fruit and starts regrowth")
+			check(inventory.call("total","Banana")-before>=10 and inventory.call("total","Banana")-before<=15 and fruit.elapsed==0.0,"Picking ripe banana gives edible planting fruit and starts regrowth")
 			if preview:player.get_node("SurvivalAction").call("stop")
 		if crop=="Banana" and preview:
 			view_camera.global_position=raft.to_global(Vector3(-1.4,2.1,3.2));view_camera.look_at(bed.global_position+Vector3.UP*1.2)
@@ -167,7 +175,7 @@ func _run() -> void:
 			if plant.plant_id=="Banana" and plant.get_parent().is_in_group("island_grove"):island_banana=plant;break
 		if island_banana!=null:break
 		await physics_frame
-	check(island_banana!=null and island_banana._container.find_child("BananaPlantModel",true,false)!=null,"Island bananas use the same supplied tree model")
+	check(island_banana!=null and island_banana._container.find_child("BananaPlantModel",true,false)!=null,"Island bananas use the same connected plant geometry")
 	# An isolated dry island surface proves actual ground planting and restore.
 	var island:=StaticBody3D.new();island.name="TestGardenIsland";island.position=Vector3(90,2,90)
 	var ground_col:=CollisionShape3D.new();var ground_shape:=BoxShape3D.new();ground_shape.size=Vector3(12,0.2,12)

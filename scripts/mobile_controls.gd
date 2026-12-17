@@ -347,7 +347,7 @@ func _start_move(index: int) -> void:
 
 
 func _update_move(pos: Vector2) -> void:
-	var radius := _joy_radius()
+	var radius := _joy_radius()*0.62
 	var delta := pos - _base
 	var dist := delta.length()
 	if dist > radius:
@@ -384,7 +384,7 @@ func _update_look(rel: Vector2) -> void:
 
 
 func _joy_radius() -> float:
-	return clampf(size.y * 0.12, 62.0, 112.0)
+	return clampf(minf(size.x,size.y) * 0.115, 60.0, 86.0)
 
 
 # ============================================================
@@ -686,7 +686,12 @@ func _layout() -> void:
 	var action_x := right - primary
 	var inner_x := action_x - gap - primary
 	var jr := _joy_radius()
-	_dock = Vector2(margin + jr, bottom - jr)
+	# Keep the complete stick inside the screen and above any overlapping bag dock.
+	var slot := clampf(vp.y*0.083,48.0,74.0)
+	var bar_width := slot*7.0+slot*0.14*6.0
+	var dock_x := maxf(margin+jr+12.0,vp.x*0.105)
+	var reserve := slot+90.0 if (vp.x-bar_width)*0.5 < dock_x+jr+12.0 else 24.0
+	_dock = Vector2(dock_x,bottom-jr-reserve)
 	# Main thumb actions sit in an ergonomic thumb-arc cluster.
 	# Jump anchors the lower-right; Dive is adjacent when swimming;
 	# Rope (CAST/RETURN) anchors upper-right; Primary Interaction (USE/COLLECT/CLIMB)
@@ -907,27 +912,22 @@ func _draw_icon_glyph(b: Button, center: Vector2, r: float, col: Color) -> void:
 # D-PAD JOYSTICK — modern frosted glass base with subtle directional glow
 # ============================================================
 func _draw_dpad(center: Vector2, radius: float, knob_pos: Vector2) -> void:
-	# Outer soft shadow
-	draw_circle(center + Vector2(0, 3.0), radius + 2.0, Color(0, 0, 0, 0.35))
-	# Base plate in frosted slate glass with subtle ocean tint
-	draw_circle(center, radius, Color(0.045, 0.065, 0.085, 0.78))
-	draw_arc(center, radius - 1.0, 0.0, TAU, 48, Color(0.35, 0.75, 0.85, 0.45), 1.5, true)
-	draw_arc(center, radius * 0.62, 0.0, TAU, 36, Color(1, 1, 1, 0.10), 1.0, true)
-	draw_arc(center, radius * 0.32, 0.0, TAU, 28, Color(1, 1, 1, 0.06), 1.0, true)
-
-	# Four directional chevrons that glow when displaced in that direction
-	var dirs: Array[Vector2] = [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]
-	var active_dir := _stick.normalized() if _move_id != -1 and _stick.length_squared() > 0.04 else Vector2.ZERO
-	for dir in dirs:
-		var dot := active_dir.dot(dir)
-		var is_active := dot > 0.4
-		var chevron_col := Color(0.40, 0.90, 1.0, 0.85) if is_active else Color(1, 1, 1, 0.28)
-		_draw_inward_arrow(center, dir, radius, chevron_col)
-
-	# Central thumbstick knob (moves with touch)
-	var knob_r := clampf(radius * 0.34, 22.0, 44.0)
-	var knob_accent := UI_SURFACE.CYAN if _move_id != -1 else UI_SURFACE.BRASS
-	UI_SURFACE.dial(self, knob_pos, knob_r, knob_accent, _move_id != -1)
+	var active := _move_id != -1
+	var accent := Color(0.56,0.85,0.80,0.85) if active else Color(0.78,0.84,0.80,0.44)
+	draw_circle(center+Vector2(0,3),radius+2,Color(0,0,0,0.18))
+	draw_circle(center,radius,Color(0.045,0.075,0.075,0.36))
+	draw_arc(center,radius,0,TAU,64,accent,1.6,true)
+	draw_arc(center,radius*0.62,0,TAU,48,Color(0.78,0.86,0.82,0.12),1,true)
+	for direction in [Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT]:
+		var at: Vector2 = center+direction*radius*0.82
+		var side: Vector2 = Vector2(-direction.y,direction.x)*radius*0.055
+		draw_polyline(PackedVector2Array([at-direction*radius*.035+side,at+direction*radius*.025,at-direction*radius*.035-side]),accent,1.6,true)
+	if active:draw_line(center,knob_pos,Color(0.55,0.83,0.76,0.24),radius*.22,true)
+	var knob_radius := radius*0.32
+	draw_circle(knob_pos+Vector2(0,2),knob_radius+1,Color(0,0,0,0.24))
+	draw_circle(knob_pos,knob_radius,Color(0.19,0.27,0.25,0.88))
+	draw_arc(knob_pos,knob_radius,0,TAU,48,accent,2,true)
+	draw_arc(knob_pos,knob_radius*.78,PI,TAU,24,Color(0.92,0.96,0.90,0.18),1,true)
 
 
 func _draw_inward_arrow(center: Vector2, dir: Vector2, radius: float, col: Color = Color(1, 1, 1, 0.34)) -> void:
@@ -961,10 +961,10 @@ const HELP_CONTENT := "[center][b]GAME CONTROLS[/b][/center]\n\n" \
 	+ "[b]BIRD HUNTING[/b]\nCraft a Bow and Arrows in BAG → CRAFT. Move the Bow to a hotbar slot and select it; Arrows can stay in the bag. Tap AIM to zoom, drag the view to line up a bird, then hold SHOOT to draw and release to fire. Lead moving birds and aim slightly above distant ones. Tap UN-AIM to return to normal view. Collect the bird where it lands and cook Raw Bird on a bonfire.\n\n" \
 	+ "[b]MOVE[/b]\nJoystick (bottom-left) = walk. Action buttons are on the right. Big button = jump / swim up. Hold RUN above JUMP to sprint; in water it becomes FAST SWIM (3.5 m/s). Release to swim normally. Fast swimming uses stamina.\n\n" \
 	+ "[b]DIVING[/b]\nCraft the Handmade Air Tank on the first CRAFT page, select it and tap EQUIP. It supplies 3 minutes of underwater air. Look up/down while moving forward to swim; hold DIVE to descend and JUMP to rise. Surface before breath runs out. With empty hands on dry ground or your raft, tap REFILL AIR and stay still for 6 seconds. Aim a spear at fish, crabs, turtles or rays and tap HUNT; the hit happens during the thrust. Aim at the seabed to collect sand, or use a shovel. Diving sites appear on MAP, where your cyan arrow shows your location and facing direction. Sharks sometimes circle swimmers before attacking. Return to your raft or use a spear to repel them.\n\n" \
-	+ "[b]USE / HAND[/b] (tap or hold)\nCollect debris and open doors. Farming: hold a potato, tomato, carrot, coconut or banana; aim at a suitable empty pot or dry island soil and tap PLANT. Aim away and tap EAT to eat it. Tap a ripe fruit to pick it. Hold on a potato to dig it, hold on a tree trunk to chop it, hold on a stump to remove it.\n\n" \
+	+ "[b]USE / HAND[/b] (tap or hold)\nCollect debris and open doors. Farming: hold a potato, tomato, carrot, coconut or banana; aim at a suitable empty pot or dry island soil and tap PLANT. Aim away and tap EAT to eat it. Tap a ripe fruit to pick it. Banana bunches can be picked green for cooking or yellow for eating; aim at a banana leaf to CUT LEAF. Hold on a potato to dig it, hold on a tree trunk to chop it, hold on a stump to remove it.\n\n" \
 	+ "[b]BUILD[/b]\nHammer button (left) = enter/exit build mode. NEXT = choose piece (Wall, Roof, ... PlanterPot, PlanterBox, TreePot). Big PLACE button = put the green piece down. ROT = turn it.\n\n" \
 	+ "[b]EDIT / REPAIR[/b]\nWhile aiming at your own piece, tap the pencil to lift it, then PLACE to set it down or the trash button to remove it (materials refunded).\n\n" \
-	+ "[b]FARMING QUICK START[/b]\n1) BAG → CRAFT → select Plant Pot, Plant Bed or Tree Pot. Review HAVE / NEED, choose a spot, then PLACE. Gather Soil on higher island land if needed. 2) Exit build mode. Tap a crop in the bag, then HOLD TO PLANT, or select it in the hotbar. 3) Aim at the empty pot or dry island sand/soil and tap PLANT. Coconut and banana need a Tree Pot on the raft. 4) Water soil and wait for maturity. 5) Hold HARVEST on root crops; tap ripe tree fruit to pick it. The harvested produce can be eaten with USE / EAT or planted again.\n\n" \
+	+ "[b]FARMING QUICK START[/b]\n1) BAG → CRAFT → select Plant Pot, Plant Bed or Tree Pot. Review HAVE / NEED, choose a spot, then PLACE. Gather Soil on higher island land if needed. 2) Exit build mode. Tap a crop in the bag, then HOLD TO PLANT, or select it in the hotbar. 3) Aim at the empty pot or dry island sand/soil and tap PLANT. Coconut and banana need a Tree Pot on the raft. 4) Water soil and wait for maturity. 5) Hold HARVEST on root crops; tap ripe tree fruit to pick it. Banana bunches can be picked at any visible stage: green must be cooked, yellow can be eaten. Cut leaves for plates; cut the soft stem for cookable cores. At a fire, SERVE ON BANANA LEAF puts a cooked solid meal on a leaf. The harvested produce can be eaten with USE / EAT or planted again.\n\n" \
 	+ "[b]ROPE GUN[/b]\nStand on your raft and select the gun in the first quick slot. It cannot fire from islands, boats or the ocean. Hold CAST to charge and release to launch. RETURN appears while the hook is out and brings back its catch. Empty casts also return automatically. Selecting another quick slot hides CAST. Your gun cannot be dropped, spent or lost; Rope stacks in the bag are crafting materials.\n\n" \
 	+ "[b]BAG[/b]\nTap the BAG button to open your 30-slot inventory; drag items to move/swap/merge them. Tap a hotbar slot to select that item.\n\n" \
 	+ "[b]KEYBOARD (PC)[/b]\nWASD move · Space jump · Ctrl dive · E use · C craft · M map · B build · Tab next piece · P place · R/Y rotate · Delete remove · Q rope · F3 build overlay · F5 quick-save"

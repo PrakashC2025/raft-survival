@@ -30,6 +30,11 @@ var _rot_speed: float = 0.0
 # Fade in/out
 var _fade_timer: float = 0.0
 var _fade_duration: float = 1.5
+var fade_duration: float = 1.5:
+	set(value):
+		fade_duration = maxf(0.1, value)
+		_fade_duration = fade_duration
+var amount: int = 1
 var _is_fading_in: bool = true
 var _is_fading_out: bool = false
 var _fade_material: StandardMaterial3D = null
@@ -44,246 +49,327 @@ var _visual_geometry: Array[GeometryInstance3D] = []
 
 # Each entry controls how "floaty" that item looks (rides higher/lower).
 const ITEM_PROFILES := {
-	"WindGenerator": {"mass": 6.0, "freeboard": 0.10, "color": Color(.27,.32,.29)},
-	"ElectricLamp": {"mass": 1.0, "freeboard": 0.10, "color": Color(.55,.57,.51)},
-	"Wood":    {"mass": 2.0, "freeboard": 0.07, "color": Color(0.85, 0.65, 0.35)},
-	"Rope":    {"mass": 1.0, "freeboard": 0.01, "color": Color(0.75, 0.60, 0.35)},
-	"Plastic": {"mass": 0.6, "freeboard": 0.08, "color": Color(0.3, 0.7, 1.0)},
-	"Barrel":  {"mass": 6.0, "freeboard": 0.08, "color": Color(0.70, 0.45, 0.20)},
-	"Stone":   {"mass": 4.0, "freeboard": 0.10, "color": Color(0.65, 0.65, 0.65)},
-	"Sponge":  {"mass": 0.3, "freeboard": 0.09, "color": Color(0.53,0.41,0.17)},
-	"Metal":   {"mass": 5.0, "freeboard": 0.02, "color": Color(0.80, 0.80, 0.85)},
-	"Soil":    {"mass": 1.5, "freeboard": 0.08, "color": Color(0.32,0.22,0.12)},
+	"WindGenerator": {"mass": 6.0, "freeboard": 0.10, "color": Color(.27, .32, .29)},
+	"ElectricLamp": {"mass": 1.0, "freeboard": 0.10, "color": Color(.55, .57, .51)},
+	"Wood":         {"mass": 2.0, "freeboard": 0.07, "color": Color(0.85, 0.65, 0.35)},
+	"Rope":         {"mass": 1.0, "freeboard": 0.01, "color": Color(0.75, 0.60, 0.35)},
+	"Plastic":      {"mass": 0.6, "freeboard": 0.08, "color": Color(0.3, 0.7, 1.0)},
+	"Barrel":       {"mass": 5.0, "freeboard": 0.22, "color": Color(0.55, 0.38, 0.22)},
+	"Crate":        {"mass": 4.0, "freeboard": 0.14, "color": Color(0.65, 0.48, 0.28)},
+	"Scrap":        {"mass": 3.0, "freeboard": 0.02, "color": Color(0.5, 0.5, 0.55)},
+	"PalmSeed":     {"mass": 0.4, "freeboard": 0.04, "color": Color(0.45, 0.30, 0.15)},
+	"Thatch":       {"mass": 0.5, "freeboard": 0.03, "color": Color(0.80, 0.75, 0.40)},
+	"Potato":       {"mass": 0.3, "freeboard": 0.02, "color": Color(0.62, 0.48, 0.28)},
+	"Stone":        {"mass": 4.0, "freeboard": 0.01, "color": Color(0.52, 0.54, 0.56)},
+	"Coconut":      {"mass": 0.8, "freeboard": 0.06, "color": Color(0.38, 0.24, 0.12)},
 }
 
 func _ready() -> void:
 	add_to_group("debris")
-	ocean = get_tree().get_first_node_in_group("ocean")
-	if ocean == null:
-		ocean = get_node_or_null("%Ocean")
+	
+	# Keep simulation predictable & light
+	gravity_scale = 0.0
+	freeze_mode = FREEZE_MODE_KINEMATIC
+	custom_integrator = true
+	linear_damp = 1.0
+	angular_damp = 2.0
 
 	_wander_seed = randf() * 1000.0
-	_side_drift = randf_range(-0.04, 0.04)
-	_speed_variation = randf_range(0.9, 1.0)
-	_rot_speed = randf_range(-0.12, 0.12)
+	_side_drift = randf_range(-0.12, 0.12)
+	_speed_variation = randf_range(0.85, 1.15)
+	_rot_speed = randf_range(-0.4, 0.4)
 
 	_apply_profile()
-	_fit_visual_collision()
-	if is_instance_valid(_model_visual):RESOURCE_VISUAL.weather(_model_visual,item_name)
+	_setup_collision()
+	_setup_visual()
 
+	ocean = get_tree().get_first_node_in_group("ocean") as Ocean
+	_is_fading_in = true
+	_fade_timer = 0.0
+
+func setup(p_item_name: String, p_direction: Vector3, p_speed: float) -> void:
+	item_name = p_item_name
+	current_direction = p_direction.normalized()
+	current_speed = p_speed
+	_apply_profile()
+
+func _apply_profile() -> void:
+	var prof: Dictionary = ITEM_PROFILES.get(item_name, ITEM_PROFILES["Wood"])
+	mass_kg = prof.get("mass", 2.0)
+	freeboard = prof.get("freeboard", 0.05)
 	mass = mass_kg
-	linear_damp = 2.5
-	angular_damp = 3.0
-	gravity_scale = 0.0   # buoyancy fully controls vertical motion
 
-	# Sit on a dedicated layer so the pickup RayCast can detect debris
-	# specifically. IMPORTANT: this only works if the Reach RayCast3D's
-	# Collision Mask (Inspector) has bit 2 enabled — see the note above.
-	collision_layer = 2
-	# Keep default mask (1) so it still physically collides with the raft/player.
-	collision_mask = 1
+func _setup_collision() -> void:
+	# Reuse any existing CollisionShape3D in scene, else create an approximate one
+	if has_node("CollisionShape3D"):
+		return
+	var col := CollisionShape3D.new()
+	col.name = "CollisionShape3D"
+	var box := BoxShape3D.new()
+	match item_name:
+		"Barrel":
+			var cyl := CylinderShape3D.new()
+			cyl.radius = 0.35
+			cyl.height = 0.9
+			col.shape = cyl
+		"Crate":
+			box.size = Vector3(0.7, 0.7, 0.7)
+			col.shape = box
+		"Wood":
+			box.size = Vector3(0.25, 0.15, 1.4)
+			col.shape = box
+		"Rope":
+			box.size = Vector3(0.5, 0.1, 0.5)
+			col.shape = box
+		"Plastic":
+			box.size = Vector3(0.4, 0.3, 0.4)
+			col.shape = box
+		"Stone":
+			var sph := SphereShape3D.new()
+			sph.radius = 0.22
+			col.shape = sph
+		"Coconut":
+			var sph := SphereShape3D.new()
+			sph.radius = 0.20
+			col.shape = sph
+		_:
+			box.size = Vector3(0.4, 0.3, 0.4)
+			col.shape = box
+	add_child(col)
 
-	# Snap onto the real wave height where it spawned.
+func _setup_visual() -> void:
+	# If artist assigned a mesh child in editor, keep it
+	for child in get_children():
+		if child is MeshInstance3D:
+			return
+
+	var prof: Dictionary = ITEM_PROFILES.get(item_name, ITEM_PROFILES["Wood"])
+	var base_col: Color = prof.get("color", Color.WHITE)
+
+	_fade_material = StandardMaterial3D.new()
+	_fade_material.albedo_color = base_col
+	_fade_material.roughness = 0.6
+	_fade_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_fade_material.albedo_color.a = 0.0
+
+	var vis := Node3D.new()
+	vis.name = "Visual"
+	add_child(vis)
+	_model_visual = vis
+
+	match item_name:
+		"Wood":
+			_build_plank_visual(vis)
+		"Rope":
+			_build_rope_visual(vis)
+		"Plastic":
+			_build_plastic_visual(vis)
+		"Barrel":
+			_build_barrel_visual(vis)
+		"Crate":
+			_build_crate_visual(vis)
+		"Scrap":
+			_build_scrap_visual(vis)
+		"PalmSeed":
+			_build_seed_visual(vis)
+		"Thatch":
+			_build_thatch_visual(vis)
+		"Potato":
+			_build_potato_visual(vis)
+		"Stone":
+			_build_scene_visual(vis, STONE_SCENE, Vector3.ONE * 0.85)
+		"Coconut":
+			_build_scene_visual(vis, COCONUT_SCENE, Vector3.ONE * 0.9)
+		"WindGenerator", "ElectricLamp":
+			vis.add_child(RESOURCE_VISUAL.create(item_name))
+		_:
+			_build_box_visual(vis, Vector3(0.4, 0.3, 0.4))
+	_cache_visual_geometry(vis)
+
+func _cache_visual_geometry(root: Node) -> void:
+	_visual_geometry.clear()
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node is GeometryInstance3D:
+			_visual_geometry.append(node as GeometryInstance3D)
+		for child in node.get_children():
+			stack.append(child)
+
+func _build_scene_visual(parent: Node3D, scene: PackedScene, model_scale: Vector3) -> void:
+	if scene == null:
+		_build_box_visual(parent, Vector3(0.3, 0.3, 0.3))
+		return
+	var inst := scene.instantiate()
+	inst.scale = model_scale
+	parent.add_child(inst)
+
+func _debris_material(kind: int) -> ShaderMaterial:
+	var prof: Dictionary = ITEM_PROFILES.get(item_name, ITEM_PROFILES["Wood"])
+	return OBJECT_MATERIALS.make(kind, prof.get("color", Color.WHITE), 0.85)
+
+func _build_plank_visual(parent: Node3D) -> void:
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.22, 0.12, 1.35)
+	mi.mesh = box
+	mi.material_override = _debris_material(OBJECT_MATERIALS.Kind.WOOD)
+	parent.add_child(mi)
+
+func _build_rope_visual(parent: Node3D) -> void:
+	# Torus coil
+	var mi := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.12
+	torus.outer_radius = 0.26
+	mi.mesh = torus
+	mi.rotation_degrees.x = 90.0
+	mi.material_override = _debris_material(OBJECT_MATERIALS.Kind.CLOTH)
+	parent.add_child(mi)
+
+func _build_plastic_visual(parent: Node3D) -> void:
+	# A floating bottle-like shape (cylinder + neck)
+	var body := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.12
+	cyl.bottom_radius = 0.12
+	cyl.height = 0.38
+	body.mesh = cyl
+	body.rotation_degrees.z = 80.0
+	body.material_override = _debris_material(OBJECT_MATERIALS.Kind.PLASTIC)
+	parent.add_child(body)
+
+func _build_barrel_visual(parent: Node3D) -> void:
+	var mi := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.32
+	cyl.bottom_radius = 0.32
+	cyl.height = 0.85
+	mi.mesh = cyl
+	mi.material_override = _debris_material(OBJECT_MATERIALS.Kind.WOOD)
+	parent.add_child(mi)
+
+func _build_crate_visual(parent: Node3D) -> void:
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.65, 0.65, 0.65)
+	mi.mesh = box
+	mi.material_override = _debris_material(OBJECT_MATERIALS.Kind.WOOD)
+	parent.add_child(mi)
+
+func _build_scrap_visual(parent: Node3D) -> void:
+	# Angular sheet metal piece
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.5, 0.05, 0.4)
+	mi.mesh = box
+	mi.rotation_degrees = Vector3(12, 25, -8)
+	mi.material_override = _debris_material(OBJECT_MATERIALS.Kind.METAL)
+	parent.add_child(mi)
+
+func _build_seed_visual(parent: Node3D) -> void:
+	var mi := MeshInstance3D.new()
+	var sph := SphereMesh.new()
+	sph.radius = 0.12
+	sph.height = 0.28
+	mi.mesh = sph
+	mi.material_override = _debris_material(OBJECT_MATERIALS.Kind.FOOD)
+	parent.add_child(mi)
+
+func _build_thatch_visual(parent: Node3D) -> void:
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.45, 0.08, 0.45)
+	mi.mesh = box
+	mi.material_override = _debris_material(OBJECT_MATERIALS.Kind.CLOTH)
+	parent.add_child(mi)
+
+func _build_potato_visual(parent: Node3D) -> void:
+	var mi := MeshInstance3D.new()
+	var sph := SphereMesh.new()
+	sph.radius = 0.12
+	sph.height = 0.22
+	mi.mesh = sph
+	mi.material_override = OBJECT_MATERIALS.wood()
+	parent.add_child(mi)
+
+func _build_box_visual(parent: Node3D, size: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mi.mesh = box
+	mi.material_override = _fade_material
+	parent.add_child(mi)
+
+func _physics_process(delta: float) -> void:
+	if collected:
+		return
+
+	_update_fade(delta)
+
+	# Current-driven motion (unless being pulled by the hook)
+	if not is_hooked:
+		_apply_ocean_drift(delta)
+
+func _apply_ocean_drift(delta: float) -> void:
+	# Compute water height at current position
+	var water_y := 0.0
 	if ocean != null:
-		global_position.y = float(ocean.get_height(global_position)) + freeboard
+		water_y = ocean.get_height(global_position)
 
-func start_fade_out() -> void:
-	# Stop the spawn fade and restart the timer for despawning. The timer must
-	# run even for items without a profile material (for example, seed debris),
-	# otherwise those objects never become eligible for cleanup.
-	_is_fading_in = false
+	# Target Y: water level + item's freeboard offset
+	var target_y := water_y + freeboard
+
+	# Smooth vertical buoyancy movement
+	var py := global_position.y
+	var diff := target_y - py
+	var vy := clampf(diff * buoyancy, -max_vertical_speed, max_vertical_speed)
+
+	# Slight lateral sine-wave wandering so debris streams don't look rigid
+	var time_val := Time.get_ticks_msec() * 0.001 + _wander_seed
+	var perpendicular := Vector3(-current_direction.z, 0, current_direction.x)
+	var wander := perpendicular * (sin(time_val * 0.8) * _side_drift)
+
+	var move_dir := (current_direction * current_speed * _speed_variation) + wander
+	global_position += Vector3(move_dir.x, vy, move_dir.z) * delta
+	global_position.y = lerpf(global_position.y, target_y, delta * BUOY_DAMPING)
+
+	# Gentle random yaw rotation as it floats
+	rotate_y(_rot_speed * delta * 0.3)
+
+func set_pickup_amount(val: int) -> void:
+	amount = maxi(1, val)
+
+func start_despawn_fade() -> void:
+	if _is_fading_out or collected:
+		return
 	_is_fading_out = true
 	_fade_timer = 0.0
+
+func start_fade_out() -> void:
+	start_despawn_fade()
 
 func is_fade_done() -> bool:
 	return _is_fading_out and _fade_timer >= _fade_duration
 
-func _apply_profile() -> void:
-	var garden_box:=not preload("res://scripts/garden_items.gd").box_crop(item_name).is_empty()
-	if garden_box or item_name in ["Potato","Tomato","Carrot","Onion","Coconut","Banana"]:
-		freeboard=.12 if garden_box else .06
-		mass_kg=3.0 if garden_box else .35
-		_set_collision_box_size(Vector3(.45,.26,.38) if garden_box else Vector3(.26,.16,.26))
-		_model_visual=RESOURCE_VISUAL.create(item_name) if garden_box else preload("res://scripts/survival_item_visual.gd").create(item_name)
-		add_child(_model_visual);(get_node("MeshInstance3D") as MeshInstance3D).hide()
-		_cache_visual_geometry();_set_visual_alpha(0);return
-	if not ITEM_PROFILES.has(item_name):
-		if item_name in ["Screw","Wire","Motor","Battery","Solar Torch","Walkie Talkie","Binoculars"]:
-			freeboard=0.08
-			_model_visual=RESOURCE_VISUAL.create(item_name);add_child(_model_visual)
-			(get_node("MeshInstance3D") as MeshInstance3D).hide()
-			_cache_visual_geometry();_set_visual_alpha(0.0)
-		if item_name.ends_with(" Seed"):
-			var crop:=item_name.trim_suffix(" Seed")
-			if crop in ["Potato","Tomato","Banana"]:
-				freeboard=0.025
-				_model_visual=preload("res://scripts/produce_visual.gd").create(crop)
-				_model_visual.scale=Vector3.ONE*1.7;add_child(_model_visual)
-			elif crop=="Coconut":
-				freeboard=0.10
-				_model_visual=_create_model_visual(COCONUT_SCENE,0.42)
-			else:
-				_model_visual = RESOURCE_VISUAL.create(item_name)
-				add_child(_model_visual)
-			(get_node("MeshInstance3D") as MeshInstance3D).visible = false
-			_cache_visual_geometry()
-			_set_visual_alpha(0.0)
-		return
-	var profile: Dictionary = ITEM_PROFILES[item_name]
-	mass_kg = float(profile["mass"])
-	freeboard = float(profile["freeboard"])
-	var mesh_instance := get_node_or_null("MeshInstance3D") as MeshInstance3D
-	match item_name:
-		"Wood": _set_collision_box_size(Vector3(0.32, 0.24, 0.9))
-		"Barrel": _set_collision_box_size(Vector3(0.46, 0.44, 0.46))
-		"WindGenerator","ElectricLamp": _set_collision_box_size(Vector3(.52,.52,.52))
-
-	if item_name in ["Wood", "Barrel", "Rope", "Plastic", "Metal", "Sponge", "Soil", "Stone", "WindGenerator", "ElectricLamp"] and mesh_instance != null:
-		_model_visual = RESOURCE_VISUAL.create(item_name)
-		add_child(_model_visual)
-		mesh_instance.visible = false
-		_cache_visual_geometry()
-		_set_visual_alpha(0.0)
-		return
-
-	# Keep a simple tinted fallback for item types without a dedicated model.
-	if mesh_instance != null and mesh_instance.get_surface_override_material(0) == null:
-		var material := StandardMaterial3D.new()
-		material.albedo_color = profile["color"]
-		material.roughness = 0.82
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.albedo_color.a = 0.0
-		mesh_instance.set_surface_override_material(0, material)
-		_fade_material = material
-
-
-func _fit_visual_collision() -> void:
-	if not is_instance_valid(_model_visual): return
-	var bounds := _node_local_aabb(_model_visual)
-	if bounds.size.length_squared() < 0.000001: return
-	# Use the same model transform as rendering, including portable tool floats.
-	bounds = _model_visual.transform * bounds
-	_set_collision_box_size(bounds.size + Vector3.ONE * 0.02)
-	var collider := get_node_or_null("CollisionShape3D") as CollisionShape3D
-	if collider != null: collider.position = bounds.get_center()
-
-func _set_collision_box_size(size: Vector3) -> void:
-	var collision_shape := get_node_or_null("CollisionShape3D") as CollisionShape3D
-	if collision_shape == null or not (collision_shape.shape is BoxShape3D):
-		return
-	# Shape resources may be shared by instances of debris.tscn. Duplicate before
-	# resizing so one barrel cannot silently change every log's collider.
-	var box := collision_shape.shape.duplicate() as BoxShape3D
-	box.size = size
-	collision_shape.shape = box
-
-
-func _create_model_visual(scene: PackedScene, desired_max_size: float) -> Node3D:
-	var model := scene.instantiate() as Node3D
-	if model == null:
-		return null
-	model.name = "AssetVisual"
-	add_child(model)
-	var bounds := _node_local_aabb(model)
-	var largest := maxf(bounds.size.x, maxf(bounds.size.y, bounds.size.z))
-	if largest <= 0.001:
-		model.queue_free()
-		return null
-	var model_scale: float = desired_max_size / largest
-	model.scale = Vector3.ONE * model_scale
-	model.position = -bounds.get_center() * model_scale
-	OBJECT_MATERIALS.apply_model(model, OBJECT_MATERIALS.kind_for_item(item_name))
-	return model
-
-
-func _node_local_aabb(root: Node3D) -> AABB:
-	var found := false
-	var lower := Vector3.ZERO
-	var upper := Vector3.ZERO
-	for candidate in root.find_children("*", "MeshInstance3D", true, false):
-		var mesh_instance := candidate as MeshInstance3D
-		if mesh_instance == null or mesh_instance.mesh == null:
-			continue
-		var relative := mesh_instance.transform
-		var ancestor := mesh_instance.get_parent()
-		while ancestor != null and ancestor != root:
-			if ancestor is Node3D:
-				relative = (ancestor as Node3D).transform * relative
-			ancestor = ancestor.get_parent()
-		if ancestor != root:
-			continue
-		var mesh_bounds := mesh_instance.mesh.get_aabb()
-		for corner in range(8):
-			var point: Vector3 = relative * mesh_bounds.get_endpoint(corner)
-			if not found:
-				lower = point
-				upper = point
-				found = true
-			else:
-				lower = lower.min(point)
-				upper = upper.max(point)
-	return AABB(lower, upper - lower) if found else AABB()
-
-
-func _set_visual_alpha(alpha: float) -> void:
-	var clamped_alpha := clampf(alpha, 0.0, 1.0)
-	if _model_visual != null and is_instance_valid(_model_visual):
-		_model_visual.visible = clamped_alpha > 0.001
-		for geometry in _visual_geometry:
-			geometry.transparency = 1.0 - clamped_alpha
-	elif _fade_material != null:
-		_fade_material.albedo_color.a = clamped_alpha
-
-
-func _cache_visual_geometry() -> void:
-	_visual_geometry.clear()
-	for node in _model_visual.find_children("*", "GeometryInstance3D", true, false):
-		_visual_geometry.append(node as GeometryInstance3D)
-
-func _physics_process(delta: float) -> void:
-	# Skip all buoyancy/current math while the rope system is holding this
-	# piece (freeze == true) — it has no effect on a frozen body today since
-	# nothing currently un-freezes and re-releases debris, but computing
-	# target velocities on a body that can't move is wasted work, and this
-	# guard makes that assumption explicit instead of silently relying on
-	# RigidBody3D's frozen state to absorb it.
-	if freeze or is_hooked or collected:
-		return
-	if ocean != null:
-		var water_y: float = float(ocean.get_height(global_position))
-		var drift_velocity := linear_velocity
-
-		# ---- Vertical buoyancy: rest at the surface, follow the waves gently ----
-		var rest_y: float = water_y + freeboard
-		var y_error: float = rest_y - global_position.y
-		drift_velocity.y += (buoyancy * y_error - BUOY_DAMPING * drift_velocity.y) * delta
-		drift_velocity.y = clampf(drift_velocity.y, -max_vertical_speed, max_vertical_speed)
-
-		# ---- Horizontal current: one dominant direction + small variation ----
-		var dir: Vector3 = Vector3(current_direction.x, 0.0, current_direction.z).normalized()
-		var side: Vector3 = Vector3(-dir.z, 0.0, dir.x).normalized()
-		var target_velocity: Vector3 = dir * current_speed * _speed_variation + side * _side_drift
-		var k: float = 1.0 - exp(-3.0 * delta)
-		drift_velocity.x = lerpf(drift_velocity.x, target_velocity.x, k)
-		drift_velocity.z = lerpf(drift_velocity.z, target_velocity.z, k)
-		# Commit once rather than synchronizing the physics body four times.
-		linear_velocity = drift_velocity
-
-		# ---- Gentle natural tumble ----
-		var t: float = Time.get_ticks_msec() / 1000.0 + _wander_seed
-		angular_velocity = Vector3(sin(t * 0.5) * 0.06, _rot_speed, cos(t * 0.4) * 0.06)
-
-	# ---- Fade in on spawn ----
-	# Advance the timer regardless of whether this item has a fade material.
-	# Seed items do not use ITEM_PROFILES, but still need to finish their
-	# lifecycle normally.
+func _update_fade(delta: float) -> void:
 	if _is_fading_in:
 		_fade_timer += delta
-		_set_visual_alpha(clampf(_fade_timer / _fade_duration, 0.0, 1.0))
+		var alpha := clampf(_fade_timer / _fade_duration, 0.0, 1.0)
+		_set_visual_alpha(alpha)
 		if _fade_timer >= _fade_duration:
 			_is_fading_in = false
-			_fade_timer = 0.0
+
 	elif _is_fading_out:
-		# ---- Fade out before despawn ----
 		_fade_timer += delta
-		_set_visual_alpha(clampf(1.0 - _fade_timer / _fade_duration, 0.0, 1.0))
+		var alpha := clampf(1.0 - (_fade_timer / _fade_duration), 0.0, 1.0)
+		_set_visual_alpha(alpha)
+		if _fade_timer >= _fade_duration:
+			queue_free()
+
+func _set_visual_alpha(alpha: float) -> void:
+	if _fade_material != null:
+		_fade_material.albedo_color.a = alpha
+	for geom in _visual_geometry:
+		if geom != null and is_instance_valid(geom):
+			geom.transparency = clampf(1.0 - alpha, 0.0, 1.0)

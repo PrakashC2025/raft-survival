@@ -70,10 +70,13 @@ func _process(delta: float) -> void:
 	if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
 		return
 	collected_seconds += step
-	if collected_seconds >= 20.0:
+	if collected_seconds >= 16.0:
 		water = mini(CAPACITY, water + 1)
-		collected_seconds -= 20.0
+		collected_seconds -= 16.0
 		_update_surface()
+
+func interaction_caption() -> String:
+	return "COLLECT RAIN WATER (%d/%d)" % [water, CAPACITY] if water > 0 else "RAIN COLLECTOR (EMPTY)"
 
 func interact_survival(player: Node) -> void:
 	if water <= 0:
@@ -82,6 +85,9 @@ func interact_survival(player: Node) -> void:
 		water -= 1
 		player.call("play_action","grab",0.65,global_position)
 		_update_surface()
+		var progress := get_tree().get_first_node_in_group("survival_progression")
+		if progress != null:
+			progress.call("record", "purify")
 		player.call("_hud_toast", "FRESH WATER COLLECTED · %d/%d STORED" % [water,CAPACITY])
 		player.call("_queue_save")
 

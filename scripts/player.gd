@@ -2216,7 +2216,7 @@ func _update_hand_item() -> void:
 	if active_item in ["WindGenerator","ElectricLamp"]:
 		var recovered:=preload("res://scripts/resource_visual.gd").create(active_item)
 		recovered.scale=Vector3.ONE*.45;recovered.position=Vector3(0,-.05,-.25);_hand_item.add_child(recovered);return
-	if active_item in ["Medkit","Repair Kit","Can","Dirty Water Can","Clean Water Can","Cooking Foil"] or active_item.begins_with("Wrapped ") or active_item.ends_with("Tumbler") or FOOD_RULES.RECIPES.has(active_item):
+	if active_item in ["Banana Leaf","Banana Stem","Green Banana","Partly Ripe Banana","Medkit","Repair Kit","Can","Dirty Water Can","Clean Water Can","Cooking Foil"] or active_item.begins_with("Leaf Plate ") or active_item.begins_with("Wrapped ") or active_item.ends_with("Tumbler") or FOOD_RULES.RECIPES.has(active_item):
 		var survival_item := preload("res://scripts/survival_item_visual.gd").create(active_item)
 		survival_item.position=Vector3(0,-.02,-.24);_hand_item.add_child(survival_item);return
 	match active_item:
@@ -2603,7 +2603,7 @@ func interaction_caption() -> String:
 			if "toggle" in target:
 				return "CLOSE" if bool(target.get("is_open")) else "OPEN"
 			if target is PlantInstance:
-				return "GROWING" if target._stage<PlantInstance.Stage.MATURE else "HARVEST"
+				return "GROWING" if target._stage<PlantInstance.Stage.MATURE else ("CUT LEAF" if target.plant_id == "Banana" and target._nearest_banana_leaf() >= 0 else "HARVEST")
 			if target.has_method("interact_survival"):
 				if target.has_method("interaction_caption"): return str(target.call("interaction_caption"))
 				return "USE"

@@ -161,7 +161,7 @@ const MODEL_WARM_PATHS := [
 	"res://models/realistic_grass.glb",
 	"res://models/island_lowpoly_plants.glb",
 	"res://models/portable_electronics.glb",
-	"res://models/banana_plant.glb",
+	"res://scripts/banana_visual.gd",
 	"res://models/potato_plant.glb",
 	"res://models/tomato_plant.glb",
 	"res://models/carrot_plant.glb",

@@ -29,7 +29,7 @@ func _ready() -> void:
 	name="Rowboat";add_to_group("player_boat");add_to_group("map_vehicle")
 	set_meta("map_label","Your Rowboat");set_meta("biome","boat")
 	collision_layer=1;collision_mask=1;motion_mode=CharacterBody3D.MOTION_MODE_FLOATING
-	var shape:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(1.4,.64,3.1);shape.shape=box;shape.position.y=.06;add_child(shape)
+	var shape:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(1.4,.64,3.1);shape.shape=box;shape.position.y=.35;add_child(shape)
 	_visual=preload("res://scripts/rowboat_visual.gd").create();add_child(_visual)
 	_ocean=get_tree().get_first_node_in_group("ocean") as Node3D
 	add_to_group("interactable_boat")
@@ -37,10 +37,10 @@ func _ready() -> void:
 	_hull_audio=_make_audio("HullTimberAudio",-14)
 
 func _make_audio(label: String,level: float) -> AudioStreamPlayer3D:
-	var audio:=AudioStreamPlayer3D.new();audio.name=label;audio.volume_db=level;audio.unit_size=12;audio.max_distance=50;audio.max_polyphony=2;add_child(audio);return audio
+	var audio:=AudioStreamPlayer3D.new();audio.name=label;audio.volume_db=level;audio.unit_size=12;audio.max_distance=40;add_child(audio);return audio
 
 func _water_contact(level: float=-8.0) -> void:
-	_oar_audio.stream=CONTACT.pick_action("water");_oar_audio.volume_db=level;_oar_audio.pitch_scale=randf_range(.85,1.05);_oar_audio.play()
+	_oar_audio.stream=CONTACT.pick_action("water");_oar_audio.volume_db=level;_oar_audio.pitch_scale=randf_range(.9,1.1);_oar_audio.play()
 
 func interaction_caption() -> String:return "BOARD ROWBOAT"
 func interact_survival(actor: Node3D) -> void:
@@ -51,7 +51,7 @@ func board(actor: CharacterBody3D,restoring: bool=false) -> bool:
 	if not restoring and actor.global_position.distance_to(global_position)>4.5:return false
 	var cargo:=actor.get_node("HuntingCargo")
 	if is_instance_valid(cargo.held) and not cargo.load_boat(self):return false
-	_transition_start=actor.global_position;transition_kind="" if restoring else "board";transition_progress=1 if restoring else 0
+	_transition_start=actor.global_position;transition_kind="" if restoring else "board";transition_progress=1 if restoring else 0.0;_transition_end=global_position+Vector3(0,.42,0)
 	driver=actor;driver.boat_vehicle=self;driver.is_swimming=false;driver.velocity=Vector3.ZERO
 	driver.add_collision_exception_with(self);add_collision_exception_with(driver)
 	driver.get_node("SurvivalEquipment").cancel_draw();driver.get_node("SurvivalEquipment").set_aiming(false)
@@ -70,7 +70,7 @@ func disembark() -> bool:
 	# Test several sides and require space for the player's actual capsule.
 	for offset in [Vector3(1.65,1.25,.2),Vector3(-1.65,1.25,.2),Vector3(0,1.25,2.5),Vector3(0,1.25,-2.5)]:
 		var destination:=to_global(offset)
-		var ground:=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(destination+Vector3.UP*2,destination+Vector3.DOWN*3,1,[get_rid(),actor.get_rid()]))
+		var ground:=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(destination+Vector3(0,3,0),destination-Vector3(0,3,0),1))
 		if not ground.is_empty():destination.y=maxf(destination.y,Vector3(ground.position).y+1.03)
 		var query:=PhysicsShapeQueryParameters3D.new();query.shape=(actor.get_node("CollisionShape3D") as CollisionShape3D).shape
 		query.transform=Transform3D(Basis.IDENTITY,destination);query.collision_mask=1;query.exclude=[get_rid(),actor.get_rid()]
@@ -92,7 +92,7 @@ func sync_driver() -> void:
 	if not is_instance_valid(driver):return
 	var seat:=to_global(Vector3(0,1.03,.48))
 	var blend:=smoothstep(0,1,transition_progress)
-	driver.global_position=_transition_start.lerp(_transition_end if transition_kind=="leave" else seat,blend)+Vector3.UP*sin(blend*PI)*.23 if not transition_kind.is_empty() else seat
+	driver.global_position=_transition_start.lerp(_transition_end if transition_kind=="leave" else seat,blend)+Vector3(0,.03*sin(_time*2.2),0)
 	driver.velocity=Vector3.ZERO;driver.is_swimming=false
 	driver.get_node("Body").position.y=lerpf(_old_body_y-.42,_old_body_y,blend) if transition_kind=="leave" else lerpf(_old_body_y,_old_body_y-.42,blend)
 	driver.get_node("Body").rotation.y=rotation.y-driver.rotation.y
@@ -102,7 +102,7 @@ func advance_transition(delta: float) -> void:
 	transition_progress=minf(1,transition_progress+delta/TRANSITION_SECONDS);sync_driver()
 	if transition_progress<1:return
 	if transition_kind=="leave":
-		var actor:=driver;var destination:=_transition_end;_release_driver();actor.global_position=destination;actor.velocity=Vector3.ZERO;actor._queue_save();_water_contact(-10)
+		var actor:=driver;var destination:=_transition_end;_release_driver();actor.global_position=destination;actor._queue_save()
 	else:transition_kind="";driver._queue_save()
 
 func get_navigation_speed() -> float:return SPEED
@@ -113,19 +113,20 @@ func set_course(target: Vector3,arrival: float=18) -> bool:
 	return _course_active
 func clear_course() -> void:_course_active=false
 func has_active_course() -> bool:return _course_active
-func get_course_distance() -> float:return Vector2(_course_target.x-global_position.x,_course_target.z-global_position.z).length() if _course_active else 0.0
+func get_course_distance() -> float:return Vector2(_course_target.x-global_position.x,_course_target.z-global_position.z).length()
 func skip_course() -> bool:
 	if not can_skip_course():return false
-	var destination:=COURSE_SKIP.landing(self,_course_target,_arrival_radius)
+	var destination:=COURSE_SKIP.landing(self, _course_target, _arrival_radius)
 	if not destination.is_finite():return false
 	var direction:=_course_target-destination;direction.y=0;direction=direction.normalized()
 	var sailing_speed:=maxf(Vector2(velocity.x,velocity.z).length(),SPEED*.8)
 	global_position=destination;velocity=direction*sailing_speed
-	reset_physics_interpolation();sync_driver();driver.reset_physics_interpolation()
+	reset_physics_interpolation();sync_driver()
+	if is_instance_valid(driver):driver.reset_physics_interpolation()
 	return true
 
 func can_skip_course() -> bool:
-	return is_instance_valid(driver) and transition_kind.is_empty() and not driver.boat_consumption_active() and COURSE_SKIP.can_skip(self,_arrival_radius)
+	return is_instance_valid(driver) and transition_kind.is_empty() and not driver.boat_consumption_active() and COURSE_SKIP.can_skip(self, _arrival_radius)
 
 func _physics_process(delta: float) -> void:
 	_time+=delta
@@ -136,7 +137,7 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(driver):
 		var hud:=driver.get_node("CanvasLayer/SurvivalHUD")
 		var trip_fade:=bool(get_meta("trip_skip_active",false))
-		if transition_kind.is_empty() and not GameSettings.is_open and (not hud.gameplay_input_blocked() or trip_fade) and not driver.boat_consumption_active():
+		if transition_kind.is_empty() and not GameSettings.is_open and (not hud.gameplay_input_blocked() or trip_fade):
 			if not trip_fade:
 				var input_dir:=Input.get_vector("move_left","move_right","move_back","move_forward")
 				desired=driver.call("_get_movement_direction",input_dir)
@@ -146,24 +147,24 @@ func _physics_process(delta: float) -> void:
 				if to_target.length()<=_arrival_radius:
 					clear_course();driver.call("_hud_toast","ARRIVED · LEAVE BOAT TO EXPLORE");driver.call("_queue_save")
 				else:desired=to_target.normalized()
-	if desired.length_squared()>.001:
-		rotation.y=lerp_angle(rotation.y,atan2(-desired.x,-desired.z),1-exp(-delta*3))
-	velocity=velocity.move_toward(desired*SPEED,delta*(2.3 if desired.length_squared()>.01 else 5.0));velocity.y=0
-	var collision:=move_and_collide(velocity*delta)
-	if collision!=null:
-		if _impact_clock<=0 and velocity.length()>.5:_water_contact(-5);_impact_clock=.7
-		velocity=velocity.slide(collision.get_normal())
-		if _course_active:
-			clear_course();if is_instance_valid(driver):driver.call("_hud_toast","SHORE OR OBSTACLE · STEER AROUND IT")
-	if is_instance_valid(_ocean):global_position.y=lerpf(global_position.y,float(_ocean.call("get_height",global_position))+.03,1-exp(-delta*6))
+		if desired.length_squared()>.001:
+			rotation.y=lerp_angle(rotation.y,atan2(-desired.x,-desired.z),1-exp(-delta*3))
+		velocity=velocity.move_toward(desired*SPEED,delta*(2.3 if desired.length_squared()>.01 else 5.0));velocity.y=0
+		var collision:=move_and_collide(velocity*delta)
+		if collision!=null:
+			if _impact_clock<=0 and velocity.length()>.5:_water_contact(-5);_impact_clock=.7
+			velocity=velocity.slide(collision.get_normal())
+			if _course_active:
+				clear_course();if is_instance_valid(driver):driver.call("_hud_toast","SHORE OR OBSTACLE · STEER AROUND")
+	if is_instance_valid(_ocean):global_position.y=lerpf(global_position.y,float(_ocean.call("get_height",global_position)),1-exp(-delta*10))
 	var speed:=Vector2(velocity.x,velocity.z).length()
-	_rowing_weight=lerpf(_rowing_weight,1.0 if desired.length_squared()>.01 and is_instance_valid(driver) else 0.0,1-exp(-delta*5))
+	_rowing_weight=lerpf(_rowing_weight,1.0 if desired.length_squared()>.01 and is_instance_valid(driver) else 0.0,1-exp(-delta*6.0))
 	_stroke_phase+=delta*lerpf(2.7,3.5,minf(1,speed/SPEED))
 	if _rowing_weight>.3 and speed>.25 and _stroke_phase>=_next_stroke:
 		_water_contact();_next_stroke=_stroke_phase+TAU
 	_creak_clock-=delta
 	if speed>.4 and is_instance_valid(driver) and _creak_clock<=0:
-		_hull_audio.stream=CONTACT.pick_action("reel");_hull_audio.pitch_scale=randf_range(.65,.85);_hull_audio.play();_creak_clock=2.2
+		_hull_audio.stream=CONTACT.pick_action("reel");_hull_audio.pitch_scale=randf_range(.65,.85);_hull_audio.play();_creak_clock=randf_range(1.6,2.8)
 	_visual.rotation.x=sin(_time*1.7)*.010+sin(_stroke_phase)*.008*_rowing_weight
 	_visual.rotation.z=sin(_time*1.15)*.014
 	for side in [-1,1]:
