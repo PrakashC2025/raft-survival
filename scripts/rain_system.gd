@@ -433,7 +433,9 @@ func _disable_mobile_fog() -> void:
 		_sky.set("fog_visible",false)
 		_sky.set("fog_density",0.0)
 	if _sky3d != null:_sky3d.set("fog_enabled",false)
-	if _env != null:
+	var sea := get_tree().get_first_node_in_group("ocean") if is_inside_tree() else null
+	var underwater := sea != null and sea.has_method("is_camera_underwater") and bool(sea.call("is_camera_underwater"))
+	if _env != null and not underwater:
 		_env.fog_enabled = false
 		_env.volumetric_fog_enabled = false
 		_env.fog_density = 0.0
