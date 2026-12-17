@@ -21,7 +21,7 @@ func _ready() -> void:
 static func make_visual(kind: String) -> Node3D:
 	var root:=Node3D.new();root.name="Hunted"+kind
 	var path: String="res://models/"+str(MODELS.get(kind,"raw_meat"))+".glb"
-	var model: Node3D=(load(path) as PackedScene).instantiate();root.add_child(model)
+	var model: Node3D=preload("res://scripts/model_fallback.gd").scene(path).instantiate();root.add_child(model)
 	if kind in ["Ray","Octopus"]:
 		root.remove_child(model);model.free();model=preload("res://scripts/sea_fauna_visual.gd").ray() if kind=="Ray" else preload("res://scripts/hunting_visual.gd").octopus();root.add_child(model)
 	for animation in model.find_children("*","AnimationPlayer",true,false):

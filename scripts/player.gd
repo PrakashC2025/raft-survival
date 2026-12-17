@@ -1302,6 +1302,8 @@ func take_fishing_catch() -> bool:
 	_fishing_catch=false
 	_equipment.call("_update_cast")
 	Inventory.notify_pickup("Fish",1)
+	var progress:=get_node_or_null("SurvivalProgression")
+	if progress!=null:progress.call("record","catch_fish")
 	_queue_save()
 	return true
 

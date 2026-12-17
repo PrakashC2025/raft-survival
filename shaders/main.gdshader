@@ -424,6 +424,19 @@ void fragment() {
 	foam_col = mix(foam_col, water_foam_color * 0.5, twilight_factor * 0.6);
 	light_add += cap * foam_col * 0.12 * (1.0 - night_factor * 0.45);
 
+	// ---- Subsurface light through thin wave crests (realism pass 2026-12) ----
+	// When the sun sits behind a rising crest, light crossing the thin water
+	// wedge glows turquoise. Cheap analytic term: no extra pass or texture.
+	vec3 sss_dir = normalize(vec3(sun_n.x, 0.0, sun_n.z) + vec3(0.0, 0.001, 0.0));
+	float back_lit = pow(max(dot(tocam, -sss_dir), 0.0), 3.0);
+	float sss = back_lit * smoothstep(0.15, 0.95, crest) * (1.0 - horizon_k * 0.6)
+		* smoothstep(-0.05, 0.25, sun_n.y) * (1.0 - night_factor) * (1.0 - storm_amount * 0.6);
+	light_add += vec3(0.02, 0.16, 0.14) * sss * 0.55;
+	// ---- Wind-blown crest foam: stronger winds/storms break the tallest swells.
+	float crest_break = smoothstep(0.62 - storm_amount * 0.22, 0.95, crest) * smoothstep(0.35, 0.75, ripple.x + surface_swell.x * 0.5 - 0.25);
+	crest_break *= (0.25 + storm_amount * 0.75) * (1.0 - smoothstep(25.0, 140.0, dist));
+	light_add += foam_col * crest_break * 0.16 * (1.0 - night_factor * 0.5);
+
 	// ---- Atmospheric haze at the very far field ----
 	float haze = smoothstep(90.0, 380.0, dist);
 	vec3 haze_col = mix(water_haze_color, water_night_color * 1.3, night_factor);

@@ -19,6 +19,7 @@ static func assemble(root: Node3D, progress: float) -> void:
 		part.position = rest + Vector3(0,0.42,0)*(1.0-smoothstep(0.0,0.85,phase))
 
 static func create() -> Node3D:
+	if not ResourceLoader.exists("res://models/hunting_rowboat.glb"):return create_original()
 	var imported:=(load("res://models/hunting_rowboat.glb") as PackedScene).instantiate() as Node3D
 	var boat:=imported.find_child("VictorianRowboat",true,false) as Node3D
 	if boat==null:return imported
