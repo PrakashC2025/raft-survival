@@ -45,6 +45,8 @@ var _dive_blend := 0.0
 var _diving_background := false
 var _surface_background := Environment.BG_SKY
 var _surface_background_color := Color.BLACK
+# Surface fog values restored when the camera leaves the water.
+var _surface_fog := {}
 
 @export var wave_height := 0.68
 @export var wave_speed := 0.52
@@ -275,8 +277,11 @@ func _update_underwater(delta: float=0.0) -> void:
 		if diving:
 			_surface_background=_env.background_mode;_surface_background_color=_env.background_color
 			_env.background_mode=Environment.BG_COLOR;_env.background_color=Color(.012,.055,.085)
+			_surface_fog={"on":_env.fog_enabled,"mode":_env.fog_mode,"density":_env.fog_density,"color":_env.fog_light_color,"energy":_env.fog_light_energy,"sun":_env.fog_sun_scatter,"sky":_env.fog_sky_affect,"aerial":_env.fog_aerial_perspective,"height":_env.fog_height_density,"volumetric":_env.volumetric_fog_enabled,"bg_energy":_env.background_energy_multiplier}
 		else:
 			_env.background_mode=_surface_background;_env.background_color=_surface_background_color
+			_restore_surface_fog()
+			_set_sky_haze_hidden(false)
 	var amt := clampf(depth / 1.4, 0.0, 1.0)
 	amt = amt * amt * (3.0 - 2.0 * amt) # smoothstep-like ramp
 	_dive_blend=lerpf(_dive_blend,amt,1.0-exp(-delta*6.0)) if delta>0 else amt
@@ -290,7 +295,10 @@ func _update_underwater(delta: float=0.0) -> void:
 	_under_layer.visible = true
 	var deep:=smoothstep(8.0,65.0,maxf(0,depth))
 	var daylight:=1.0-_last_night
-	if _env!=null and diving:_env.background_color=Color(.045,.24,.29).lerp(Color(.007,.028,.065),deep)*(.25+.75*daylight)
+	if _env!=null and diving:
+		_env.background_color=Color(.045,.24,.29).lerp(Color(.007,.028,.065),deep)*(.25+.75*daylight)
+		_apply_underwater_fog(deep)
+		_set_sky_haze_hidden(true)
 	var alpha := under_alpha_max * amt * (.34+.66*deep)
 	var tint:=Color(.075,.34,.38).lerp(under_top_color.darkened(.35),deep)
 	var top := Color(tint.r,tint.g,tint.b,alpha)
@@ -298,6 +306,54 @@ func _update_underwater(delta: float=0.0) -> void:
 	var bottom := Color(bottom_tint.r,bottom_tint.g,bottom_tint.b,alpha*1.10)
 	_under_mat.set_shader_parameter("top_col", top)
 	_under_mat.set_shader_parameter("bottom_col", bottom)
+
+## Real water absorbs light with distance: the seabed, fish and wrecks fade into
+## the water colour (roughly 25-40 m visibility) instead of ending at a hard
+## edge. Plain exponential depth fog is cheap and works on the Mobile renderer.
+func _apply_underwater_fog(deep: float) -> void:
+	_env.fog_enabled=true
+	_env.fog_mode=Environment.FOG_MODE_EXPONENTIAL
+	_env.fog_density=lerpf(.045,.075,deep)
+	# The background colour is read as sRGB but fog colour as linear, so the
+	# background gets the converted value to meet the fog without a seam.
+	var water:=_env.background_color
+	_env.fog_light_color=water
+	_env.background_color=water.linear_to_srgb()
+	_env.fog_light_energy=1.0
+	_env.fog_sun_scatter=0.0
+	_env.fog_sky_affect=0.0
+	_env.fog_aerial_perspective=0.0
+	_env.fog_height_density=0.0
+	# Air-tuned volumetric fog would end at its own range and leave a seam.
+	_env.volumetric_fog_enabled=false
+	_env.background_energy_multiplier=1.0
+
+func _restore_surface_fog() -> void:
+	if _surface_fog.is_empty():
+		return
+	_env.fog_enabled=bool(_surface_fog.on)
+	_env.fog_mode=int(_surface_fog.mode) as Environment.FogMode
+	_env.fog_density=float(_surface_fog.density)
+	_env.fog_light_color=_surface_fog.color
+	_env.fog_light_energy=float(_surface_fog.energy)
+	_env.fog_sun_scatter=float(_surface_fog.sun)
+	_env.fog_sky_affect=float(_surface_fog.sky)
+	_env.fog_aerial_perspective=float(_surface_fog.aerial)
+	_env.fog_height_density=float(_surface_fog.height)
+	_env.volumetric_fog_enabled=bool(_surface_fog.volumetric)
+	_env.background_energy_multiplier=float(_surface_fog.bg_energy)
+	_surface_fog={}
+
+## Sky3D's screen-space air haze ignores water fog and drew a dark band at the
+## underwater horizon; it is hidden while diving and follows its own setting again above.
+func _set_sky_haze_hidden(hidden: bool) -> void:
+	var haze = _sky.get("fog_mesh") if _sky != null else null
+	if haze is MeshInstance3D:
+		(haze as MeshInstance3D).visible = false if hidden else bool(_sky.get("fog_visible"))
+
+## Lets the sky/rain systems leave fog alone while the camera is underwater.
+func is_camera_underwater() -> bool:
+	return _diving_background
 
 func _ensure_underwater() -> void:
 	if _under_layer != null:

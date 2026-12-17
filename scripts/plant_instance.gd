@@ -21,8 +21,7 @@ enum Stage { SEED, SPROUT, GROWING, MATURE, FALLING, STUMP }
 const CAT_ROOT := "ROOT"
 const CAT_FRUIT := "FRUIT_TREE"
 const PALM_TALL_SCENE: PackedScene = preload("res://models/coconut_palm_single.glb")
-const TOMATO_SCENE: PackedScene = preload("res://models/tomato_plant.glb")
-const POTATO_SCENE: PackedScene = preload("res://models/potato_plant.glb")
+const MODEL_FALLBACK := preload("res://scripts/model_fallback.gd")
 const CARROT_SCENE: PackedScene = preload("res://models/carrot_plant.glb")
 const ONION_STAGES := [preload("res://models/onion_sprout.glb"),preload("res://models/onion_young.glb"),preload("res://models/onion_growing.glb"),preload("res://models/onion_plant.glb")]
 const BANANA_VISUAL := preload("res://scripts/banana_visual.gd")
@@ -355,7 +354,7 @@ func _build_root_visual(stage: int) -> void:
 		return
 	# A recognisable small plant is visible from planting onward.
 	if plant_id in ["Tomato", "Potato", "Carrot"]:
-		var scene := TOMATO_SCENE if plant_id == "Tomato" else (POTATO_SCENE if plant_id=="Potato" else CARROT_SCENE)
+		var scene: PackedScene = MODEL_FALLBACK.scene("res://models/tomato_plant.glb") if plant_id == "Tomato" else (MODEL_FALLBACK.scene("res://models/potato_plant.glb") if plant_id=="Potato" else CARROT_SCENE)
 		var crop := scene.instantiate() as Node3D
 		crop.name = plant_id + "PlantModel"
 		_container.add_child(crop)

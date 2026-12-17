@@ -8,7 +8,11 @@ const CHAPTERS := [
 	["HARNESS THE WIND", "Build a Wind Generator; generate power.", {"build:WindGenerator": 1, "power": 1}],
 	["POWERED CAMP", "Build an Electric Purifier; collect two powered waters.", {"build:ElectricPurifier": 1, "electric_purify": 2}],
 	["SEND A SIGNAL", "Build a Rescue Radio; power and transmit an SOS.", {"build:RescueRadio": 1, "signal": 1}],
-	["OCEAN SURVIVOR", "Rescue signal sent. Explore, hunt and expand your camp.", {}]
+	["OCEAN SURVIVOR", "The radio crackles: ships are searching, but it may take weeks. Stock up for the wait.", {"catch_fish": 3, "salvage_cache": 1}],
+	["THE DROWNED ISLANDS", "A faint voice mentions survivors on the islands. Sail out and explore them.", {"explore_island": 2}],
+	["REEF HUNTER", "Food runs short. Dive the reef and hunt with your spear.", {"hunt:Fish": 2}],
+	["SHIPWRIGHT", "The far islands need a real boat. Build a rowboat at the workshop.", {"build_boat": 1}],
+	["LEGEND OF THE DROWNED SEA", "Rescue is coming. Explore, hunt and expand your camp.", {}]
 ]
 var level := 1
 var events: Dictionary = {}
@@ -101,6 +105,9 @@ func _recover_existing_camp() -> void:
 		var type := str(player.call("_find_piece_name", piece))
 		if not type.is_empty():
 			record("build:" + type)
+	# Saves from before the story missions keep an already-built rowboat.
+	if bool(player.get("raft_boat_built")) and not events.has("build_boat"):
+		record("build_boat")
 
 func record(event: String, amount: int = 1) -> void:
 	if amount <= 0:
@@ -137,6 +144,11 @@ func objective() -> String:
 			"power": description = "Generate wind electricity"
 			"electric_purify": description = "Collect powered water"
 			"signal": description = "Transmit powered SOS"
+			"catch_fish": description = "Catch fish with your rod"
+			"salvage_cache": description = "Recover drifting cargo"
+			"explore_island": description = "Explore islands"
+			"build_boat": description = "Build a rowboat"
+			"hunt:Fish": description = "Spear fish underwater"
 		return "%s · %d/%d" % [description, have, int(needs[event])]
 	var salvage:=player.get_node_or_null("OceanSalvage")
 	return str(salvage.objective()) if level==CHAPTERS.size() and salvage!=null else str(CHAPTERS[level - 1][1])
@@ -173,6 +185,7 @@ func _process(delta: float) -> void:
 		return
 	var step := minf(_tick, 1.0)
 	_tick = 0.0
+	_check_island_visit()
 	var moving := Vector2(player.velocity.x, player.velocity.z).length()
 	var swimming := bool(player.get("is_swimming"))
 	var rain := get_tree().get_first_node_in_group("rain_system")
@@ -195,6 +208,22 @@ func _process(delta: float) -> void:
 	oxygen = clampf(oxygen + breath_rate * step, 0, 100)
 	if underwater and oxygen <= 0.0:
 		Stats.change_health(-8.0 * step)
+
+## Story mission: each island counts once when the survivor stands near its shore.
+func _check_island_visit() -> void:
+	for island in get_tree().get_nodes_in_group("island"):
+		var node := island as Node3D
+		if node == null:
+			continue
+		var key := "visited:" + str(node.name)
+		if events.has(key):
+			continue
+		var reach := float(node.get_meta("arrival_radius", 14.0)) + 6.0
+		var offset := player.global_position - node.global_position
+		if Vector2(offset.x, offset.z).length() <= reach:
+			events[key] = 1
+			player.call("_hud_toast", "ISLAND EXPLORED · " + str(node.get_meta("map_label", node.name)).to_upper())
+			record("explore_island")
 
 func can_refill_air() -> bool:
 	return diving_tank and air_tank_seconds<AIR_CAPACITY-1 and _air_refill<=0 and not player.is_swimming and player.is_on_floor()

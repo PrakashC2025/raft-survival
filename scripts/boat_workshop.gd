@@ -5,7 +5,8 @@ const TIMBER:=preload("res://scripts/construction_visual.gd")
 func _ready() -> void:
 	add_to_group("build_surface")
 	add_to_group("boat_workshop")
-	add_child((load("res://models/hunting_workbench.glb") as PackedScene).instantiate())
+	if ResourceLoader.exists("res://models/hunting_workbench.glb"):add_child((load("res://models/hunting_workbench.glb") as PackedScene).instantiate())
+	else:_original_visual()
 	var label:=Label3D.new();label.text="BOAT WORKSHOP\nUSE TO BUILD";label.position.y=1.1;label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	label.font_size=28;label.pixel_size=.002;label.outline_size=5;label.visibility_range_end=12;add_child(label)
 

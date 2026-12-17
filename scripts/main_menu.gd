@@ -597,7 +597,8 @@ func _request_game_load() -> void:
 		_fail("MISSING  " + GAME_SCENE)
 		return
 	_warming_scripts = true
-	_prepare_paths = MODEL_WARM_PATHS + SCRIPT_WARM_PATHS
+	# Owner-only models may be absent from a fresh clone; warm what exists.
+	_prepare_paths = MODEL_WARM_PATHS.filter(func(p): return ResourceLoader.exists(str(p))) + SCRIPT_WARM_PATHS
 	_warm_resources.clear()
 	_prepare_index = 0
 	_load_progress = 0.0

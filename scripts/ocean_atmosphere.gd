@@ -209,13 +209,18 @@ func _process(delta: float) -> void:
 	var dusk := hour >= 17 and hour < 19
 	var env := _sky.environment
 	var mobile_effects := GameSettings.mobile_effects_profile()
+	# The ocean owns the fog while the camera is underwater (distance haze).
+	var sea := get_tree().get_first_node_in_group("ocean")
+	var underwater := sea != null and sea.has_method("is_camera_underwater") and bool(sea.call("is_camera_underwater"))
 	if mobile_effects:
-		env.fog_enabled = false
+		if not underwater:
+			env.fog_enabled = false
 		env.volumetric_fog_enabled = false
 		_sky.set("fog_enabled",false)
 		_sky.get_node("SkyDome").set("fog_visible",false)
-	env.fog_density = 0.0 if mobile_effects else (0.0015 if night else (0.001 if dawn else 0.00055))
-	env.fog_light_color = Color("192b44") if night else (Color("a88672") if dawn or dusk else Color("91b9ca"))
+	if not underwater:
+		env.fog_density = 0.0 if mobile_effects else (0.0015 if night else (0.001 if dawn else 0.00055))
+		env.fog_light_color = Color("192b44") if night else (Color("a88672") if dawn or dusk else Color("91b9ca"))
 	# Match the celestial light continuously, including restored calendar dates.
 	# Hour thresholds caused a visible brightness jump before sunrise/sunset.
 	env.ambient_light_energy = lerpf(0.52,0.62,daylight) * lerpf(1.0,0.64,storm)

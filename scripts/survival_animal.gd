@@ -41,8 +41,9 @@ func _ready() -> void:
 	if species=="Crocodile":
 		var box:=BoxShape3D.new();box.size=Vector3(.8,.55,2.7);collision.shape=box;collision.position=Vector3(0,.25,.12)
 	add_child(collision)
-	_model = (load("res://models/hunting_crocodile.glb") as PackedScene).instantiate() as Node3D if species=="Crocodile" else (load(MODELS[species]) as PackedScene).instantiate() as Node3D
-	if species=="Boar":_model.free();_model=(load("res://models/hunting_boar.glb") as PackedScene).instantiate() as Node3D
+	var fallback:=preload("res://scripts/model_fallback.gd")
+	_model = fallback.scene("res://models/hunting_crocodile.glb").instantiate() as Node3D if species=="Crocodile" else (load(MODELS[species]) as PackedScene).instantiate() as Node3D
+	if species=="Boar":_model.free();_model=fallback.scene("res://models/hunting_boar.glb").instantiate() as Node3D
 	add_child(_model)
 	for node in _model.find_children("*", "MeshInstance3D", true, false):
 		if species=="Crocodile":
@@ -176,14 +177,16 @@ func _animate_motion(delta: float) -> void:
 	if species=="Boar":
 		_model.position.y=absf(cos(_gait_phase))*.018*effort
 		_model.rotation.z=sin(_gait_phase*.5)*.018*effort
-		for side in [-1,1]:(_model.get_node("Ear_%d"%side) as Node3D).rotation.x=sin(_time*2.1+side)*.025
+		for side in [-1,1]:
+			var ear:=_model.get_node_or_null("Ear_%d"%side) as Node3D
+			if ear!=null:ear.rotation.x=sin(_time*2.1+side)*.025
 	if _tail!=null:
 		var amplitude:=.23 if _swimming else .055
 		_tail.rotation.y=sin(_time*3.8)*amplitude
 		_tail_middle.rotation.y=sin(_time*3.8-.7)*amplitude*.9
 		_tail_tip.rotation.y=sin(_time*3.8-1.4)*amplitude*.8
-		var jaw:=_model.get_node("UpperJaw") as Node3D
-		jaw.rotation.x=lerp_angle(jaw.rotation.x,-.30 if _bite>1.6 else 0.0,1-exp(-delta*14))
+		var jaw:=_model.get_node_or_null("UpperJaw") as Node3D
+		if jaw!=null:jaw.rotation.x=lerp_angle(jaw.rotation.x,-.30 if _bite>1.6 else 0.0,1-exp(-delta*14))
 
 func take_damage(amount: float, _attacker: Node = null) -> void:
 	if amount <= 0 or respawn > 0:

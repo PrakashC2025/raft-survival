@@ -87,6 +87,8 @@ func _process(delta: float) -> void:
 	if elapsed<DURATION:return
 	if not Inventory.try_exchange(_cost,{}):cancel_build();return
 	building=false;_cost.clear();ready_to_launch=true;player.raft_boat_built=true
+	var progress:=player.get_node_or_null("SurvivalProgression")
+	if progress!=null:progress.call("record","build_boat")
 	if raft!=null:raft.call("set_rowboat_built",true)
 	player.get_node("SurvivalAction").stop();player.call("_queue_save")
 	if is_instance_valid(workshop):open(workshop)
