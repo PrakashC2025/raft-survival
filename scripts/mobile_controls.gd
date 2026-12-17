@@ -681,50 +681,48 @@ func _layout() -> void:
 	var utility := 60.0 * scale_factor
 	var right := vp.x - margin
 	var bottom := vp.y - margin
-	# Reserve a separate right-thumb row for RUN / FAST SWIM above JUMP.
-	var action_top := bottom - primary - secondary - utility - gap * 2.0
-	var action_x := right - primary
-	var inner_x := action_x - gap - primary
 	var jr := _joy_radius()
 	# Keep the complete stick inside the screen and above any overlapping bag dock.
 	var slot := clampf(vp.y*0.083,48.0,74.0)
-	var bar_width := slot*7.0+slot*0.14*6.0
+	var bar_width := slot*8.0+slot*0.14*7.0
 	var dock_x := maxf(margin+jr+12.0,vp.x*0.105)
 	var reserve := slot+90.0 if (vp.x-bar_width)*0.5 < dock_x+jr+12.0 else 24.0
 	_dock = Vector2(dock_x,bottom-jr-reserve)
-	# Main thumb actions sit in an ergonomic thumb-arc cluster.
-	# Jump anchors the lower-right; Dive is adjacent when swimming;
-	# Rope (CAST/RETURN) anchors upper-right; Primary Interaction (USE/COLLECT/CLIMB)
-	# sits right beside Cast in the inner thumb slot so players can interact
-	# smoothly without taking their left thumb off the movement joystick.
-	_btn_jump.position = Vector2(right - secondary, bottom - secondary)
-	_btn_jump.size = Vector2.ONE * secondary
+	# Right-thumb cluster in two columns, every button on its own spot:
+	#   outer column (by the edge): JUMP at the bottom, RUN above it, CAST above
+	#   that and RETURN on top; inner column: a large USE/COLLECT at the bottom,
+	#   AIM above it and EDIT on top. DIVE sits left of USE at the bottom edge.
+	var big := 124.0 * scale_factor
+	var outer_x := right - primary
+	var inner_left := outer_x - gap - big
+	_btn_jump.position = Vector2(outer_x, bottom - primary)
+	_btn_jump.size = Vector2.ONE * primary
 	_btn_leave.position=_btn_jump.position;_btn_leave.size=_btn_jump.size
-	_btn_rope.position = Vector2(action_x, action_top)
+	_btn_run.position = Vector2(right - (primary + utility) * 0.5, _btn_jump.position.y - gap - utility)
+	_btn_run.size = Vector2.ONE * utility
+	_btn_rope.position = Vector2(outer_x, _btn_run.position.y - gap - primary)
 	_btn_rope.size = Vector2.ONE * primary
-	_btn_place.position = _btn_rope.position
-	_btn_place.size = _btn_rope.size
-	_btn_use.position = Vector2(inner_x, action_top)
-	_btn_use.size = Vector2.ONE * primary
+	_btn_recall.position = Vector2(right - (primary + secondary) * 0.5, _btn_rope.position.y - gap - secondary)
+	_btn_recall.size = Vector2.ONE * secondary
+	_btn_use.position = Vector2(inner_left, bottom - big)
+	_btn_use.size = Vector2.ONE * big
 	_btn_climb.position = _btn_use.position
 	_btn_climb.size = _btn_use.size
-	# CAST and RETURN are mutually exclusive states of the same action location.
-	_btn_recall.position = _btn_rope.position
-	_btn_recall.size = _btn_rope.size
-	_btn_aim.position = Vector2(inner_x, action_top - gap - secondary)
+	_btn_aim.position = Vector2(inner_left + (big - secondary) * 0.5, _btn_use.position.y - gap - secondary)
 	_btn_aim.size = Vector2.ONE * secondary
-	_btn_edit.position = Vector2(inner_x, action_top - gap - secondary)
+	_btn_edit.position = Vector2(inner_left + (big - utility) * 0.5, _btn_aim.position.y - gap - utility)
 	_btn_edit.size = Vector2.ONE * utility
-	_btn_dive.position = Vector2(right - secondary - gap - utility, bottom - utility)
+	_btn_dive.position = Vector2(inner_left - gap - utility, bottom - utility)
 	_btn_dive.size = Vector2.ONE * utility
-	_btn_run.position = Vector2(right - utility, bottom - secondary - gap - utility)
-	_btn_run.size = Vector2.ONE * utility
-	_btn_rotate.position = Vector2(inner_x, action_top)
+	# Build mode reuses the same thumb spots: PLACE where CAST is, ROT where USE is.
+	_btn_place.position = _btn_rope.position
+	_btn_place.size = _btn_rope.size
+	_btn_rotate.position = Vector2(inner_left + (big - secondary) * 0.5, bottom - secondary)
 	_btn_rotate.size = Vector2.ONE * secondary
-	_btn_next.position = Vector2(inner_x, action_top - secondary - gap)
+	_btn_next.position = Vector2(_btn_rotate.position.x, _btn_rotate.position.y - gap - secondary)
 	_btn_next.size = Vector2.ONE * secondary
-	_btn_remove.position = Vector2(right - secondary, bottom - secondary)
-	_btn_remove.size = Vector2.ONE * secondary
+	_btn_remove.position = _btn_jump.position
+	_btn_remove.size = _btn_jump.size
 	# Small utility row hugs the upper-right, above the edge shortcuts.
 	var utility_y := 152.0 * scale_factor
 	var utility_x := right - utility

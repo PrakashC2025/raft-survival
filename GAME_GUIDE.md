@@ -4,6 +4,12 @@ Last updated: **2026-12-17**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Cleaner phone controls and backpack (2026-12-17)
+
+- **Touch controls** (`mobile_controls.gd` `_layout`). The right thumb has two columns, and every button has its own spot so none overlap. The outer column, from the bottom, holds JUMP, then RUN / FAST SWIM, then CAST, then RETURN. The inner column holds a large USE / COLLECT (124 px at 720p, up from 92), then AIM, then EDIT. DIVE sits left of USE at the bottom edge. Build mode reuses these spots: PLACE takes CAST's spot, ROT and NEXT take the inner column, and REMOVE takes JUMP's spot.
+- **Gun quick slot** (`survival_hud.gd` `_compute_layout`). The permanent rope gun is the first slot of the bottom dock again, to the left of the six shortcuts and BAG, as the help text describes. It used to sit in the right edge column, where it crowded the action buttons.
+- **Backpack screen** (`_draw_bag_panel`). The pack has a leather header band with stitching, a small pack icon, and a fill gauge showing used slots out of 30 (green, amber when nearly full, red when full).
+
 ### Realism pass 2: new trees, smoother camera, fixes to the banana update, sounds (2026-12-17)
 
 - **Three new trees with seeds.** Mango (fruit: `Mango`, food 10 / water 9), Kapok (chop for lots of Wood; its pods give `Rope`) and Bamboo (fast regrowth, gives Wood). Each grows from a `<Name> Seed` in a Tree Pot or on island ground (`scripts/plant_data.gd`). Every island has one tree-seed cache with 2 seeds of one of the three, chosen from the island name (`scripts/island_destination.gd`, id `<island>:<n>:treeseed`). Floating salvage still never carries planting packets. Models are built in code (`scripts/tree_species_visual.gd`) from one bark mesh and one leaf-card mesh per species, with `shaders/tree_bark.gdshader` (furrows, lichen, bamboo nodes) and `shaders/broadleaf.gdshader` (drawn leaf twigs, wind sway, back-lighting). Fruit hangs from the tree's `Canopy` marker.

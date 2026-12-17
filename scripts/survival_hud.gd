@@ -505,7 +505,8 @@ func _compute_layout() -> void:
 	var sg: float = _slot * 0.14
 	var building: bool = _in_build_mode()
 	var n: int = HOTBAR_COUNT
-	var extra: int = 0 if building else 1
+	# Outside build mode the dock is: gun quick slot, the hotbar, then BAG.
+	var extra: int = 0 if building else 2
 	var total: float = float(n + extra) * _slot + float(n - 1 + extra) * sg
 	var x0: float = (_vp.x - total) * 0.5
 	var y0: float = _vp.y - m - _slot
@@ -519,9 +520,10 @@ func _compute_layout() -> void:
 		if vessel.has_method("can_skip_course") and vessel.call("can_skip_course"):
 			_trip_skip_rect=Rect2(_trip_card_rect.position+Vector2(12,54),Vector2(_trip_card_rect.size.x-24,48))
 	_hotbar_rects.clear()
+	var first_x: float = x0 if building else x0 + _slot + sg
 	for i in range(n):
-		_hotbar_rects.append(Rect2(x0 + float(i) * (_slot + sg), y0, _slot, _slot))
-	_bag_rect = Rect2() if building else Rect2(x0 + float(n) * (_slot + sg), y0, _slot, _slot)
+		_hotbar_rects.append(Rect2(first_x + float(i) * (_slot + sg), y0, _slot, _slot))
+	_bag_rect = Rect2() if building else Rect2(first_x + float(n) * (_slot + sg), y0, _slot, _slot)
 	if not building:
 		# A separate utility column leaves the left joystick and right action
 		# buttons clear. Keep MAP below the clock/status area at every scale.
@@ -532,7 +534,8 @@ func _compute_layout() -> void:
 		var shortcut_y := 228.0 * shortcut_scale
 		_hud_map_rect = Rect2(shortcut_x, shortcut_y, shortcut_side, shortcut_side)
 		_hud_craft_rect = Rect2(shortcut_x, _hud_map_rect.end.y + shortcut_gap, shortcut_side, shortcut_side)
-		_rope_slot_rect = Rect2(shortcut_x, _hud_craft_rect.end.y + shortcut_gap, shortcut_side, shortcut_side)
+		# The permanent gun is the first quick slot, left of the hotbar.
+		_rope_slot_rect = Rect2(x0, y0, _slot, _slot)
 	else:
 		_hud_craft_rect = Rect2()
 		_hud_map_rect = Rect2()
@@ -1712,7 +1715,7 @@ func _draw_bottom_bar() -> void:
 
 	# Floating frosted-glass dock panel behind the bottom bar
 	if _hotbar_rects.size() > 0:
-		var dock_min_x: float = (_hotbar_rects[0] as Rect2).position.x
+		var dock_min_x: float = _rope_slot_rect.position.x if _rope_slot_rect.has_area() else (_hotbar_rects[0] as Rect2).position.x
 		var dock_max_x: float = _bag_rect.end.x if not building else (_hotbar_rects[-1] as Rect2).end.x
 		var dock_h := _slot + 14.0
 		var dock_rect := Rect2(dock_min_x - 8.0, (_hotbar_rects[0] as Rect2).position.y - 7.0, (dock_max_x - dock_min_x) + 16.0, dock_h)
@@ -2000,16 +2003,42 @@ func _draw_bag_panel() -> void:
 	draw_rect(Rect2(Vector2.ZERO, _vp), Color(0.0, 0.0, 0.0, 0.5))
 	var font := ThemeDB.fallback_font
 	var rect := _panel_rect
-	_draw_rounded(rect, 12.0, Color(0.035, 0.075, 0.095, 0.98))
-	_draw_rounded(rect.grow(-3.0), 10.0, Color(0.52, 0.47, 0.34, 0.55), false, 1.0)
-	# Restrained canvas seams along the outside of the storage panel.
+	var used:=0
+	for index in Inventory.SLOT_COUNT:
+		if not Inventory.slot_empty(index):used+=1
+	# Waxed-canvas pack: soft drop shadow, deep sea-green body, a darker
+	# leather header band with stitching.
+	_draw_rounded(Rect2(rect.position + Vector2(0, 8), rect.size), 16.0, Color(0, 0, 0, 0.42))
+	_draw_rounded(rect, 14.0, Color(0.05, 0.085, 0.085, 0.985))
+	var band_h := rect.size.y * 0.1
+	for strip in 6:
+		var t := float(strip) / 6.0
+		var band := Rect2(rect.position + Vector2(0, band_h * t), Vector2(rect.size.x, band_h / 6.0 + 1.0))
+		draw_rect(band.grow_individual(-6, 0, -6, 0), Color(0.20, 0.15, 0.10, 0.96).lerp(Color(0.13, 0.10, 0.07, 0.96), t))
+	_draw_rounded(Rect2(rect.position + Vector2(6, 4), Vector2(rect.size.x - 12, band_h - 4)), 11.0, Color(1, 0.92, 0.75, 0.05))
+	for stitch_x in range(int(rect.position.x + 18.0), int(rect.end.x - 18.0), 11):
+		draw_line(Vector2(stitch_x, rect.position.y + band_h - 5.0), Vector2(stitch_x + 5.0, rect.position.y + band_h - 5.0), Color(0.86, 0.74, 0.50, 0.45), 1.2)
+	_draw_rounded(rect.grow(-3.0), 12.0, Color(0.62, 0.53, 0.36, 0.5), false, 1.2)
 	for seam_x in [rect.position.x + 10.0, rect.end.x - 10.0]:
-		for stitch_y in range(int(rect.position.y + 18.0), int(rect.end.y - 18.0), 9):
-			draw_line(Vector2(seam_x, stitch_y), Vector2(seam_x, stitch_y + 3.0), Color(0.63, 0.57, 0.40, 0.24), 1.0)
-	# header
-	var fs: int = int(clampf(rect.size.y * 0.028, 17.0, 25.0))
-	_draw_text("BACKPACK", Vector2(rect.position.x + rect.size.x * 0.045,
-			rect.position.y + rect.size.y * 0.062 + fs * 0.2), fs, Color(1, 1, 1, 0.95))
+		for stitch_y in range(int(rect.position.y + band_h + 14.0), int(rect.end.y - 18.0), 9):
+			draw_line(Vector2(seam_x, stitch_y), Vector2(seam_x, stitch_y + 3.0), Color(0.63, 0.57, 0.40, 0.22), 1.0)
+	# header: pack glyph, title and a fill gauge for the 30 slots
+	var fs: int = int(clampf(rect.size.y * 0.030, 17.0, 26.0))
+	var title_x := rect.position.x + rect.size.x * 0.045
+	var title_y := rect.position.y + band_h * 0.52
+	var glyph := Rect2(title_x, title_y - fs * 0.62, fs * 0.95, fs * 1.05)
+	_draw_rounded(glyph, fs * 0.22, Color(0.80, 0.66, 0.40, 0.95))
+	draw_arc(Vector2(glyph.get_center().x, glyph.position.y), fs * 0.24, PI, TAU, 12, Color(0.80, 0.66, 0.40, 0.95), 2.0, true)
+	draw_rect(Rect2(glyph.position + Vector2(fs * 0.12, fs * 0.30), Vector2(fs * 0.71, fs * 0.08)), Color(0.20, 0.15, 0.10, 0.9))
+	_draw_text("BACKPACK", Vector2(glyph.end.x + fs * 0.45, title_y + fs * 0.34), fs, Color(1, 0.96, 0.88, 0.97))
+	var gauge := Rect2(glyph.end.x + fs * 0.45 + font.get_string_size("BACKPACK", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + fs * 0.8,
+		title_y - 4.0, minf(rect.size.x * 0.20, 170.0), 8.0)
+	var fill := float(used) / float(Inventory.SLOT_COUNT)
+	_draw_rounded(gauge, 4.0, Color(0, 0, 0, 0.45))
+	if fill > 0.0:
+		var fill_col := Color(0.45, 0.80, 0.55) if fill < 0.7 else (Color(0.93, 0.72, 0.30) if fill < 0.95 else Color(0.92, 0.38, 0.30))
+		_draw_rounded(Rect2(gauge.position, Vector2(maxf(gauge.size.x * fill, 8.0), gauge.size.y)), 4.0, fill_col)
+	_draw_text("%d / %d" % [used, Inventory.SLOT_COUNT], Vector2(gauge.end.x + 8.0, title_y + 5.0), maxi(11, int(fs * 0.55)), Color(0.88, 0.84, 0.74))
 	# quick-save chip + close button
 	var ccr: float = _close_rect.size.x * 0.5
 	if _save_rect.size.x > 0.0:
@@ -2053,9 +2082,6 @@ func _draw_bag_panel() -> void:
 			_draw_paragraph(ITEM_GUIDE.label(Inventory.slot_item(idx)),Rect2(b.position+Vector2(4,b.size.y*.66),Vector2(b.size.x-8,b.size.y*.34)),maxi(9,int(11*bag_scale)),Color(.9,.93,.89),2)
 	_draw_text("BACKPACK ITEMS",_bag_slot_rects[HOTBAR_COUNT].position-Vector2(0,8*bag_scale),int(12*bag_scale),Color(.65,.83,.84))
 	_draw_text("SHORTCUTS  1–6",_bag_slot_rects[0].position-Vector2(0,8*bag_scale),int(12*bag_scale),Color(.65,.83,.84))
-	var used:=0
-	for index in Inventory.SLOT_COUNT:
-		if not Inventory.slot_empty(index):used+=1
 	_draw_text("%d / 30 SLOTS  ·  Tap to identify"%used,rect.position+Vector2(22,600)*bag_scale,maxi(11,int(14*bag_scale)),Color(.78,.9,.89))
 	_draw_text("Drag between slots to move or swap",rect.position+Vector2(22,626)*bag_scale,maxi(10,int(12*bag_scale)),Color(.6,.75,.79))
 	_draw_bag_details()
