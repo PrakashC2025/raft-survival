@@ -4,6 +4,14 @@ Last updated: **2026-12-20**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Island broadleaf trees: black silhouettes fixed, wind sway (2026-12-20)
+
+The broadleaf trees, shrubs, tall grass and clover from the island low-poly plant kit (`models/island_lowpoly_plants.glb`, placed by `scripts/island_wild_plants.gd`) drew as black silhouettes in the game. Their leaves were imported as alpha-scissor `StandardMaterial3D`; in the sky-lit Mobile scene that material came out unlit (a plain opaque material with the same texture lit correctly, and the same kit rendered correctly in an empty test scene, so the cause is that one material mode in this scene). `_prepare_meshes()` now copies each kit mesh and swaps every alpha-scissor leaf surface for `shaders/kit_foliage.gdshader`: the same leaf texture and cut-out threshold, double-sided lighting, sunlight glowing through backlit leaves, and wind (crowns lean in slow gusts and leaf tips flutter, weighted by height so trunks stay planted). Bark keeps its own textured material and the imported model file is not changed. Other alpha-scissor assets were checked: palms already use `palm_leaf.gdshader` and grass uses `grass_wind.gdshader`.
+
+Characters: the Mixamo survivor already has authored skin, clothes and hair textures and a wet look (`rain_exposure.gd`), so nothing was changed there. The dark, simple boar seen in test renders is the packaged placeholder used only when the owner's `models/hunting_boar.glb` (kept out of git) is missing.
+
+Verification: new `tests/kit_foliage_smoke.gd` 11/0, strict script compilation 154/0, island visual 87/0, mobile 101/0. `island_wild_plants_smoke.gd` fails its one check ("All four islands receive the owner plant kit") the same way on unchanged main. Mobile-renderer screenshots before and after on a desktop software renderer; not checked on a phone.
+
 ### Low-memory phones (2026-12-20)
 
 The owner asked for smooth play on low-RAM phones. Auto graphics now checks the phone's memory (`GameSettings.low_memory_device()`: a phone reporting under 4.5 GB, which covers 4 GB phones; `--low-memory` or `force_low_memory` emulate it). On such a phone `GameSettings.profile_index()` returns the Low profile while Auto keeps adapting: 62% starting render scale with a 0.80 ceiling, half the decorative island foliage, the 800-blade grass budget, 55 m foliage ranges, lighter water surface detail, 70 drifting specks instead of 140 and fish schools of 20 instead of 32. Other phones and every manual setting behave as before.

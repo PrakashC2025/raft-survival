@@ -2,6 +2,7 @@ extends Node3D
 ## Shared owner-supplied meshes, individually clearable ground and crop-safe regrowth.
 const KIT := preload("res://models/island_lowpoly_plants.glb")
 const TARGET := preload("res://scripts/wild_plant_target.gd")
+const KIT_FOLIAGE := preload("res://shaders/kit_foliage.gdshader")
 const VARIANTS := ["CanopyA", "CanopyB", "ShrubA", "ShrubB", "TallGrass", "WildFlowers", "CloverA", "CloverB"]
 const PLANT_COUNT := 44
 const MAX_RECORDS := 64 # includes the existing palms and non-fruit grove trees
@@ -33,9 +34,23 @@ static func _prepare_meshes() -> void:
 	var source := KIT.instantiate()
 	for label in VARIANTS:
 		var part := source.find_child(label, true, false) as MeshInstance3D
-		meshes.append(part.mesh if part != null else null)
+		meshes.append(_with_leaf_shader(part.mesh) if part != null else null)
 	meshes[5]=preload("res://scripts/flower_visual.gd").meadow_mesh()
 	source.free()
+
+static func _with_leaf_shader(mesh_value: Mesh) -> Mesh:
+	# The kit's leaf surfaces are imported as alpha-scissor StandardMaterial3D, which
+	# drew as black silhouettes in the sky-lit game scene. Swap them for a wind shader.
+	var copy := mesh_value.duplicate() as Mesh
+	for surface in copy.get_surface_count():
+		var original := copy.surface_get_material(surface) as BaseMaterial3D
+		if original == null or original.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR: continue
+		var leaf := ShaderMaterial.new()
+		leaf.shader = KIT_FOLIAGE
+		leaf.set_shader_parameter("albedo_texture", original.albedo_texture)
+		leaf.set_shader_parameter("alpha_cut", original.alpha_scissor_threshold)
+		copy.surface_set_material(surface, leaf)
+	return copy
 
 func prepare() -> void:
 	_prepare_meshes()
