@@ -49,7 +49,10 @@ func caption() -> String:
 	if item=="Anchor":
 		var raft := get_tree().get_first_node_in_group("raft")
 		return "RAISE ANCHOR" if raft!=null and raft.anchored else "DROP ANCHOR"
-	if item=="Shovel":return "DIG SOIL" if player.aim_point.y>1 else "DIG SAND"
+	if item=="Shovel":
+		var hunt := player.get_node_or_null("TreasureHunt")
+		if hunt!=null and hunt.call("near_spot",player.aim_point):return "DIG FOR TREASURE"
+		return "DIG SOIL" if player.aim_point.y>1 else "DIG SAND"
 	var deposit := target()
 	if deposit!=null:return deposit.call("interaction_caption")
 	return "CHOP" if item=="Axe" else "MINE"
@@ -110,8 +113,10 @@ func advance(delta: float) -> void:
 	match str(pending.item):
 		"Spear": pending.target.call("take_damage",38.0,player)
 		"Shovel":
+			var hunt := player.get_node_or_null("TreasureHunt")
 			var item := "Soil" if Vector3(pending.at).y>1 else "Sand"
-			if Inventory.try_exchange({},{item:3}):
+			if hunt!=null and hunt.call("dig_at",Vector3(pending.at)):pass
+			elif Inventory.try_exchange({},{item:3}):
 				Inventory.notify_pickup(item,3);player.call("_hud_toast",item.to_upper()+" +3")
 			else:player.call("_hud_toast","BAG FULL")
 		"Paddle":

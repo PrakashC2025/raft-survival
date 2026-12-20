@@ -59,7 +59,7 @@ var _garden_seeds: Array[Node3D]=[]
 var _garden_right: Node3D
 const LABELS := {"cast":"CASTING LINE", "reel":"REELING IN", "chop":"CHOPPING TIMBER",
 	"board_boat":"BOARDING ROWBOAT","leave_boat":"STEPPING OUT","lift_carcass":"LIFTING ANIMAL","place_carcass":"SETTING ANIMAL DOWN","prepare_animal":"PREPARING MEAT","wrap_food":"WRAPPING IN FOIL",
-	"prepare_seed":"CUTTING FOOD · SAVING SEEDS","unpack":"OPENING RARE SUPPLIES","recover_cargo":"UNLASHING CARGO",
+	"prepare_seed":"CUTTING FOOD · SAVING SEEDS","unpack":"OPENING RARE SUPPLIES","recover_cargo":"UNLASHING CARGO","open_bottle":"UNCORKING THE BOTTLE",
 	"harvest":"PULLING ROOTS", "pick":"PICKING FRUIT", "grab":"COLLECTED",
 	"scoop":"GATHERING EARTH", "plant":"PLANTING SEED", "water":"WATERING SOIL",
 	"build":"ASSEMBLING", "craft":"CRAFTED", "eat":"EATING", "drink":"DRINKING",
@@ -177,7 +177,7 @@ func play(action: String, seconds: float, at: Vector3, food_item: String="") -> 
 		"prepare_animal":_cue_times.assign([.20,.40,.60,.80]);_cue_sound="cut_food"
 		"wrap_food":_cue_times.assign([.18,.38,.58,.78]);_cue_sound="unpack"
 		"prepare_seed":_cue_times.assign([.30,.48,.72]);_cue_sound="cut_food"
-		"unpack","recover_cargo":_cue_times.assign([.25,.60]);_cue_sound="unpack"
+		"unpack","recover_cargo","open_bottle":_cue_times.assign([.25,.60]);_cue_sound="unpack"
 		"eat":_cue_times.assign([0.36,0.63]);_cue_sound="bite"
 		"drink":_cue_times.assign([0.28]);_cue_sound="sip"
 		"take_fish":_cue_times.assign([.36]);_cue_sound="cloth"
@@ -232,7 +232,7 @@ func play(action: String, seconds: float, at: Vector3, food_item: String="") -> 
 		_make_consumption("Wrapped "+food_item)
 		for parcel in [_food_first,_food_third]:
 			var meal:=FOOD.create(food_item);meal.name="MealInsideFoil";meal.scale=Vector3.ONE*.75;meal.position.y=.045;parcel.add_child(meal)
-	if action in ["board_boat","leave_boat","prepare_animal","place_carcass","recover_cargo"]:
+	if action in ["board_boat","leave_boat","prepare_animal","place_carcass","recover_cargo","open_bottle"]:
 		_view_tool=Node3D.new();_view_tool.name="WorkingHands";player.get_node("CamPivot/SpringArm3D/Camera3D/HandPivot/Fist").add_child(_view_tool)
 		for left in [false,true]:
 			var working_hand:=preload("res://scripts/dive_visual.gd").swim_hand(left);_view_tool.add_child(working_hand);working_hand.position=Vector3(-.24 if left else .16,-.13,-.24)
@@ -583,12 +583,12 @@ func _process(delta: float) -> void:
 		_view_tool.position=pose.view_pos;_view_tool.rotation=pose.view_rot
 	var hand := player.get("_hand_item") as Node3D
 	if is_instance_valid(hand):hand.visible=(not is_instance_valid(_view_tool) or kind=="take_fish") and not (free_hands and (bool(player.get("is_swimming")) or is_instance_valid(player.get_node("HuntingCargo").held)))
-	if is_instance_valid(_held):_held.visible=not first and (not is_instance_valid(_tool) or kind=="take_fish") and not construction and not free_hands and kind not in ["board_boat","leave_boat","lift_carcass","place_carcass","prepare_animal","wrap_food","recover_cargo"]
+	if is_instance_valid(_held):_held.visible=not first and (not is_instance_valid(_tool) or kind=="take_fish") and not construction and not free_hands and kind not in ["board_boat","leave_boat","lift_carcass","place_carcass","prepare_animal","wrap_food","recover_cargo","open_bottle"]
 	if is_instance_valid(_held) and str(player.get("active_item"))=="Bow":
 		var nocked:=_held.find_child("NockedArrow",true,false) as Node3D
 		if nocked!=null:nocked.visible=Inventory.has("Arrow",1);nocked.position.z=-.38+.18*player.get_node("SurvivalEquipment").get_draw_fraction()
 	if is_instance_valid(player.get("_third_person_launcher")):
-		var action_hides_launcher := kind in FIRE_KINDS or kind in ["chop","build","craft","scoop","grab","pick","harvest","plant","eat","drink","cook","prepare_seed","unpack","recover_cargo","mine","dig","paddle","anchor","board_boat","leave_boat","lift_carcass","place_carcass","prepare_animal","wrap_food"]
+		var action_hides_launcher := kind in FIRE_KINDS or kind in ["chop","build","craft","scoop","grab","pick","harvest","plant","eat","drink","cook","prepare_seed","unpack","recover_cargo","open_bottle","mine","dig","paddle","anchor","board_boat","leave_boat","lift_carcass","place_carcass","prepare_animal","wrap_food"]
 		player.get("_third_person_launcher").visible=not first and not free_hands and not action_hides_launcher and str(player.get("active_item"))=="Rope"
 
 func _sync_held() -> void:
@@ -656,7 +656,7 @@ func sample_pose() -> Dictionary:
 			if is_instance_valid(_view_tool):
 				var view_contact:=(_view_tool.get_parent() as Node3D).to_local(target)-Basis.from_euler(view_rot)*_pickup_first.position*.85
 				view_pos=view_pos.lerp(view_contact,reach).lerp(Vector3(-.22,-.08,.10),pull)
-		"prepare_seed","unpack","recover_cargo":
+		"prepare_seed","unpack","recover_cargo","open_bottle":
 			var reach:=smoothstep(.04,.18,t)*(1.-smoothstep(.85,1.,t))
 			var cut:=maxf(0,sin(t*TAU*3.))*reach if t<.62 else 0.
 			right=Vector3(.18,.18,-.32).lerp(Vector3(-.02,.12,-.42),reach);right.y-=cut*.07

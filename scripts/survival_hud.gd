@@ -1519,6 +1519,13 @@ func _draw_map_overlay() -> void:
 		else:draw_colored_polygon(island_shape,tint.lightened(.18) if chosen else tint)
 		var label_fs: int = int(clampf(sub_fs * 0.95, 11.0, 15.0))
 		var label_text := "%s  %dm" % [label, int(roundf(dist))]
+		if island.has_meta("treasure_marked"):
+			# A castaway's note marks buried treasure with a red X.
+			var x_center := pos + Vector2(r * 1.15, -r * 1.15)
+			var arm := r * 0.72
+			draw_line(x_center - Vector2(arm, arm), x_center + Vector2(arm, arm), Color(0.93, 0.22, 0.16), 3.0, true)
+			draw_line(x_center + Vector2(-arm, arm), x_center + Vector2(arm, -arm), Color(0.93, 0.22, 0.16), 3.0, true)
+			label_text += "  · X TREASURE"
 		var label_w: float = ThemeDB.fallback_font.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, label_fs).x
 		var label_x := clampf(pos.x - label_w * 0.5, _map_area_rect.position.x + 5.0,
 				_map_area_rect.end.x - label_w - 5.0)
@@ -1545,6 +1552,8 @@ func _draw_map_overlay() -> void:
 
 	var detail_fs: int = int(clampf(sub_fs * 1.05, 12.0, 16.0))
 	var detail := "Your arrow shows where you face. Select a destination."
+	var hunt := _get_player().get_node_or_null("TreasureHunt") if _get_player() != null else null
+	if hunt != null and bool(hunt.call("has_treasure")):detail = str(hunt.call("objective"))
 	if _selected_island != null and is_instance_valid(_selected_island):
 		var selected_name: String = str(_selected_island.get_meta("map_label", _selected_island.name))
 		var distance_m: float = _get_raft().global_position.distance_to(_selected_island.global_position) if _get_raft() != null else 0.0

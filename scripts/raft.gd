@@ -61,13 +61,18 @@ func set_upgrade_tier(tier: int) -> void:
 	upgrade_tier = clampi(maxi(upgrade_tier, tier), 0, 2)
 	_refresh_upgrade_visuals()
 
+## Shark-bitten foundations drag in the water: RaftDefense lowers this to as
+## little as 0.55 until the bites are patched. 1.0 means an intact hull.
+var hull_condition := 1.0
+
 func get_navigation_speed() -> float:
+	var condition := clampf(hull_condition, 0.5, 1.0)
 	match upgrade_tier:
 		1:
-			return 2.7 # canvas sail
+			return 2.7 * condition # canvas sail
 		2:
-			return 4.8 # small outboard motor
-	return 1.8 if rowboat_built else 0.0
+			return 4.8 * condition # small outboard motor
+	return 1.8 * condition if rowboat_built else 0.0
 
 func set_rowboat_built(value: bool) -> void:
 	rowboat_built=value

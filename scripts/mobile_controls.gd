@@ -579,7 +579,7 @@ func _sync_mode() -> void:
 	var swimming: bool = p != null and p.get("is_swimming") == true
 	var boating: bool=p!=null and is_instance_valid(p.get("boat_vehicle"))
 	var carrying: bool=p!=null and p.has_node("HuntingCargo") and is_instance_valid(p.get_node("HuntingCargo").held)
-	var cargo_busy: bool=p!=null and ((p.has_node("HuntingCargo") and p.get_node("HuntingCargo").busy()) or (p.has_node("OceanSalvage") and p.get_node("OceanSalvage").busy()))
+	var cargo_busy: bool=p!=null and ((p.has_node("HuntingCargo") and p.get_node("HuntingCargo").busy()) or (p.has_node("OceanSalvage") and p.get_node("OceanSalvage").busy()) or (p.has_node("TreasureHunt") and p.get_node("TreasureHunt").busy()) or (p.has_node("RaftDefense") and p.get_node("RaftDefense").busy()))
 	var rope: Node = null
 	if p != null:
 		rope = p.get_node_or_null("RopeSystem")
@@ -603,7 +603,7 @@ func _sync_mode() -> void:
 	var use_caption := str(p.call("interaction_caption")) if p != null and p.has_method("interaction_caption") else "USE"
 	var moving := _move_id != -1
 	var rope_equipped: bool = p != null and p.get("rope_gun_selected") == true and not boating and not carrying and not cargo_busy and rope != null and rope.can_cast_from_raft()
-	var bow_equipped: bool = p != null and p.get("active_item") in ["Bow","Spear"] and not boating and not carrying and not cargo_busy and use_caption not in ["CARRY / CUT","RECOVER CARGO"]
+	var bow_equipped: bool = p != null and p.get("active_item") in ["Bow","Spear"] and not boating and not carrying and not cargo_busy and use_caption not in ["CARRY / CUT","RECOVER CARGO","OPEN BOTTLE"]
 	var can_build: bool = mode != "normal"
 	if p != null:
 		var raft := get_tree().get_first_node_in_group("raft") as Node3D

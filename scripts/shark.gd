@@ -1,7 +1,8 @@
 extends CharacterBody3D
 const OBJECT_MATERIALS := preload("res://scripts/object_materials.gd")
 ## Lightweight low-poly ocean predator. Sharks stalk swimmers, bite at close
-## range, and can be repelled with the crafted spear.
+## range, and can be repelled with the crafted spear. RaftDefense can also send
+## one shark to gnaw at an outer raft foundation while the survivor is aboard.
 
 @export var max_health := 70.0
 @export var chase_speed := 4.1
@@ -24,7 +25,15 @@ var _encounter_cooldown := 240.0
 var _swimmer_time := 0.0
 var _warning_time := 0.0
 var _rng := RandomNumberGenerator.new()
+var _raft_attack: Node = null
+var _raft_time := 0.0
+var _raft_bites := 0
+var _raft_goal := Vector3.ZERO
+var _raft_speed := 0.0
 static var _skin: ShaderMaterial
+const RAFT_WARNING := 6.0
+const RAFT_MAX_BITES := 3
+const RAFT_MAX_TIME := 50.0
 
 const FISH_PICKUP_SCENE: PackedScene = preload("res://scenes/food_pickup.tscn")
 
@@ -61,7 +70,11 @@ func _physics_process(delta: float) -> void:
 	var chasing := false
 	var target := _home + Vector3(sin(_time * 0.17) * 14.0, 0.0, cos(_time * 0.13) * 14.0)
 	var speed := patrol_speed
-	if player != null and player.get("is_swimming") == true:
+	var raft_mode := _update_raft_attack(delta, player)
+	if raft_mode:
+		target = _raft_goal
+		speed = _raft_speed
+	elif player != null and player.get("is_swimming") == true:
 		_swimmer_time += delta
 		var distance := global_position.distance_to(player.global_position)
 		if _encounter <= 0 and _encounter_cooldown <= 0 and _swimmer_time > 20 and distance < detect_range:
@@ -99,6 +112,8 @@ func _physics_process(delta: float) -> void:
 	var target_y := -0.45 + sin(_time * 1.4 + _home.x) * 0.22
 	if _ocean != null:
 		target_y = float(_ocean.get_height(global_position)) - 0.52 + sin(_time * 1.4 + _home.x) * 0.18
+	if raft_mode and _ocean != null:
+		target_y = float(_ocean.get_height(global_position)) - 0.38
 	if chasing: target_y = player.global_position.y + 0.15
 	var vertical := clampf((target_y - global_position.y) * 1.8, -1.2, 1.2)
 	velocity = Vector3(direction.x * speed, vertical, direction.z * speed)
@@ -107,16 +122,74 @@ func _physics_process(delta: float) -> void:
 		var facing := global_position + direction
 		look_at(Vector3(facing.x, global_position.y, facing.z), Vector3.UP, true)
 
-func take_damage(amount: float, attacker_position: Vector3 = Vector3.ZERO) -> void:
+## Spears, thrown spears and arrows pass the attacking player node; older
+## callers passed a position. Both drive the shark away from the attacker.
+func take_damage(amount: float, attacker: Variant = null) -> void:
 	health -= amount
 	_hit_flash = 0.25
 	_encounter = 0.0
+	if is_instance_valid(_raft_attack):
+		var service := _raft_attack
+		_raft_attack = null
+		service.call("attack_finished", self, "repelled")
+	var attacker_position := Vector3.ZERO
+	if attacker is Vector3:
+		attacker_position = attacker
+	elif attacker is Node3D and is_instance_valid(attacker):
+		attacker_position = (attacker as Node3D).global_position
 	if attacker_position != Vector3.ZERO:
 		var away := (global_position - attacker_position).normalized()
 		_home = global_position + Vector3(away.x, 0.0, away.z) * 18.0
 	if health <= 0.0:
 		_drop_fish()
 		queue_free()
+
+## Raft attacks: a warned approach, then up to three bites at the bite point the
+## RaftDefense service reports each frame (it follows the drifting raft).
+func begin_raft_attack(service: Node) -> bool:
+	if service == null or _encounter > 0.0 or health <= 0.0 or is_instance_valid(_raft_attack):
+		return false
+	_raft_attack = service
+	_raft_time = 0.0
+	_raft_bites = 0
+	_bite_timer = 0.0
+	return true
+
+func is_attacking_raft() -> bool:
+	return is_instance_valid(_raft_attack)
+
+func end_raft_attack() -> void:
+	_raft_attack = null
+
+func _update_raft_attack(delta: float, player: Node3D) -> bool:
+	if not is_instance_valid(_raft_attack):
+		_raft_attack = null
+		return false
+	var service := _raft_attack
+	if player == null or player.get("is_swimming") == true:
+		# A swimmer is the more urgent target; the normal warned encounter rules apply.
+		_raft_attack = null
+		service.call("attack_finished", self, "swimmer")
+		return false
+	_raft_time += delta
+	var bite_at: Vector3 = service.call("bite_point")
+	if not bite_at.is_finite() or _raft_time > RAFT_MAX_TIME or _raft_bites >= RAFT_MAX_BITES:
+		_raft_attack = null
+		service.call("attack_finished", self, "done")
+		return false
+	if _raft_time < RAFT_WARNING:
+		var spin := _raft_time * 0.9 + _home.x
+		_raft_goal = bite_at + Vector3(cos(spin), 0.0, sin(spin)) * 7.0
+		_raft_speed = patrol_speed * 1.8
+		return true
+	_raft_goal = bite_at
+	_raft_speed = chase_speed * 0.8
+	var flat := Vector2(bite_at.x - global_position.x, bite_at.z - global_position.z)
+	if flat.length() <= 1.15 and _bite_timer <= 0.0:
+		_raft_bites += 1
+		_bite_timer = 4.5
+		service.call("raft_bitten", self)
+	return true
 
 func _drop_fish() -> void:
 	var drop := FISH_PICKUP_SCENE.instantiate() as Node3D
