@@ -1,8 +1,18 @@
 # Ocean Survival — game, code, and maintenance guide
 
-Last updated: **2026-12-17**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
+Last updated: **2026-12-20**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
 
 ## Owner's requirements and current delivery
+
+### Shark raft raids and buried treasure (2026-12-20)
+
+- **Shark raft raids** (`scripts/raft_defense.gd`, player child `RaftDefense`; behaviour in `scripts/shark.gd`). While the survivor stands on the raft or within 26 m of it (not swimming, not sailing a course), one patrolling shark raids the raft: the first raid comes after 180 active seconds, later ones 200 to 320 s after the last (300 to 420 s after the shark was driven off). The shark circles the bitten edge for 6 s (toast "SHARK HEADING FOR THE RAFT"), then bites the outermost deck foundation up to three times, 4.5 s apart, for at most 50 s. A spear stab or arrow hit ends the raid at once. Foundations are never removed: each bite adds one damage level (max 3) with tooth-mark meshes on the bitten edge, and a broken foundation (3) shows a torn plank gap. Every damage level lowers `raft.hull_condition` by 0.06 (floor 0.55), which multiplies `get_navigation_speed()` for the sail, motor and rowboat tiers. Swimmers still get the normal warned swimmer encounters, which take priority. Timers only count unblocked active play.
+- **Repairing bites.** Select Wood (or a Repair Kit), aim at a bitten foundation and press USE: **REPAIR RAFT**, a 2.4 s hammer action. Cost is 2 Wood per damage level, or 6 Wood + 1 Rope for a broken foundation, spent only when the action finishes. Moving away, taking damage, pausing or opening a modal cancels with nothing spent.
+- **Shark hit fix.** Spear stabs, thrown spears and arrows pass the player node to `take_damage`, but `shark.gd` declared that argument as a `Vector3`, so hits on sharks failed with a type error. `take_damage(amount, attacker)` now accepts a node or a position.
+- **Messages in bottles** (`scripts/treasure_hunt.gd`, player child `TreasureHunt`; floating bottle `scripts/message_bottle.gd`). After 150 active seconds, and 240 to 420 s after each treasure is found, a corked bottle enters the water 24 to 34 m upstream and drifts toward the survivor on the debris current (it stops against hulls and beaches, like drift cargo). Aim at it within 4.5 m (also from a rowboat) and press USE: **OPEN BOTTLE**, 2 s. The note names an island (away from Home Isle when possible) and marks it on the MAP with a red X; the map footer shows the objective. A stone X with a red rag marks the spot on that island's beach. A bottle that drifts 160 m away is lost and another comes 90 s later. Only one bottle or treasure exists at a time.
+- **Buried treasure.** With a Shovel, dig within 2.6 m of the stone X (the USE caption reads **DIG FOR TREASURE**). The first two digs hit the chest; the third unearths it and gives one fixed reward, rotating through Captain's Toolbox (5 Metal, 6 Screw, 3 Wire, 1 Battery), Ship Doctor's Chest (2 Medkit, 3 Bandage, 3 Water), Gardener's Chest (2 Mango Seed, 2 Bamboo Seed, 1 Kapok Seed, 6 Soil) and Navigator's Chest (1 Motor, 6 Plastic, 4 Rope, 1 Battery). The reward is one atomic inventory transfer; a full bag keeps the chest buried at 2/3. Digging anywhere else still gathers Sand or Soil.
+- **Saves.** New optional meta `raft_defense` (`next_attack`, `attacks`, `repelled`) and `treasure_hunt` (`next_bottle`, `serial`, `found`, `treasure` with `island` name, `p`, `kind`, `digs`). Damaged foundation records add optional `dmg` (1 to 3) and `edge` (raft-local `[x, z]` side). Bottles are not saved; a new one arrives after loading. Older saves load with defaults, and malformed or non-finite values are rejected. The 30 slots, testing supplies and existing records are unchanged.
+- **Tests.** `tests/raft_treasure_smoke.gd` covers raid start, bites, speed, saved bites, spear repel, repairs and costs, bottles, map X, digging, full bag, rewards and restore validation, in the real main scene.
 
 ### Cleaner phone controls and backpack (2026-12-17)
 
@@ -801,6 +811,8 @@ The first person hand hierarchy is `CamPivot/SpringArm3D/Camera3D/HandPivot`, wi
 | `scripts/plant_data.gd` | PlantDB definitions |
 | `scripts/planter.gd` / `plant_instance.gd` | Containers, growth, harvest, tree chopping and restoration |
 | `scripts/shark.gd` / `shark_spawner.gd` | Shark movement, detection, bites and spawning |
+| `scripts/raft_defense.gd` | Shark raft raids, foundation bite damage/visuals, hull speed and Wood repairs |
+| `scripts/treasure_hunt.gd` / `message_bottle.gd` | Drifting message bottles, map X, stone marker, treasure digging and rewards |
 | `scripts/crosshair.gd` / `ui_icons.gd` | Crosshair and shared drawn UI symbols, including the Sand item icon |
 | `shaders/main.gdshader` | Ocean vertex waves and fragment shading |
 | `shaders/rope_fiber.gdshader` | Rope braid/fiber appearance |
@@ -1072,6 +1084,8 @@ Main keys:
 | `game_time`, `game_day` | Sky clock and survival day |
 | `calendar_year`, `calendar_month`, `calendar_day` | Calendar state |
 | `built` | Built-piece records, including nested planter state |
+| `raft_defense` | Optional shark raid timer and counters |
+| `treasure_hunt` | Optional bottle timer, counters and the one buried treasure |
 
 Each building record has `t` (type string) and `x` (12-float raft-local Transform3D). The order is basis X column's three components, basis Y column's three, basis Z column's three, then origin XYZ. Planters optionally include `plant`. Keep basis order and local coordinates unchanged when evolving the schema. Type identifiers must still resolve to the correct scene after future refactors.
 

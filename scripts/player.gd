@@ -283,6 +283,8 @@ func _ready() -> void:
 	add_child(_action)
 	var cargo:=preload("res://scripts/hunting_cargo.gd").new();cargo.name="HuntingCargo";add_child(cargo)
 	var salvage:=preload("res://scripts/ocean_salvage.gd").new();salvage.name="OceanSalvage";add_child(salvage)
+	var defense:=preload("res://scripts/raft_defense.gd").new();defense.name="RaftDefense";add_child(defense)
+	var hunt:=preload("res://scripts/treasure_hunt.gd").new();hunt.name="TreasureHunt";add_child(hunt)
 	rope_system.player = self
 	rope_system.camera = camera
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -1062,7 +1064,11 @@ func _handle_pickup() -> void:
 	if is_instance_valid(get_node("HuntingCargo").held):get_node("HuntingCargo").place();return
 	var salvage_target:=get_node("OceanSalvage").aimed_cache() as StaticBody3D
 	if salvage_target!=null:get_node("OceanSalvage").start_recovery(salvage_target);return
+	var bottle_target:=get_node("TreasureHunt").aimed_bottle() as StaticBody3D
+	if bottle_target!=null:get_node("TreasureHunt").start_open(bottle_target);return
 	if is_instance_valid(boat_vehicle):_handle_boat_interaction();return
+	var bitten_deck:=get_node("RaftDefense").aimed_repair() as Node3D
+	if bitten_deck!=null:get_node("RaftDefense").start_repair(bitten_deck);return
 	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE and aim_collider.is_in_group("animal_carcass"):
 		_equipment.cancel_draw();get_node("HuntingCargo").open(aim_collider);return
 	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE and (aim_collider.is_in_group("interactable_boat") or aim_collider.is_in_group("boat_workshop")):
@@ -1425,6 +1431,8 @@ func _handle_boat_interaction() -> void:
 	if not boat_vehicle.transition_kind.is_empty():return
 	var salvage_target:=get_node("OceanSalvage").aimed_cache() as StaticBody3D
 	if salvage_target!=null:get_node("OceanSalvage").start_recovery(salvage_target);return
+	var bottle_target:=get_node("TreasureHunt").aimed_bottle() as StaticBody3D
+	if bottle_target!=null:get_node("TreasureHunt").start_open(bottle_target);return
 	if can_use_item_in_boat():
 		if boat_consumption_active():return
 		boat_vehicle.clear_course()
@@ -1901,6 +1909,8 @@ func _write_save(slot: String) -> bool:
 	meta["electronics"] = get_node("PortableElectronics").call("save_state")
 	meta["survival_services"] = get_node("SurvivalServices").call("save_state")
 	meta["ocean_salvage"] = get_node("OceanSalvage").call("save_state")
+	meta["raft_defense"] = get_node("RaftDefense").call("save_state")
+	meta["treasure_hunt"] = get_node("TreasureHunt").call("save_state")
 	var supply:=get_tree().current_scene.get_node_or_null("DebrisSpawner")
 	if supply!=null:meta["garden_supply"]=supply.call("save_garden_supply")
 	meta["wildlife"] = get_node("IslandWildlife").call("save_state")
@@ -2007,6 +2017,8 @@ func _serialize_built_pieces() -> Array:
 				entry["plant"] = plant_state
 		if piece.has_method("save_survival_state"):
 			entry["survival"] = piece.call("save_survival_state")
+		if pname == "Foundation":
+			entry.merge(get_node("RaftDefense").call("piece_record", piece))
 		var station_job := piece.get_node_or_null("StationJob")
 		if station_job!=null and not station_job.job.is_empty():entry["station_job"]=station_job.save_job()
 		out.append(entry)
@@ -2095,6 +2107,8 @@ func _restore_built_pieces() -> void:
 		if entry.get("station_job") is Dictionary and (piece.is_in_group("campfire") or str(piece.get("machine_type")) in ["SandFilter","WaterPurifier","ElectricPurifier"]):
 			get_node("SurvivalServices").ensure_job(piece).restore_job(entry.station_job)
 		piece.add_to_group("build_surface")
+		if pname == "Foundation" and entry.has("dmg"):
+			get_node("RaftDefense").call("restore_piece", piece, entry)
 		restored.append(piece)
 		# Grid occupancy (foundations are grid-registered; walls/doors/etc are
 		# edge attachments and do not occupy a grid cell).
@@ -2562,9 +2576,11 @@ func _update_hand_sway(_delta: float) -> void:
 func interaction_caption() -> String:
 	if is_instance_valid(get_node("HuntingCargo").held):return "PLACE / LOAD"
 	if get_node("OceanSalvage").aimed_cache()!=null:return "RECOVER CARGO"
+	if get_node("TreasureHunt").aimed_bottle()!=null:return "OPEN BOTTLE"
 	if is_instance_valid(boat_vehicle):
 		if can_use_item_in_boat():return "DRINK" if FOOD_RULES.is_drink(active_item) else ("EAT" if FOOD_RULES.edible(active_item) else "HEAL")
 		return "LEAVE BOAT"
+	if get_node("RaftDefense").aimed_repair()!=null:return "REPAIR RAFT"
 	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE and aim_collider.is_in_group("animal_carcass"):return "CARRY / CUT"
 	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE and (aim_collider.is_in_group("interactable_boat") or aim_collider.is_in_group("boat_workshop")):return aim_collider.call("interaction_caption")
 	if active_item=="Fishing Rod" and _fishing_catch:return "TAKING FISH" if _action.kind=="take_fish" else "TAKE FISH"
@@ -2633,7 +2649,9 @@ func interaction_caption() -> String:
 func can_interact_now() -> bool:
 	if is_instance_valid(get_node("HuntingCargo").held):return true
 	if get_node("OceanSalvage").aimed_cache()!=null:return true
+	if get_node("TreasureHunt").aimed_bottle()!=null:return not get_node("TreasureHunt").busy()
 	if is_instance_valid(boat_vehicle):return true
+	if get_node("RaftDefense").aimed_repair()!=null:return not get_node("RaftDefense").busy()
 	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE and aim_collider.is_in_group("animal_carcass"):return true
 	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE and (aim_collider.is_in_group("interactable_boat") or aim_collider.is_in_group("boat_workshop")):return true
 	if active_item=="Fishing Rod" and _fishing_catch:return not is_swimming and not build_mode and _action.kind!="take_fish"
