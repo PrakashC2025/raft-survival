@@ -69,6 +69,15 @@ float coastal_depth(vec3 position_value) {
 
 // --- waves (geometry shared with Ocean.get_height()) ---
 uniform float wave_height = 0.68;
+// The sky dome's own photographic panoramas (pushed by ocean.gd) so the sea
+// mirrors the real clouds and sunset instead of a flat analytic gradient.
+uniform sampler2D sky_day_pano : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D sky_morning_pano : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D sky_evening_pano : source_color, filter_linear_mipmap, repeat_enable;
+uniform float pano_day_blend = 0.0;
+uniform float pano_morning_blend = 0.0;
+uniform float pano_evening_blend = 0.0;
+uniform float pano_cloud_x = 0.0;
 uniform float wave_speed = 0.52;
 uniform float wave_time = 0.0;
 uniform bool raft_displacement = false;
@@ -98,13 +107,13 @@ const float L3_F = 0.59;
 const float L4_F = 0.95;
 const float L1_A = 1.0;
 const float L2_A = 0.75;
-const float L3_A = 0.38;
-const float L4_A = 0.13;
+const float L3_A = 0.55;
+const float L4_A = 0.28;
 const float L1_S = 0.80;
 const float L2_S = 1.10;
 const float L3_S = 1.55;
 const float L4_S = 1.90;
-const float WAVE_SUM = 2.26;
+const float WAVE_SUM = 2.58;
 
 // Organic-field constants: a slow 2D "meander" that warps the wave sampling
 // position (bending/breaking every crest line so no straight parallel rows
@@ -203,7 +212,7 @@ void fragment() {
 	if (raft_displacement) {
 		vec3 raft_local = (world_to_raft*vec4(world_pos,1.0)).xyz;
 		vec2 cell = floor((raft_local.xz+vec2(1.0))/2.0)+vec2(64.0);
-		if (raft_local.y > -0.15 && all(greaterThanEqual(cell,vec2(0.0))) && all(lessThan(cell,vec2(128.0)))
+		if (raft_local.y > 0.02 && all(greaterThanEqual(cell,vec2(0.0))) && all(lessThan(cell,vec2(128.0)))
 			&& texture(raft_deck,(cell+vec2(0.5))/128.0).r>0.5) discard;
 	}
 	// ---- Underside (swimming below the surface) ----
@@ -274,8 +283,10 @@ void fragment() {
 		vec3 small_ripple = water_noise(p * 4.3 + vec2(-t * 0.35, t * 0.29));
 		ripple_slope += small_ripple.yz * 0.018 * detail_lod;
 	}
-	n = normalize(vec3(n.x - ripple_slope.x*mix(0.12,0.85,fine)*detail_lod,
-		n.y, n.z - ripple_slope.y*mix(0.12,0.85,fine)*detail_lod));
+	// Realism pass 3: livelier near-field chop so the surface never reads as a
+	// glossy plane; still fades with pixel footprint and distance.
+	n = normalize(vec3(n.x - ripple_slope.x*mix(0.16,1.25,fine)*detail_lod,
+		n.y, n.z - ripple_slope.y*mix(0.16,1.25,fine)*detail_lod));
 	ndv = max(dot(n, tocam), 0.0);
 	float micro_w = (ripple.x - 0.5) * fine * 0.20;
 
@@ -321,10 +332,10 @@ void fragment() {
 	// ---- Wave-band shading: rolling crest faces catch light, troughs darken ----
 	float crest = wave_crest;
 	float trough = smoothstep(-1.0, -0.08, -crest);
-	base *= 1.0 - trough * 0.24 * (1.0 - horizon_k * 0.75) * (1.0-night_factor*0.55);
+	base *= 1.0 - trough * 0.32 * (1.0 - horizon_k * 0.75) * (1.0-night_factor*0.55);
 	// Neutral wave-band contrast (works at any time of day, incl. night): rolling
 	// crests lift and troughs fall so wave bands stay visible even without sun.
-	base *= 1.0 + crest * 0.16 * (1.0 - horizon_k * 0.75);
+	base *= 1.0 + crest * 0.22 * (1.0 - horizon_k * 0.75);
 	// At night crests pick up a faint cool lift so the far dark side still shows
 	// moving swell structure instead of a uniform navy sheet.
 	// Only lift moonlit crests. Subtracting this in troughs made black bands
@@ -352,9 +363,36 @@ void fragment() {
 	reflected_horizon = mix(reflected_horizon,mix(vec3(0.16,0.19,0.21),vec3(0.025,0.04,0.06),night_factor),storm_amount);
 	reflected_zenith = mix(reflected_zenith,mix(vec3(0.09,0.11,0.14),vec3(0.012,0.023,0.04),night_factor),storm_amount);
 	vec3 reflection = mix(reflected_horizon, reflected_zenith, smoothstep(0.02, 0.85, max(r.y, 0.0)));
-	float cloud = water_noise(r.xz / max(r.y + 0.4, 0.2) * 2.2 + vec2(t * 0.012, 0.0)).x;
-	reflection += smoothstep(0.48, 0.78, cloud) * vec3(0.14, 0.15, 0.14) * (1.0 - night_factor);
-	base = mix(base, reflection, (0.08 + fres * 0.38) * mix(1.0,0.35,night_factor));
+	// A low sun paints the sea under it: reflected rays that head toward the
+	// sun's side of the sky pick up its warm horizon glow (sunset path).
+	vec3 sun_flat = normalize(vec3(sun_dir.x, 0.0, sun_dir.z) + vec3(0.0001, 0.0, 0.0));
+	vec3 r_flat = normalize(vec3(r.x, 0.0, r.z) + vec3(0.0, 0.0, 0.0001));
+	float toward_sun = pow(max(dot(r_flat, sun_flat), 0.0), 3.0);
+	float low_sun = smoothstep(0.55, 0.05, sun_dir.y) * smoothstep(-0.12, 0.02, sun_dir.y);
+	vec3 glow_col = sun_glint_color * vec3(1.0, 0.62, 0.36);
+	reflection = mix(reflection, glow_col * 0.85, toward_sun * low_sun * (1.0 - storm_amount) * smoothstep(0.35, 0.0, max(r.y, 0.0)) * 0.85);
+	float photo_mix = clamp(max(pano_day_blend, pano_evening_blend), 0.0, 1.0) * (1.0 - storm_amount * 0.8);
+	if (photo_mix > 0.001) {
+		// Same equirectangular mapping as SkyMaterial, so clouds line up.
+		// Softer slopes for the mirrored sky: full ripple normals turn a photo
+		// into marbled blotches, real chop smears it into wave-aligned streaks.
+		vec3 n_sky = normalize(vec3(n.x * 0.5, n.y, n.z * 0.5));
+		vec3 rs = reflect(-tocam, n_sky);
+		vec3 rd = normalize(vec3(rs.x, max(rs.y, 0.035), rs.z));
+		float lon = 0.5 + atan(rd.z, rd.x) * 0.15915494;
+		vec2 sky_uv = vec2(fract(lon + pano_cloud_x * 0.012 * smoothstep(0.045, 0.20, rd.y)), acos(clamp(rd.y, -1.0, 1.0)) * 0.31830989);
+		float sky_lod = 2.0 + (1.0 - fine) * 1.5;
+		vec3 photo = textureLod(sky_day_pano, sky_uv, sky_lod).rgb;
+		if (pano_morning_blend > 0.001) photo = mix(photo, textureLod(sky_morning_pano, sky_uv, sky_lod).rgb, pano_morning_blend);
+		if (pano_evening_blend > 0.001) photo = mix(photo, textureLod(sky_evening_pano, sky_uv, sky_lod).rgb, pano_evening_blend);
+		// Water reflects a little darker than the sky itself (Fresnel ~0.6-1.0 at
+		// grazing views is applied below by the reflection mix).
+		reflection = mix(reflection, photo * 0.58, photo_mix);
+	} else {
+		float cloud = water_noise(r.xz / max(r.y + 0.4, 0.2) * 2.2 + vec2(t * 0.012, 0.0)).x;
+		reflection += smoothstep(0.48, 0.78, cloud) * vec3(0.14, 0.15, 0.14) * (1.0 - night_factor);
+	}
+	base = mix(base, reflection, (0.06 + fres * 0.55) * mix(1.0,0.35,night_factor));
 	// Dark troughs retain depth beneath brighter moving reflective facets.
 	base *= mix(0.82,1.03,smoothstep(-0.7,0.6,crest));
 	float refl_up = r.y;
@@ -382,7 +420,11 @@ void fragment() {
 	face_mix *= mix(face_lit, moon_face, night_factor) * mix(1.0, 0.55, night_factor);
 	// Steep near views look into the water column: less face lighting, more body.
 	face_mix *= 1.0 - near_steep * 0.55;
-	base = mix(base, crest_col, face_mix * 0.28);
+	base = mix(base, crest_col, face_mix * 0.40);
+	// Swell faces turned away from the light fall into shade, the cue that
+	// lets the eye read wave shapes on open water.
+	float away = smoothstep(0.0, 0.18, -dot(normalize(vec3(n.x, 0.0, n.z) * 6.0 + vec3(0.0, 0.001, 0.0)), normalize(vec3(sun_n.x, 0.0, sun_n.z) + vec3(0.0001, 0.0, 0.0))) * length(n.xz) * 6.0);
+	base *= 1.0 - away * 0.22 * (1.0 - horizon_k * 0.8) * (1.0 - night_factor * 0.6);
 
 	// Night dims the whole water body only gently (the deep/horizon mixes above
 	// are day-scaled); moon glitter is added afterwards so it still reads.
@@ -392,8 +434,8 @@ void fragment() {
 	// Highlights only land on crest bands, break into elongated streaks via
 	// chop, and fade out with distance — no round dots, no far-field grid.
 	float sdot = max(dot(r, sun_n), 0.0);
-	float glitter_dist = 1.0 - smoothstep(30.0, 120.0, dist);
-	float glitter = (pow(sdot, 28.0) * 0.20 + pow(sdot, mix(70.0,150.0,detail_lod)) * 0.85) * chop
+	float glitter_dist = 1.0 - smoothstep(40.0, 260.0, dist);
+	float glitter = (pow(sdot, 22.0) * 0.30 + pow(sdot, mix(70.0,150.0,detail_lod)) * 1.25) * chop
 		* mix(0.55, 1.0, glitter_dist)
 		* sparkle_strength * (1.0 - night_factor);
 	// Moon path: wider lobe + stronger so the shimmer visibly tracks the swell
@@ -432,10 +474,20 @@ void fragment() {
 	float sss = back_lit * smoothstep(0.15, 0.95, crest) * (1.0 - horizon_k * 0.6)
 		* smoothstep(-0.05, 0.25, sun_n.y) * (1.0 - night_factor) * (1.0 - storm_amount * 0.6);
 	light_add += vec3(0.02, 0.16, 0.14) * sss * 0.55;
+	// Daylight seen through the thin upper part of every steep wave face: a
+	// faint teal body colour, strongest at grazing views of rising crests.
+	float thin_face = smoothstep(0.25, 0.95, crest) * pow(1.0 - ndv, 1.5) * (1.0 - horizon_k * 0.7);
+	light_add += vec3(0.0, 0.085, 0.075) * thin_face * (1.0 - night_factor) * (1.0 - storm_amount * 0.5) * max(sun_n.y, 0.15);
 	// ---- Wind-blown crest foam: stronger winds/storms break the tallest swells.
 	float crest_break = smoothstep(0.62 - storm_amount * 0.22, 0.95, crest) * smoothstep(0.35, 0.75, ripple.x + surface_swell.x * 0.5 - 0.25);
 	crest_break *= (0.25 + storm_amount * 0.75) * (1.0 - smoothstep(25.0, 140.0, dist));
 	light_add += foam_col * crest_break * 0.16 * (1.0 - night_factor * 0.5);
+	// Long wind lanes: faint foam streaks stretched along the main swell, the
+	// detail that makes open water read as wind-driven sea at a glance.
+	vec2 lane_uv = vec2(dot(p, L1_DIR) * 0.55, dot(p, vec2(-L1_DIR.y, L1_DIR.x)) * 4.2) + vec2(t * 0.35, 0.0);
+	float lane = smoothstep(0.72, 0.92, water_noise(lane_uv).x) * smoothstep(0.55, 0.85, water_noise(p * 0.9 + vec2(t * 0.2, 0.0)).x);
+	lane *= (0.35 + storm_amount * 0.65) * smoothstep(-0.2, 0.6, crest) * (1.0 - smoothstep(18.0, 90.0, dist));
+	light_add += foam_col * lane * 0.10 * (1.0 - night_factor * 0.6);
 
 	// ---- Atmospheric haze at the very far field ----
 	float haze = smoothstep(90.0, 380.0, dist);
