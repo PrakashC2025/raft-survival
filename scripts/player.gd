@@ -1146,7 +1146,9 @@ func _handle_pickup() -> void:
 			toggler = toggler.get_parent()
 		if toggler != null:
 			play_action("door_close" if bool(toggler.get("is_open")) else "door",0.55,aim_point)
-			toggler.toggle()
+			# The leaf starts moving when the hand reaches it, not on the button press.
+			if toggler is Door: toggler.toggle(0.2)
+			else: toggler.toggle()
 			return
 	if _is_sand_surface_hit():
 		if PlantDB.crop_for_item(active_item)!="":

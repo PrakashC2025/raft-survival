@@ -398,6 +398,13 @@ func _update_movement_actions() -> void:
 			_release_action(a)
 		return
 	var v := _stick
+	# One round dead zone for the whole stick. Each axis then keeps its true share,
+	# so small angles off straight ahead steer smoothly instead of snapping to
+	# eight directions. Input.get_vector applies the final radial rescale.
+	if v.length() <= joystick_deadzone:
+		for a in ["move_forward", "move_back", "move_left", "move_right"]:
+			_release_action(a)
+		return
 	_set_move_action("move_forward", clampf(v.y, 0.0, 1.0))
 	_set_move_action("move_back", clampf(-v.y, 0.0, 1.0))
 	_set_move_action("move_left", clampf(-v.x, 0.0, 1.0))
@@ -405,7 +412,7 @@ func _update_movement_actions() -> void:
 
 
 func _set_move_action(action: StringName, strength: float) -> void:
-	if strength <= joystick_deadzone:
+	if strength <= 0.001:
 		_release_action(action)
 	elif not Input.is_action_pressed(action) or not is_equal_approx(Input.get_action_strength(action), strength):
 		Input.action_press(action, strength)

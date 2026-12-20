@@ -212,8 +212,8 @@ func play(action: String, seconds: float, at: Vector3, food_item: String="") -> 
 		"bandage":_cue_times.assign([.30,.58]);_cue_sound="bandage"
 		"cast":_cue_times.assign([.30]);_cue_sound="swing"
 		"reel":_cue_times.assign([.34,.72]);_cue_sound="reel"
-		"door_close":_cue_times.assign([.06]);_cue_sound="door_close"
-		"door":_cue_times.assign([.06]);_cue_sound="door_open"
+		"door_close":_cue_times.assign([.36]);_cue_sound="door_close"
+		"door":_cue_times.assign([.36]);_cue_sound="door_open"
 		"switch":_cue_times.assign([.66]);_cue_sound="switch"
 		"battery":_cue_times.assign([.18,.42,.60,.84]);_cue_sounds.assign(["battery","cloth","battery","switch"])
 		"radio":_cue_times.assign([.32,.68]);_cue_sound="radio_send"
@@ -728,7 +728,8 @@ func sample_pose() -> Dictionary:
 			left=Vector3(-0.28,-0.16,-0.08)
 			view_pos=Vector3(-.09*reach-.04*pull,-.07*reach+.10*pull,-.23*reach+.03*pull);view_rot=Vector3(.16*pull,0,.12*reach-.14*pull)
 		"door","brake":
-			var reach:=sin(t*PI)
+			# Reach the leaf by about 0.2 s (a 0.55 s action), push through, then recover.
+			var reach:=smoothstep(.0,.36,t)*(1.0-smoothstep(.62,1.0,t))
 			right=Vector3(.18,-.05,-.35-reach*.24);left=Vector3(-.28,-.16,-.08)
 			view_pos=Vector3(-.09*reach,-.07*reach,-.23*reach);view_rot.z=.12*reach
 		"scoop":
