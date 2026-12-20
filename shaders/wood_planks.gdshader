@@ -27,6 +27,8 @@ varying vec3 v_normal; // object-space face normal
 // Per-instance randomness must not interpolate: tiny perspective rounding in
 // the hash input otherwise moves the photographed grain between nearby pixels.
 varying flat float piece_seed;
+varying vec3 v_world;
+varying vec3 v_world_normal;
 
 float hash12(vec2 p) {
 	p = fract(p * vec2(123.34, 345.45));
@@ -49,6 +51,8 @@ void vertex() {
 	v_pos = VERTEX;
 	v_normal = NORMAL;
 	piece_seed = INSTANCE_CUSTOM.r;
+	v_world = (MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
+	v_world_normal = normalize((MODEL_MATRIX*vec4(NORMAL,0.0)).xyz);
 }
 
 void fragment() {
@@ -130,6 +134,21 @@ void fragment() {
 		ALBEDO *= mix(1.0,0.76,damp);
 		ROUGHNESS = mix(0.88,0.52,damp);
 		SPECULAR = mix(0.20,0.35,damp);
+	}
+	if (photographic_wood) {
+		// Sea weathering: sun-bleached tops, rain streaks down the faces, and a
+		// dark, slightly green wet band where spray and waves keep the timber damp.
+		float up = smoothstep(0.35,0.95,v_world_normal.y);
+		float grey = dot(ALBEDO,vec3(0.30,0.59,0.11));
+		ALBEDO = mix(ALBEDO, vec3(grey)*vec3(1.10,1.05,0.98), up*0.22);
+		float side = 1.0-smoothstep(0.3,0.7,abs(v_world_normal.y));
+		float streaks = smoothstep(0.55,0.85,vnoise(vec2(v_world.x*4.0+v_world.z*4.0, v_world.y*0.35+piece_seed*5.0)));
+		ALBEDO *= 1.0-side*streaks*0.16;
+		float wet = 1.0-smoothstep(0.25,1.05,v_world.y);
+		float algae = smoothstep(0.45,0.75,vnoise(v_world.xz*2.3+v_world.y*1.7))*(1.0-smoothstep(0.0,0.55,v_world.y));
+		ALBEDO = mix(ALBEDO, ALBEDO*vec3(0.62,0.62,0.58), wet*0.55);
+		ALBEDO = mix(ALBEDO, vec3(0.10,0.15,0.07), algae*0.35);
+		ROUGHNESS = mix(ROUGHNESS, 0.45, wet*0.5);
 	}
 	// Real rounded geometry supplies relief; retain its interpolated normals.
 	// Screen derivative normal maps shimmer on the long grazing deck surfaces.

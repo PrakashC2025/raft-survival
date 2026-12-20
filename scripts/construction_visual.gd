@@ -6,8 +6,21 @@ extends Node3D
 const WOOD_SHADER := preload("res://shaders/wood_planks.gdshader")
 const ROPE_SHADER := preload("res://shaders/rope_fiber.gdshader")
 const ATLAS := preload("res://textures/construction/timber_photographic_atlas.png")
+const THATCH_SHADER := preload("res://shaders/thatch_roof.gdshader")
 static var _meshes: Dictionary = {}
 static var _hemp: ShaderMaterial
+static var _thatch_mesh: BoxMesh
+
+## A layer of dry palm thatch over each roof tile. Tiles meet edge to edge and
+## the thatch courses line up, so a room's roof reads as one continuous thatch.
+static func thatch_cover() -> BoxMesh:
+	if _thatch_mesh == null:
+		_thatch_mesh = BoxMesh.new()
+		_thatch_mesh.size = Vector3(2.0,0.07,2.0)
+		var material := ShaderMaterial.new()
+		material.shader = THATCH_SHADER
+		_thatch_mesh.material = material
+	return _thatch_mesh
 
 static func _rope_material() -> ShaderMaterial:
 	if _hemp == null:
@@ -236,3 +249,9 @@ func _ready() -> void:
 		batch(rounded_timber(Vector3(0.12,0.12,2),2),rails,"UnderDeckBearers")
 		batch(rope_loop(Vector2(0.16 if kind == "Foundation" else 0.09,1.01),0),bindings,"HempBindings",45.0)
 	batch(rope_knot(),knots,"BindingKnots",28.0)
+	if kind == "Roof":
+		var thatch := MeshInstance3D.new()
+		thatch.name = "PalmThatch"
+		thatch.mesh = thatch_cover()
+		thatch.position = Vector3(0,0.108,0)
+		add_child(thatch)

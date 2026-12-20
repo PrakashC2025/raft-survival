@@ -4,6 +4,17 @@ Last updated: **2026-12-20**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Raft house pass 1: palm thatch and sea-weathered timber (2026-12-20)
+
+The owner said the raft house felt plain. What changed:
+
+- **Palm-thatch roof:** every roof tile now carries a layer of dry palm thatch (`PalmThatch` under the tile's construction visual, mesh from `ConstructionVisual.thatch_cover()`, shader `shaders/thatch_roof.gdshader`). The thatch is laid in 25 cm courses that continue across neighbouring tiles, with ragged, shadowed row edges and sun-greyed patches, so a room's roof reads as one thatched roof instead of flat planks. Tiles meet edge to edge (no overlap, so no flicker). The ceiling seen from inside is unchanged. Stairwell openings still hide the whole tile's details, thatch included. The thatch adds one shared mesh per roof tile, merged by `RaftConstructionBatch` like the other timbers.
+- **Weathered timber:** `wood_planks.gdshader` (photographic timber only) now bleaches up-facing surfaces toward silver-grey, adds faint rain streaks on walls, and darkens a wet band with a little green algae close to the waterline.
+
+Not changed: roof shape and collision (still flat tiles you can build on), wall and floor geometry, saves.
+
+Verification: strict script compilation 153/0, construction weather 63/0, foundation 17/0, mobile 101/0, raft treasure 52/0, torch fire 14/0. visual_build_overhaul fails the same 4 checks as unchanged main (swim clip, stress wood cost, two automatic-lamp checks). A 2x2 house with a door, windows and a half wall was rendered from above, the side and inside at 10:30; before and after pictures are in the project files under raft-survival/raft-house-pass-1. Phone rendering speed is not measured.
+
 ### Sounds that match the action (2026-12-20)
 
 The owner asked for sounds that match each action. What changed:
