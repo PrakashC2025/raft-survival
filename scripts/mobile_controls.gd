@@ -702,6 +702,14 @@ func _layout() -> void:
 	var big := 124.0 * scale_factor
 	var outer_x := right - primary
 	var inner_left := outer_x - gap - big
+	# On squarer screens (4:3 tablets) the centred inventory bar reaches under the
+	# right-thumb cluster; lift the whole cluster above the bar and its held-item card.
+	var bar_right := (vp.x + bar_width) * 0.5
+	# Only the inner column and DIVE sit over the bar; the outer column stays put so
+	# it keeps clear of the MAP/CRAFT shortcuts above it.
+	var inner_bottom := bottom
+	if bar_right + gap > inner_left - gap - utility:
+		inner_bottom = bottom - (slot + 70.0 + gap * 0.5)
 	_btn_jump.position = Vector2(outer_x, bottom - primary)
 	_btn_jump.size = Vector2.ONE * primary
 	_btn_leave.position=_btn_jump.position;_btn_leave.size=_btn_jump.size
@@ -709,9 +717,8 @@ func _layout() -> void:
 	_btn_run.size = Vector2.ONE * utility
 	_btn_rope.position = Vector2(outer_x, _btn_run.position.y - gap - primary)
 	_btn_rope.size = Vector2.ONE * primary
-	_btn_recall.position = Vector2(right - (primary + secondary) * 0.5, _btn_rope.position.y - gap - secondary)
 	_btn_recall.size = Vector2.ONE * secondary
-	_btn_use.position = Vector2(inner_left, bottom - big)
+	_btn_use.position = Vector2(inner_left, inner_bottom - big)
 	_btn_use.size = Vector2.ONE * big
 	_btn_climb.position = _btn_use.position
 	_btn_climb.size = _btn_use.size
@@ -719,12 +726,19 @@ func _layout() -> void:
 	_btn_aim.size = Vector2.ONE * secondary
 	_btn_edit.position = Vector2(inner_left + (big - utility) * 0.5, _btn_aim.position.y - gap - utility)
 	_btn_edit.size = Vector2.ONE * utility
-	_btn_dive.position = Vector2(inner_left - gap - utility, bottom - utility)
+	# RETURN goes above CAST, but the HUD's MAP/CRAFT shortcut column (same
+	# formula as survival_hud.gd) owns the right edge there, so keep RETURN left of
+	# that column and above EDIT instead of overlapping CRAFT.
+	var shortcut_x := vp.x - 76.0 * scale_factor
+	_btn_recall.position = Vector2(
+		minf(right - (primary + secondary) * 0.5, shortcut_x - gap - secondary),
+		minf(_btn_rope.position.y - gap - secondary, _btn_edit.position.y - gap * 0.5 - secondary))
+	_btn_dive.position = Vector2(inner_left - gap - utility, inner_bottom - utility)
 	_btn_dive.size = Vector2.ONE * utility
 	# Build mode reuses the same thumb spots: PLACE where CAST is, ROT where USE is.
 	_btn_place.position = _btn_rope.position
 	_btn_place.size = _btn_rope.size
-	_btn_rotate.position = Vector2(inner_left + (big - secondary) * 0.5, bottom - secondary)
+	_btn_rotate.position = Vector2(inner_left + (big - secondary) * 0.5, inner_bottom - secondary)
 	_btn_rotate.size = Vector2.ONE * secondary
 	_btn_next.position = Vector2(_btn_rotate.position.x, _btn_rotate.position.y - gap - secondary)
 	_btn_next.size = Vector2.ONE * secondary

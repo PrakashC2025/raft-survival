@@ -4,6 +4,14 @@ Last updated: **2026-12-20**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Touch buttons no longer overlap (2026-12-20)
+
+- **RETURN vs CRAFT.** While a rope is out, the RETURN button sat 12 px into the CRAFT shortcut at every screen size. `scripts/mobile_controls.gd` now keeps RETURN left of the MAP/CRAFT column (same formula as `survival_hud.gd`) and above EDIT.
+- **Tablet-shaped screens.** On 4:3 screens the centred inventory bar reaches under the right-thumb buttons, so USE and DIVE covered the BAG slot. When the bar reaches that far, USE, AIM, EDIT, DIVE and the build ROT/NEXT column lift above the bar and its held-item card. The outer column (JUMP, RUN, CAST) stays where it is, clear of the shortcuts.
+- **Test update.** `tests/mobile_bag_rain_smoke.gd` still expected the rope quick slot in the right-hand shortcut column; since the backpack update it is the first slot of the bottom bar, left of the hotbar. The check now verifies that position (on screen, same row as BAG, clear of the stick, hotbar slots and buttons).
+
+Checked every pair of normal-mode buttons and the HUD shortcuts, bag and rope slot at 1280x720, 1600x720, 1280x960, 2400x1080, 1920x1080, 1024x768, 2000x1200 and 1560x720 with no overlap (JUMP and REMOVE share a spot but never show together). Strict compilation 154/0, mobile 101/0, mobile bag/rain 60 of 61 (the remaining check reads `export_presets.cfg` from the owner's Windows path), actions feel 11/0. Not checked on a phone.
+
 ### Hinged door swing and smoother touch steering (2026-12-20)
 
 - **Doors.** `scripts/door.gd` now swings the leaf with a small hinge model instead of a fixed-rate turn. Using a door marks it open or closed at once (and saves), but the leaf starts moving 0.2 s later, when the survivor's hand reaches it (`player.gd` calls `toggle(0.2)`; `toggle()` with no delay still starts at once). The push gives the leaf speed, hinge friction slows it, it knocks against the door stop or the frame and bounces back about 5 degrees, then settles exactly open or closed in about 1.5 s. The leaf never passes the stop or the frame. The open and close sounds now play at the moment of contact (`survival_action.gd`, cue at 36% of the 0.55 s action) and the reaching hand arrives at that moment. Loading a save still shows the door in place at once.

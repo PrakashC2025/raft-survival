@@ -191,13 +191,20 @@ func compact_hud_probe(controls: Control) -> void:
 			await shot("joystick-%dx%d"%[resolution.x,resolution.y])
 		check(hud._hotbar_rects.size()==6 and bottom.all(func(rect):return is_equal_approx(rect.position.y,hud._bag_rect.position.y)),"Bottom row has only six inventory slots and BAG at %s"%resolution)
 		var clear:=true
-		for rect: Rect2 in [hud._hud_map_rect,hud._hud_craft_rect,hud._rope_slot_rect]:
+		for rect: Rect2 in [hud._hud_map_rect,hud._hud_craft_rect]:
 			clear=clear and Rect2(Vector2.ZERO,hud.size).encloses(rect) and rect.position.x>hud.size.x*.5 and rect.end.y<hud._bag_rect.position.y
 			for slot: Rect2 in bottom:
 				if rect.intersects(slot):clear=false
 			for button in controls._all_buttons:
 				if button.visible and rect.intersects(button.get_global_rect()):clear=false
 		check(clear,"Separate shortcuts remain on screen and clear of inventory/actions at %s"%resolution)
+		# The rope/gun quick slot is the first slot of the bottom dock, left of the hotbar.
+		var quick: Rect2 = hud._rope_slot_rect
+		var quick_clear: bool = Rect2(Vector2.ZERO,hud.size).encloses(quick) and is_equal_approx(quick.position.y,hud._bag_rect.position.y) and quick.end.x <= hud._hotbar_rects[0].position.x and not quick.intersects(stick_rect)
+		for slot: Rect2 in bottom:quick_clear = quick_clear and not quick.intersects(slot)
+		for button in controls._all_buttons:
+			if button.visible and quick.intersects(button.get_global_rect()):quick_clear = false
+		check(quick_clear,"Rope quick slot sits left of the hotbar, clear of the stick and buttons at %s"%resolution)
 		check(not controls._btn_recall.get_global_rect().intersects(hud._rope_slot_rect) and not controls._btn_recall.get_global_rect().intersects(hud._hud_craft_rect),"Active rope RETURN has a clear touch area below the corner shortcuts at %s"%resolution)
 		var clear_status:=true
 		for center: Vector2 in hud._status_centers:
@@ -208,7 +215,7 @@ func compact_hud_probe(controls: Control) -> void:
 		var centre_clear:=true
 		for button in controls._all_buttons:
 			if button.visible and centre.intersects(button.get_global_rect()):centre_clear=false
-		for rect: Rect2 in [hud._hud_map_rect,hud._hud_craft_rect,hud._rope_slot_rect]:centre_clear=centre_clear and not centre.intersects(rect)
+		for rect: Rect2 in [hud._hud_map_rect,hud._hud_craft_rect]:centre_clear=centre_clear and not centre.intersects(rect)
 		check(centre_clear,"Main viewing and aiming area stays clear of all gameplay buttons at %s"%resolution)
 	for resolution in [Vector2i(720,1280),Vector2i(1080,2400)]:
 		root.size = resolution
