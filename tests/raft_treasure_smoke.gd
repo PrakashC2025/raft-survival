@@ -43,7 +43,7 @@ func run() -> void:
 	raft.set_physics_process(false)
 	player.get_node("RainSystem").stop_rain()
 	await raft_checks(raft)
-	await treasure_checks()
+	treasure_checks()
 	print("RAFT TREASURE SMOKE: %d checks, %d failures"%[checks,failures])
 	quit(1 if failures else 0)
 
@@ -135,7 +135,7 @@ func treasure_checks() -> void:
 	check(is_instance_valid(hunt._marker),"A stone X marks the spot on the beach")
 	var spot: Vector3 = hunt.treasure_spot()
 	check(hunt.near_spot(spot) and not hunt.near_spot(spot+Vector3(8,0,0)),"Only digging at the X reaches the chest")
-	player.active_item = "Shovel";inv.add("Shovel",1)
+	inv.add("Shovel",1);player.active_item = "Shovel"
 	player.aim_point = spot
 	check(player.get_node("SurvivalTools").caption()=="DIG FOR TREASURE","The shovel says DIG FOR TREASURE at the X")
 	check(not hunt.dig_at(spot+Vector3(8,0,0)),"Digging elsewhere still gathers sand")
