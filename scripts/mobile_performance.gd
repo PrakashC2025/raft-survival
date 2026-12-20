@@ -79,7 +79,7 @@ func _apply_profile() -> void:
 		_set_render_scale(1.0)
 		_set_cumulus_visible(true)
 		return
-	var initial_scale: float = [0.80, 0.62, 0.80, 1.0, 1.0][GameSettings.quality]
+	var initial_scale: float = [0.80, 0.62, 0.80, 1.0, 1.0][GameSettings.profile_index()]
 	_set_render_scale(initial_scale)
 	_set_cumulus_visible(GameSettings.quality >= 3)
 	var scene := get_tree().current_scene
@@ -88,7 +88,7 @@ func _apply_profile() -> void:
 		if ocean != null:
 			var water_material := ocean.get_active_material(0) as ShaderMaterial
 			if water_material != null:
-				water_material.set_shader_parameter("surface_detail", 0.45 if GameSettings.quality == 1 else 1.0)
+				water_material.set_shader_parameter("surface_detail", 0.45 if GameSettings.profile_index() == 1 else 1.0)
 		var environment_node := scene.get_node_or_null("Sky3D") as WorldEnvironment
 		if environment_node != null and environment_node.environment != null:
 			environment_node.environment.glow_enabled = false
@@ -158,15 +158,15 @@ func refresh_foliage() -> void:
 	for node in get_tree().get_nodes_in_group("island_landscape_foliage"):
 		var batch := node as MultiMeshInstance3D
 		if batch == null or batch.multimesh == null: continue
-		var fraction: float = [1.0, 0.50, 0.75, 1.0, 1.0][GameSettings.quality]
+		var fraction: float = [1.0, 0.50, 0.75, 1.0, 1.0][GameSettings.profile_index()]
 		if _foliage_reduced: fraction *= 0.65
 		# Harvestable plants must remain visible wherever their interaction bodies exist.
 		if batch.get_meta("interactive_foliage",false): fraction = 1.0
 		batch.multimesh.visible_instance_count = maxi(1, floori(batch.multimesh.instance_count * fraction))
-		batch.visibility_range_end = 55.0 if GameSettings.quality == 1 else 110.0
+		batch.visibility_range_end = 55.0 if GameSettings.profile_index() == 1 else 110.0
 	if not _mobile:
 		return
-	var quality := GameSettings.quality
+	var quality := GameSettings.profile_index()
 	var budget: int = [1600, 800, 1600, 2400, 2800][quality]
 	if _foliage_reduced:
 		budget = int(budget * 0.65)
@@ -181,7 +181,10 @@ func refresh_foliage() -> void:
 func _set_render_scale(value: float) -> void:
 	if not _can_scale_3d:
 		return
-	_render_scale = clampf(value, MIN_RENDER_SCALE, MAX_RENDER_SCALE)
+	# Auto may recover detail with headroom, but a low-memory phone stays at
+	# or below the Medium buffer size.
+	var ceiling := 0.80 if GameSettings.profile_index() == 1 and GameSettings.quality == 0 else MAX_RENDER_SCALE
+	_render_scale = clampf(value, MIN_RENDER_SCALE, ceiling)
 	_viewport.set("scaling_3d_scale", _render_scale)
 
 

@@ -50,7 +50,10 @@ func _process(delta:float) -> void:
 		_light_tick=0
 		var ocean:=get_tree().get_first_node_in_group("ocean")
 		var daylight:=1.0-float(ocean.get("_last_night")) if ocean!=null else 1.0
-		for part in _parts:(part.material_override as ShaderMaterial).set_shader_parameter("daylight",daylight)
+		for part in _parts:
+			(part.material_override as ShaderMaterial).set_shader_parameter("daylight",daylight)
+			# Low profile and low-memory phones draw a smaller school.
+			part.multimesh.visible_instance_count = 20 if GameSettings.profile_index()==1 else COUNT
 	if _tick>=.1:
 		_tick=0
 		var phase:=_time*.12
