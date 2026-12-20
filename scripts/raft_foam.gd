@@ -16,6 +16,7 @@ const CORNERS := [Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1)
 
 var _mat: ShaderMaterial = null
 var _ocean_mat: ShaderMaterial = null
+var _ocean: Node3D = null
 
 func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -27,6 +28,7 @@ func _ready() -> void:
 	material_override = _mat
 	var ocean: Node = get_tree().get_first_node_in_group("ocean")
 	if ocean != null:
+		_ocean = ocean as Node3D
 		_ocean_mat = ocean.get_active_material(0) as ShaderMaterial
 	_sync_uniforms()
 
@@ -38,6 +40,8 @@ func _process(_delta: float) -> void:
 func _sync_uniforms() -> void:
 	# Contact line follows the raft (the ring is a child of the raft root).
 	_mat.set_shader_parameter("plane_y", global_position.y + Y_TOP)
+	if is_instance_valid(_ocean):
+		_mat.set_shader_parameter("ocean_y", _ocean.global_position.y)
 	if _ocean_mat != null:
 		_mat.set_shader_parameter("wave_time",_ocean_mat.get_shader_parameter("wave_time"))
 		_mat.set_shader_parameter("night_factor",

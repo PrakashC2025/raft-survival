@@ -20,12 +20,12 @@ class_name Ocean
 #   deep (0.012, 0.10, 0.22)   -> blue navy foreground/troughs
 #   night (0.022, 0.078, 0.17) -> readable navy under the moon
 # Compatibility converts these linear values to display space in the shader.
-@export var day_color := Color(0.035, 0.28, 0.58)
+@export var day_color := Color(0.022, 0.19, 0.37)
 @export var twilight_color := Color(0.035, 0.16, 0.33)
 @export var night_color := Color(0.022, 0.078, 0.17)
-@export var deep_color := Color(0.012, 0.10, 0.22)
-@export var horizon_color := Color(0.04, 0.45, 0.72)
-@export var crest_color := Color(0.10, 0.38, 0.54)
+@export var deep_color := Color(0.008, 0.065, 0.14)
+@export var horizon_color := Color(0.05, 0.33, 0.55)
+@export var crest_color := Color(0.05, 0.34, 0.42)
 @export var foam_color := Color(1.15, 1.25, 1.42)
 @export var haze_color := Color(0.45, 0.6, 0.75)
 @export var sparkle_strength := 1.8
@@ -167,6 +167,7 @@ func _process(delta: float) -> void:
 	# The engine's shader TIME begins before scene loading. Use the same clock
 	# as get_height so the rendered crests and raft never drift out of phase.
 	if _mat!=null:_mat.set_shader_parameter("wave_time",_time)
+	_push_sky_reflection()
 	_update_deck_displacement(delta)
 	if _mat == null or _sky == null:
 		return
@@ -407,8 +408,8 @@ func _update_debug_hud(night: float, twilight: float, moon_factor: float) -> voi
 const _WAVES := [
 	[Vector2(1.0, 0.15), 0.18, 1.0, 0.80],
 	[Vector2(-0.4, 0.92), 0.33, 0.75, 1.10],
-	[Vector2(0.8, -0.5), 0.59, 0.38, 1.55],
-	[Vector2(-0.75, -0.65), 0.95, 0.13, 1.90],
+	[Vector2(0.8, -0.5), 0.59, 0.55, 1.55],
+	[Vector2(-0.75, -0.65), 0.95, 0.28, 1.90],
 ] # [dir, freq, amp, time_speed]
 
 const _M1_DIR := Vector2(0.21, 0.98)
@@ -462,8 +463,8 @@ func _sample_wave(p: Vector2, tt: float) -> float:
 	var env := 0.75 + 0.25 * sin(pw.dot(_E1_DIR) * _E1_F + tt * _E1_S) * sin(pw.dot(_E2_DIR) * _E2_F + tt * _E2_S)
 	var h := sin(pw.dot(Vector2(1.0,0.15))*0.18+tt*0.80)
 	h += 0.75*sin(pw.dot(Vector2(-0.4,0.92))*0.33+tt*1.10)
-	h += 0.38*sin(pw.dot(Vector2(0.8,-0.5))*0.59+tt*1.55)
-	h += 0.13*sin(pw.dot(Vector2(-0.75,-0.65))*0.95+tt*1.90)
+	h += 0.55*sin(pw.dot(Vector2(0.8,-0.5))*0.59+tt*1.55)
+	h += 0.28*sin(pw.dot(Vector2(-0.75,-0.65))*0.95+tt*1.90)
 	return h*env
 
 func _update_deck_displacement(delta: float) -> void:
@@ -529,3 +530,33 @@ static func _ocean_patch() -> ArrayMesh:
 
 static func _patch_axis(value: float) -> float:
 	return value*(80.0/48.0) if absf(value)<=48 else signf(value)*(80+(absf(value)-48)*20)
+
+
+## Mirror the sky dome's photographic panoramas in the water (realism pass 3).
+## Textures are bound once; blend factors follow the dome every frame.
+var _sky_reflection_bound := false
+func _push_sky_reflection() -> void:
+	if _mat == null or _sky == null:
+		return
+	var sky_mat := _sky.get("sky_material") as ShaderMaterial
+	if sky_mat == null:
+		return
+	if not _sky_reflection_bound:
+		var day: Variant = sky_mat.get_shader_parameter("afternoon_panorama")
+		var morning: Variant = sky_mat.get_shader_parameter("morning_panorama")
+		var evening: Variant = sky_mat.get_shader_parameter("evening_panorama")
+		if not day is Texture2D:
+			return
+		_mat.set_shader_parameter("sky_day_pano", day)
+		_mat.set_shader_parameter("sky_morning_pano", morning if morning is Texture2D else day)
+		_mat.set_shader_parameter("sky_evening_pano", evening if evening is Texture2D else day)
+		_sky_reflection_bound = true
+	_mat.set_shader_parameter("pano_day_blend", _shader_float(sky_mat, "daylight_panorama_blend"))
+	_mat.set_shader_parameter("pano_morning_blend", _shader_float(sky_mat, "morning_panorama_blend"))
+	_mat.set_shader_parameter("pano_evening_blend", _shader_float(sky_mat, "evening_blend"))
+	var cloud: Variant = sky_mat.get_shader_parameter("panorama_cloud_position")
+	_mat.set_shader_parameter("pano_cloud_x", (cloud as Vector2).x if cloud is Vector2 else 0.0)
+
+static func _shader_float(material: ShaderMaterial, parameter: String) -> float:
+	var value: Variant = material.get_shader_parameter(parameter)
+	return float(value) if value is float or value is int else 0.0

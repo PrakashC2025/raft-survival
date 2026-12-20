@@ -144,10 +144,15 @@ func _run() -> void:
 		var height: float=ocean.call("get_height",Vector3(x*1.5,0,5))
 		low=minf(low,height); high=maxf(high,height)
 	check(high-low>0.30 and high-low<1.5 and ocean.wave_height<0.75,"Calm sea retains low visible swells without the former tall waves")
-	var before: float=ocean.call("get_height",Vector3(11,0,9))
+	# Several sample points: one point can sit near a node of the wave sum.
+	var probes:=[Vector3(11,0,9),Vector3(-7,0,4),Vector3(3,0,-12)]
+	var before_heights:=[]
+	for probe in probes:before_heights.append(float(ocean.call("get_height",probe)))
 	check(ocean.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"Ocean waves cannot cast moving shadows onto the foundation")
 	ocean._time+=3
-	check(absf(float(ocean.call("get_height",Vector3(11,0,9)))-before)>0.04,"Wave geometry and buoyancy move over time")
+	var moved:=0.0
+	for index in probes.size():moved=maxf(moved,absf(float(ocean.call("get_height",probes[index]))-float(before_heights[index])))
+	check(moved>0.04,"Wave geometry and buoyancy move over time")
 	check(preload("res://scripts/construction_audio.gd").build_sound("Wall")==preload("res://audio/chop.ogg"),"Construction uses the included CC0 timber impact")
 	check(FileAccess.get_file_as_bytes("res://3d models/coconut_palm (1).glb")==FileAccess.get_file_as_bytes("res://models/coconut_palm.glb"),"Live coconut palms use the exact owner supplied 3D model")
 	current_scene.get_node("OceanAmbience").call("stop_environment")

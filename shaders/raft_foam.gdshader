@@ -15,6 +15,7 @@ uniform float twilight_factor = 0.0;
 uniform float wave_height = 0.68; // kept in sync with the ocean material
 uniform float wave_speed = 0.52;
 uniform float wave_time = 0.0;
+uniform float ocean_y = 0.0;    // world Y of the ocean node (wave origin)
 
 varying vec2 fo_uv;   // u = around perimeter (0..1), v = height (0 bottom..1 top)
 varying vec3 f_wp;    // world position
@@ -31,8 +32,8 @@ const float L3_F = 0.59;
 const float L4_F = 0.95;
 const float L1_A = 1.0;
 const float L2_A = 0.75;
-const float L3_A = 0.38;
-const float L4_A = 0.13;
+const float L3_A = 0.55;
+const float L4_A = 0.28;
 const float L1_S = 0.80;
 const float L2_S = 1.10;
 const float L3_S = 1.55;
@@ -84,6 +85,10 @@ void fragment() {
 	vec3 foam_col = mix(vec3(0.86, 0.95, 1.0), vec3(0.13, 0.16, 0.24), night_factor);
 	foam_col = mix(foam_col, vec3(0.6, 0.68, 0.78), twilight_factor * 0.35);
 
+	// Foam lives on the water: any part of the ring that a trough leaves in
+	// the air disappears instead of floating as a pale sheet beside the hull.
+	float above_water = f_wp.y - (ocean_y + water_y);
+	foam *= 1.0 - smoothstep(0.0, 0.05, above_water);
 	float alpha = clamp(foam, 0.0, 1.0) * 0.85 * (1.0 - night_factor * 0.55);
 	ALBEDO = foam_col * (0.9 + 0.1 * noise);
 	ALPHA = alpha;
