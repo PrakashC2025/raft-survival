@@ -2,6 +2,7 @@ extends MultiMeshInstance3D
 ## Marine snow: a fixed pool of tiny lit specks that wrap around the camera
 ## while it is underwater. Placement runs on the GPU, so there is no per-frame work.
 const COUNT:=140
+const HALF_COUNT:=70
 const BOX:=14.0
 var _material:ShaderMaterial
 var _ocean:Node
@@ -32,6 +33,8 @@ func _process(delta:float) -> void:
 	visible=_strength>0.01
 	if not visible:return
 	_material.set_shader_parameter("strength",_strength)
+	# Low profile and low-memory phones draw half the specks.
+	multimesh.visible_instance_count = HALF_COUNT if GameSettings.profile_index()==1 else COUNT
 	if _tick>=.5:
 		_tick=0
 		_material.set_shader_parameter("daylight",1.0-float(_ocean.get("_last_night")))

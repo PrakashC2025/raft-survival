@@ -29,6 +29,23 @@ func mobile_effects_profile() -> bool:
 	return OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios") or "--mobile-effects" in OS.get_cmdline_user_args()
 
 
+## Phones with about 4 GB of memory or less (they report a little under their
+## box size). Auto graphics starts them on the Low profile so the game stays
+## smooth and is less likely to be closed in the background. The command-line
+## flag lets desktop verification exercise this path.
+var force_low_memory := false
+func low_memory_device() -> bool:
+	if force_low_memory or "--low-memory" in OS.get_cmdline_user_args():return true
+	if not mobile_effects_profile():return false
+	var physical := int(OS.get_memory_info().get("physical",-1))
+	return physical > 0 and physical < 4608 * 1048576
+
+## The quality profile that tables of render scale, foliage and ranges use:
+## the chosen setting, or Low while Auto runs on a low-memory phone.
+func profile_index() -> int:
+	return 1 if quality == 0 and low_memory_device() else quality
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().quit_on_go_back = false

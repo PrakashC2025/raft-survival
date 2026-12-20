@@ -4,6 +4,14 @@ Last updated: **2026-12-20**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Low-memory phones (2026-12-20)
+
+The owner asked for smooth play on low-RAM phones. Auto graphics now checks the phone's memory (`GameSettings.low_memory_device()`: a phone reporting under 4.5 GB, which covers 4 GB phones; `--low-memory` or `force_low_memory` emulate it). On such a phone `GameSettings.profile_index()` returns the Low profile while Auto keeps adapting: 62% starting render scale with a 0.80 ceiling, half the decorative island foliage, the 800-blade grass budget, 55 m foliage ranges, lighter water surface detail, 70 drifting specks instead of 140 and fish schools of 20 instead of 32. Other phones and every manual setting behave as before.
+
+Measured on the desktop test machine after loading a New Game: about 183 MB of static memory and 315 MB of texture memory, the same with and without `--low-memory`. The Low profile cuts drawing work and the render buffer, not texture memory. That texture figure comes from a fresh import here, where the large 2048 model textures (workbench, rowboat, boar, crocodile, boat wood, island leaf atlas) import uncompressed. Most `.import` files are not in git, so the owner's editor settings decide this for real builds. Setting those textures to VRAM Compressed in the Godot Import panel (and a 1024 size limit for the six small-workbench maps) would cut most of that memory on phones; it was not changed here because untracked local import files would conflict with tracked ones on pull.
+
+Verification: new `tests/low_memory_smoke.gd` 7/0, strict script compilation 154/0, mobile 101/0, environment 44/0, island visual 87/0, underwater expansion 63/0, underwater reference 35/0, menu loading 21/0, survival loop 53/0. Not measured on a real low-memory phone.
+
 ### Story: Survivors' Trail island missions (2026-12-20)
 
 The owner asked for a story with island missions and fights. Following the "arena" method (compare several designs against a rubric, keep the best, graft in the best parts of the others), three designs were weighed: (A) story chapters that send you to each island, (B) repeatable radio bounties, (C) radio cut-scenes with a new boss monster. The rubric was: always clear what to do next, uses the islands and existing fights, rewarding, light on memory (no new models), and fits the existing chapter and save code. A won; C was dropped for needing new heavy models. Repeatable bounties from B are a possible follow-up for after the story ends.
