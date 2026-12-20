@@ -97,7 +97,8 @@ func _run() -> void:
 	check(sea.find_children("SeaGrass*","MultiMeshInstance3D",false,false).size()==3,"Sea plants use three shared instanced batches")
 	var creatures:=get_nodes_in_group("dive_creature")
 	check(creatures.size()==50,"Fifty bounded huntable fish, crabs, turtles, rays, groupers and octopuses include nearby waters")
-	check(get_nodes_in_group("underwater_shoal").size()==4 and get_nodes_in_group("underwater_shoal")[0].COUNT==24,"Four moving schools include 24 nearby open-ocean fish as well as the dive sites")
+	check(get_nodes_in_group("underwater_shoal").size()==4 and get_nodes_in_group("underwater_shoal")[0].COUNT==32,"Four moving schools include 32 nearby open-ocean fish as well as the dive sites")
+	check(get_nodes_in_group("underwater_motes").size()==1 and get_first_node_in_group("underwater_motes").multimesh.instance_count==140,"One fixed pool of drifting specks follows the diver")
 	check(sea._kelp_material.get_shader_parameter("leaf_texture") is Texture2D,"Sea fronds have a shared botanical vein texture")
 	for creature in creatures:creature.set_physics_process(false)
 	player.global_position=Vector3(145,float(sea.call("surface_height",Vector2(145,85)))+.3,85);player.is_swimming=true

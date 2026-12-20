@@ -14,5 +14,5 @@ void fragment(){
 	float submerged = smoothstep(.1,1.2,-CAMERA_POSITION_WORLD.y) * smoothstep(1.0,3.0,-sea_point.y);
 	float fade = 1.0-smoothstep(30.0,75.0,distance(CAMERA_POSITION_WORLD,sea_point));
 	ALBEDO=vec3(.40,.66,.62);
-	ALPHA=edge*ends*shimmer*daylight*submerged*fade*.035;
+	ALPHA=edge*ends*shimmer*daylight*submerged*fade*.055;
 }

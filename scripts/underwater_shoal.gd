@@ -1,7 +1,7 @@
 extends Node3D
 ## Fixed instanced fish pool: 10 Hz school steering, smooth nearby transforms.
 const TERRAIN:=preload("res://scripts/underwater_terrain.gd")
-const COUNT:=24
+const COUNT:=32
 @export var follow_diver:=false
 var _parts:Array[MultiMeshInstance3D]=[]
 var _base:Array[Transform3D]=[]
@@ -13,12 +13,13 @@ var _target:=Vector3(0,0,9)
 var _forward:=Vector3.RIGHT
 var _desired:=Vector3.RIGHT
 var _flee:=false
+var _light_tick:=1.0
 func _ready() -> void:
 	add_to_group("underwater_shoal")
 	_player=get_tree().get_first_node_in_group("player") as Node3D
 	var source:=preload("res://models/coastal_fish.glb").instantiate() as Node3D
 	var species:=4 if str(name).contains("DeepCity") else (1 if str(name).contains("SunkenHarbour") else 0)
-	var colours:=[Color(.85,.91,.92),Color(1.0,.78,.34),Color(.56,.88,.87),Color(.52,.68,.81),Color(.48,.53,.56)]
+	var colours:=[Color(.88,.94,.96),Color(1.0,.74,.22),Color(.42,.86,.90),Color(.40,.62,.92),Color(.55,.60,.64)]
 	for node in source.find_children("*","MeshInstance3D",true,false):
 		var part:=node as MeshInstance3D;var tf:=part.transform;var ancestor:=part.get_parent()
 		while ancestor!=source:tf=(ancestor as Node3D).transform*tf;ancestor=ancestor.get_parent()
@@ -35,7 +36,7 @@ func _ready() -> void:
 	source.free()
 	_draw_fish()
 func _process(delta:float) -> void:
-	_time+=delta;_tick+=delta
+	_time+=delta;_tick+=delta;_light_tick+=delta
 	if follow_diver and is_instance_valid(_player):
 		var camera:=_player.get("camera") as Camera3D
 		var forward: Vector3=-camera.global_basis.z if camera!=null else Vector3.FORWARD
@@ -45,6 +46,11 @@ func _process(delta:float) -> void:
 		global_position=global_position.move_toward(nearby,delta*1.4)
 	visible=is_instance_valid(_player) and _player.global_position.distance_squared_to(global_position)<12100
 	if not visible:return
+	if _light_tick>=1.0:
+		_light_tick=0
+		var ocean:=get_tree().get_first_node_in_group("ocean")
+		var daylight:=1.0-float(ocean.get("_last_night")) if ocean!=null else 1.0
+		for part in _parts:(part.material_override as ShaderMaterial).set_shader_parameter("daylight",daylight)
 	if _tick>=.1:
 		_tick=0
 		var phase:=_time*.12
@@ -69,7 +75,9 @@ func _process(delta:float) -> void:
 func _draw_fish() -> void:
 	var orientation:=Basis.looking_at(_forward,Vector3.UP)
 	for fish in COUNT:
-		var offset:=Vector3((fish%6-2.5)*.55,sin(fish*2.4)*.5,-floorf(float(fish)/6)*.7)
-		offset.y+=sin(_time*.65+fish*1.7)*.10
-		var tf:=Transform3D(orientation.scaled(Vector3.ONE*(.60+float(fish%4)*.08)),_centre+orientation*offset)
+		# A loose oval school (sunflower spread) where each fish drifts in and out of place.
+		var spread:=sqrt((fish+.5)/COUNT);var turn:=fish*2.39996
+		var offset:=Vector3(cos(turn)*spread*2.6,sin(fish*1.7)*.9,sin(turn)*spread*3.4)
+		offset+=Vector3(sin(_time*.41+fish*1.3)*.28,sin(_time*.65+fish*1.7)*.14,cos(_time*.37+fish*.9)*.32)
+		var tf:=Transform3D(orientation.scaled(Vector3.ONE*(.90+float(fish%5)*.09)),_centre+orientation*offset)
 		for part in _parts.size():_parts[part].multimesh.set_instance_transform(fish,tf*_base[part])

@@ -4,6 +4,15 @@ Last updated: **2026-12-20**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Underwater realism pass 1 (2026-12-20)
+
+- **Sunlight patterns on the sea floor:** `undersea_surface.gdshader` draws a moving net of focused sunlight (`caustic_net`, three steps, tiles every 8 m, follows `sea_clock`). It is brightest in shallow water, fades with depth and daylight, and is softer on rock faces turned away from the surface. The old pattern was too thin and dim to see.
+- **Fish schools:** `underwater_shoal.gd` has 32 fish per school (was 24) in a loose oval where each fish drifts in and out of place, about 1.5 times bigger, with livelier colours. `underwater_fish.gdshader` adds a dark back and pale belly, a silver flash as fish turn, a varied tail beat per fish and dims with night.
+- **Drifting specks (marine snow):** new `underwater_motes.gd` and `underwater_motes.gdshader` keep one fixed pool of 140 tiny lit specks wrapped around the camera on the GPU. They fade in only while the camera is underwater, so there is no per-frame CPU work.
+- Reef sunbeams are a little brighter (alpha 0.035 to 0.055).
+
+Verification: strict script compilation 153/0, underwater setup 3/0, underwater expansion 63/0 (school size check updated to 32, new check for the speck pool), underwater reference 35/0, swim and jump 22/0, environment 44/0, mobile 101/0, survival loop 53/0, menu loading 21/0. Renders at 11 AM under the raft, at the reef and looking down at the sand were compared with the earlier ones. The 2-resources-at-exit warning in underwater expansion also appears on unchanged main. Phone speed is not measured.
+
 ### Real-world fire sticks (2026-12-20)
 
 The owner reported that a fire stick would not attach to a wall and that one burning stick could not light another fire. Fire now spreads the way it does in real life:

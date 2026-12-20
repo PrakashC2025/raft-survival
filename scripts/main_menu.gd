@@ -145,6 +145,7 @@ const SCRIPT_WARM_PATHS := [
 	"res://scripts/seabed.gd",
 	"res://scripts/sea_fauna_visual.gd",
 	"res://scripts/underwater_shoal.gd",
+	"res://scripts/underwater_motes.gd",
 	"res://scripts/dive_creature.gd",
 	"res://scripts/underwater_world.gd",
 	"res://addons/sky_3d/src/SkyDome.gd",
