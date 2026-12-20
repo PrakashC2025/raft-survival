@@ -4,6 +4,17 @@ Last updated: **2026-12-20**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Gentle sea: less raft rocking (2026-12-20)
+
+The owner asked for real-feeling waves that are not too high, with only a very little shaking. Measured over 20 seconds on a calm New Game raft:
+
+- Before: the deck and camera rose and fell 0.65 m, up to 0.23 m/s, and tipped about 3 degrees each way.
+- After: 0.29 m, up to 0.10 m/s, and about 1.5 degrees.
+
+How: calm `wave_height` 0.68 to 0.50 (`ocean.gd` and the `main.tscn` shader default); the raft follows 60% of the swell height (`Raft.heave_follow`, so a heavy log raft sits into the waves instead of copying each one) while still settling promptly (`follow_speed` 9 kept); swell pitch and roll factor 0.45 to 0.30 with a 0.016 rad cap (was 0.028). Storm waves from RainSystem still build from this calm height.
+
+Verification: strict script compilation 153/0, construction weather 63/0 (calm sea still has visible swells), underwater expansion 63/0, render stability 6/0, swim and jump 22/0, foundation 17/0, mobile 101/0, raft treasure 52/0, survival loop 53/0. loading_performance fails the same cached-resources check as on main. How it feels on a phone is not verified.
+
 ### Raft house pass 1: palm thatch and sea-weathered timber (2026-12-20)
 
 The owner said the raft house felt plain. What changed:

@@ -4,6 +4,8 @@ const COURSE_SKIP := preload("res://scripts/course_skip.gd")
 
 @export var float_height: float = 0.045
 @export var follow_speed: float = 9.0
+## Share of the swell height the deck follows (1 = every wave, 0 = flat).
+@export var heave_follow: float = 0.6
 
 var ocean: Ocean = null
 var _markers: Array = []
@@ -177,9 +179,12 @@ func _physics_process(delta: float) -> void:
 	var crest := _deck_crest(oc,next_position,next_basis)
 	var time := float(oc.get("_time"))
 	var bob := sin(time*0.84)*0.003+sin(time*1.19+1.3)*0.002
-	var target_y := crest+clampf(float_height,0.035,0.07)+bob
+	# A loaded log raft is heavy: it rides only part of each swell, so the deck
+	# and the camera on it rise and fall gently instead of copying every wave.
+	var calm_crest := lerpf(oc.global_position.y,crest,heave_follow)
+	var target_y := calm_crest+clampf(float_height,0.035,0.07)+bob
 	var smooth_y := lerpf(global_position.y,target_y,1.0-exp(-follow_speed*delta))
-	next_position.y=clampf(smooth_y,crest+0.035,crest+0.085)
+	next_position.y=clampf(smooth_y,calm_crest+0.035,calm_crest+0.085)
 	global_transform=Transform3D(next_basis,next_position)
 
 ## The outboard motor is heard only while it is actually pushing the raft:
@@ -237,9 +242,9 @@ func _swell_rotation(oc: Ocean,delta: float,next_position: Vector3) -> Vector3:
 	var span := clampf(_deck_radius*0.5,1.0,4.0)
 	var dx := yaw_basis.x*span
 	var dz := yaw_basis.z*span
-	var pitch := atan((oc.get_height(center-dz)-oc.get_height(center+dz))/(2.0*span))*0.45
-	var roll := atan((oc.get_height(center+dx)-oc.get_height(center-dx))/(2.0*span))*0.45
-	var limit := minf(0.028,0.10/maxf(_deck_radius,1.0))
+	var pitch := atan((oc.get_height(center-dz)-oc.get_height(center+dz))/(2.0*span))*0.30
+	var roll := atan((oc.get_height(center+dx)-oc.get_height(center-dx))/(2.0*span))*0.30
+	var limit := minf(0.016,0.06/maxf(_deck_radius,1.0))
 	var follow := 1.0-exp(-1.6*delta)
 	return Vector3(lerp_angle(rotation.x,clampf(pitch,-limit,limit),follow),rotation.y,
 			lerp_angle(rotation.z,clampf(roll,-limit,limit),follow))

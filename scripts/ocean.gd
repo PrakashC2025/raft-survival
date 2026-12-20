@@ -48,7 +48,7 @@ var _surface_background_color := Color.BLACK
 # Surface fog values restored when the camera leaves the water.
 var _surface_fog := {}
 
-@export var wave_height := 0.68
+@export var wave_height := 0.50
 @export var wave_speed := 0.52
 var _time := 0.0
 var _sky3d: Node = null
