@@ -82,6 +82,30 @@ func run() -> void:
 		played=action._foley_count;action.elapsed=float(action.duration);action._advance_feedback()
 		check(action._foley_count==played,"Long frames skip stale "+kind+" sounds without a burst")
 		action.stop()
+	# Each action's last contact plays the sound that matches what the hands do.
+	var expected:={"torch_light":CONTACT.ACTION.fire_catch[0],"torch_kindle":CONTACT.ACTION.fire_catch[0],
+		"torch_off":CONTACT.ACTION.fire_snuff[0],"snuff_fire":CONTACT.ACTION.fire_snuff[0],"ignite_fire":CONTACT.ACTION.fire_catch[0]}
+	for kind in expected:
+		player.play_action(kind,1.3,Vector3.ZERO)
+		action.elapsed=float(action.duration)*float(action._cue_times[-1])+.002;action._cues_played=action._cue_times.size()-1;action._advance_feedback()
+		check(action._sound.stream==expected[kind],kind+" ends on its matching fire sound")
+		action.stop()
+	player.play_action("harvest",1.0,Vector3.ZERO)
+	action.elapsed=float(action.duration)*float(action._cue_times[0])+.002;action._advance_feedback()
+	check(CONTACT.BANK.grass.has(action._sound.stream),"Picking from a plant rustles leaves")
+	action.stop()
+	var motor_raft:=get_first_node_in_group("raft")
+	motor_raft.upgrade_tier=2;motor_raft.anchored=false
+	motor_raft.call("_update_motor_audio",Vector3(.08,0,0),.016)
+	check(motor_raft.get_node_or_null("MotorAudio")==null,"The motor stays silent without a course")
+	motor_raft._course_active=true
+	for unused in 30:motor_raft.call("_update_motor_audio",Vector3(.08,0,0),.016)
+	var motor:=motor_raft.get_node_or_null("MotorAudio") as AudioStreamPlayer3D
+	check(motor!=null and motor.playing and (motor.stream as AudioStreamWAV).loop_mode==AudioStreamWAV.LOOP_FORWARD,"The outboard motor hums on a loop while it drives the raft")
+	motor_raft._course_active=false
+	for unused in 120:motor_raft.call("_update_motor_audio",Vector3.ZERO,.016)
+	check(motor!=null and not motor.playing,"The motor fades out and stops when the raft stops")
+	motor_raft.upgrade_tier=0
 	var tree:Node3D=load("res://scripts/plant_instance.gd").new();tree.plant_id="Coconut";current_scene.add_child(tree);tree.set_process(false);tree._health=10
 	Input.action_press("interact");tree._run_hold("chop",1.0,.56)
 	check(tree._health==10,"Chopping produces no damage or impact before the downstroke")

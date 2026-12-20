@@ -240,7 +240,15 @@ func collect(index: int, actor: Node3D,animate: bool=true) -> bool:
 		return false
 	_cooldown = 0.8 if tree else 0.35
 	if animate:actor.call("play_action","chop" if tree else "grab",0.65,to_global(entry.at))
-	if tree:actor.call("play_world_sfx",preload("res://audio/chop.ogg"),-9.0)
+	if tree:
+		# The axe lands at 57% of the swing; play the impact then, not on the button press.
+		var impact_at: Vector3=to_global(entry.at)
+		if animate:
+			var swinger: WeakRef=weakref(actor)
+			get_tree().create_timer(.65*.57).timeout.connect(func() -> void:
+				var who: Object=swinger.get_ref()
+				if who!=null:who.call("play_world_sfx",preload("res://audio/chop.ogg"),-9.0,impact_at))
+		else:actor.call("play_world_sfx",preload("res://audio/chop.ogg"),-9.0,impact_at)
 	entry.health = int(entry.health)-damage
 	if int(entry.health) <= 0:
 		entry.growth = 0.0

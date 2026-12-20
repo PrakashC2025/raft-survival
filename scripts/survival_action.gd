@@ -180,7 +180,10 @@ func play(action: String, seconds: float, at: Vector3, food_item: String="") -> 
 		"unpack","recover_cargo","open_bottle":_cue_times.assign([.25,.60]);_cue_sound="unpack"
 		"eat":_cue_times.assign([0.36,0.63]);_cue_sound="bite"
 		"drink":_cue_times.assign([0.28]);_cue_sound="sip"
-		"take_fish":_cue_times.assign([.36]);_cue_sound="cloth"
+		"take_fish":_cue_times.assign([.36,.52]);_cue_sounds.assign(["water","body_impact"])
+		# Tree and rock impacts are played by their targets at the swing's contact; a leaf cut has its own.
+		"chop":
+			if food_item=="Banana Leaf":_cue_times.assign([.55]);_cue_sound="cut_food"
 		"cook":_cue_times.assign([0.30,0.58,0.78]);_cue_sound="stir"
 		"paddle":_cue_times.assign([0.44]);_cue_sound="water"
 		"dig":_cue_times.assign([0.57]);_cue_sound="earth"
@@ -188,20 +191,24 @@ func play(action: String, seconds: float, at: Vector3, food_item: String="") -> 
 		"anchor":_cue_times.assign([0.57]);_cue_sound="anchor"
 		"strike":_cue_times.assign([0.32,0.57]);_cue_sounds.assign(["swing","water" if player.is_swimming else "wood"])
 		"pump":_cue_times.assign([.10,.23,.36,.49,.62,.75,.88]);_cue_sound="cloth"
-		"ignite_fire":_cue_times.assign([.30,.49,.68]);_cue_sound="stone_contact"
-		"torch_light","torch_kindle","torch_off","torch_mount":_cue_times.assign([.70]);_cue_sound="cloth"
-		"snuff_fire":_cue_times.assign([.70]);_cue_sound="earth"
+		"ignite_fire":_cue_times.assign([.30,.49,.68,.72]);_cue_sounds.assign(["stone_contact","stone_contact","stone_contact","fire_catch"])
+		"torch_light","torch_kindle":_cue_times.assign([.70]);_cue_sound="fire_catch"
+		"torch_off":_cue_times.assign([.62,.70]);_cue_sounds.assign(["cloth","fire_snuff"])
+		"torch_mount":_cue_times.assign([.62,.70]);_cue_sounds.assign(["wood","metal"])
+		"snuff_fire":_cue_times.assign([.62,.70]);_cue_sounds.assign(["earth","fire_snuff"])
 		"brake":_cue_times.assign([.48]);_cue_sound="metal"
 		"build":
 			_cue_times.assign([.08,.23,.39,.55,.71,.87] if seconds>3 else [.25,.75]);_cue_sound="hammer"
 		"shake":_cue_times.assign([.1875,.3125,.4375,.5625,.6875]);_cue_sound="metal"
 		"repair","assemble_electronics":_cue_times.assign([.16,.36,.46,.58,.70,.82]);_cue_sound="repair_contact"
-		"plant","install":_cue_times.assign([0.40]);_cue_sound="cloth"
-		"pick","harvest","grab":_cue_times.assign([.38]);_cue_sound="cloth"
+		"plant":_cue_times.assign([0.40]);_cue_sound="sand"
+		"install":_cue_times.assign([0.40]);_cue_sound="cloth"
+		"pick","harvest":_cue_times.assign([.30,.38]);_cue_sounds.assign(["grass","cloth"])
+		"grab":_cue_times.assign([.38]);_cue_sound="cloth"
 		"craft":_cue_times.assign([.30,.70]);_cue_sounds.assign(["cloth","metal"])
 		"fill":_cue_times.assign([.30,.65]);_cue_sound="water"
 		"look","solar":_cue_times.assign([.35]);_cue_sound="cloth"
-		"fire":_cue_times.assign([.30,.65]);_cue_sound="cloth"
+		"fire":_cue_times.assign([.30,.65]);_cue_sound="wood"
 		"bandage":_cue_times.assign([.30,.58]);_cue_sound="bandage"
 		"cast":_cue_times.assign([.30]);_cue_sound="swing"
 		"reel":_cue_times.assign([.34,.72]);_cue_sound="reel"
@@ -515,7 +522,7 @@ func _advance_feedback() -> void:
 			elif CONTACT.BANK.has(contact):_sound.stream=CONTACT.pick(contact)
 			elif FOLEY.has(contact):_sound.stream=FOLEY[contact]
 			else:_sound.stream=CONTACT.pick("cloth")
-			_sound.volume_db=-18 if contact in ["cloth","metal","casing"] else -12
+			_sound.volume_db=-18 if contact in ["cloth","metal","casing"] else (-9 if contact in ["chop","fire_catch"] else -12)
 			_sound.pitch_scale=randf_range(.98,1.02);_sound.play()
 			_foley_count+=1;played_this_frame=true
 	if kind=="eat":
