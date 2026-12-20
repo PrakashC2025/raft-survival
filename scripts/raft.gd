@@ -164,6 +164,7 @@ func _physics_process(delta: float) -> void:
 	var horizontal_delta := next_position-before_move
 	if horizontal_delta.length_squared() > 0.000001:
 		_carry_passenger(before_move, horizontal_delta)
+	_update_motor_audio(horizontal_delta, delta)
 
 	if oc == null:
 		global_position=next_position
@@ -180,6 +181,34 @@ func _physics_process(delta: float) -> void:
 	var smooth_y := lerpf(global_position.y,target_y,1.0-exp(-follow_speed*delta))
 	next_position.y=clampf(smooth_y,crest+0.035,crest+0.085)
 	global_transform=Transform3D(next_basis,next_position)
+
+## The outboard motor is heard only while it is actually pushing the raft:
+## it starts low, rises in pitch with speed and fades out when the raft stops.
+var _motor_audio: AudioStreamPlayer3D
+var _motor_level := 0.0
+func _update_motor_audio(moved: Vector3, delta: float) -> void:
+	if upgrade_tier < 2 and _motor_audio == null: return
+	var speed := Vector2(moved.x, moved.z).length()/maxf(delta, .001)
+	var running := upgrade_tier >= 2 and _course_active and speed > .4
+	_motor_level = move_toward(_motor_level, 1.0 if running else 0.0, delta*(1.5 if running else .8))
+	if _motor_level <= .001:
+		if _motor_audio != null and _motor_audio.playing: _motor_audio.stop()
+		return
+	if _motor_audio == null:
+		var stream := (preload("res://audio/contact/motor_loop.wav") as AudioStreamWAV).duplicate() as AudioStreamWAV
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_begin = 0
+		stream.loop_end = floori(float(stream.data.size())/2.0)
+		_motor_audio = AudioStreamPlayer3D.new()
+		_motor_audio.name = "MotorAudio"
+		_motor_audio.stream = stream
+		_motor_audio.unit_size = 10
+		_motor_audio.max_distance = 60
+		_motor_audio.position = Vector3(0, .3, 1.1)
+		add_child(_motor_audio)
+	if not _motor_audio.playing: _motor_audio.play()
+	_motor_audio.volume_db = linear_to_db(maxf(_motor_level, .001))-10.0
+	_motor_audio.pitch_scale = lerpf(.75, 1.05, clampf(speed/get_navigation_speed() if get_navigation_speed() > 0 else 0.0, 0.0, 1.0))*lerpf(.85, 1.0, _motor_level)
 
 func _deck_crest(oc: Ocean, origin: Vector3, deck_basis: Basis) -> float:
 	var settings := Vector3(oc.wave_height,oc.wave_speed,oc.global_position.y)

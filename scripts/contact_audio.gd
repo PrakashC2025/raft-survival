@@ -30,6 +30,7 @@ const ACTION := {
 	"door_open": [preload("res://audio/contact/door_open.wav")], "door_close": [preload("res://audio/contact/door_close.wav")],
 	"swing": [preload("res://audio/contact/swing1.wav"),preload("res://audio/contact/swing2.wav")],
 	"fire_loop": [preload("res://audio/contact/fire_loop.wav")],
+	"fire_catch": [preload("res://audio/contact/fire_catch.wav")], "fire_snuff": [preload("res://audio/contact/fire_snuff.wav")],
 	"boil_loop": [preload("res://audio/contact/boil_loop.wav")], "cook_loop": [preload("res://audio/contact/cook_loop.wav")],
 	"rain_loop": [preload("res://audio/contact/rain_loop.wav")], "underwater_loop": [preload("res://audio/contact/underwater_loop.wav")],
 	"radio_send": [preload("res://audio/contact/radio_send.wav")], "radio_receive": [preload("res://audio/contact/radio_receive.wav")]
