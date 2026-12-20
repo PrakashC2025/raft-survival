@@ -4,6 +4,20 @@ Last updated: **2026-12-20**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Real-world fire sticks (2026-12-20)
+
+The owner reported that a fire stick would not attach to a wall and that one burning stick could not light another fire. Fire now spreads the way it does in real life:
+
+- **A burning stick lights an unlit bonfire or cooking fire** (USE shows **LIGHT FIRE**). No stones are needed; an empty fire still takes one Wood as fuel. Rain still stops it.
+- **A burning stick lights an unlit wall torch** (USE shows **LIGHT WALL TORCH**); it then burns until dawn like any lit wall torch.
+- An unlit stick still lights from a burning bonfire, cooking fire or wall torch (**LIGHT TORCH**).
+- **Mounting** works on walls, half walls, the solid timber under a window and now **door frame posts** (aiming at a closed door leaf mounts on the nearest post). The reach to the aimed spot is 3.6 m (`WALL_MOUNT_REACH` in `player.gd`), up from 3.2 m.
+- Aiming at a wall up to 7 m away keeps the **PLACE TORCH** prompt. If the spot can't be used, pressing it says why (move closer, too close to another light, no room for the flame, aim below the window opening) and the held torch stays lit. Before, a slightly-too-far wall turned the button into **PUT OUT**, so trying to mount a burning stick put it out.
+
+New action kind `torch_kindle` (FireActions, SurvivalAction pose and label **LIGHTING FIRE**, SurvivorMotion). `SurvivalProgression.kindle_target_ready()` checks an unlit, sheltered campfire or wall torch within 3.5 m. `_resolve_wall_torch()` now returns a `reason` with every invalid result.
+
+Verification: new `tests/torch_fire_smoke.gd` (14 checks) uses the real aim ray in the main scene: light from a bonfire, mount on a wall, relight from the wall torch, light a dead bonfire and an unlit wall torch from a burning stick, mount beside a door, and keep the flame when a wall is out of reach. Strict script compilation 152/0, mobile 101/0, survival loop 53/0, foundation 17/0, rope 41/0, raft treasure 52/0. camp_fire (26-recipe count), held_tools_garden (craft quantity), crop_torch (3 tomato/potato import checks) and salvage_power_net (8 wind/LED/net checks) fail the same way on unchanged main. Touch feel on a phone is not verified.
+
 ### Ocean realism pass 3 (2026-12-20)
 
 - **Sky reflected in the sea.** `scripts/ocean.gd` `_push_sky_reflection()` binds the sky dome's own photographic panoramas (afternoon, morning, evening) and blend factors to `shaders/main.gdshader` (`sky_day_pano`, `sky_morning_pano`, `sky_evening_pano`, `pano_*_blend`, `pano_cloud_x`). The surface samples them along the reflected view ray with the same equirectangular mapping as `SkyMaterial`, blurred by mip level and with half-strength ripple slopes so real clouds and sunsets appear in the water as wave-broken streaks. Night and storms keep the analytic reflection. Reflection strength follows Fresnel (`0.06 + fres * 0.55`).

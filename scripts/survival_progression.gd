@@ -174,7 +174,7 @@ func _process(delta: float) -> void:
 	if str(player.get("active_item"))=="Burning Torch" and torch_fuel<=0:extinguish_torch()
 	sync_torch_effects()
 	var lit := is_held_lit() and Stats.health > 0
-	var fire_pose: bool=player.get_node("SurvivalAction").kind in ["ignite_fire","snuff_fire","torch_light","torch_extinguish"]
+	var fire_pose: bool=player.get_node("SurvivalAction").kind in ["ignite_fire","snuff_fire","torch_light","torch_kindle","torch_extinguish"]
 	_preview_tick+=delta
 	if _preview_tick>=.1:
 		_preview_tick=0.0;_update_mount_preview(equipped and not construction and not fire_pose)
@@ -269,7 +269,7 @@ func sync_torch_effects() -> void:
 	var lit := is_held_lit() and Stats.health > 0
 	var construction: bool = bool(player.get("build_mode")) or is_instance_valid(player.get("_editing"))
 	var action := player.get_node_or_null("SurvivalAction")
-	var fire_pose: bool = action != null and action.kind in ["ignite_fire","snuff_fire","torch_light","torch_off","torch_extinguish"]
+	var fire_pose: bool = action != null and action.kind in ["ignite_fire","snuff_fire","torch_light","torch_kindle","torch_off","torch_extinguish"]
 	var first: bool = int(player.get("cam_mode")) == 0
 	var source: Node3D = null
 	if is_instance_valid(_third_torch):
@@ -302,8 +302,10 @@ func held_torch_caption() -> String:
 	var target := player.get("aim_collider") as Node3D
 	if bool(player.aim_valid) and is_instance_valid(target):
 		if target.is_in_group("wall_torch") and player.global_position.distance_to(target.global_position)<=3.2:
+			if is_held_lit() and kindle_target_ready(target):return "LIGHT WALL TORCH"
 			return "LIGHT TORCH" if not is_held_lit() and fire_source_ready(target) else "TAKE TORCH"
-	if bool(player.call("_resolve_wall_torch").get("valid",false)):return "PLACE TORCH"
+		if is_held_lit() and kindle_target_ready(target):return "LIGHT FIRE"
+	if bool(player.call("_resolve_wall_torch").get("valid",false)) or _aiming_at_wall():return "PLACE TORCH"
 	if is_held_lit():return "PUT OUT"
 	if bool(player.aim_valid) and is_instance_valid(target) and fire_source_ready(target):return "LIGHT TORCH"
 	return ""
@@ -316,9 +318,13 @@ func use_torch() -> void:
 		var target := player.get("aim_collider") as Node3D
 		if str(player.call("_find_piece_name",target)) == "WallTorch" and player.global_position.distance_to(target.global_position) <= 3.2:
 			if not is_held_lit() and fire_source_ready(target):player.get_node("FireActions").start("torch_light",target)
+			elif is_held_lit() and kindle_target_ready(target):player.get_node("FireActions").start("torch_kindle",target)
 			else:target.call("interact_survival",player)
 			return
-	if bool(player.call("_resolve_wall_torch").get("valid",false)):
+		if is_held_lit() and kindle_target_ready(target):
+			player.get_node("FireActions").start("torch_kindle",target);return
+	if bool(player.call("_resolve_wall_torch").get("valid",false)) or _aiming_at_wall():
+		# An invalid spot explains itself instead of snuffing the held flame.
 		player.get_node("FireActions").start("torch_mount",player.aim_collider);return
 	if is_held_lit():
 		player.get_node("FireActions").start("torch_off")
@@ -345,13 +351,27 @@ func _update_mount_preview(lit: bool) -> void:
 	if not lit or player.get_node("SurvivalServices")._blocked() or player.get_node("SurvivalServices").is_modal():return
 	var target:=player.get("aim_collider") as Node3D
 	if not is_instance_valid(target) or not player.aim_valid or player.aim_distance>5:return
-	if str(player.call("_find_piece_name",target)) not in ["Wall","Window","Door"]:return
+	if target.name!="LeafBody" and str(player.call("_find_piece_name",target)) not in ["Wall","Window","Door"]:return
 	var placement: Dictionary=player.call("_resolve_wall_torch")
 	var valid:=bool(placement.get("valid",false))
 	if valid:_mount_preview.global_transform=placement.transform;_mount_preview.global_position+=_mount_preview.global_basis.y*.13
 	else:_mount_preview.global_position=player.aim_point+player.aim_normal*.2
 	(_mount_preview.material_override as StandardMaterial3D).albedo_color=Color(.2,1.,.4,.45) if valid else Color(1.,.15,.1,.45)
 	_mount_preview.show()
+
+## An unlit fire, cooking fire or wall torch that a burning held torch can light.
+func kindle_target_ready(target: Node3D) -> bool:
+	return is_instance_valid(target) and target.is_inside_tree() and not target.is_queued_for_deletion() \
+		and player.global_position.distance_to(target.global_position)<=3.5 \
+		and (target.is_in_group("campfire") or target.is_in_group("wall_torch")) \
+		and target.get("burning")!=true and target.has_method("exposed_to_rain") and not target.call("exposed_to_rain")
+
+## Aiming at a wall-like piece within a few steps, even where the exact spot is not usable.
+func _aiming_at_wall() -> bool:
+	var target:=player.get("aim_collider") as Node3D
+	if not bool(player.get("aim_valid")) or not is_instance_valid(target) or player.global_position.distance_to(player.get("aim_point"))>7.0:return false
+	if target.name=="LeafBody":return true
+	return str(player.call("_find_piece_name",target)) in ["Wall","Window","Door"]
 
 func fire_source_ready(target: Node3D) -> bool:
 	return is_instance_valid(target) and target.is_inside_tree() and not target.is_queued_for_deletion() \
