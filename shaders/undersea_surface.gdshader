@@ -15,6 +15,19 @@ vec3 read_normal(vec2 uv) {
  vec2 rg=texture(surface_normal,uv).rg*2.0-1.0;
  return vec3(rg,sqrt(max(0.0,1.0-dot(rg,rg))));
 }
+float caustic_net(vec2 uv, float t) {
+ vec2 p = mod(uv*6.28318, 6.28318)-250.0;
+ vec2 i = p;
+ float c = 1.0;
+ for (int n=0; n<3; n++) {
+  float tt = t*(1.0-(3.5/float(n+1)));
+  i = p+vec2(cos(tt-i.x)+sin(tt+i.y), sin(tt-i.y)+cos(tt+i.x));
+  c += 1.0/length(vec2(p.x/(sin(i.x+tt)/.005), p.y/(cos(i.y+tt)/.005)));
+ }
+ c /= 4.0;
+ c = 1.17-pow(c,1.4);
+ return clamp(pow(abs(c),8.0),0.0,1.4);
+}
 void vertex() {
  sea_point = (MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
  sea_normal = normalize(MODEL_NORMAL_MATRIX*NORMAL);
@@ -44,17 +57,17 @@ void fragment() {
  }
  float depth = max(0.0,-sea_point.y);
  float attenuation = exp(-depth*.029)*daylight;
- vec2 p = sea_point.xz*.52;
- float warp = sea_clock*.26;
- float web_a = sin(p.x+sin(p.y*.86+warp)*1.9);
- float web_b = cos(p.y*1.13+sin(p.x*.75-warp)*1.7);
- float web = pow(1.0-abs(web_a*web_b),18.0);
- float caustic = web*attenuation*(masonry?.15:.30);
+ // Sunlight focused by surface waves: a bright moving net that tiles every
+ // eight metres, fades with depth and is softer on sloped rock faces.
+ float web = caustic_net(sea_point.xz*.125, sea_clock*.45);
+ float shallow = 1.0-smoothstep(4.0,38.0,depth)*.65;
+ float facing = masonry ? smoothstep(.15,.85,sea_normal.y) : 1.0;
+ float caustic = web*attenuation*shallow*facing*(masonry?1.0:2.0);
  vec3 haze = mix(vec3(.055,.24,.27),vec3(.012,.055,.095),smoothstep(8.0,65.0,depth));
  float distance_fade = 1.0-exp(-distance(CAMERA_POSITION_WORLD,sea_point)*mix(.018,.034,smoothstep(15.0,65.0,depth)));
  vec3 depth_tint = mix(vec3(.98,1.0,.88),vec3(.12,.32,.43),smoothstep(8.0,65.0,depth));
  ALBEDO = mix(base*depth_tint,haze,distance_fade*.90);
- EMISSION = base*(.10*attenuation+caustic)*(1.0-distance_fade) + haze*distance_fade*.12;
+ EMISSION = (base*.10*attenuation+caustic*(base*.85+.20)*vec3(.85,1.0,.95))*(1.0-distance_fade) + haze*distance_fade*.12;
  NORMAL = normalize(mat3(VIEW_MATRIX)*normalize(mix(sea_normal,world_bump,.28)));
  ROUGHNESS = clamp(arm.g,.70,1.0); AO = arm.r;
 }

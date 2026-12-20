@@ -79,6 +79,7 @@ func _prepare() -> void:
 		open_school.position=_player.global_position+Vector3(0,-4,-10)
 		open_school._centre=Vector3.ZERO;open_school._target=Vector3.ZERO
 		add_child(open_school)
+		var motes:=preload("res://scripts/underwater_motes.gd").new();motes.name="MarineSnow";add_child(motes)
 		_hands=Node3D.new();_hands.name="SwimmingHands";_player.camera.add_child(_hands)
 		_hands.add_child(preload("res://scripts/dive_visual.gd").swim_hand(true));_hands.add_child(preload("res://scripts/dive_visual.gd").swim_hand(false));_hands.hide()
 
