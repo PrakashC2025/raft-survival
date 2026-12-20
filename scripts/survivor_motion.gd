@@ -6,7 +6,7 @@ const ACTIONS: Dictionary={
 	"eat":"Hold","cook":"Hold","prepare_seed":"Hold","unpack":"Hold",
 	"bandage":"Hold","install":"Hold","door":"Hold","battery":"Hold",
 	"build":"Hold","repair":"Hold","assemble_electronics":"Hold",
-	"ignite_fire":"Work","snuff_fire":"Work","torch_light":"Hold",
+	"ignite_fire":"Work","snuff_fire":"Work","torch_light":"Hold","torch_kindle":"Hold",
 	"torch_off":"Hold","torch_mount":"Hold","cast":"Hold","reel":"Hold",
 	"chop":"Hold","strike":"Hold","paddle":"Hold","anchor":"Work",
 	"pump":"Hold","brake":"Hold","shake":"Hold"

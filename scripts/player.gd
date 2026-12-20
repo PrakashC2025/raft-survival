@@ -50,6 +50,8 @@ const CLIMB_OUT_RANGE := 2.2
 const CLIMB_LAND_INSET := 0.45
 
 # Build
+## How far from the player an aimed wall spot can take a torch or lamp.
+const WALL_MOUNT_REACH := 3.6
 const BUILD_RECIPE_NAMES := ["Foundation", "Wall", "Roof", "Stairs", "Door", "Window", "PlanterPot", "PlanterBox", "TreePot", "Bonfire", "RainCollector", "WaterPurifier", "WindGenerator", "ElectricLamp", "ElectricPurifier", "RescueRadio", "HalfWall", "CargoCrate", "WallTorch", "SandFilter","StorageBox","CookingSetup","FishingNet","SeedDryingTray","BoatWorkshop"]
 const BUILD_SCENES := [
 	"res://scenes/foundation.tscn",
@@ -4101,18 +4103,27 @@ func _resolve_roof_plane_tile(aim_pos: Vector3, _gh: Node3D) -> Dictionary:
 
 
 func _resolve_wall_torch(mount_kind: String="WallTorch") -> Dictionary:
-	var invalid := {"valid":false, "socket":null}
+	var invalid := {"valid":false, "socket":null, "reason":"AIM AT A WALL, WINDOW SILL OR DOOR FRAME"}
 	if not aim_valid or aim_collider == null or not is_instance_valid(aim_collider): return invalid
-	if global_position.distance_to(aim_point) > 3.2: return invalid
-	if _find_piece_name(aim_collider) not in ["Wall","Window"]: return invalid
-	if absf(aim_normal.y) > 0.45: return invalid
 	var wall := aim_collider as Node3D
+	# A closed door leaf belongs to its frame; mount on the frame post beside it.
+	if wall.name == "LeafBody" and wall.get_parent() != null and wall.get_parent().get_parent() is Node3D:
+		wall = wall.get_parent().get_parent() as Node3D
+	var kind := _find_piece_name(wall)
+	if kind not in ["Wall","Window","Door"]: return invalid
+	if global_position.distance_to(aim_point) > WALL_MOUNT_REACH: return {"valid":false, "socket":null, "reason":"MOVE CLOSER TO THE WALL"}
 	var local := wall.to_local(aim_point)
-	# Window openings are empty: mount only on its solid lower timber.
-	if _find_piece_name(wall) == "Window" and local.y > -0.25: return invalid
 	var side := 1.0 if wall.global_basis.z.dot(aim_normal) >= 0.0 else -1.0
+	if kind == "Door" and wall != aim_collider:
+		side = 1.0 if wall.global_basis.z.dot(global_position-wall.global_position) >= 0.0 else -1.0
+	if absf(aim_normal.y) > 0.45 and wall == aim_collider: return {"valid":false, "socket":null, "reason":"AIM AT THE SIDE OF THE WALL"}
+	# Window openings are empty: mount only on its solid lower timber.
+	if kind == "Window" and local.y > -0.25: return {"valid":false, "socket":null, "reason":"AIM BELOW THE WINDOW OPENING"}
 	# Offset clear of rounded timber, clamp away from corners and the ceiling.
 	local = Vector3(clampf(local.x,-0.78,0.78),clampf(local.y,-0.65,0.45),side*0.31)
+	if kind == "Door":
+		local.x = 0.85*(1.0 if local.x >= 0.0 else -1.0)
+		local.z = side*0.21
 	if wall.name.begins_with("HalfWall"): local.y = clampf(local.y,-0.32,0.01)
 	var pos := wall.to_global(local)
 	var normal := wall.global_basis.z.normalized()*side
@@ -4126,8 +4137,8 @@ func _resolve_wall_torch(mount_kind: String="WallTorch") -> Dictionary:
 		for mounted in _placement_children(container):
 			if _find_piece_name(mounted as Node3D) not in ["WallTorch","ElectricLamp"]: continue
 			count += 1
-			if (mounted as Node3D).global_position.distance_to(pos) < 0.65: return invalid
-		if count >= 16: return invalid
+			if (mounted as Node3D).global_position.distance_to(pos) < 0.65: return {"valid":false, "socket":null, "reason":"TOO CLOSE TO ANOTHER LIGHT"}
+		if count >= 16: return {"valid":false, "socket":null, "reason":"RAFT HAS 16 WALL LIGHTS ALREADY"}
 	var sphere := SphereShape3D.new()
 	sphere.radius = 0.075
 	var query := PhysicsShapeQueryParameters3D.new()
@@ -4135,7 +4146,7 @@ func _resolve_wall_torch(mount_kind: String="WallTorch") -> Dictionary:
 	query.transform.origin = pos+up*0.46
 	query.collision_mask = 1
 	query.exclude = [get_rid()]
-	if not get_world_3d().direct_space_state.intersect_shape(query,1).is_empty(): return invalid
+	if not get_world_3d().direct_space_state.intersect_shape(query,1).is_empty(): return {"valid":false, "socket":null, "reason":"NO ROOM FOR THE FLAME HERE"}
 	if mount_kind=="ElectricLamp":orientation=orientation.rotated(up,PI)
 	return {"valid":true,"socket":null,"transform":Transform3D(orientation,pos),"support":wall}
 
@@ -4152,7 +4163,7 @@ func mount_held_torch(locked: Dictionary={}) -> bool:
 		if not is_instance_valid(wall) or not wall.is_inside_tree() or wall.is_queued_for_deletion(): return false
 		placement.transform=wall.global_transform*(locked.local_transform as Transform3D)
 		var spot: Vector3=placement.transform.origin
-		if global_position.distance_to(spot)>3.2: return false
+		if global_position.distance_to(spot)>WALL_MOUNT_REACH+.4: return false
 		var sphere:=SphereShape3D.new();sphere.radius=.075
 		var query:=PhysicsShapeQueryParameters3D.new();query.shape=sphere;query.collision_mask=1;query.exclude=[get_rid()]
 		query.transform.origin=spot+wall.global_basis.y.normalized()*.46

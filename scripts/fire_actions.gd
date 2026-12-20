@@ -9,8 +9,10 @@ func busy() -> bool:return not pending.is_empty()
 func start(kind: String,target: Node3D=null) -> bool:
 	var service:=player.get_node("SurvivalServices")
 	if busy() or service._blocked() or service.is_modal() or service.busy() or player.is_swimming:return false
-	if kind not in ["ignite_fire","snuff_fire","torch_light","torch_off","torch_mount"]:return false
-	if target!=null and (not is_instance_valid(target) or not target.is_inside_tree() or target.is_queued_for_deletion() or player.global_position.distance_to(target.global_position)>3.5):return false
+	if kind not in ["ignite_fire","snuff_fire","torch_light","torch_off","torch_mount","torch_kindle"]:return false
+	# A mount spot is checked against its own reach; a wide wall's centre can sit further away.
+	var reach:=4.2 if kind=="torch_mount" else 3.5
+	if target!=null and (not is_instance_valid(target) or not target.is_inside_tree() or target.is_queued_for_deletion() or player.global_position.distance_to(target.global_position)>reach):return false
 	if kind in ["ignite_fire","snuff_fire"] and (target==null or not (target.is_in_group("campfire") or target.is_in_group("wall_torch"))):return false
 	if kind.begins_with("torch_") and (str(player.active_item) not in ["Torch","Burning Torch"] or not Inventory.has(str(player.active_item),1)):return false
 	if kind=="torch_off" and not player.get_node("SurvivalProgression").is_held_lit():return false
@@ -18,7 +20,7 @@ func start(kind: String,target: Node3D=null) -> bool:
 	if kind=="torch_mount":
 		mount=player.call("_resolve_wall_torch")
 		if not mount.get("valid",false):
-			player.call("_hud_toast","AIM AT CLEAR SOLID TIMBER · TORCH KEPT IN HAND")
+			player.call("_hud_toast",str(mount.get("reason","AIM AT CLEAR SOLID TIMBER"))+" · TORCH KEPT IN HAND")
 			return false
 		# Lock to the wall, not the camera or the moving raft's world position.
 		mount.local_transform=mount.support.global_transform.affine_inverse()*mount.transform
@@ -28,8 +30,12 @@ func start(kind: String,target: Node3D=null) -> bool:
 		if target==null or not target.has_method("exposed_to_rain"):return false
 		if target.call("exposed_to_rain"):player.call("_hud_toast","FIRE IS WET · SHELTER IT FIRST");return false
 		if float(target.get("fuel"))<=0 and not Inventory.has("Wood",1):player.call("_hud_toast","LIGHT FIRE · NEED 1 WOOD FOR FUEL");return false
+	if kind=="torch_kindle":
+		var progress:=player.get_node("SurvivalProgression")
+		if not progress.is_held_lit() or not progress.kindle_target_ready(target):player.call("_hud_toast","AIM AT AN UNLIT BONFIRE, COOKING FIRE OR WALL TORCH");return false
+		if target.is_in_group("campfire") and float(target.get("fuel"))<=0 and not Inventory.has("Wood",1):player.call("_hud_toast","LIGHT FIRE · NEED 1 WOOD FOR FUEL");return false
 	if kind=="torch_light" and not player.get_node("SurvivalProgression").fire_source_ready(target):player.call("_hud_toast","AIM AT A LIT TORCH, BONFIRE OR COOKING SETUP");return false
-	var seconds:=2.2 if kind=="ignite_fire" else (1.3 if kind in ["torch_light","torch_mount"] else 1.0)
+	var seconds:=2.2 if kind=="ignite_fire" else (1.6 if kind=="torch_kindle" else (1.3 if kind in ["torch_light","torch_mount"] else 1.0))
 	pending={"kind":kind,"target":target,"item":str(player.active_item),"elapsed":0.0,"seconds":seconds,"committed":false,
 		"damage":Stats.damage_revision,"start":player.global_position,"raft":player.call("_get_raft_node")}
 	if not mount.is_empty(): pending.mount=mount
@@ -57,9 +63,9 @@ func _process(delta: float) -> void:
 		if at.distance_squared_to(pending.start)>1 or str(player.active_item)!=pending.item or action.kind!=pending.kind:
 			cancel();return
 		var target: Variant=pending.target
-		if target!=null and (not is_instance_valid(target) or target.is_queued_for_deletion() or not target.is_inside_tree() or player.global_position.distance_to(target.global_position)>3.5):
+		if target!=null and (not is_instance_valid(target) or target.is_queued_for_deletion() or not target.is_inside_tree() or player.global_position.distance_to(target.global_position)>(4.2 if pending.kind=="torch_mount" else 3.5)):
 			cancel();return
-		if pending.kind in ["ignite_fire","torch_light"] and (target==null or target.call("exposed_to_rain")):
+		if pending.kind in ["ignite_fire","torch_light","torch_kindle"] and (target==null or target.call("exposed_to_rain")):
 			cancel();return
 	pending.elapsed+=delta
 	if not pending.committed and pending.elapsed>=pending.seconds*.70:
@@ -81,6 +87,21 @@ func _commit() -> bool:
 				target.set("end_time",preload("res://scripts/torch_cycle.gd").next_dawn(player))
 				target.set("fuel",preload("res://scripts/torch_cycle.gd").seconds_left(player,target.end_time))
 			player.call("_hud_toast","FIRE LIT · STONES KEPT")
+		"torch_kindle":
+			# A burning stick lights the fire it is held to, like real kindling: no stones.
+			if target==null or not progress.is_held_lit() or not progress.kindle_target_ready(target):return false
+			if target.is_in_group("wall_torch"):
+				target.set("end_time",preload("res://scripts/torch_cycle.gd").next_dawn(player))
+				target.set("fuel",preload("res://scripts/torch_cycle.gd").seconds_left(player,target.end_time))
+				target.set("burning",true)
+				if target.has_method("_update_flame"):target.call("_update_flame")
+				player.call("_hud_toast","WALL TORCH LIT · LASTS UNTIL DAWN")
+			else:
+				if float(target.get("fuel"))<=0:
+					if not Inventory.try_exchange({"Wood":1},{}):return false
+					target.set("fuel",90.0)
+				target.set("burning",true)
+				player.call("_hud_toast","FIRE LIT FROM YOUR TORCH")
 		"snuff_fire":
 			if target==null:return false
 			target.call("extinguish");player.call("_hud_toast","FIRE OFF · UNUSED FUEL SAVED")

@@ -3,7 +3,7 @@ extends RefCounted
 const FOOD := preload("res://scripts/food_rules.gd")
 const TIPS := {
 	"Rope":"Stand on your raft and aim at floating salvage. Hold and release CAST; it reels back automatically.",
-	"Torch":"Aim at a burning bonfire or lit wall torch to light. Aim at a wall to mount.",
+	"Torch":"Aim at a burning bonfire or lit wall torch to light. A burning torch lights unlit fires and wall torches. Aim at a wall or door frame to mount.",
 	"Burning Torch":"Use to put out the flame. Aim at a wall to mount.",
 	"Solar Torch":"Use to switch the light. Direct sunlight charges its solar panel.",
 	"Binoculars":"Use to look farther. Use again to lower.",

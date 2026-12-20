@@ -8,7 +8,7 @@ const FOOD := preload("res://scripts/survival_item_visual.gd")
 const FOLEY := {"bite": preload("res://audio/action_bite.wav"), "sip": preload("res://audio/contact/drink_sip.wav"),
 	"water":preload("res://audio/action_stir.wav"), "earth":preload("res://audio/contact/sand2.wav"), "anchor":preload("res://audio/contact/cloth.wav"),
 	"stir": preload("res://audio/action_stir.wav")}
-const FIRE_KINDS := ["ignite_fire","snuff_fire","torch_light","torch_off","torch_mount","fire"]
+const FIRE_KINDS := ["ignite_fire","snuff_fire","torch_light","torch_kindle","torch_off","torch_mount","fire"]
 const ELECTRONIC := preload("res://scripts/electronics_visual.gd")
 const CONTACT := preload("res://scripts/contact_audio.gd")
 var _repair_device: Node3D
@@ -70,7 +70,7 @@ const LABELS := {"cast":"CASTING LINE", "reel":"REELING IN", "chop":"CHOPPING TI
 	"shake":"RESEATING LOOSE CONTACT", "repair":"REPAIRING EQUIPMENT", "assemble_electronics":"ASSEMBLING EQUIPMENT", "door_close":"CLOSING",
 	"solar":"RAISING SOLAR PANEL", "switch":"POWER SWITCH", "cook":"PREPARING FOOD",
 	"mine":"MINING DEPOSIT", "dig":"DIGGING EARTH", "paddle":"ROWING", "anchor":"HANDLING ANCHOR","pump":"PUMPING AIR",
-	"ignite_fire":"STRIKING STONES", "snuff_fire":"PUTTING OUT FIRE", "torch_light":"LIGHTING TORCH", "torch_off":"SNUFFING TORCH", "torch_mount":"MOUNTING TORCH"}
+	"ignite_fire":"STRIKING STONES", "snuff_fire":"PUTTING OUT FIRE", "torch_light":"LIGHTING TORCH", "torch_kindle":"LIGHTING FIRE", "torch_off":"SNUFFING TORCH", "torch_mount":"MOUNTING TORCH"}
 
 func _ready() -> void:
 	player=get_parent() as Node3D
@@ -189,7 +189,7 @@ func play(action: String, seconds: float, at: Vector3, food_item: String="") -> 
 		"strike":_cue_times.assign([0.32,0.57]);_cue_sounds.assign(["swing","water" if player.is_swimming else "wood"])
 		"pump":_cue_times.assign([.10,.23,.36,.49,.62,.75,.88]);_cue_sound="cloth"
 		"ignite_fire":_cue_times.assign([.30,.49,.68]);_cue_sound="stone_contact"
-		"torch_light","torch_off","torch_mount":_cue_times.assign([.70]);_cue_sound="cloth"
+		"torch_light","torch_kindle","torch_off","torch_mount":_cue_times.assign([.70]);_cue_sound="cloth"
 		"snuff_fire":_cue_times.assign([.70]);_cue_sound="earth"
 		"brake":_cue_times.assign([.48]);_cue_sound="metal"
 		"build":
@@ -676,12 +676,13 @@ func sample_pose() -> Dictionary:
 			right=Vector3(.24,.06,-.42).lerp(Vector3(-.03,-.02,-.51),strike)
 			left=Vector3(-.12,-.03,-.52);torso.x=.16*weight
 			view_pos=Vector3(-.03,-.12,-.12)
-		"torch_light","torch_mount":
+		"torch_light","torch_kindle","torch_mount":
+			var low:=kind!="torch_mount"
 			var reach:=smoothstep(.04,.50,t)*(1-smoothstep(.73,.98,t))
-			right=Vector3(.20,.12,-.32).lerp(Vector3(.10,-.09 if kind=="torch_light" else .38,-.68),reach)
+			right=Vector3(.20,.12,-.32).lerp(Vector3(.10,-.09 if low else .38,-.68),reach)
 			left=Vector3(-.18,.12,-.30).lerp(Vector3(-.03,.11,-.44),reach)
-			view_pos=Vector3(-.10,-.12 if kind=="torch_light" else .10,-.28)*reach
-			view_rot.x=.52*reach if kind=="torch_light" else -.15*reach;torso.x=.12*reach
+			view_pos=Vector3(-.10,-.12 if low else .10,-.28)*reach
+			view_rot.x=.52*reach if low else -.15*reach;torso.x=.12*reach
 		"torch_off","snuff_fire":
 			var close:=smoothstep(.10,.65,t)*(1-smoothstep(.74,.98,t))
 			right=Vector3(.16,.12,-.42);left=Vector3(-.18,.14,-.35).lerp(Vector3(.10,.38,-.43),close)
