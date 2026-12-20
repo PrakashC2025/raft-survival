@@ -4,6 +4,23 @@ Last updated: **2026-12-20**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Story: Survivors' Trail island missions (2026-12-20)
+
+The owner asked for a story with island missions and fights. Following the "arena" method (compare several designs against a rubric, keep the best, graft in the best parts of the others), three designs were weighed: (A) story chapters that send you to each island, (B) repeatable radio bounties, (C) radio cut-scenes with a new boss monster. The rubric was: always clear what to do next, uses the islands and existing fights, rewarding, light on memory (no new models), and fits the existing chapter and save code. A won; C was dropped for needing new heavy models. Repeatable bounties from B are a possible follow-up for after the story ends.
+
+Six chapters now sit between SHIPWRIGHT and the open ending (16 chapters in all):
+
+1. **VOICES ON THE RADIO:** sail to Reef Isle and read Mira's note at her camp (reward: 4 Rope, 2 Bandage, 2 Water).
+2. **BOAR COUNTRY:** hunt two boars. Only boars hunted after the chapter starts count.
+3. **THE RADIO PART:** open Mira's crate on Driftwood Cay (reward: 3 Wire, 1 Battery, 4 Metal).
+4. **JAWS OF FAR COVE:** defeat the crocodile (crocodile kills after the chapter starts).
+5. **THE LIGHTHOUSE:** carry a burning torch to the stone beacon at Far Cove and light it (reward: Medkit, Repair Kit). An unlit hand is told to bring fire.
+6. **HOLD THE LINE:** the lit beacon draws the sharks; the next shark raid on the raft comes within 30 seconds. Drive it off to finish the story. The beacon keeps burning during this chapter.
+
+The current chapter's island gets a gold ring, a "!" and "MISSION" on the MAP, and the objective line names the island and its distance. `scripts/story_missions.gd` (player child `StoryMissions`) keeps the marker, kill counts and the chapter's single prop in step every 0.4 s. Props are small procedural meshes on collision layer 2 and only one exists at a time; a prop appears once the island's ground is loaded nearby. Progress is stored in `SurvivalProgression.events` (`story:*` and `story_base:*` keys), so it saves with the existing chapter level; `advance_chapters()` was split out of `record()` so StoryMissions can move the story on. Saves from before this change keep their level number for chapters 1-9; a save that had reached the old final chapter (10) now lands on VOICES ON THE RADIO.
+
+Verification: new `tests/story_missions_smoke.gd` 23/0 (marker, props on the right islands, rewards, kill counts starting at each chapter, the beacon needing real fire, the raid call and the ending). Strict script compilation 154/0, mobile 101/0, survival loop 53/0, raft treasure 52/0, underwater expansion 63/0, menu loading 21/0. item_clarity (2), equipment_repair (timeout) and advanced_survival (24) fail the same checks on unchanged main. Not played on a phone.
+
 ### Gentle sea: less raft rocking (2026-12-20)
 
 The owner asked for real-feeling waves that are not too high, with only a very little shaking. Measured over 20 seconds on a calm New Game raft:

@@ -287,6 +287,7 @@ func _ready() -> void:
 	var salvage:=preload("res://scripts/ocean_salvage.gd").new();salvage.name="OceanSalvage";add_child(salvage)
 	var defense:=preload("res://scripts/raft_defense.gd").new();defense.name="RaftDefense";add_child(defense)
 	var hunt:=preload("res://scripts/treasure_hunt.gd").new();hunt.name="TreasureHunt";add_child(hunt)
+	var story:=preload("res://scripts/story_missions.gd").new();story.name="StoryMissions";add_child(story)
 	rope_system.player = self
 	rope_system.camera = camera
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -1068,6 +1069,7 @@ func _handle_pickup() -> void:
 	if salvage_target!=null:get_node("OceanSalvage").start_recovery(salvage_target);return
 	var bottle_target:=get_node("TreasureHunt").aimed_bottle() as StaticBody3D
 	if bottle_target!=null:get_node("TreasureHunt").start_open(bottle_target);return
+	if get_node("StoryMissions").aimed_prop()!=null:get_node("StoryMissions").use_prop();return
 	if is_instance_valid(boat_vehicle):_handle_boat_interaction();return
 	var bitten_deck:=get_node("RaftDefense").aimed_repair() as Node3D
 	if bitten_deck!=null:get_node("RaftDefense").start_repair(bitten_deck);return
@@ -2579,6 +2581,7 @@ func interaction_caption() -> String:
 	if is_instance_valid(get_node("HuntingCargo").held):return "PLACE / LOAD"
 	if get_node("OceanSalvage").aimed_cache()!=null:return "RECOVER CARGO"
 	if get_node("TreasureHunt").aimed_bottle()!=null:return "OPEN BOTTLE"
+	if get_node("StoryMissions").aimed_prop()!=null:return get_node("StoryMissions").caption()
 	if is_instance_valid(boat_vehicle):
 		if can_use_item_in_boat():return "DRINK" if FOOD_RULES.is_drink(active_item) else ("EAT" if FOOD_RULES.edible(active_item) else "HEAL")
 		return "LEAVE BOAT"
@@ -2652,6 +2655,7 @@ func can_interact_now() -> bool:
 	if is_instance_valid(get_node("HuntingCargo").held):return true
 	if get_node("OceanSalvage").aimed_cache()!=null:return true
 	if get_node("TreasureHunt").aimed_bottle()!=null:return not get_node("TreasureHunt").busy()
+	if get_node("StoryMissions").aimed_prop()!=null:return true
 	if is_instance_valid(boat_vehicle):return true
 	if get_node("RaftDefense").aimed_repair()!=null:return not get_node("RaftDefense").busy()
 	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE and aim_collider.is_in_group("animal_carcass"):return true

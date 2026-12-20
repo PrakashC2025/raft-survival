@@ -12,7 +12,13 @@ const CHAPTERS := [
 	["THE DROWNED ISLANDS", "A faint voice mentions survivors on the islands. Sail out and explore them.", {"explore_island": 2}],
 	["REEF HUNTER", "Food runs short. Dive the reef and hunt with your spear.", {"hunt:Fish": 2}],
 	["SHIPWRIGHT", "The far islands need a real boat. Build a rowboat at the workshop.", {"build_boat": 1}],
-	["LEGEND OF THE DROWNED SEA", "Rescue is coming. Explore, hunt and expand your camp.", {}]
+	["VOICES ON THE RADIO", "A survivor called Mira is calling from Reef Isle. Sail there and find her camp.", {"story:mira_camp": 1}],
+	["BOAR COUNTRY", "Wild boars wrecked Mira's stores. Hunt two boars on Driftwood Cay.", {"story:boar": 2}],
+	["THE RADIO PART", "Find Mira's crate on Driftwood Cay and take the radio part.", {"story:radio_part": 1}],
+	["JAWS OF FAR COVE", "A huge crocodile guards the cove at Far Cove. Defeat it.", {"story:croc": 1}],
+	["THE LIGHTHOUSE", "Carry a burning torch to the beacon at Far Cove and light it.", {"story:beacon": 1}],
+	["HOLD THE LINE", "The beacon drew the sharks. Defend your raft and drive off a shark raid.", {"story:raid": 1}],
+	["LEGEND OF THE DROWNED SEA", "The rescue ship answered your beacon and Mira is safe. Explore, hunt and expand your camp.", {}]
 ]
 var level := 1
 var events: Dictionary = {}
@@ -113,6 +119,11 @@ func record(event: String, amount: int = 1) -> void:
 	if amount <= 0:
 		return
 	events[event] = mini(10000, int(events.get(event, 0)) + amount)
+	advance_chapters()
+
+## Moves on through every chapter whose needs are met (story counters can be
+## set directly by StoryMissions, which then calls this).
+func advance_chapters() -> void:
 	var previous := level
 	while level < CHAPTERS.size() and chapter_complete():
 		level += 1
@@ -149,7 +160,15 @@ func objective() -> String:
 			"explore_island": description = "Explore islands"
 			"build_boat": description = "Build a rowboat"
 			"hunt:Fish": description = "Spear fish underwater"
-		return "%s · %d/%d" % [description, have, int(needs[event])]
+			"story:mira_camp": description = "Find Mira's camp"
+			"story:boar": description = "Hunt boars on Driftwood Cay"
+			"story:radio_part": description = "Recover the radio part"
+			"story:croc": description = "Defeat the Far Cove crocodile"
+			"story:beacon": description = "Light the lighthouse beacon"
+			"story:raid": description = "Drive off a shark raid"
+		var story := player.get_node_or_null("StoryMissions")
+		var where := str(story.call("objective_hint")) if story != null and str(event).begins_with("story:") else ""
+		return "%s · %d/%d%s" % [description, have, int(needs[event]), "" if where.is_empty() else " · "+where]
 	var salvage:=player.get_node_or_null("OceanSalvage")
 	return str(salvage.objective()) if level==CHAPTERS.size() and salvage!=null else str(CHAPTERS[level - 1][1])
 

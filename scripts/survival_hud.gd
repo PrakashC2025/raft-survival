@@ -1526,6 +1526,11 @@ func _draw_map_overlay() -> void:
 			draw_line(x_center - Vector2(arm, arm), x_center + Vector2(arm, arm), Color(0.93, 0.22, 0.16), 3.0, true)
 			draw_line(x_center + Vector2(-arm, arm), x_center + Vector2(arm, -arm), Color(0.93, 0.22, 0.16), 3.0, true)
 			label_text += "  · X TREASURE"
+		if island.has_meta("story_target"):
+			# The current story chapter's island carries a gold mission ring.
+			draw_arc(pos, r + 7.0, 0.0, TAU, 32, Color(1.0, 0.80, 0.25, 0.95), 2.6, true)
+			_draw_text("!", pos + Vector2(-3.5, -r - 9.0), 15, Color(1.0, 0.84, 0.30))
+			label_text += "  · MISSION"
 		var label_w: float = ThemeDB.fallback_font.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, label_fs).x
 		var label_x := clampf(pos.x - label_w * 0.5, _map_area_rect.position.x + 5.0,
 				_map_area_rect.end.x - label_w - 5.0)

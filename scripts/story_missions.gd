@@ -1,0 +1,227 @@
+extends Node
+## "Survivors' Trail": the story chapters after the first boat. Each chapter
+## sends the survivor to a named island with one clear job: find a camp, clear
+## boars, recover a part, beat a crocodile, light a beacon or hold off a shark
+## raid. Chapter progress lives in SurvivalProgression.events, so it saves with
+## the existing chapter level. Props are small procedural meshes (no new models)
+## and only the current chapter's prop exists at a time.
+const STEPS := {
+	"VOICES ON THE RADIO": {"island":"Reef Isle","prop":"camp","event":"story:mira_camp",
+		"caption":"READ MIRA'S NOTE",
+		"text":"Mira's note: \"Boars wrecked my stores and dragged a crate across to Driftwood Cay. My radio part is in it. Be careful.\"",
+		"reward":{"Rope":4,"Bandage":2,"Water":2}},
+	"BOAR COUNTRY": {"island":"Driftwood Cay","kill":"Boar","need":2,"event":"story:boar"},
+	"THE RADIO PART": {"island":"Driftwood Cay","prop":"crate","event":"story:radio_part",
+		"caption":"OPEN MIRA'S CRATE",
+		"text":"Inside the crate: the radio part, wrapped in oilcloth. A scrawl on the lid: \"Far Cove lighthouse. The big crocodile sleeps below it.\"",
+		"reward":{"Wire":3,"Battery":1,"Metal":4}},
+	"JAWS OF FAR COVE": {"island":"Far Cove","kill":"Crocodile","need":1,"event":"story:croc"},
+	"THE LIGHTHOUSE": {"island":"Far Cove","prop":"beacon","event":"story:beacon",
+		"caption":"LIGHT THE BEACON","needs_fire":true,
+		"text":"The beacon roars into flame. Far away, a ship's horn answers. Rescue is coming, but the sharks have noticed the light too.",
+		"reward":{"Medkit":1,"Repair Kit":1}},
+	"HOLD THE LINE": {"raid":true,"need":1,"event":"story:raid"},
+}
+const PROP_REACH := 4.0
+var player: CharacterBody3D
+var prop: StaticBody3D
+var _prop_chapter := ""
+var _target_island: Node3D
+var _tick := 0.0
+
+func _ready() -> void:
+	player = get_parent() as CharacterBody3D
+
+func progression() -> Node:
+	return player.get_node_or_null("SurvivalProgression") if is_instance_valid(player) else null
+
+func chapter_name() -> String:
+	var progress := progression()
+	if progress == null:return ""
+	return str(progress.CHAPTERS[int(progress.level)-1][0])
+
+func step() -> Dictionary:
+	return STEPS.get(chapter_name(),{})
+
+func _process(delta: float) -> void:
+	_tick += delta
+	if _tick < 0.4:return
+	_tick = 0.0
+	refresh()
+
+## Keeps the map marker, the chapter prop and kill counts in step with the
+## current chapter. Safe to call at any time; it does nothing outside the arc.
+func refresh() -> void:
+	var progress := progression()
+	if progress == null or not bool(player.get("restoration_complete")):return
+	var current := step()
+	var chapter := chapter_name()
+	_mark_island(_island_named(str(current.get("island",""))) if not current.is_empty() else null)
+	if current.has("kill"):
+		var key := "hunt:"+str(current.kill)
+		var base_key := "story_base:"+chapter
+		if not progress.events.has(base_key):progress.events[base_key]=int(progress.events.get(key,0))
+		var done := int(progress.events.get(key,0))-int(progress.events[base_key])
+		progress.events[current.event]=clampi(done,0,int(current.need))
+		progress.advance_chapters()
+	elif current.has("raid"):
+		var defense := player.get_node_or_null("RaftDefense")
+		var base_key := "story_base:"+chapter
+		if defense != null and not progress.events.has("story_raid_called"):
+			# The beacon draws the sharks: the next raid comes within half a minute.
+			progress.events["story_raid_called"]=1
+			defense.next_attack=minf(float(defense.next_attack),30.0)
+		if defense != null:
+			if not progress.events.has(base_key):progress.events[base_key]=int(defense.repelled)
+			progress.events[current.event]=clampi(int(defense.repelled)-int(progress.events[base_key]),0,int(current.need))
+			progress.advance_chapters()
+	if current.has("prop") and int(progress.events.get(current.event,0))<1:
+		if _prop_chapter != chapter or not is_instance_valid(prop):_spawn_prop(chapter,current)
+	elif is_instance_valid(prop) and not (_prop_chapter=="THE LIGHTHOUSE" and chapter=="HOLD THE LINE"):
+		# The lit beacon stays burning while the sharks come for the raft.
+		_clear_prop()
+
+func _island_named(label: String) -> Node3D:
+	if label.is_empty():return null
+	for island in get_tree().get_nodes_in_group("island"):
+		if island is Node3D and str(island.get_meta("map_label",""))==label:return island as Node3D
+	return null
+
+func _mark_island(island: Node3D) -> void:
+	if island == _target_island:return
+	if is_instance_valid(_target_island):_target_island.remove_meta("story_target")
+	_target_island = island
+	if is_instance_valid(island):island.set_meta("story_target",true)
+
+func target_island() -> Node3D:
+	return _target_island if is_instance_valid(_target_island) else null
+
+func objective_hint() -> String:
+	var island := target_island()
+	if island == null:return ""
+	var label := str(island.get_meta("map_label",island.name))
+	var distance := player.global_position.distance_to(island.global_position)
+	return "%s · %dm" % [label.to_upper(), int(roundf(distance))]
+
+# --------------------------------------------------------------------- props
+func _spawn_prop(chapter: String, current: Dictionary) -> void:
+	_clear_prop()
+	var island := _island_named(str(current.get("island","")))
+	if island == null:return
+	var hunt := player.get_node_or_null("TreasureHunt")
+	if hunt == null:return
+	var at: Vector3 = hunt.call("find_spot",island,7+chapter.length())
+	if not at.is_finite():return
+	prop = StaticBody3D.new()
+	prop.name = "StoryProp"
+	prop.collision_layer = 2
+	prop.collision_mask = 0
+	prop.add_to_group("story_prop")
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.4,1.6 if current.prop=="beacon" else 1.0,1.4)
+	shape.shape = box
+	shape.position.y = box.size.y*0.5
+	prop.add_child(shape)
+	_build_visual(prop,str(current.prop))
+	get_tree().current_scene.add_child(prop)
+	prop.global_position = at
+	prop.rotation.y = float(chapter.length())*0.7
+	_prop_chapter = chapter
+
+func _clear_prop() -> void:
+	if is_instance_valid(prop):
+		prop.collision_layer = 0
+		prop.queue_free()
+	prop = null
+	_prop_chapter = ""
+
+static func _material(color: Color, rough: float = 0.9) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = rough
+	return material
+
+static func _part(parent: Node3D, mesh: Mesh, at: Vector3, material: Material, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = material
+	node.position = at
+	node.rotation = rot
+	parent.add_child(node)
+	return node
+
+func _build_visual(root: Node3D, kind: String) -> void:
+	var wood := _material(Color(.36,.25,.15))
+	var cloth := _material(Color(.62,.55,.40))
+	match kind:
+		"camp":
+			# A lean-to of driftwood poles and a sail, a bedroll and a note pinned to a post.
+			var pole := CylinderMesh.new();pole.top_radius=.04;pole.bottom_radius=.05;pole.height=1.8
+			for x in [-.7,.7]:_part(root,pole,Vector3(x,.75,-.3),wood,Vector3(-.45,0,0))
+			var sail := BoxMesh.new();sail.size=Vector3(1.6,.02,1.4)
+			_part(root,sail,Vector3(0,.78,.05),cloth,Vector3(-.95,0,0))
+			var roll := CylinderMesh.new();roll.top_radius=.14;roll.bottom_radius=.14;roll.height=.9
+			_part(root,roll,Vector3(0,.14,.25),_material(Color(.30,.38,.45)),Vector3(0,0,PI/2))
+			var post := BoxMesh.new();post.size=Vector3(.08,1.0,.08)
+			_part(root,post,Vector3(.9,.5,.6),wood)
+			var note := BoxMesh.new();note.size=Vector3(.22,.28,.01)
+			_part(root,note,Vector3(.9,.78,.645),_material(Color(.92,.88,.74)))
+		"crate":
+			var body := BoxMesh.new();body.size=Vector3(1.0,.6,.7)
+			_part(root,body,Vector3(0,.3,0),wood)
+			var band := BoxMesh.new();band.size=Vector3(1.02,.06,.72)
+			for y in [.12,.48]:_part(root,band,Vector3(0,y,0),_material(Color(.22,.22,.24),.6))
+			var tusk_marks := BoxMesh.new();tusk_marks.size=Vector3(.5,.04,.01)
+			_part(root,tusk_marks,Vector3(.1,.32,.356),_material(Color(.16,.11,.07)),Vector3(0,0,.4))
+		"beacon":
+			# A squat stone tower carrying an iron fire basket.
+			var tower := CylinderMesh.new();tower.top_radius=.45;tower.bottom_radius=.6;tower.height=1.3
+			_part(root,tower,Vector3(0,.65,0),_material(Color(.55,.53,.50)))
+			var basket := CylinderMesh.new();basket.top_radius=.42;basket.bottom_radius=.25;basket.height=.3
+			_part(root,basket,Vector3(0,1.45,0),_material(Color(.16,.15,.15),.5))
+			var logs := BoxMesh.new();logs.size=Vector3(.5,.12,.12)
+			for turn in [0.0,1.1,2.2]:_part(root,logs,Vector3(0,1.6,0),wood,Vector3(0,turn,0))
+
+func light_beacon_visual() -> void:
+	if not is_instance_valid(prop):return
+	var flame := preload("res://scripts/torch_visual.gd").new()
+	prop.add_child(flame)
+	flame.position = Vector3(0,1.45,0)
+	flame.scale = Vector3.ONE*3.0
+	flame.call("set_burning",true)
+
+# ---------------------------------------------------------------- interaction
+func aimed_prop() -> StaticBody3D:
+	if not is_instance_valid(prop) or prop.collision_layer == 0 or not bool(player.get("aim_valid")):return null
+	if player.get("aim_collider") == prop and player.global_position.distance_to(prop.global_position) <= PROP_REACH:return prop
+	return null
+
+func caption() -> String:
+	if aimed_prop() == null:return ""
+	return str(step().get("caption","USE"))
+
+func use_prop() -> bool:
+	if aimed_prop() == null:return false
+	var current := step()
+	var progress := progression()
+	if current.is_empty() or progress == null:return false
+	if bool(current.get("needs_fire",false)):
+		if not player.get_node("SurvivalProgression").is_held_lit():
+			player.call("_hud_toast","HOLD A BURNING TORCH TO LIGHT THE BEACON",3.5)
+			return false
+	var reward: Dictionary = current.get("reward",{})
+	if not reward.is_empty() and not Inventory.can_store_rewards(reward):
+		player.call("_hud_toast","BAG FULL · MAKE ROOM FOR THE REWARD",3.5)
+		return false
+	player.call("play_action","pick",0.9,prop.global_position)
+	if bool(current.get("needs_fire",false)):light_beacon_visual()
+	if not reward.is_empty():
+		Inventory.try_exchange({},reward)
+		for item in reward:Inventory.notify_pickup(item,int(reward[item]))
+	progress.record(str(current.event))
+	player.call("_hud_toast",str(current.get("text","")),8.0)
+	prop.collision_layer = 0
+	refresh()
+	player.call("_queue_save")
+	return true
