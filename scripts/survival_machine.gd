@@ -126,26 +126,41 @@ func advance(step: float) -> void:
 			_advance_radio(step)
 	_refresh_label()
 
+## Power only flows through a cable the player laid with Wire (power_wiring.gd).
+## Nearby generators never connect on their own; this only keeps the saved
+## cable's end attached to its generator, and hides it while that generator is
+## missing (not loaded yet, or removed).
 func _check_wire_connection() -> void:
-	var prev_source:=wired_source
-	wired_source=""
 	var prev_end:=_cable_end
 	_cable_end=Vector3.INF
 	if machine_type=="WindGenerator":
 		_update_cable()
 		return
-	var nearest_dist:=10.0
-	var my_pos:=global_position+Vector3(0,0.4,0)
-	for src in get_tree().get_nodes_in_group("power_source"):
-		if src == self or not is_instance_valid(src): continue
-		var src_pos: Vector3 = src.global_position+Vector3(0,0.8,0)
-		var d:=my_pos.distance_to(src_pos)
-		if d <= 10.0 and d < nearest_dist:
-			nearest_dist=d
-			wired_source=str(src.get("machine_id"))
-			_cable_end=src_pos
-	if prev_source!=wired_source or prev_end!=_cable_end:
+	var src:=wire_source_node()
+	if src!=null:
+		_cable_end=src.global_position+Vector3(0,0.8,0)
+	if prev_end!=_cable_end:
 		_update_cable()
+
+## A laid cable is at most 12 m (power_wiring.gd); if its ends end up farther
+## apart than that, the cable can't reach and carries nothing.
+const CABLE_REACH := 12.5
+
+func wire_source_node() -> Node3D:
+	if wired_source.is_empty() or not is_inside_tree(): return null
+	for src in get_tree().get_nodes_in_group("power_source"):
+		if src != self and is_instance_valid(src) and not src.is_queued_for_deletion() and str(src.get("machine_id")) == wired_source:
+			if (src as Node3D).global_position.distance_to(global_position) > CABLE_REACH: return null
+			return src as Node3D
+	return null
+
+## True when this equipment already has a cable to a generator that exists.
+func has_live_wire() -> bool:
+	return wire_source_node()!=null
+
+func _refresh_cable() -> void:
+	_check_wire_connection()
+	_update_cable()
 
 func _update_cable() -> void:
 	if _cable_end==Vector3.INF or wired_source.is_empty():
@@ -178,12 +193,12 @@ func _update_cable() -> void:
 		_cable.rotate_object_local(Vector3.RIGHT, deg_to_rad(90))
 
 func request_power(amount: float) -> bool:
-	if wired_source.is_empty(): return false
-	for src in get_tree().get_nodes_in_group("power_source"):
-		if is_instance_valid(src) and str(src.get("machine_id")) == wired_source:
-			if float(src.get("charge")) >= amount and str(src.get("fault")).is_empty() and bool(src.get("enabled")):
-				src.set("charge", float(src.get("charge")) - amount)
-				return true
+	if amount <= 0.0: return false
+	var src := wire_source_node()
+	if src == null: return false
+	if float(src.get("charge")) >= amount and str(src.get("fault")).is_empty():
+		src.set("charge", float(src.get("charge")) - amount)
+		return true
 	return false
 
 func _advance_sand_filter(step: float) -> void:
@@ -230,15 +245,18 @@ func _advance_generator(step: float) -> void:
 			_record("power")
 
 func _advance_lamp(step: float) -> void:
-	if not enabled or not led_cell or led_battery <= 0.0: return
+	if not led_cell: return
 	var is_night := true
 	var day_night := get_tree().get_first_node_in_group("day_night_cycle")
 	if day_night != null and day_night.has_method("is_night"):
 		is_night = bool(day_night.call("is_night"))
-	if automatic_night and not is_night: return
-	if request_power(step * 0.1):
+	var lit := enabled and led_battery > 0.0 and (is_night or not automatic_night)
+	# A cabled LED tops its installed cell up from the generator, even while
+	# switched off or empty; unwired, a lit LED runs down its own cell.
+	var powered := (lit or led_battery < 100.0) and request_power(step * 0.1)
+	if powered:
 		led_battery = minf(100.0, led_battery + step * 2.0)
-	else:
+	elif lit:
 		led_battery = maxf(0.0, led_battery - step * 0.05)
 
 func _advance_radio(_step: float) -> void:
@@ -376,7 +394,7 @@ func _refresh_label() -> void:
 		"ElectricPurifier": _label.text = "POWERED WATER · %d/5" % water
 		"WindGenerator":
 			_label.text = "BATTERY %d%% · %s" % [roundi(charge/120.0*100.0),"NO AIRFLOW · MOVE OUTSIDE" if not _wind_exposed else "BRAKED" if not enabled else "FULL" if charge>=120.0 else "CHARGING"]
-			_brake.rotation.x=0.45 if enabled else -0.45
+			if _brake != null: _brake.rotation.x=0.45 if enabled else -0.45
 			for index in _charge_bars.size(): _charge_bars[index].visible=charge>float(index)*30.0 and (fault.is_empty() or (_flicker>0 and sin(_flicker*55)>0.25))
 		"ElectricLamp": _label.text = "LED · %d%% · "%roundi(led_battery) + ("NO BATTERY" if not led_cell else "EMPTY · REPLACE / CHARGE" if led_battery<=0 else "ON" if enabled else "OFF")
 		"RescueRadio": _label.text = "SOS SENT" if transmissions > 0 else "RADIO · NEEDS 20 CHARGE"
