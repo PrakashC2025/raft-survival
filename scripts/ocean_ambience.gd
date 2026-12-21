@@ -10,6 +10,10 @@ var _wind: AudioStreamPlayer
 var _foliage: AudioStreamPlayer
 var _underwater: AudioStreamPlayer
 var _low_pass: AudioEffectLowPassFilter
+## Muffles every game sound (footsteps, tools, splashes, creatures) while the
+## camera is underwater, not only the ambience bed.
+var _master_low_pass: AudioEffectLowPassFilter
+var _master_effect_index := -1
 var _bus_name: StringName
 var _ocean: Node3D
 var _rain: Node
@@ -35,6 +39,12 @@ func _ready() -> void:
 	_low_pass.resonance = 0.1
 	AudioServer.add_bus_effect(bus_index, _low_pass)
 	bus = _bus_name
+	_master_low_pass = AudioEffectLowPassFilter.new()
+	_master_low_pass.cutoff_hz = 20000.0
+	_master_low_pass.resonance = 0.15
+	AudioServer.add_bus_effect(0, _master_low_pass)
+	_master_effect_index = AudioServer.get_bus_effect_count(0) - 1
+	AudioServer.set_bus_effect_enabled(0, _master_effect_index, false)
 	_wind = _make_layer("SeaWind", WIND_STREAM, -32.0)
 	_foliage = _make_layer("FoliageRustle", FOLIAGE_STREAM, -80.0)
 	_underwater = _make_layer("UnderwaterBubbles",preload("res://audio/contact/underwater_loop.wav"),-80.0)
@@ -91,6 +101,16 @@ func _process(delta: float) -> void:
 	# -80 kept most of the transition effectively silent on small speakers.
 	_underwater.volume_db=linear_to_db(maxf(.25*_under_mix,.0001))
 	_low_pass.cutoff_hz = lerpf(18000.0, 850.0, _under_mix)
+	_set_master_muffle(_under_mix)
+
+
+func _set_master_muffle(amount: float) -> void:
+	if _master_low_pass == null or _master_effect_index < 0: return
+	if _master_effect_index >= AudioServer.get_bus_effect_count(0) or AudioServer.get_bus_effect(0, _master_effect_index) != _master_low_pass: return
+	var on := amount > 0.02
+	if AudioServer.is_bus_effect_enabled(0, _master_effect_index) != on:
+		AudioServer.set_bus_effect_enabled(0, _master_effect_index, on)
+	_master_low_pass.cutoff_hz = lerpf(20000.0, 1100.0, amount)
 
 
 func shoreline_factor(listener: Vector3) -> float:
@@ -104,6 +124,7 @@ func shoreline_factor(listener: Vector3) -> float:
 
 func stop_environment() -> void:
 	set_process(false)
+	_remove_master_muffle()
 	stop()
 	if is_instance_valid(_wind):
 		_wind.stop()
@@ -116,6 +137,15 @@ func stop_environment() -> void:
 		if rain_audio != null:
 			rain_audio.stop()
 			rain_audio.bus = &"Master"
+
+
+func _remove_master_muffle() -> void:
+	if _master_low_pass == null: return
+	for index in range(AudioServer.get_bus_effect_count(0) - 1, -1, -1):
+		if AudioServer.get_bus_effect(0, index) == _master_low_pass:
+			AudioServer.remove_bus_effect(0, index)
+	_master_low_pass = null
+	_master_effect_index = -1
 
 
 func _exit_tree() -> void:
