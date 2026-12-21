@@ -51,6 +51,9 @@ void fragment() {
   world_bump = vec3(nx.z*sign(sea_normal.x),nx.y,nx.x)*weights.x + world_bump*weights.y + vec3(nz.x,nz.y,nz.z*sign(sea_normal.z))*weights.z;
   float algae = smoothstep(.05,.9,sea_normal.y) * (.4+.6*sin(sea_point.x*.7)*sin(sea_point.z*.6));
   base *= mix(vec3(.15,.23,.21),vec3(.11,.21,.12),algae*.55);
+  // Bright green algae carpets the tops of reef rock (owner's underwater reference).
+  float carpet = smoothstep(.35,.8,sea_normal.y) * smoothstep(-.2,.5,sin(sea_point.x*1.9+sin(sea_point.z*1.3)*1.5)*.5+.35);
+  base = mix(base, vec3(.20,.36,.13)*(.75+.25*sin(sea_point.z*5.0+sea_point.x*3.0)), carpet*.75);
  } else {
   float ripples = sin(sea_point.x*4.2+sin(sea_point.z*.64)*2.2);
   base *= vec3(1.05,1.00,.86) * (.96+ripples*.035);
