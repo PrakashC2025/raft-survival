@@ -32,13 +32,18 @@ void fragment() {
 		+ vec3(ny.x, ny.z * sign(wn.y), ny.y) * weights.y
 		+ vec3(nz.x, nz.y, nz.z * sign(wn.z)) * weights.z);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(mix(wn, detail, 0.48)), 0.0)).xyz);
-	float moss = smoothstep(0.38, 0.86, wn.y)
-		* smoothstep(0.15, 0.82, sin(world_pos.x * 0.8 + sin(world_pos.z * 1.1)) * 0.5 + 0.5);
-	float wet = 1.0 - smoothstep(-0.3, 0.85, world_pos.y);
-	// Desaturate the mineral orange; sunset supplies the warm edges.
+	// Weathered brown cliff rock (owner's reference): keep the mineral colour,
+	// darken it, and let ledges and tops carry dense green growth.
 	float grey = dot(colour, vec3(0.3, 0.59, 0.11));
-	colour = mix(vec3(grey) * vec3(0.93, 0.96, 0.98), colour, 0.35);
-	ALBEDO = mix(colour, colour * vec3(0.45, 0.62, 0.26), moss * 0.50) * mix(0.90, 0.58, wet);
+	colour = mix(vec3(grey) * vec3(0.92, 0.88, 0.82), colour, 0.6) * vec3(0.56, 0.50, 0.44);
+	float streak = 0.5 + 0.5 * sin(world_pos.y * 3.1 + sin(world_pos.x * 0.7 + world_pos.z * 0.5) * 2.0);
+	colour *= 0.86 + 0.18 * streak * (1.0 - weights.y);
+	float growth_noise = sin(world_pos.x * 0.8 + sin(world_pos.z * 1.1)) * 0.5 + 0.5;
+	float moss = smoothstep(0.45, 0.82, wn.y) * smoothstep(0.05, 0.6, growth_noise + (wn.y - 0.6));
+	moss *= smoothstep(0.6, 1.8, world_pos.y); // the splash zone stays bare rock
+	vec3 forest = vec3(0.075, 0.13, 0.055) * (0.8 + 0.4 * growth_noise);
+	float wet = 1.0 - smoothstep(-0.3, 0.85, world_pos.y);
+	ALBEDO = mix(colour, forest, moss * 0.85) * mix(0.92, 0.55, wet);
 	AO = mix(0.65, 1.0, arm.r);
 	ROUGHNESS = mix(clamp(arm.g, 0.72, 0.98), 0.48, wet);
 	SPECULAR = 0.25;
