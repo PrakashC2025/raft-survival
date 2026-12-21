@@ -10,6 +10,11 @@ const OBJECT_MATERIALS := preload("res://scripts/object_materials.gd")
 const CONTACT_AUDIO := preload("res://scripts/contact_audio.gd")
 const WALK_SPEED := 3.0
 const SPRINT_SPEED := 5.0
+## Ground feel: reach walking speed in about 0.13 s, stop in about 0.1 s.
+const GROUND_ACCEL := 24.0
+const GROUND_DECEL := 30.0
+const AIR_ACCEL := 9.0
+const GROUND_SPEED := {"sand": 0.9, "water": 0.78, "stone": 0.96}
 # Measured Quaternius men's gait cycle strides, scaled for this near-1x model.
 const SURVIVOR_WALK_STRIDE_M := 1.84
 const SURVIVOR_WALK_CYCLE_SECONDS := 1.33
@@ -690,6 +695,13 @@ func _ground_surface() -> String:
 	if hit.is_empty():return "wood"
 	var island:=_find_island_ancestor(hit.get("collider") as Node)
 	if island==null:return "wood"
+	# Wading: feet in the sea sound like water, wherever the ground is.
+	var sea:=get_tree().get_first_node_in_group("ocean")
+	if sea!=null and float(sea.call("get_height",global_position))>Vector3(hit.position).y+0.08:return "water"
+	var node:=hit.get("collider") as Node
+	while node!=null and node!=island:
+		if node.name in ["MountainCollision","ShoreRockCollision"]:return "stone"
+		node=node.get_parent()
 	var biome:=str(island.get_meta("biome",""))
 	if biome=="winter":return "snow"
 	if biome=="volcano":return "stone"
@@ -704,7 +716,55 @@ func _play_footfall(sprinting: bool) -> void:
 	_footstep_audio.pitch_scale=randf_range(.98,1.02)
 	_footstep_audio.play()
 	_footfall_count+=1
-	if _footstep_surface=="sand":_stamp_sand_footprint()
+	if _footstep_surface=="sand":
+		_stamp_sand_footprint()
+		_kick_sand(sprinting)
+	elif _footstep_surface=="water":
+		_kick_sand(sprinting,true)
+
+var _sand_puffs: Array[CPUParticles3D] = []
+var _sand_puff_index := 0
+
+## A small puff of sand grains (or a splash when wading) at each footfall.
+func _kick_sand(sprinting: bool, splash: bool = false) -> void:
+	if _sand_puffs.is_empty():
+		for index in 3:
+			var emitter := CPUParticles3D.new()
+			emitter.name = "SandPuff%d" % index
+			emitter.top_level = true
+			emitter.emitting = false
+			emitter.one_shot = true
+			emitter.amount = 10
+			emitter.lifetime = 0.55
+			emitter.explosiveness = 0.9
+			emitter.direction = Vector3(0, 1, 0)
+			emitter.spread = 55.0
+			emitter.initial_velocity_min = 0.35
+			emitter.initial_velocity_max = 0.9
+			emitter.gravity = Vector3(0, -6.0, 0)
+			emitter.scale_amount_min = 0.5
+			emitter.scale_amount_max = 1.0
+			var grain := QuadMesh.new()
+			grain.size = Vector2(0.035, 0.035)
+			var material := StandardMaterial3D.new()
+			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			material.vertex_color_use_as_albedo = true
+			grain.material = material
+			emitter.mesh = grain
+			var fade := Gradient.new()
+			fade.set_color(0, Color(1, 1, 1, 0.9)); fade.set_color(1, Color(1, 1, 1, 0.0))
+			emitter.color_ramp = fade
+			add_child(emitter)
+			_sand_puffs.append(emitter)
+	var puff := _sand_puffs[_sand_puff_index]
+	_sand_puff_index = (_sand_puff_index + 1) % _sand_puffs.size()
+	puff.color = Color(0.86, 0.95, 1.0) if splash else Color(0.80, 0.70, 0.52)
+	puff.amount = 14 if (sprinting or splash) else 8
+	puff.initial_velocity_max = 1.3 if (sprinting or splash) else 0.9
+	puff.global_position = global_position + Vector3.UP * 0.04 - global_transform.basis.z * 0.12
+	puff.restart()
 
 
 func _stamp_sand_footprint() -> void:
@@ -967,8 +1027,15 @@ func _update_land(delta: float, direction: Vector3, sprinting: bool) -> void:
 	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
 	if get_node("SurvivalProgression").stamina < 10:
 		speed = WALK_SPEED * 0.8
-	velocity.x = direction.x * speed
-	velocity.z = direction.z * speed
+	# Soft dry sand and wading water cost a little speed.
+	if is_on_floor(): speed *= float(GROUND_SPEED.get(_footstep_surface, 1.0))
+	# Feet take a moment to get going and to stop instead of snapping to speed.
+	var target := Vector2(direction.x, direction.z) * speed
+	var current := Vector2(velocity.x, velocity.z)
+	var rate := (GROUND_ACCEL if target.length() >= current.length() else GROUND_DECEL) if is_on_floor() else AIR_ACCEL
+	current = current.move_toward(target, rate * delta)
+	velocity.x = current.x
+	velocity.z = current.y
 	velocity.y -= GRAVITY * delta
 	if is_on_floor() and Input.is_action_just_pressed("jump"):
 		velocity.y = JUMP_VELOCITY
