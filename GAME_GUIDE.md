@@ -4,6 +4,15 @@ Last updated: **2026-12-20**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Reference look, stage 3: walking on sand, rock and shallows (2026-12-21)
+
+- **Momentum.** `player.gd` `_update_land` no longer snaps horizontal velocity to the target: on the ground it accelerates at 24 m/s² (walking speed in about 0.13 s) and brakes at 30 m/s² (stops in about 0.1 s); in the air it steers at 9 m/s². Jump height and swimming are unchanged.
+- **Surfaces.** `_ground_surface()` now returns `stone` on the rock headlands and shore boulders (colliders `MountainCollision` and `ShoreRockCollision`) and `water` when the sea at the survivor's position is above the ground under the feet (wading), before the existing biome rules. Footsteps use the matching stone, water, sand or grass sounds.
+- **Soft ground.** Walking and running speed is multiplied by `GROUND_SPEED`: 0.9 on dry sand, 0.78 when wading, 0.96 on rock (the deck, wood and grass stay at full speed). The surface is the one from the latest footfall.
+- **Sand puffs.** Each sand footfall still leaves a footprint and now also kicks up a small puff of sand grains (8, or 14 when running), and wading steps throw a small splash, from a pool of three reused `CPUParticles3D` emitters (`_kick_sand`).
+
+Verification: new `tests/walk_feel_smoke.gd` 10/0 (beach sand, rock stone, shallow-water wading, gradual start and stop, speed factors, puff pool), strict compilation 155/0, jump 11/0, swim jump 22/0, foundation 17/0, survival loop 53/0, mobile 101/0, actions feel 11/0, story missions 23/0. `contact_audio_smoke.gd`'s first-person gait check fails the same way on main. Standing on the taller rock top was checked (stays on the rock). Not checked on a phone.
+
 ### Reference look, stage 2: brown cliff headlands with pines (2026-12-21)
 
 - **Rock.** `shaders/island_mountain.gdshader` keeps more of the scanned rock's mineral colour and darkens it to weathered brown, adds horizontal strata streaks on cliff faces, and grows dense dark-green cover on ledges and tops (not in the splash zone). The shore boulders share this material.
