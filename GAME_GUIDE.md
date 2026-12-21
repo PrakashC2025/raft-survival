@@ -4,6 +4,17 @@ Last updated: **2026-12-21**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Grass all round the islands, seagrass meadows, round lagoons (2026-12-21)
+
+The owner asked why the land was plain sand and the sea floor had no grass.
+
+- **Island grass.** `scripts/island_grass.gd` used to plant grass only on one side of each island (`island_local.z < scatter_radius * 0.60`) and within 10 m of the middle. Grass now grows all round, in clumps from two crossed waves, never on `ShoreRockCollision`. Destination islands scatter over 13.5 m with up to 3200 tufts (`scenes/destination_island.tscn`); the imported tuft's triangle budget still caps the real count (about 1100 per island on desktop). Phone budgets in `mobile_performance.gd` are unchanged; on phones the imported tuft's triangle budget (75,000) sets the count, so the green turf below carries most of the coverage.
+- **Turf under the grass.** `shaders/island_terrain.gdshader` has `turf_amount`, `turf_color` and `soil_color`. Inland gentle ground above the beach shows green turf patches and darker soil, using the same crossed waves as the grass scatter; `island_setup.gd` sets `turf_amount` to 0.88. The bare beach strip is now 0.18 to 0.55 m above the water (was 0.75 to 1.65 m).
+- **Round lagoons.** `shaders/main.gdshader` `coastal_depth()` faded the shallow turquoise along the square edge of each island's 32x32 height map, which drew a visible turquoise square in the sea. It now fades in a ragged circle (`radial`).
+- **Seagrass meadows.** `underwater_terrain.gd` `meadow_at()` marks about a third of the sea floor as meadow. `underwater_stream.gd` plants a new "Seagrass" kind there (`SEAGRASS_PER_TILE` 130/80/150/220/280 per 48 m tile), built in `underwater_reef_visual.gd` from seven long ribbon leaves (42 triangles, `_ribbon()`), with a green copy of the sea plant material. `shaders/undersea_surface.gdshader` tints the sand green with the same formula, so meadows still read as green beyond the tufts' draw range.
+
+Verification: new `tests/grass_meadows_smoke.gd` 13/0. See the stage list below for the other suites run. Not checked on a phone.
+
 ### Wire only for electrical equipment (2026-12-21)
 
 The owner chose **Wire only**: lamps, electric purifiers (pumps) and rescue radios get power only through a cable laid with Wire (`scripts/power_wiring.gd`). In `scripts/survival_machine.gd`, `_check_wire_connection()` no longer connects anything within 10 m of a generator; it only keeps the saved cable's end on its generator and hides the cable while that generator is missing. New `wire_source_node()` and `has_live_wire()` find the cabled generator; a cable whose ends end up more than `CABLE_REACH` (12.5 m) apart carries nothing. `_refresh_cable()`, which `power_wiring.gd` already called, now exists. A pump whose generator was removed can be rewired to another one. Also fixed: a braked generator still supplies its stored charge (the brake stops only the rotor), zero or negative power requests are refused, a cabled LED recharges its cell even while off or empty, and a missing brake-handle model no longer throws in `_refresh_label()`.

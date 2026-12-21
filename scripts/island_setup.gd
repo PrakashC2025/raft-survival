@@ -408,6 +408,7 @@ func _prepare_sand_material(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("sand_arm", preload("res://textures/island/sand_arm.jpg"))
 	material.set_shader_parameter("wetness_fade", 0.65)
 	material.set_shader_parameter("detail_strength", 0.07)
+	material.set_shader_parameter("turf_amount", 0.88)
 
 ## True only for the imported terrain mesh (named Island_Terrain in the glb).
 ## Anything under a Palm* node or the IslandGrass field is excluded so their

@@ -57,6 +57,14 @@ void fragment() {
  } else {
   float ripples = sin(sea_point.x*4.2+sin(sea_point.z*.64)*2.2);
   base *= vec3(1.05,1.00,.86) * (.96+ripples*.035);
+  // Seagrass meadows: same pattern as underwater_terrain.gd meadow_at(), so
+  // the green floor sits under the real tufts and carries them into the
+  // distance where tufts are no longer drawn.
+  float wave = sin(sea_point.x*.045+sin(sea_point.z*.031)*2.0)*cos(sea_point.z*.038-sin(sea_point.x*.027)*1.7);
+  wave += sin(sea_point.x*.19+sea_point.z*.13)*.18;
+  float meadow = clamp((wave-.05)/.45,0.0,1.0) * smoothstep(.6,.9,sea_normal.y);
+  float tuft_noise = .78+.22*sin(sea_point.x*3.1+sin(sea_point.z*2.3)*1.4);
+  base = mix(base, vec3(.16,.30,.10)*tuft_noise, meadow*.80);
  }
  float depth = max(0.0,-sea_point.y);
  float attenuation = exp(-depth*.029)*daylight;
