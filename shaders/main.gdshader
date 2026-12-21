@@ -225,7 +225,10 @@ void fragment() {
 		float under_time = wave_time * wave_speed;
 		vec2 ripple_u = texture(wave_normals,world_pos.xz*.042+vec2(under_time*.003,-under_time*.002)).xy*2.0-1.0;
 		vec2 ripple_v = texture(wave_normals,world_pos.zx*.081-vec2(under_time*.005,under_time*.003)).xy*2.0-1.0;
-		vec3 under_base = mix(water_deep_color, water_day_color, 0.35);
+		// Seen from below, daylight fills the surface with bright teal (owner's
+		// underwater reference), independent of the darker open-sea palette.
+		float look_up = clamp(-normalize(CAMERA_POSITION_WORLD - world_pos).y, 0.0, 1.0);
+		vec3 under_base = mix(vec3(0.05, 0.22, 0.26), vec3(0.15, 0.44, 0.47), look_up);
 		under_base = mix(under_base, water_night_color, night_factor);
 		under_base = mix(under_base, water_twilight_color, twilight_factor * 0.5);
 		// Sun/moon light filtering down through the surface: a soft bright patch

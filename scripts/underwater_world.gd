@@ -66,6 +66,7 @@ func _prepare() -> void:
 	stream=preload("res://scripts/underwater_stream.gd").new();stream.name="ReefStream";stream.world=self;stream.ground=ground;add_child(stream)
 	_make_reef_passages()
 	_make_reef_accents()
+	var kelp_forest:=preload("res://scripts/kelp_forest.gd").new();kelp_forest.name="KelpForest";add_child(kelp_forest)
 	for site in SITES:
 		var marker:=Node3D.new();marker.name=site.id;marker.position=Vector3(site.at.x,0,site.at.y);marker.add_to_group("dive_site");marker.set_meta("map_label",site.label);marker.set_meta("biome","underwater");marker.set_meta("arrival_radius",18.0);add_child(marker)
 		await _site(site)
@@ -230,8 +231,28 @@ func _make_reef_passages() -> void:
 		beam.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;beam.visibility_range_end=75
 		add_child(beam);_shafts.append(beam)
 
+static var _craggy_mesh: ArrayMesh
+## A craggy reef boulder: a dense sphere pushed in and out by ridged noise, with
+## ledges, so reef rock reads as broken stone rather than a smooth blob.
+static func craggy_rock_mesh() -> ArrayMesh:
+	if _craggy_mesh!=null:return _craggy_mesh
+	var sphere:=SphereMesh.new();sphere.radius=1.0;sphere.height=2.0;sphere.radial_segments=28;sphere.rings=16
+	var arrays:=sphere.surface_get_arrays(0)
+	var vertices:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	var noise:=FastNoiseLite.new();noise.seed=4417;noise.frequency=1.35
+	noise.fractal_type=FastNoiseLite.FRACTAL_RIDGED;noise.fractal_octaves=3
+	for index in vertices.size():
+		var p:=vertices[index]
+		var crag:=noise.get_noise_3dv(p*1.0)*0.30+noise.get_noise_3dv(p*3.1)*0.08
+		var ledge:=floorf((p.y+1.0)*3.0)/3.0-(p.y+1.0)
+		vertices[index]=p*(1.0+crag+ledge*0.05)
+	arrays[Mesh.ARRAY_VERTEX]=vertices
+	arrays[Mesh.ARRAY_NORMAL]=null;arrays[Mesh.ARRAY_TANGENT]=null
+	var surface:=SurfaceTool.new();surface.create_from_arrays(arrays);surface.generate_normals()
+	_craggy_mesh=surface.commit();return _craggy_mesh
+
 func _reef_rock(parent: Node3D, point: Vector2, size: Vector3, lift: float, yaw: float) -> void:
-	var rock := ART.part(parent,preload("res://scripts/island_landscape.gd")._rock_mesh(),Vector3(point.x,surface_height(point)+lift,point.y),_ruin_material,"ErodedReefRock")
+	var rock := ART.part(parent,craggy_rock_mesh(),Vector3(point.x,surface_height(point)+lift,point.y),_ruin_material,"ErodedReefRock")
 	rock.scale=size;rock.rotation.y=yaw;rock.visibility_range_end=160;rock.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var body := StaticBody3D.new();body.transform=rock.transform;parent.add_child(body)
 	var shape := CollisionShape3D.new();shape.shape=rock.mesh.create_convex_shape(true,false);body.add_child(shape)
@@ -246,6 +267,8 @@ func _update_light(delta: float) -> void:
 	for material in [_ground_material,_ruin_material,get_node("OceanSandFloor").material_override]:
 		material.set_shader_parameter("daylight",daylight);material.set_shader_parameter("sea_clock",float(ocean._time)*float(ocean.wave_speed))
 	_kelp_material.set_shader_parameter("daylight",daylight)
+	var tall_kelp:=get_node_or_null("KelpForest")
+	if tall_kelp!=null:tall_kelp.call("set_daylight",daylight)
 	if stream!=null:stream.call("update_light",daylight)
 	for index in _shafts.size():
 		_shafts[index].visible=GameSettings.quality!=1 or index<2

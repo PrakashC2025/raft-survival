@@ -4,6 +4,14 @@ Last updated: **2026-12-20**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Reference look, stage 4: kelp forest underwater (2026-12-21)
+
+- **Water colour.** Underwater fog and background move to a brighter teal (`ocean.gd`, background `(0.07, 0.33, 0.37)` near the surface, fog density 0.036 to 0.07, about 30 to 45 m visibility). The surface seen from below (`main.gdshader` underside) now has its own bright teal light that grows brighter as you look straight up, instead of reusing the darker open-sea palette from stage 1.
+- **Giant kelp.** New `scripts/kelp_forest.gd` (added by `underwater_world.gd` as `KelpForest`) plants four groves, about 220 strands, at the three dive sites and near the start raft. Each strand is a unit-height mesh of two crossed ribbons (72 triangles) scaled to 60 to 90% of the water depth, clumped around holdfast patches. `shaders/kelp_forest.gdshader` draws the stipe and long narrow olive blades in the shader, sways the strand in a slow current (more toward the top), and lets light glow through the blades. Daylight follows `underwater_world.gd`'s light tick. Groves fade beyond 130 m; the Low profile draws half the strands.
+- **Reef rock.** Reef rocks and the cave overhang use a new craggy boulder mesh (`craggy_rock_mesh()`, ridged noise and small ledges) instead of the smooth island boulder, with convex colliders built from it. `undersea_surface.gdshader` carpets the tops of reef rock and ruins with brighter green algae.
+
+Verification: new `tests/kelp_forest_smoke.gd` 11/0, strict compilation 156/0, underwater expansion 63/0, underwater reference 35/0, low memory 7/0, mobile 101/0, environment 44/0, swim jump 22/0. Mobile-renderer screenshots at Reef Garden, the Sunken Harbour and looking up at the surface on a desktop software GPU; not checked on a phone.
+
 ### Reference look, stage 3: walking on sand, rock and shallows (2026-12-21)
 
 - **Momentum.** `player.gd` `_update_land` no longer snaps horizontal velocity to the target: on the ground it accelerates at 24 m/s² (walking speed in about 0.13 s) and brakes at 30 m/s² (stops in about 0.1 s); in the air it steers at 9 m/s². Jump height and swimming are unchanged.

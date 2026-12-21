@@ -304,7 +304,7 @@ func _update_underwater(delta: float=0.0) -> void:
 	var deep:=smoothstep(8.0,65.0,maxf(0,depth))
 	var daylight:=1.0-_last_night
 	if _env!=null and diving:
-		_env.background_color=Color(.045,.24,.29).lerp(Color(.007,.028,.065),deep)*(.25+.75*daylight)
+		_env.background_color=Color(.07,.33,.37).lerp(Color(.008,.035,.07),deep)*(.25+.75*daylight)
 		_apply_underwater_fog(deep)
 		_set_sky_haze_hidden(true)
 	var alpha := under_alpha_max * amt * (.34+.66*deep)
@@ -321,7 +321,7 @@ func _update_underwater(delta: float=0.0) -> void:
 func _apply_underwater_fog(deep: float) -> void:
 	_env.fog_enabled=true
 	_env.fog_mode=Environment.FOG_MODE_EXPONENTIAL
-	_env.fog_density=lerpf(.045,.075,deep)
+	_env.fog_density=lerpf(.036,.07,deep)
 	# The background colour is read as sRGB but fog colour as linear, so the
 	# background gets the converted value to meet the fog without a seam.
 	var water:=_env.background_color
