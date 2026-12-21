@@ -13,6 +13,12 @@ static var _rock_material: ShaderMaterial
 static var _ridge_mesh: Mesh
 static var _scaled_meshes: Dictionary = {}
 static var _shapes: Dictionary = {}
+static var _pine_mesh: ArrayMesh
+## The rock headlands rise as steep cliffs (owner's reference: tall rocky islands
+## topped with pines). Only height grows, so beaches, plants and pickups keep
+## their places.
+const CLIFF_HEIGHT := 1.3
+const PINES_PER_HEADLAND := [34, 18, 18]
 
 
 func _ready() -> void:
@@ -27,7 +33,7 @@ func _ready() -> void:
 	add_child(body)
 	# Three solid, cached headlands retain the existing beach and resource IDs.
 	var size := _ridge_mesh.get_aabb().size
-	var dimensions := Vector3(base_radius * 2.0 / size.x, peak_height / size.y, base_radius * 1.65 / size.z)
+	var dimensions := Vector3(base_radius * 2.0 / size.x, peak_height * CLIFF_HEIGHT / size.y, base_radius * 1.65 / size.z)
 	for index in range(3):
 		var scale_factor: float = [1.0, 0.64, 0.72][index]
 		var scale_value := dimensions * scale_factor
@@ -58,6 +64,97 @@ func _ready() -> void:
 		collision.shape = _shapes[key]
 		collision.transform = visual.transform
 		body.add_child(collision)
+		_add_pines(visual, int(PINES_PER_HEADLAND[index]), random_seed + index * 101)
+
+## Small pines on the ledges and tops of a headland, one MultiMesh per headland.
+func _add_pines(rock: MeshInstance3D, count: int, seed_value: int) -> void:
+	var arrays := rock.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	if indices.is_empty():
+		for index in vertices.size(): indices.append(index)
+	var top := rock.mesh.get_aabb().end.y
+	var candidates: Array[int] = []
+	for triangle in range(0, indices.size() - 2, 3):
+		var a := vertices[indices[triangle]]
+		var b := vertices[indices[triangle + 1]]
+		var c := vertices[indices[triangle + 2]]
+		var normal := (b - a).cross(c - a)
+		if normal.length_squared() < 0.0001: continue
+		normal = normal.normalized()
+		if absf(normal.y) < 0.32: continue
+		if (a.y + b.y + c.y) / 3.0 < top * 0.18: continue
+		candidates.append(triangle)
+	if candidates.is_empty(): return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var transforms: Array[Transform3D] = []
+	for unused in count:
+		var triangle := candidates[rng.randi_range(0, candidates.size() - 1)]
+		var u := rng.randf()
+		var v := rng.randf()
+		if u + v > 1.0: u = 1.0 - u; v = 1.0 - v
+		var a := vertices[indices[triangle]]
+		var point := a + (vertices[indices[triangle + 1]] - a) * u + (vertices[indices[triangle + 2]] - a) * v
+		var at := rock.transform * point
+		var size := rng.randf_range(0.6, 1.15)
+		transforms.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * rng.randf_range(0.9, 1.25), size)), at + Vector3.DOWN * 0.12))
+	var batch := MultiMeshInstance3D.new()
+	batch.name = rock.name + "Pines"
+	batch.multimesh = MultiMesh.new()
+	batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	batch.multimesh.mesh = pine_mesh()
+	batch.multimesh.instance_count = transforms.size()
+	for index in transforms.size(): batch.multimesh.set_instance_transform(index, transforms[index])
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	batch.visibility_range_end = 900
+	batch.add_to_group("no_collision")
+	add_child(batch)
+
+## A low-poly pine: short trunk and three stacked needle cones, vertex coloured.
+static func pine_mesh() -> ArrayMesh:
+	if _pine_mesh != null: return _pine_mesh
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sides := 7
+	var trunk := Color(0.20, 0.13, 0.08)
+	for side in sides:
+		var a0 := TAU * float(side) / sides
+		var a1 := TAU * float(side + 1) / sides
+		var p0 := Vector3(cos(a0), 0, sin(a0)) * 0.09
+		var p1 := Vector3(cos(a1), 0, sin(a1)) * 0.09
+		var normal := Vector3(cos((a0 + a1) * 0.5), 0, sin((a0 + a1) * 0.5))
+		for vertex in [p0, p0 + Vector3.UP * 0.9, p1, p1, p0 + Vector3.UP * 0.9, p1 + Vector3.UP * 0.9]:
+			surface.set_color(trunk); surface.set_normal(normal); surface.add_vertex(vertex)
+	var tiers := [[0.45, 1.55, 0.85], [1.05, 2.25, 0.66], [1.65, 2.95, 0.44]]
+	for tier_index in tiers.size():
+		var tier: Array = tiers[tier_index]
+		var base_y: float = tier[0]
+		var tip := Vector3(0, float(tier[1]), 0)
+		var radius: float = tier[2]
+		var shade := 0.78 + 0.11 * float(tier_index)
+		for side in sides:
+			var a0 := TAU * float(side) / sides
+			var a1 := TAU * float(side + 1) / sides
+			var p0 := Vector3(cos(a0) * radius, base_y, sin(a0) * radius)
+			var p1 := Vector3(cos(a1) * radius, base_y, sin(a1) * radius)
+			var normal := (p1 - p0).cross(tip - p0).normalized() * -1.0
+			if normal.y < 0.0: normal = -normal
+			var needle := Color(0.085, 0.16, 0.075) * shade
+			surface.set_color(needle * 0.8); surface.set_normal(normal); surface.add_vertex(p0)
+			surface.set_color(needle * 1.15); surface.set_normal(Vector3.UP); surface.add_vertex(tip)
+			surface.set_color(needle * 0.8); surface.set_normal(normal); surface.add_vertex(p1)
+			# Underside of the skirt so the tier reads solid from below.
+			surface.set_color(needle * 0.45); surface.set_normal(Vector3.DOWN); surface.add_vertex(p0)
+			surface.set_color(needle * 0.45); surface.set_normal(Vector3.DOWN); surface.add_vertex(p1)
+			surface.set_color(needle * 0.45); surface.set_normal(Vector3.DOWN); surface.add_vertex(Vector3(0, base_y + 0.15, 0))
+	_pine_mesh = surface.commit()
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.92
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_pine_mesh.surface_set_material(0, material)
+	return _pine_mesh
 
 static func rock_material() -> ShaderMaterial:
 	if _rock_material == null:

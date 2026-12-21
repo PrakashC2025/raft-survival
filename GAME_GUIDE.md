@@ -4,6 +4,15 @@ Last updated: **2026-12-20**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Reference look, stage 2: brown cliff headlands with pines (2026-12-21)
+
+- **Rock.** `shaders/island_mountain.gdshader` keeps more of the scanned rock's mineral colour and darkens it to weathered brown, adds horizontal strata streaks on cliff faces, and grows dense dark-green cover on ledges and tops (not in the splash zone). The shore boulders share this material.
+- **Cliffs.** `scripts/island_mountain.gd` raises each island's three rock headlands 1.3 times higher (`CLIFF_HEIGHT`); only height grows, so beaches, wild plants, pickups and story props keep their places, and the trimesh collider is built from the same taller mesh.
+- **Pines.** Each headland gets 34 or 18 small low-poly pines (trunk and three needle tiers, about 105 triangles, vertex coloured, no shadows) scattered on faces that tilt up, in one MultiMesh per headland (`_add_pines`, `pine_mesh()`). About 70 per island.
+- Islands stay their current size; making them as large as the reference video's would move every beach, plant and pickup.
+
+Verification: new `tests/island_cliffs_smoke.gd` 15/0 (headless runs do not keep MultiMesh positions, so placement was checked in renders), strict compilation 155/0, island visual 87/0, story missions 23/0, raft treasure 52/0, island marker 23/0, environment 44/0, world visual 28/0, survival loop 53/0, mobile 101/0. `island_wild_plants_smoke.gd` fails its one check the same way on main. Not checked on a phone.
+
 ### Reference look, stage 1: slate sea and misty mountain ranges (2026-12-21)
 
 The owner sent two reference videos (a boat game with a moody grey-blue sea, layered misty mountains and rocky islands, and an underwater kelp-forest game). Studied from stills taken with ffmpeg.
