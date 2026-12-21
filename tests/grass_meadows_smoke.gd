@@ -65,6 +65,6 @@ func run() -> void:
 		var mat:=batch.material_override as ShaderMaterial
 		var leaf: Color=mat.get_shader_parameter("leaf_colour")
 		check(leaf.g>leaf.r and leaf.g>leaf.b,"Seagrass is green")
-	batch=null;await frames(2)
+	batch=null;current_scene.queue_free();await frames(20)
 	print("GRASS MEADOWS: %d checks, %d failures"%[checks,failures])
 	quit(1 if failures>0 else 0)

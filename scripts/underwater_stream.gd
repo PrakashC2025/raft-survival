@@ -23,6 +23,7 @@ var _player: Node3D
 ## Seagrass tufts per 48 m tile by quality (Auto, Low, Medium, High, Ultra);
 ## each tuft is 42 triangles.
 const SEAGRASS_PER_TILE := [130,80,150,220,280]
+const SEAGRASS_CLUMP := 9
 
 func _ready() -> void:
 	_player=get_tree().get_first_node_in_group("player") as Node3D
@@ -31,7 +32,7 @@ func _ready() -> void:
 	_kelp=_plants.duplicate() as ShaderMaterial
 	_kelp.set_shader_parameter("leaf_colour",Color(.64,.61,.31))
 	_algae=_plants.duplicate() as ShaderMaterial;_algae.set_shader_parameter("leaf_colour",Color(.78,.34,.24))
-	_seagrass=_plants.duplicate() as ShaderMaterial;_seagrass.set_shader_parameter("leaf_colour",Color(.42,.66,.26))
+	_seagrass=_plants.duplicate() as ShaderMaterial;_seagrass.set_shader_parameter("leaf_colour",Color(.56,.86,.32))
 	_far=world.get_node("OceanSandFloor").material_override
 	GameSettings.changed.connect(_quality_changed)
 	_quality_changed()
@@ -110,11 +111,19 @@ func _build_next() -> void:
 		batch.instance_count=count
 		var placed := 0
 		var tries := count*3 if kind=="Seagrass" else count
+		var clump_at := Vector2.INF
 		for index in tries:
 			if placed>=count:break
 			var local := Vector2(rng.randf_range(1,47),rng.randf_range(1,47));var point := Vector2(chunk.position.x,chunk.position.z)+local
-			# Seagrass grows in meadows (same pattern that tints the sand).
-			if kind=="Seagrass" and rng.randf()>TERRAIN.meadow_at(point):continue
+			# Seagrass grows in dense clumps inside meadows (same pattern that
+			# tints the sand): every tuft after the first in a clump sits
+			# within about a metre and a half of the clump's first tuft.
+			if kind=="Seagrass":
+				if placed%SEAGRASS_CLUMP!=0 and clump_at!=Vector2.INF:
+					local=(clump_at+Vector2(rng.randfn(0,.8),rng.randfn(0,.8))).clamp(Vector2.ONE,Vector2.ONE*47)
+					point=Vector2(chunk.position.x,chunk.position.z)+local
+				elif rng.randf()>TERRAIN.meadow_at(point):continue
+				else:clump_at=local
 			var channel := point.x-140-sin((point.y-80)*.035)*9
 			var at_reef := point.distance_squared_to(Vector2(140,80))<8100
 			if at_reef and absf(channel)<4.0 and kind!="Shell":continue
@@ -124,7 +133,7 @@ func _build_next() -> void:
 			var size := Vector3.ONE*scale_value
 			if kind=="Rock":size=Vector3(rng.randf_range(.8,3.8),rng.randf_range(.7,2.8),rng.randf_range(.8,3.0))
 			if kind=="Kelp":size=Vector3(scale_value,rng.randf_range(.65,1.55),scale_value)
-			if kind=="Seagrass":size=Vector3(scale_value,rng.randf_range(.8,1.6),scale_value)
+			if kind=="Seagrass":size=Vector3(scale_value*1.3,rng.randf_range(.9,1.7),scale_value*1.3)
 			var at := Vector3(local.x,h+(size.y*.15 if kind=="Rock" else -.025),local.y)
 			batch.set_instance_transform(placed,Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(size),at))
 			batch.set_instance_color(placed,Color(rng.randf_range(.75,1),rng.randf_range(.85,1),rng.randf_range(.72,1)))
