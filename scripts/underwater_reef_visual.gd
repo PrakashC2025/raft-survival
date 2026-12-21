@@ -60,6 +60,12 @@ static func mesh(kind: String) -> ArrayMesh:
 			for leaf in 7:
 				var a := leaf*2.4
 				_blade(s,Vector3.ZERO,Vector3(cos(a)*.22,.34+float(leaf%3)*.13,sin(a)*.22),.019)
+		"Seagrass":
+			# Eelgrass: long flat ribbons that lean out of one root clump.
+			for leaf in 7:
+				var a := leaf*2.4+rng.randf()*.4
+				var tall := .55+rng.randf()*.45
+				_ribbon(s,Vector3(cos(a)*.04,0,sin(a)*.04),Vector3(cos(a)*.20,tall,sin(a)*.20),.028)
 		"RibbonWeed":
 			for leaf in 9:
 				var a:=leaf*2.4
@@ -125,6 +131,18 @@ static func _tube(s: SurfaceTool, at: Vector3, radius: float, height: float, col
 			s.set_color(colour.srgb_to_linear());s.set_uv(Vector2.ZERO);s.add_vertex(point)
 		for point in [inner_a,inner_b,inner_a-Vector3.UP*height*.45,inner_b,inner_b-Vector3.UP*height*.45,inner_a-Vector3.UP*height*.45]:
 			s.set_color(colour.darkened(.4).srgb_to_linear());s.set_uv(Vector2.ZERO);s.add_vertex(point)
+
+## A light strap leaf: three segments, constant width, rounded tip. Six
+## triangles per leaf keeps dense seagrass meadows cheap on phones.
+static func _ribbon(s: SurfaceTool, at: Vector3, reach: Vector3, width: float) -> void:
+	var side := Vector3(reach.z,0,-reach.x).normalized()
+	for segment in 3:
+		var a := float(segment)/3; var b := float(segment+1)/3
+		var first := at+reach*Vector3(a*a,a,a*a);var last := at+reach*Vector3(b*b,b,b*b)
+		var wa := width; var wb := width*(.35 if segment==2 else 1.0)
+		var points := [first-side*wa,first+side*wa,last-side*wb,first+side*wa,last+side*wb,last-side*wb]
+		var uv := [Vector2(0,a),Vector2(1,a),Vector2(0,b),Vector2(1,a),Vector2(1,b),Vector2(0,b)]
+		for v in 6:s.set_color(Color(.85,1,.8));s.set_uv(uv[v]);s.add_vertex(points[v])
 
 static func _blade(s: SurfaceTool, at: Vector3, reach: Vector3, width: float) -> void:
 	var side := Vector3(reach.z,0,-reach.x).normalized()

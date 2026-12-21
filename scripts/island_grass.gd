@@ -197,10 +197,15 @@ func _build_field(generation: int) -> void:
 					var above_water := pos.y - float(oc.call("get_height", pos))
 					height_ok = above_water <= max_height_above_water \
 							and above_water >= maxf(min_height_above_water, 0.48)
-				# Cluster on the inland side; broad bare sand remains at the beach.
+				# Meadows all round the island (2026-12-21: the owner saw plain
+				# sand on the side facing the sea). Natural clumps come from two
+				# crossed waves; a thin bare strip stays at the wet beach, and
+				# shore rocks never sprout grass.
 				var island_local := (get_parent() as Node3D).to_local(pos)
 				var patch := sin(island_local.x * 0.63 + sin(island_local.z * 0.47)) * 0.5 + 0.5
-				height_ok = height_ok and patch > 0.24 and island_local.z < scatter_radius * 0.60
+				patch = maxf(patch, cos(island_local.z * 0.41 - island_local.x * 0.22) * 0.5 + 0.5)
+				var collider_name := str((hit["collider"] as Node).name) if hit.get("collider") is Node else ""
+				height_ok = height_ok and patch > 0.18 and collider_name != "ShoreRockCollision"
 				if height_ok:
 					var sc := _rng.randf_range(0.8, 1.3)
 					var b := Basis()

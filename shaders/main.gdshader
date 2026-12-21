@@ -60,8 +60,13 @@ float coastal_depth(vec3 position_value) {
 		else if (index == 4) { ground = texture(shore_height_4, uv).r; }
 		else if (index == 5) { ground = texture(shore_height_5, uv).r; }
 		else { ground = texture(shore_height_6, uv).r; }
-		float edge = min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y));
-		float padding_depth = (1.0 - smoothstep(0.0, 0.13, edge)) * 12.0;
+		// Fade the shallows out in a ragged circle, never along the square
+		// edge of the height map (that drew a visible turquoise square).
+		vec2 from_centre = (uv - 0.5) * 2.0;
+		float ragged = 1.0 + 0.07 * sin(atan(from_centre.y, from_centre.x) * 5.0 + zone.x * 0.1)
+			+ 0.04 * sin(position_value.x * 0.23 + position_value.z * 0.19);
+		float radial = length(from_centre) * ragged;
+		float padding_depth = smoothstep(0.55, 0.92, radial) * 12.0;
 		return position_value.y - ground + padding_depth;
 	}
 	return 20.0;

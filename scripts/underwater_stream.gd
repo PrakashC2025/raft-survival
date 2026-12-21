@@ -17,8 +17,13 @@ var _coral: ShaderMaterial
 var _plants: ShaderMaterial
 var _kelp: ShaderMaterial
 var _algae: ShaderMaterial
+var _seagrass: ShaderMaterial
 var _far: ShaderMaterial
 var _player: Node3D
+## Seagrass tufts per 48 m tile by quality (Auto, Low, Medium, High, Ultra);
+## each tuft is 42 triangles.
+const SEAGRASS_PER_TILE := [130,80,150,220,280]
+const SEAGRASS_CLUMP := 9
 
 func _ready() -> void:
 	_player=get_tree().get_first_node_in_group("player") as Node3D
@@ -27,6 +32,7 @@ func _ready() -> void:
 	_kelp=_plants.duplicate() as ShaderMaterial
 	_kelp.set_shader_parameter("leaf_colour",Color(.64,.61,.31))
 	_algae=_plants.duplicate() as ShaderMaterial;_algae.set_shader_parameter("leaf_colour",Color(.78,.34,.24))
+	_seagrass=_plants.duplicate() as ShaderMaterial;_seagrass.set_shader_parameter("leaf_colour",Color(.56,.86,.32))
 	_far=world.get_node("OceanSandFloor").material_override
 	GameSettings.changed.connect(_quality_changed)
 	_quality_changed()
@@ -94,8 +100,9 @@ func _build_next() -> void:
 	var budget: int = [28,20,40,52,64][GameSettings.quality]
 	var reef_tile := (Vector2(tile)+Vector2.ONE*.5)*TERRAIN.TILE-Vector2(140,80)
 	# Twelve shared batches per tile; denser plants retain GPU sway and no AI.
-	for kind in ["Grass","Kelp","RibbonWeed","RedAlgae","Anemone","Sponge","BranchCoral","FanCoral","BrainCoral","Urchin","Shell","Rock"]:
+	for kind in ["Seagrass","Grass","Kelp","RibbonWeed","RedAlgae","Anemone","Sponge","BranchCoral","FanCoral","BrainCoral","Urchin","Shell","Rock"]:
 		var count: int = budget*4 if kind=="Grass" else (budget*2 if kind=="RibbonWeed" else (maxi(6,floori(float(budget)/2)) if kind=="Kelp" else (8 if kind in ["Rock","RedAlgae"] else 4)))
+		if kind=="Seagrass":count=SEAGRASS_PER_TILE[GameSettings.quality]
 		if reef_tile.length_squared()<14400:
 			if kind=="Grass":count*=2
 			elif kind=="Kelp":count*=2
@@ -103,17 +110,30 @@ func _build_next() -> void:
 		batch.mesh=preload("res://scripts/island_landscape.gd")._rock_mesh() if kind=="Rock" else REEF.mesh(kind)
 		batch.instance_count=count
 		var placed := 0
-		for index in count:
+		var tries := count*3 if kind=="Seagrass" else count
+		var clump_at := Vector2.INF
+		for index in tries:
+			if placed>=count:break
 			var local := Vector2(rng.randf_range(1,47),rng.randf_range(1,47));var point := Vector2(chunk.position.x,chunk.position.z)+local
+			# Seagrass grows in dense clumps inside meadows (same pattern that
+			# tints the sand): every tuft after the first in a clump sits
+			# within about a metre and a half of the clump's first tuft.
+			if kind=="Seagrass":
+				if placed%SEAGRASS_CLUMP!=0 and clump_at!=Vector2.INF:
+					local=(clump_at+Vector2(rng.randfn(0,.8),rng.randfn(0,.8))).clamp(Vector2.ONE,Vector2.ONE*47)
+					point=Vector2(chunk.position.x,chunk.position.z)+local
+				elif rng.randf()>TERRAIN.meadow_at(point):continue
+				else:clump_at=local
 			var channel := point.x-140-sin((point.y-80)*.035)*9
 			var at_reef := point.distance_squared_to(Vector2(140,80))<8100
 			if at_reef and absf(channel)<4.0 and kind!="Shell":continue
 			var h := TERRAIN.surface_height(point)
-			if h < -58 and kind in ["Kelp","Grass","RibbonWeed","RedAlgae","Anemone","Sponge","FanCoral"]:continue
+			if h < -58 and kind in ["Seagrass","Kelp","Grass","RibbonWeed","RedAlgae","Anemone","Sponge","FanCoral"]:continue
 			var scale_value := rng.randf_range(.65,1.45)
 			var size := Vector3.ONE*scale_value
 			if kind=="Rock":size=Vector3(rng.randf_range(.8,3.8),rng.randf_range(.7,2.8),rng.randf_range(.8,3.0))
 			if kind=="Kelp":size=Vector3(scale_value,rng.randf_range(.65,1.55),scale_value)
+			if kind=="Seagrass":size=Vector3(scale_value*1.3,rng.randf_range(.9,1.7),scale_value*1.3)
 			var at := Vector3(local.x,h+(size.y*.15 if kind=="Rock" else -.025),local.y)
 			batch.set_instance_transform(placed,Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(size),at))
 			batch.set_instance_color(placed,Color(rng.randf_range(.75,1),rng.randf_range(.85,1),rng.randf_range(.72,1)))
@@ -123,7 +143,7 @@ func _build_next() -> void:
 				if not is_instance_valid(chunk) or chunk.is_queued_for_deletion():_busy=false;return
 		batch.visible_instance_count=placed
 		var draw := MultiMeshInstance3D.new();draw.name=kind+"Batch";draw.multimesh=batch
-		draw.material_override=world._ruin_material if kind=="Rock" else (_kelp if kind=="Kelp" else (_algae if kind=="RedAlgae" else (_plants if kind in ["Grass","RibbonWeed"] else _coral)))
+		draw.material_override=world._ruin_material if kind=="Rock" else (_kelp if kind=="Kelp" else (_seagrass if kind=="Seagrass" else (_algae if kind=="RedAlgae" else (_plants if kind in ["Grass","RibbonWeed"] else _coral))))
 		draw.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		draw.visibility_range_end=110 if kind in ["Rock","Kelp"] else (55 if GameSettings.quality==1 else 85)
 		chunk.add_child(draw)

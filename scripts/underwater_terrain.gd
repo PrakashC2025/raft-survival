@@ -23,6 +23,14 @@ static func height_at(p: Vector2) -> float:
 	# their tops, including the trough of a moving ocean wave.
 	return minf(-MIN_SEABED_DEPTH, shelf + banks + relief)
 
+## Seagrass meadows: 0 on bare sand, 1 in the middle of a meadow. The same
+## formula tints the sand green in undersea_surface.gdshader, so the painted
+## meadow sits under the real seagrass tufts.
+static func meadow_at(p: Vector2) -> float:
+	var wave := sin(p.x * .045 + sin(p.y * .031) * 2.0) * cos(p.y * .038 - sin(p.x * .027) * 1.7)
+	wave += sin(p.x * .19 + p.y * .13) * .18
+	return clampf((wave - .05) / .45, 0.0, 1.0)
+
 static func surface_height(p: Vector2) -> float:
 	var cell := p / CELL
 	var base := Vector2(floorf(cell.x), floorf(cell.y))

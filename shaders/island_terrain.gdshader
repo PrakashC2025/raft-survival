@@ -35,6 +35,10 @@ uniform sampler2D sand_normal : hint_normal, filter_linear_mipmap_anisotropic, r
 uniform sampler2D sand_arm : filter_linear_mipmap, repeat_enable;
 uniform sampler2D scan_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool use_scan_texture = false;
+// Inland ground under the grass reads as turf and soil, not bare sand.
+uniform float turf_amount = 0.0;
+uniform vec3 turf_color : source_color = vec3(0.20, 0.30, 0.10);
+uniform vec3 soil_color : source_color = vec3(0.27, 0.22, 0.15);
 
 varying vec3 v_world;
 varying vec3 v_wnormal;
@@ -94,9 +98,17 @@ void fragment() {
 	col *= mix(0.94 + 0.12 * n3, ripple * (0.96 + 0.08 * n2),
 		(1.0 - rock_k) * (1.0 - clamp(v_paint.g - v_paint.r, 0.0, 1.0) * 0.65));
 	// The painted inland surface must give way to exposed sandy approaches.
-	float beach = (1.0 - smoothstep(0.75, 1.65, v_world.y - water_line))
+	float beach = (1.0 - smoothstep(0.18, 0.55, v_world.y - water_line))
 		* (1.0 - smoothstep(0.55, 0.85, slope));
 	col = mix(col, sand_tex * vec3(1.22,1.16,1.05), beach);
+	// Turf: green meadow patches with darker soil between them, only on
+	// gentle inland ground above the beach. Same crossed waves as the grass
+	// scatter so the painted turf sits under the real tufts.
+	float meadow = max(sin(v_world.x * 0.63 + sin(v_world.z * 0.47)), cos(v_world.z * 0.41 - v_world.x * 0.22));
+	float turf = turf_amount * (1.0 - beach) * (1.0 - rock_k) * smoothstep(-0.55, 0.15, meadow + (n1 - 0.5) * 0.9);
+	vec3 turf_col = mix(soil_color, turf_color * (0.75 + 0.5 * n1), smoothstep(-0.2, 0.5, meadow + (n1 - 0.5)));
+	turf_col *= 0.8 + 0.4 * sand_tex.g;
+	col = mix(col, turf_col, turf);
 
 	// Wet look near the water line: smooth darkening + glossier surface.
 	float band = 1.0 - smoothstep(0.0, wetness_fade, v_world.y - water_line);

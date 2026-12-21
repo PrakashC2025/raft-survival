@@ -51,8 +51,8 @@ transform = Transform3D(-1.916725, 0, -1.444356, 0, 2.4000, 0, 1.444356, 0, -1.9
 [node name="IslandGrass" type="Node3D" parent="."]
 position = Vector3(0, 4, 0)
 script = ExtResource("4_grass")
-instance_count = 2200
-scatter_radius = 10.0
+instance_count = 3200
+scatter_radius = 13.5
 raycast_up = 10.0
 raycast_down = 16.0
 max_height_above_water = 2.4
