@@ -21,7 +21,7 @@ func use() -> void:
 	if not is_instance_valid(source) or source.is_queued_for_deletion():player.call("_hud_toast","AIM AT THE GENERATOR WITH WIRE FIRST");return
 	var length:=source.global_position.distance_to(body.global_position)
 	if length>12:player.call("_hud_toast","CABLE TOO LONG · PLACE EQUIPMENT WITHIN 12 METRES");return
-	if not body.wired_source.is_empty():player.call("_hud_toast","ALREADY WIRED · REMOVE THE EQUIPMENT TO RECOVER ITS CABLE");return
+	if body.has_live_wire():player.call("_hud_toast","ALREADY WIRED · REMOVE THE EQUIPMENT TO RECOVER ITS CABLE");return
 	var count:=maxi(1,ceili(length/2))
 	if not Inventory.try_exchange({"Wire":count},{}):player.call("_hud_toast","CONNECTING NEEDS %d WIRE · ONE PER TWO METRES"%count);return
 	body.wired_source=source.machine_id
