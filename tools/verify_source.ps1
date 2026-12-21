@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)][string]$GodotPath,
-    [string[]]$Tests = @('rope_smoke.gd', 'testing_resources_smoke.gd', 'mobile_smoke.gd', 'foundation_smoke.gd', 'environment_smoke.gd', 'island_marker_smoke.gd', 'menu_loading_smoke.gd', 'survival_loop_smoke.gd', 'advanced_survival_smoke.gd', 'cinematic_raft_smoke.gd', 'world_visual_smoke.gd', 'visual_build_overhaul_smoke.gd', 'island_visual_smoke.gd', 'raft_treasure_smoke.gd', 'torch_fire_smoke.gd', 'story_missions_smoke.gd', 'low_memory_smoke.gd', 'kit_foliage_smoke.gd', 'actions_feel_smoke.gd'),
+    [string[]]$Tests = @('rope_smoke.gd', 'testing_resources_smoke.gd', 'mobile_smoke.gd', 'foundation_smoke.gd', 'environment_smoke.gd', 'island_marker_smoke.gd', 'menu_loading_smoke.gd', 'survival_loop_smoke.gd', 'advanced_survival_smoke.gd', 'cinematic_raft_smoke.gd', 'world_visual_smoke.gd', 'visual_build_overhaul_smoke.gd', 'island_visual_smoke.gd', 'raft_treasure_smoke.gd', 'torch_fire_smoke.gd', 'story_missions_smoke.gd', 'low_memory_smoke.gd', 'kit_foliage_smoke.gd', 'actions_feel_smoke.gd', 'horizon_ranges_smoke.gd'),
     [string[]]$GodotUserArgs = @(),
     [string[]]$GodotEngineArgs = @(),
     [switch]$StrictWarnings

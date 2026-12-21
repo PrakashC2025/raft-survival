@@ -20,14 +20,17 @@ class_name Ocean
 #   deep (0.012, 0.10, 0.22)   -> blue navy foreground/troughs
 #   night (0.022, 0.078, 0.17) -> readable navy under the moon
 # Compatibility converts these linear values to display space in the shader.
-@export var day_color := Color(0.022, 0.19, 0.37)
-@export var twilight_color := Color(0.035, 0.16, 0.33)
+# 2026-12-21: slate-teal open sea with grey-blue haze, after the owner's
+# reference video (dark choppy water under misty mountains). Shallows near
+# islands keep their own turquoise from the shore depth masks.
+@export var day_color := Color(0.026, 0.115, 0.165)
+@export var twilight_color := Color(0.03, 0.10, 0.17)
 @export var night_color := Color(0.022, 0.078, 0.17)
-@export var deep_color := Color(0.008, 0.065, 0.14)
-@export var horizon_color := Color(0.05, 0.33, 0.55)
-@export var crest_color := Color(0.05, 0.34, 0.42)
+@export var deep_color := Color(0.007, 0.042, 0.07)
+@export var horizon_color := Color(0.11, 0.20, 0.25)
+@export var crest_color := Color(0.05, 0.21, 0.25)
 @export var foam_color := Color(1.15, 1.25, 1.42)
-@export var haze_color := Color(0.45, 0.6, 0.75)
+@export var haze_color := Color(0.36, 0.43, 0.47)
 @export var sparkle_strength := 1.8
 
 # Optional editor-only time shortcuts. F5 is reserved for the player's quick-save.
@@ -155,6 +158,10 @@ func _ready() -> void:
 		_mat.set_shader_parameter("wave_speed", wave_speed)
 		_push_factors(0.0, 0.0, 0.0)
 	_create_far_water()
+	if get_node_or_null("HorizonRanges") == null:
+		var ranges := preload("res://scripts/horizon_ranges.gd").new()
+		ranges.name = "HorizonRanges"
+		add_child(ranges)
 	# Prepare the dive pipeline while the world is loading, before entering water.
 	_ensure_underwater();_under_layer.show()
 

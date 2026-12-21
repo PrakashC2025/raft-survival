@@ -344,7 +344,7 @@ void fragment() {
 	// Fragment-scale ripple shading: micro crests catch a little light, micro
 	// troughs fall darker — this is what makes the near field read as moving
 	// chop instead of a flat tint between the coarse mesh waves.
-	base *= 1.0 + micro_w * 0.20;
+	base *= 1.0 + micro_w * 0.30;
 
 	// ---- Sky-mirror wave bands (light-independent) ----
 	// Wave facets that tilt up enough to reflect the sky dome lift toward the
@@ -376,7 +376,7 @@ void fragment() {
 		// Same equirectangular mapping as SkyMaterial, so clouds line up.
 		// Softer slopes for the mirrored sky: full ripple normals turn a photo
 		// into marbled blotches, real chop smears it into wave-aligned streaks.
-		vec3 n_sky = normalize(vec3(n.x * 0.5, n.y, n.z * 0.5));
+		vec3 n_sky = normalize(vec3(n.x * 0.85, n.y, n.z * 0.85));
 		vec3 rs = reflect(-tocam, n_sky);
 		vec3 rd = normalize(vec3(rs.x, max(rs.y, 0.035), rs.z));
 		float lon = 0.5 + atan(rd.z, rd.x) * 0.15915494;
@@ -387,7 +387,9 @@ void fragment() {
 		if (pano_evening_blend > 0.001) photo = mix(photo, textureLod(sky_evening_pano, sky_uv, sky_lod).rgb, pano_evening_blend);
 		// Water reflects a little darker than the sky itself (Fresnel ~0.6-1.0 at
 		// grazing views is applied below by the reflection mix).
-		reflection = mix(reflection, photo * 0.58, photo_mix);
+		// Matte slate sea: the sky photo shows as broken grey streaks, not a mirror.
+		photo = mix(photo, vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.92, 1.0, 1.04), 0.5);
+		reflection = mix(reflection, photo * 0.42, photo_mix * 0.5);
 	} else {
 		float cloud = water_noise(r.xz / max(r.y + 0.4, 0.2) * 2.2 + vec2(t * 0.012, 0.0)).x;
 		reflection += smoothstep(0.48, 0.78, cloud) * vec3(0.14, 0.15, 0.14) * (1.0 - night_factor);
@@ -490,10 +492,10 @@ void fragment() {
 	light_add += foam_col * lane * 0.10 * (1.0 - night_factor * 0.6);
 
 	// ---- Atmospheric haze at the very far field ----
-	float haze = smoothstep(90.0, 380.0, dist);
+	float haze = smoothstep(60.0, 340.0, dist);
 	vec3 haze_col = mix(water_haze_color, water_night_color * 1.3, night_factor);
 	haze_col = mix(haze_col, reflected_horizon, twilight_factor * 0.55);
-	base = mix(base, haze_col, haze * 0.24);
+	base = mix(base, haze_col, haze * 0.55);
 	// Actual terrain-height masks keep shallows and foam at the beach instead
 	// of drawing an arbitrary circular ring. The ocean remains one opaque pass.
 	float shore_depth = coastal_depth(world_pos);

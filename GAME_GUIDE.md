@@ -4,6 +4,15 @@ Last updated: **2026-12-20**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Reference look, stage 1: slate sea and misty mountain ranges (2026-12-21)
+
+The owner sent two reference videos (a boat game with a moody grey-blue sea, layered misty mountains and rocky islands, and an underwater kelp-forest game). Studied from stills taken with ffmpeg.
+
+- **Open sea palette.** `scripts/ocean.gd` day, twilight, deep, horizon, crest and haze colours move from bright royal blue to a darker slate teal with grey-blue haze. Shallows near islands keep their turquoise (shore depth masks in `main.gdshader`). In `shaders/main.gdshader` the mirrored sky photo is half desaturated and weaker (so the sea no longer reads as a blue mirror), the sky sample follows more of the ripple slope (broken streaks instead of blotches), small-ripple shading is stronger, and the far-field haze starts at 60 m and reaches 55% (was 90 m and 24%).
+- **Horizon mountain ranges.** New `scripts/horizon_ranges.gd` (added by `ocean.gd` as `HorizonRanges`) builds three rings of mountain silhouettes at 1.5, 2.1 and 2.8 km (230, 360 and 520 m peaks; ridged noise; gaps with open sea horizon) that follow the camera, so they are never reached. `shaders/horizon_ranges.gdshader` is unshaded and fog-free: rock gullies, a warm touch on sun-facing slopes, mist at the feet, farther layers fading into haze, dark violet silhouettes at sunset and dark outlines at night. It copies haze, sun, storm and time-of-day values from the ocean material twice a second and hides while the camera is underwater. About 2,160 triangles in total.
+
+Verification: new `tests/horizon_ranges_smoke.gd` 9/0, strict script compilation 155/0, environment 44/0, world visual 28/0, island visual 87/0, underwater expansion 63/0, underwater reference 35/0, mobile 101/0, survival loop 53/0. Mobile-renderer screenshots at day, evening, sunset and night on a desktop software GPU; not checked on a phone.
+
 ### Touch buttons no longer overlap (2026-12-20)
 
 - **RETURN vs CRAFT.** While a rope is out, the RETURN button sat 12 px into the CRAFT shortcut at every screen size. `scripts/mobile_controls.gd` now keeps RETURN left of the MAP/CRAFT column (same formula as `survival_hud.gd`) and above EDIT.
