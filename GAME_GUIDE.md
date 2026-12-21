@@ -4,6 +4,13 @@ Last updated: **2026-12-20**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Reference look, stage 5: underwater muffle for every sound; test review (2026-12-21)
+
+- **Muffled underwater.** `scripts/ocean_ambience.gd` already low-passed its own ambience bus while diving, but footsteps, tools, splashes and creatures on Master stayed crisp. It now adds one low-pass filter to the Master bus, turned off above water and fading its cutoff from 20 kHz to 1.1 kHz as the camera goes under (same depth blend as the ambience). `stop_environment()` removes it from Master when the world closes.
+- **Older failing tests, reviewed.** `salvage_power_net_smoke.gd` still expects one fish per net catch (the net now takes two from a nearby school), a lamp light hidden when its battery empties (the light's energy drops to zero instead, in `_process`), and manual wiring to spend Wire. Electrical equipment within 10 m of a generator connects itself with a free cable in `survival_machine.gd` `_check_wire_connection()`, so the manual Wire step in `power_wiring.gd` reports "already wired". Both systems came in together; which one the game should use is the owner's decision. The other long-standing failures (advanced survival, item clarity, camp kitchen recipe count, crop and torch imports, loading cache, equipment repair timeout) were not changed here.
+
+Verification: new `tests/underwater_audio_smoke.gd` 5/0, strict compilation 156/0, boat recovery audio 51/0, environment 44/0, menu loading 21/0, underwater reference 35/0, mobile 101/0. Not checked on a phone.
+
 ### Reference look, stage 4: kelp forest underwater (2026-12-21)
 
 - **Water colour.** Underwater fog and background move to a brighter teal (`ocean.gd`, background `(0.07, 0.33, 0.37)` near the surface, fog density 0.036 to 0.07, about 30 to 45 m visibility). The surface seen from below (`main.gdshader` underside) now has its own bright teal light that grows brighter as you look straight up, instead of reusing the darker open-sea palette from stage 1.
