@@ -4,6 +4,17 @@ Last updated: **2026-12-22**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Realistic fish, swimming and fuller seagrass (2026-12-22)
+
+The owner asked for more perfect fish, better fish movement and more underwater grass.
+
+- **Fish** (`scripts/fish_visual.gd`): one shared mesh of a mackerel-like fish, about 600 triangles in two surfaces: a smooth streamlined body with a dark back with wavy bars, a silver flank, a pale belly, a lateral line and gill cover (vertex colours), eyes with a silver ring, two dorsal fins, finlets, anal, ventral and pectoral fins and a forked tail. It faces −Z. `create(length, swimming)` wraps it facing +X like the old `coastal_fish.glb`, so turning code didn't change. Underwater schools, surface fish (`fish_school.gd`), huntable fish and groupers (`dive_creature.gd`), the held raw fish and the Fish food item use it. Cooked fish, the net catch and pickups still use the old model.
+- **Swimming** (`underwater_fish.gdshader`): a travelling body wave that bends sideways, small at the head and wide at the tail, with the head swinging slightly the other way; each fish keeps its own beat. The old wave moved the fish's width, not its tail. `underwater_shoal.gd` draws the school in one batch, and `fish_transform()` gives each fish its own weave and faces it along its own direction of travel with a small bank, so fish turn one by one instead of the school turning as a block.
+- **Seagrass**: meadow tufts have nine leaves (54 triangles) and about twice the count per tile (`SEAGRASS_PER_TILE := [200,120,230,330,420]`, clumps of 12). `scripts/seagrass_near.gd` adds one batch of up to 300 to 950 tufts (by quality) on a fixed 0.72 m world grid in the meadows within 14 m of the diver, refilled after the diver moves 3.5 m, only while under water. Bare sand stays mostly open.
+- The fish mesh and the new held items are built during loading by `prop_warmup.gd`.
+
+Verification: new `tests/fish_grass_smoke.gd` 11/0, grass meadows 13/0 (tuft limit raised to 54), underwater expansion 63/0, kelp 11/0, strict 160/0, mobile 101/0, menu loading 21/0, swim jump 22/0, survival loop 53/0, hunting cargo 46/0. Underwater reference fails its Ultra tile-count check the same way on the earlier PR 30 commit in this environment, and hunting boat (4) and fishing drinking (2) fail the same as main. Not checked on a phone.
+
 ### Held items with real structure (2026-12-22)
 
 - **Food and drink** (`survival_item_visual.gd`): tins (`_tin()`) are turned tin plate with rolled rims, pressed ribs and a paper label, open at the top, with water inside the water tins. The Medkit (`_medkit()`) is a moulded case with a lid seam, two latches, a carry handle and a raised red cross. Bowls are turned wood with a foot ring and a hollow. `carrot()` is a tapered root with growth rings and green stems (also used for the held carrot in `player.gd`). Foil is a crinkled sheet, and wrapped meals are a crumpled parcel with a crimped seam. Tins and foil use a clean metal material (`_clean_metal()`), not the rusty salvage shader.

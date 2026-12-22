@@ -150,6 +150,8 @@ const SCRIPT_WARM_PATHS := [
 	"res://scripts/seabed.gd",
 	"res://scripts/sea_fauna_visual.gd",
 	"res://scripts/underwater_shoal.gd",
+	"res://scripts/fish_visual.gd",
+	"res://scripts/seagrass_near.gd",
 	"res://scripts/underwater_motes.gd",
 	"res://scripts/story_missions.gd",
 	"res://scripts/dive_creature.gd",

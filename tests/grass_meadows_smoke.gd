@@ -31,11 +31,11 @@ func run() -> void:
 	var reef: GDScript=load("res://scripts/underwater_reef_visual.gd")
 	var tuft: ArrayMesh=reef.call("mesh","Seagrass")
 	var triangles:=int(tuft.surface_get_array_len(0)/3.0)
-	check(triangles>0 and triangles<=42,"A seagrass tuft is light enough for phones (%d triangles)"%triangles)
+	check(triangles>0 and triangles<=54,"A seagrass tuft is light enough for phones (%d triangles)"%triangles)
 	check(tuft.get_aabb().size.y>0.5,"Seagrass leaves stand taller than the old tiny sea grass")
 	tuft=null
 	var stream_source:=source("res://scripts/underwater_stream.gd")
-	check(stream_source.contains("SEAGRASS_PER_TILE := [130,80,150,220,280]"),"Low quality draws the fewest seagrass tufts")
+	check(stream_source.contains("SEAGRASS_PER_TILE := [200,120,230,330,420]"),"Low quality draws the fewest seagrass tufts")
 	var sea_floor:=source("res://shaders/undersea_surface.gdshader")
 	check(sea_floor.contains("meadow") and sea_floor.contains("sin(sea_point.x*.045+sin(sea_point.z*.031)*2.0)"),"Sand is tinted green under the same meadows as the tufts")
 	var grass_source:=source("res://scripts/island_grass.gd")
