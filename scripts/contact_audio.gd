@@ -18,8 +18,20 @@ const ACTION := {
 	"animal_snap": [preload("res://audio/contact/animal_snap.wav")],
 	"bite": [preload("res://audio/contact/bite1.wav"),preload("res://audio/contact/bite2.wav"),preload("res://audio/contact/bite3.wav")],
 	"water": [preload("res://audio/contact/water1.wav"),preload("res://audio/contact/water2.wav"),preload("res://audio/contact/water3.wav")],
-	"entry": [preload("res://audio/contact/water_entry.wav")],
-	"swim": [preload("res://audio/contact/swim_stroke.wav")], "bubble": [preload("res://audio/contact/bubbles.wav")],
+	# Owner (2026-12-22): new swimming, underwater, fishing and eating sounds,
+	# made by tools/generate_water_audio.py (audio/water). Each swim stroke
+	# starts on the hand entering the water so it can be played on that frame.
+	"entry": [preload("res://audio/water/water_entry.wav")],
+	"swim": [preload("res://audio/water/swim_stroke1.wav"),preload("res://audio/water/swim_stroke2.wav"),preload("res://audio/water/swim_stroke3.wav")],
+	"swim_under": [preload("res://audio/water/under_stroke1.wav"),preload("res://audio/water/under_stroke2.wav")],
+	"tread": [preload("res://audio/water/tread1.wav"),preload("res://audio/water/tread2.wav")],
+	"line_whiz": [preload("res://audio/water/line_whiz.wav")], "lure_plop": [preload("res://audio/water/lure_plop.wav")],
+	"nibble": [preload("res://audio/water/nibble1.wav"),preload("res://audio/water/nibble2.wav")],
+	"fish_splash": [preload("res://audio/water/fish_splash1.wav"),preload("res://audio/water/fish_splash2.wav")],
+	"reel_crank": [preload("res://audio/water/reel_crank.wav")],
+	"chew": [preload("res://audio/water/chew1.wav"),preload("res://audio/water/chew2.wav"),preload("res://audio/water/chew3.wav")],
+	"swallow": [preload("res://audio/water/swallow.wav")],
+	"bubble": [preload("res://audio/contact/bubbles.wav")],
 	"cut_food": [preload("res://audio/contact/cut_food.wav")],
 	"stir": [preload("res://audio/contact/stir1.wav"),preload("res://audio/contact/stir2.wav"),preload("res://audio/contact/stir3.wav")],
 	"cloth": [preload("res://audio/contact/handle1.wav"),preload("res://audio/contact/handle2.wav")],
@@ -32,7 +44,7 @@ const ACTION := {
 	"fire_loop": [preload("res://audio/contact/fire_loop.wav")],
 	"fire_catch": [preload("res://audio/contact/fire_catch.wav")], "fire_snuff": [preload("res://audio/contact/fire_snuff.wav")],
 	"boil_loop": [preload("res://audio/contact/boil_loop.wav")], "cook_loop": [preload("res://audio/contact/cook_loop.wav")],
-	"rain_loop": [preload("res://audio/contact/rain_loop.wav")], "underwater_loop": [preload("res://audio/contact/underwater_loop.wav")],
+	"rain_loop": [preload("res://audio/contact/rain_loop.wav")],
 	"radio_send": [preload("res://audio/contact/radio_send.wav")], "radio_receive": [preload("res://audio/contact/radio_receive.wav")]
 }
 static var _last: Dictionary = {}

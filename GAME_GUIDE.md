@@ -4,6 +4,17 @@ Last updated: **2026-12-22**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Fishing and eating animation, new water sounds (2026-12-22)
+
+The owner asked for more fishing and eating animation and for the swimming, underwater and ocean sounds to be completely replaced and to match the movements.
+
+- **Sounds** (`audio/water/`, made by `tools/generate_water_audio.py`): three surface swim strokes and two underwater strokes, water entry, treading water, line whoosh, float plop, two nibbles, two fish splashes, a reel ratchet turn, three chews, a swallow, and two 22,050 Hz Ogg loops: `ocean_waves.ogg` (swells, cresting whitewash, foam fizz, water slapping the raft) and `underwater_bed.ogg` (pressure hum, muffled waves overhead, reef crackle, distant bubbles). The old ocean MP3, swim stroke, water entry and underwater loop are deleted. Levels were matched to the old files: the ocean plays at `OCEAN_LEVEL_DB` −37 dB and the underwater bed at 0.17 linear on Master (it already sounds muffled, so only the Master muffle applies).
+- **Strokes follow the arms** (`player.gd` `_stroke_reached()`): in first person it watches the two swimming hands, in third person the `Wrist.L`/`Wrist.R` bones, and plays a stroke the frame a hand reaches its furthest forward point, the moment it enters the water. Under water it plays the muffled stroke. With no hands to follow (carrying) it falls back to the old steady beat. Floating still at the surface plays a quiet chest lap every 1.4 to 2.2 s.
+- **Fishing** (`survival_action.gd`, `survival_equipment.gd`): the cast raises the rod back over the shoulder, whips it forward (swing then line whoosh) and follows through. The float plops in, bobs with the waves, twitches with a plip on two nibbles (`NIBBLES`, 1.4 s and 0.75 s before the bite), then is pulled under with a splash. The reel is now 1.6 s (`FISH_REEL_DURATION`) with four handle turns, one ratchet sound per turn, and the rod jerks when the fish thrashes at 45%.
+- **Eating** (`EAT_CUES`/`EAT_SOUNDS`, now 2.6 s): lift, bite and tear, three chews with a small head bob each, a second bite, three chews, lower the hand and swallow. The food shrinks only on bites. Foil meals unwrap first.
+
+Verification: new `tests/fishing_eating_sound_smoke.gd` 23/0, food action 37/0 (updated for chews and swallow), boat recovery audio 51/0 and hunting cargo 46/0 (updated for the longer meal), fishing drinking now 30/31 (one fewer failure than main), strict 160/0, mobile 101/0, survival loop 53/0, swim jump 22/0, menu loading 21/0, environment 44/0, underwater audio 5/0, tumbler 21/0, free assets 29/0. Contact audio fails its one walking-gait check the same as main. I could not listen to the sounds here; they were checked by level and spectrum only. Not checked on a phone.
+
 ### Realistic fish, swimming and fuller seagrass (2026-12-22)
 
 The owner asked for more perfect fish, better fish movement and more underwater grass.
@@ -1264,7 +1275,7 @@ First person, third person, underwater rendering, sunrise/noon/night, mobile qua
 
 ### Environmental audio
 
-`ocean_ambience.gd` keeps the existing credited recorded ocean MP3 as its primary layer. `audio/sea_wind.wav` and `foliage_rustle.wav` are original procedural stereo sample beds, generated offline by `tools/generate_environment_audio.py` using numpy. They are not field recordings. The loops are 16 s and 12 s respectively at 22,050 Hz. Filtering and periodic envelopes create gentle gusts/rustling without synthesizing every sample during gameplay. The old generated `rain_ambience.wav` is retained but no longer used by RainSystem; rain now uses the CC0 recorded loop listed in the action-audio section. Godot imports the WAVs normally; runtime duplicates the stream to set looping, leaving source resources unmodified.
+`ocean_ambience.gd` plays `audio/water/ocean_waves.ogg` (a generated 32 s loop, see the 2026-12-22 sound section) as its primary layer. `audio/sea_wind.wav` and `foliage_rustle.wav` are original procedural stereo sample beds, generated offline by `tools/generate_environment_audio.py` using numpy. They are not field recordings. The loops are 16 s and 12 s respectively at 22,050 Hz. Filtering and periodic envelopes create gentle gusts/rustling without synthesizing every sample during gameplay. The old generated `rain_ambience.wav` is retained but no longer used by RainSystem; rain now uses the CC0 recorded loop listed in the action-audio section. Godot imports the WAVs normally; runtime duplicates the stream to set looping, leaving source resources unmodified.
 
 Each gameplay scene creates one uniquely named `OceanEnvironment_<instance-id>` audio bus feeding Master. Ocean, wind, foliage and rain route through it; the existing settings volume/mute still applies through Master. Cached island positions are sampled every 0.15 s. The shore/foliage mix fades from full strength within 20 m of an island center to zero beyond 65 m. Open water does not play loud close-up leaves. Recorded waves gently fluctuate and become about 5 dB louder near islands.
 

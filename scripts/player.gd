@@ -162,6 +162,9 @@ var _interaction_audio: AudioStreamPlayer3D = null
 var _motion_audio: AudioStreamPlayer3D = null
 var _damage_audio: AudioStreamPlayer = null
 var _swim_audio_clock := 0.0
+var _tread_audio_clock := 0.0
+var _stroke_last: Array[float] = [NAN, NAN]
+var _stroke_rising: Array[bool] = [false, false]
 var _footprint_manager: Node3D = null
 var _gait_phase := 0.0
 var _gait_active := false
@@ -1003,14 +1006,69 @@ func _update_movement_audio(delta: float, swimming_before: bool, grounded_before
 	if is_swimming:
 		var swim_speed:=Vector2(velocity.x,velocity.z).length()
 		var moving:=swim_speed>.48 or absf(velocity.y)>.85
+		var under:=_head_under_water()
+		# Owner (2026-12-22): strokes sound on the frame each visible hand
+		# reaches forward and enters the water, in first and third person.
+		var stroke:=_stroke_reached()
 		if moving:
-			_swim_audio_clock-=delta
-			if _swim_audio_clock<=0.0:
-				_play_motion_audio("swim",-8.0)
-				_swim_audio_clock=.82 if swim_speed>2.5 else 1.12
-		else:_swim_audio_clock=maxf(0.0,_swim_audio_clock-delta)
+			_tread_audio_clock=.6
+			if stroke>=0:
+				_play_motion_audio("swim_under" if under else "swim",-10.0 if under else -8.0)
+				_swim_audio_clock=1.4
+			else:
+				# No hands to follow (for example while carrying): keep a steady stroke beat.
+				_swim_audio_clock-=delta
+				if _swim_audio_clock<=0.0:
+					_play_motion_audio("swim_under" if under else "swim",-10.0 if under else -8.0)
+					_swim_audio_clock=.82 if swim_speed>2.5 else 1.12
+		else:
+			_swim_audio_clock=maxf(0.0,_swim_audio_clock-delta)
+			# Treading water at the surface: a small lap against the chest.
+			_tread_audio_clock-=delta
+			if not under and _tread_audio_clock<=0.0:
+				_play_motion_audio("tread",-19.0)
+				_tread_audio_clock=randf_range(1.4,2.2)
 	elif not grounded_before and is_on_floor():
 		_play_motion_audio(_ground_surface(),-18.0,global_position)
+
+func _head_under_water() -> bool:
+	var sea_surface:=get_tree().current_scene.get_node_or_null("Ocean") if get_tree().current_scene!=null else null
+	if sea_surface==null or camera==null:return false
+	return float(sea_surface.call("get_height",camera.global_position))-camera.global_position.y>.12
+
+## Returns which hand (0 left, 1 right) just reached its furthest point
+## forward, the moment a swimming hand enters the water, or -1. Follows the
+## first-person swimming hands, or the body's wrists in third person.
+func _stroke_reached() -> int:
+	var reaches:=[NAN,NAN]
+	var sea:=get_tree().get_first_node_in_group("underwater_world")
+	var hands: Node3D=sea.get("_hands") if sea!=null else null
+	if cam_mode==CAM_FPS and is_instance_valid(hands) and hands.visible and hands.get_child_count()>=2:
+		for index in 2:
+			var hand:=hands.get_child(index) as Node3D
+			if hand.visible:reaches[index]=-hand.position.z
+	elif cam_mode!=CAM_FPS:
+		var rig:=get_node_or_null("Body/BeachSurvivor/Rig/Skeleton3D") as Skeleton3D
+		var body:=get_node_or_null("Body") as Node3D
+		if rig!=null and body!=null:
+			var forward:=-body.global_basis.z.normalized()
+			for index in 2:
+				var bone:=rig.find_bone("Wrist.L" if index==0 else "Wrist.R")
+				if bone>=0:
+					var at:=rig.global_transform*rig.get_bone_global_pose(bone).origin
+					reaches[index]=(at-body.global_position).dot(forward)
+	var reached:=-1
+	for index in 2:
+		var reach: float=reaches[index]
+		if is_nan(reach):_stroke_rising[index]=false;_stroke_last[index]=NAN;continue
+		var last: float=_stroke_last[index]
+		if not is_nan(last):
+			if reach>last+.0015:_stroke_rising[index]=true
+			elif reach<last-.0015:
+				if _stroke_rising[index]:reached=index
+				_stroke_rising[index]=false
+		_stroke_last[index]=reach
+	return reached
 
 func movement_owns_hands() -> bool:
 	var cargo:=get_node_or_null("HuntingCargo")
@@ -1379,7 +1437,9 @@ func _tick_fishing(delta: float) -> void:
 		return
 	var before := _fishing_time_remaining
 	_fishing_time_remaining = maxf(0.0, _fishing_time_remaining - delta)
-	if before>0.6 and _fishing_time_remaining<=0.6:play_action("reel",0.6,_fishing_cast_target)
+	# Owner (2026-12-22): a longer reel with four handle turns.
+	var reel_time: float=preload("res://scripts/survival_equipment.gd").FISH_REEL_DURATION
+	if before>reel_time and _fishing_time_remaining<=reel_time:play_action("reel",reel_time,_fishing_cast_target)
 	if _fishing_time_remaining <= 0.0:
 		_fishing_catch = true
 		_hud_toast("FISH ON THE LINE · TAP THE HAND TO TAKE IT")

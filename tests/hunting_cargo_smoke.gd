@@ -128,7 +128,7 @@ func meals_and_persistence() -> void:
 	service.close_menu();service.equip_owned("Wrapped Cooked Meat");action.stop();stats.load_state({"health":60,"hunger":10,"thirst":10})
 	check(service.use_item("Wrapped Cooked Meat") and stats.health==69 and stats.hunger==44,"Eating a stored wrapped meal retains the cooked-food nutrition")
 	pose(.145);check(action._sound.stream.resource_path.ends_with("unpack.wav"),"Eating a foil parcel starts with an unwrapping sound")
-	pose(.37);check(not action._food_first.get_node("PeelingFoil").visible and action._sound.stream.resource_path.contains("bite"),"Foil peels away before eating and the bite sound")
+	pose(.305);check(not action._food_first.get_node("PeelingFoil").visible and action._sound.stream.resource_path.contains("bite"),"Foil peels away before eating and the bite sound")
 	await shot("eating-wrapped-meal");action.stop()
 	var body: StaticBody3D=service.drop_items([{"item":"Raw Meat","count":2}],player.global_position+Vector3(1,0,0),"Boar")
 	cargo.take(body);cargo.on_death();check(body.get_parent()==raft and not body.carried,"Death brings a carried hunted animal home intact")

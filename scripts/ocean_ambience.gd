@@ -1,8 +1,12 @@
 extends AudioStreamPlayer
 
-## Recorded waves, original wind/leaf beds and underwater filtering. One
-## scene-owned bus feeds Master, preserving the existing volume/mute setting.
-const OCEAN_STREAM: AudioStream = preload("res://audio/ocean_ambience.mp3")
+## Ocean waves, wind/leaf beds, the underwater bed and underwater filtering.
+## One scene-owned bus feeds Master, preserving the existing volume/mute setting.
+## Owner (2026-12-22): new ocean and underwater beds from
+## tools/generate_water_audio.py replace the old recordings.
+const OCEAN_STREAM: AudioStream = preload("res://audio/water/ocean_waves.ogg")
+const UNDERWATER_STREAM: AudioStream = preload("res://audio/water/underwater_bed.ogg")
+const OCEAN_LEVEL_DB := -37.0
 const WIND_STREAM: AudioStreamWAV = preload("res://audio/sea_wind.wav")
 const FOLIAGE_STREAM: AudioStreamWAV = preload("res://audio/foliage_rustle.wav")
 
@@ -25,10 +29,10 @@ var _elapsed := 0.0
 
 func _ready() -> void:
 	stream = OCEAN_STREAM
-	var mp3 := stream as AudioStreamMP3
-	if mp3 != null:
-		mp3.loop = true
-	volume_db = -20.0
+	var ogg := stream as AudioStreamOggVorbis
+	if ogg != null:
+		ogg.loop = true
+	volume_db = OCEAN_LEVEL_DB
 	_bus_name = StringName("OceanEnvironment_%d" % get_instance_id())
 	AudioServer.add_bus()
 	var bus_index := AudioServer.bus_count - 1
@@ -47,7 +51,9 @@ func _ready() -> void:
 	AudioServer.set_bus_effect_enabled(0, _master_effect_index, false)
 	_wind = _make_layer("SeaWind", WIND_STREAM, -32.0)
 	_foliage = _make_layer("FoliageRustle", FOLIAGE_STREAM, -80.0)
-	_underwater = _make_layer("UnderwaterBubbles",preload("res://audio/contact/underwater_loop.wav"),-80.0)
+	_underwater = _make_layer("UnderwaterBubbles",UNDERWATER_STREAM,-80.0)
+	# The bed is already made to sound muffled; only the Master muffle applies.
+	_underwater.bus = &"Master"
 	_ocean = get_tree().get_first_node_in_group("ocean") as Node3D
 	_islands = get_tree().get_nodes_in_group("island")
 	var player := get_tree().get_first_node_in_group("player")
@@ -60,13 +66,17 @@ func _ready() -> void:
 	play()
 
 
-func _make_layer(label: String, source: AudioStreamWAV, level: float) -> AudioStreamPlayer:
+func _make_layer(label: String, source: AudioStream, level: float) -> AudioStreamPlayer:
 	var layer := AudioStreamPlayer.new()
 	layer.name = label
-	var looping := source.duplicate() as AudioStreamWAV
-	looping.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	looping.loop_begin = 0
-	looping.loop_end = int(looping.get_length() * looping.mix_rate)
+	var looping := source.duplicate() as AudioStream
+	if looping is AudioStreamWAV:
+		var wav := looping as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = int(wav.get_length() * wav.mix_rate)
+	elif looping is AudioStreamOggVorbis:
+		(looping as AudioStreamOggVorbis).loop = true
 	layer.stream = looping
 	layer.volume_db = level
 	layer.bus = _bus_name
@@ -93,13 +103,13 @@ func _process(delta: float) -> void:
 	if is_instance_valid(_rain):
 		rain_amount = maxf(clampf(float(_rain.get("_intensity")), 0.0, 1.0),float(_rain.call("sky_storm_strength"))*.7)
 	var swell := sin(_elapsed * 0.48) * 0.7 + sin(_elapsed * 0.17 + 1.3) * 0.4
-	volume_db = lerpf(volume_db, -20.0 + _shore_mix * 5.0 + swell - _under_mix * 5.0, smoothing)
+	volume_db = lerpf(volume_db, OCEAN_LEVEL_DB + _shore_mix * 5.0 + swell - _under_mix * 5.0, smoothing)
 	_wind.volume_db = lerpf(_wind.volume_db, -32.0 + rain_amount * 5.0 - _under_mix * 20.0, smoothing)
 	var leaf_target := linear_to_db(maxf(_shore_mix * (1.0 - _under_mix) * 0.08, 0.0001))
 	_foliage.volume_db = lerpf(_foliage.volume_db, leaf_target, smoothing)
 	# Fade amplitude so even shallow dives are audible; dB interpolation from
 	# -80 kept most of the transition effectively silent on small speakers.
-	_underwater.volume_db=linear_to_db(maxf(.25*_under_mix,.0001))
+	_underwater.volume_db=linear_to_db(maxf(.17*_under_mix,.0001))
 	_low_pass.cutoff_hz = lerpf(18000.0, 850.0, _under_mix)
 	_set_master_muffle(_under_mix)
 

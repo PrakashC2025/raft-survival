@@ -77,7 +77,7 @@ func food_and_audio_probe() -> void:
 	check(boat.board(player),"Boarding a boat succeeds before the food regression")
 	boat.advance_transition(1);action.stop()
 	equip("Cooked Fish");stats.hunger=12;var before: int=inv.total("Cooked Fish")
-	await frames();edge_interact();action._process(.64)
+	await frames();edge_interact();action._process(.82)
 	check(player.boat_vehicle==boat and stats.hunger==40 and inv.total("Cooked Fish")==before-1,"The normal interaction eats one cooked meal while staying seated")
 	check(action.kind=="eat" and player.get_node("CamPivot/SpringArm3D/Camera3D/HandPivot").visible and not player.movement_owns_hands(),"First-person eating shows hands and releases the oar pose")
 	check(action._sound.playing and action._foley_count>0,"Boat eating emits actual bite foley")
@@ -100,7 +100,7 @@ func food_and_audio_probe() -> void:
 	player.is_swimming=true;player.velocity=Vector3(2,-1,0);player._swim_audio_clock=0;player._update_movement_audio(.1,false,false)
 	check(player._motion_audio.playing,"Entering water plays a splash")
 	player._update_movement_audio(.3,true,false)
-	check(player._motion_audio.stream.resource_path.ends_with("swim_stroke.wav") and player._motion_audio.volume_db>=-8,"Swimming emits an audible stroke at movement cadence")
+	check((player._motion_audio.stream.resource_path.contains("water/swim_stroke") and player._motion_audio.volume_db>=-8) or (player._motion_audio.stream.resource_path.contains("water/under_stroke") and player._motion_audio.volume_db>=-10),"Swimming emits an audible stroke at movement cadence")
 	var ambience:=current_scene.get_node("OceanAmbience");var camera: Camera3D=player.camera
 	camera.global_position=Vector3(30,-3,-30);camera.current=true
 	for unused in 4:ambience._process(.5)

@@ -53,8 +53,8 @@ func _ready() -> void:
 	add_child(_status)
 	_status.hide()
 	_waves = AudioStreamPlayer.new()
-	_waves.stream = preload("res://audio/ocean_ambience.mp3")
-	_waves.volume_db = -32
+	_waves.stream = preload("res://audio/water/ocean_waves.ogg")
+	_waves.volume_db = -49
 	add_child(_waves)
 	_waves.play()
 
@@ -112,7 +112,7 @@ func _process(delta: float) -> void:
 		return
 	_reveal_seconds += minf(delta, 0.05)
 	_black.color.a = 1.0 - smoothstep(0, 1.6, _reveal_seconds)
-	_waves.volume_db = lerpf(-32, -60, clampf(_reveal_seconds / 1.6, 0, 1))
+	_waves.volume_db = lerpf(-49, -77, clampf(_reveal_seconds / 1.6, 0, 1))
 	if _reveal_seconds >= 1.6:
 		_release_player()
 		queue_free()

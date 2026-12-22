@@ -1,7 +1,9 @@
 extends Node
 ## Bow charge/release shares the owned HAND action on touch and E on desktop.
 const CONTACT_AUDIO:=preload("res://scripts/contact_audio.gd")
-const FISH_REEL_DURATION := 0.6
+const FISH_REEL_DURATION := 1.6
+## Seconds before the bite when a fish nibbles and the float twitches.
+const NIBBLES: Array[float] = [1.4, 0.75]
 var player: CharacterBody3D
 var draw_time := 0.0
 var drawing := false
@@ -20,6 +22,9 @@ var _cast_start := Vector3.ZERO
 var _catch_visual: Node3D
 var _cast_clock := 0.0
 var _cast_splash_played:=false
+var _nibbles_played:=0
+var _bite_played:=false
+var _float_dip:=0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -243,6 +248,7 @@ func show_cast(target: Vector3) -> void:
 	_cast_target = target
 	_cast_age=0.0
 	_cast_splash_played=false
+	_nibbles_played=0;_bite_played=false;_float_dip=0.0
 	_cast_start=player.call("get_fishing_rod_tip")
 	if _bobber == null:
 		_bobber = MeshInstance3D.new()
@@ -292,8 +298,20 @@ func _update_cast() -> void:
 		at=_cast_start.lerp(at,flight)+Vector3.UP*sin(flight*PI)*1.2
 	elif not _cast_splash_played:
 		_cast_splash_played=true
-		player.call("play_world_sfx",CONTACT_AUDIO.pick_action("water"),-13.0,at)
+		player.call("play_world_sfx",CONTACT_AUDIO.pick_action("lure_plop"),-12.0,at)
 	var remaining := float(player.get("_fishing_time_remaining"))
+	# Owner (2026-12-22): the float rides the waves, twitches with a plip
+	# when a fish nibbles, then is pulled under with a splash when it bites.
+	if flight>=1 and not pending:
+		var to_bite:=remaining-FISH_REEL_DURATION
+		if _nibbles_played<NIBBLES.size() and to_bite<=NIBBLES[_nibbles_played] and to_bite>0:
+			_nibbles_played+=1;_float_dip=1.0
+			player.call("play_world_sfx",CONTACT_AUDIO.pick_action("nibble"),-16.0,at)
+		if not _bite_played and to_bite<=0:
+			_bite_played=true;_float_dip=2.2
+			player.call("play_world_sfx",CONTACT_AUDIO.pick_action("fish_splash"),-10.0,at)
+		_float_dip=maxf(0.0,_float_dip-get_physics_process_delta_time()*4.0)
+		at.y+=sin(_cast_clock*2.1)*.012-.045*minf(_float_dip,1.0)
 	if remaining<FISH_REEL_DURATION or pending:
 		var hook := catch_position()+Vector3.UP*.18
 		at=at.lerp(hook,smoothstep(0.0,1.0,1.0-remaining/FISH_REEL_DURATION)) if not pending else hook
