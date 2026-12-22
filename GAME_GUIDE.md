@@ -4,6 +4,18 @@ Last updated: **2026-12-22**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Real first-person arm, raised cast wind-up, hands that hold (2026-12-22)
+
+The owner looked at the fishing and eating pictures and asked to fix the plain first-person arm, the rod held low on the third-person wind-up, and the loose grip on food.
+
+- **First-person arm** (`models/first_person_arm.scn`, `models/first_person_arm_grip.scn`, made by `tools/bake_first_person_arm.gd`): the right forearm and hand are cut from the Mixamo survivor's own body mesh, posed and saved as a static mesh that points at the survivor's existing skin colour and normal textures, so first person shows the same skin, nails, knuckles and forearm as the third-person body with no copied textures. The layout matches the old hand (wrist at the origin, fingers toward -Z, back of the hand +Y, forearm to about 0.36 m), and the cut end is closed. `first_person_arm.scn` has relaxed fingers (swimming hands, eating, actions); `first_person_arm_grip.scn` closes the fingers round a handle and is used for whatever the player holds (`player.gd` `HUMAN_HAND`, the rope launcher). `models/human_hand.glb` is no longer used by the game. Re-run the bake with `godot --headless --path . --script res://tools/bake_first_person_arm.gd` (add `GRIP=1` for the holding pose).
+- **Third-person fingers** (`held_arm_pose.gd` `_curl_finger`): on this rig a finger bends into the palm with positive local X. The old negative angle bent the fingers backwards, so every held thing showed an open hand. Holding now closes a fist, and eating uses a looser 0.55 curl that cups the bowl.
+- **Where held things sit** (`rope_hand_grip.gd` `palm_point()`): items are placed 62% of the way from the wrist to the middle knuckle and 2.2 cm out on the palm side (the wrist bone's +Z), instead of at the wrist. `palm_clearance` now also pushes bulky food out from the palm, not toward the back of the hand. Left-hand props follow `Middle1.L`.
+- **Cast wind-up** (`survival_action.gd` `CAST_BACK_PITCH` 1.75): the rod pitches up to about 100 degrees, standing up just behind the shoulder, before the whip brings it forward to a raised finish. The same pitch drives the first- and third-person rod.
+- **Eating in first person**: the hand turns palm up under the food (`EAT_HAND_POS`, `EAT_FOOD_IN_PALM`) and the bite brings the food itself to just under the eyes (`EAT_MOUTH`) instead of holding it out at arm's length.
+
+Verification: new `tests/arm_grip_smoke.gd` 13/0, food action 38/0 (bite check now measures the food against the camera), strict 160/0, mobile 101/0, survival loop 53/0, held items 27/0, hunting cargo 46/0, boat recovery audio 51/0, fishing and eating sound 23/0, swim jump 22/0, menu loading 21/0, tumbler 21/0, rope 41/0, construction weather 63/0. Action farming (3), survival repairs (1), held tools garden (1), fishing drinking (1), contact audio (1), realism polish (4), edit tree (1) and storm predator (1) fail the same checks as main. Checked with rendered pictures here; not checked on a phone.
+
 ### Fishing and eating animation, new water sounds (2026-12-22)
 
 The owner asked for more fishing and eating animation and for the swimming, underwater and ocean sounds to be completely replaced and to match the movements.

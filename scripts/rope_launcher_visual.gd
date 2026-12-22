@@ -1,6 +1,6 @@
 extends RefCounted
 const OBJECT_MATERIALS := preload("res://scripts/object_materials.gd")
-const HUMAN_HAND: PackedScene = preload("res://models/human_hand.glb")
+const HUMAN_HAND: PackedScene = preload("res://models/first_person_arm_grip.scn")
 ## Original lightweight rope-launcher geometry, batched once by material.
 ## Units are metres; the barrel points down local -Z.
 

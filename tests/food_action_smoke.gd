@@ -42,10 +42,12 @@ func _run() -> void:
 	check(service.call("use_item","Tomato"),"Last owned tomato can be eaten")
 	check(int(inv.call("total","Tomato"))==0,"Eating spends exactly one item")
 	check(action.kind=="eat" and is_instance_valid(action._food_first) and is_instance_valid(action._food_third),"Last food keeps independent first and third person props")
-	pose(.15);var lowered: Vector3=action.call("sample_pose").view_pos
+	var eye: Camera3D=player.get("camera")
+	pose(.15);var lowered: Vector3=eye.to_local(action._food_first.global_position)
 	# Owner (2026-12-22): bite, three chews, bite, three chews, swallow.
-	pose(.305);var raised: Dictionary=action.call("sample_pose")
-	check(raised.view_pos.y>lowered.y+.12,"Food rises to the mouth before the bite")
+	pose(.305);var raised: Vector3=eye.to_local(action._food_first.global_position)
+	check(raised.y>lowered.y+.05 and raised.length()<.30,"Food rises to the mouth before the bite")
+	check(absf(action._view_tool.get_child(0).rotation.z-PI)<.01,"First person food rests in an upturned palm")
 	check(action._cues_played==1 and action._sound.playing and action._cue_sounds[0]=="bite","Bite sound begins at mouth contact")
 	pose(.305);check(action._cues_played==1,"Same pose cannot repeat a bite cue")
 	pose(.39);check(action._cues_played==2 and action._cue_sounds[1]=="chew" and action._sound.stream.resource_path.contains("water/chew"),"Chewing follows the bite with its own sound")

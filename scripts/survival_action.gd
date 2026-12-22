@@ -10,6 +10,10 @@ const FOLEY := {"bite": preload("res://audio/action_bite.wav"), "sip": preload("
 	"stir": preload("res://audio/action_stir.wav")}
 const EAT_CUES: Array[float] = [.30,.38,.46,.54,.62,.70,.78,.86,.93]
 const EAT_SOUNDS: Array[String] = ["bite","chew","chew","chew","bite","chew","chew","chew","swallow"]
+const CAST_BACK_PITCH := 1.75
+const EAT_HAND_POS := Vector3(.02,-.075,-.02)
+const EAT_FOOD_IN_PALM := Vector3(-.005,.075,-.07)
+const EAT_MOUTH := Vector3(-.01,-.115,-.20)
 const REEL_TURNS := 4
 const REEL_CUES: Array[float] = [.04,.29,.45,.54,.79]
 const REEL_SOUNDS: Array[String] = ["reel_crank","reel_crank","fish_splash","reel_crank","reel_crank"]
@@ -135,7 +139,7 @@ func _warm_hands() -> void:
 		if stage==0:
 			for left in [false,true]:sample.add_child(preload("res://scripts/dive_visual.gd").swim_hand(left))
 		elif stage==1:
-			var hand:=preload("res://models/human_hand.glb").instantiate() as Node3D
+			var hand:=preload("res://models/first_person_arm.scn").instantiate() as Node3D
 			MAT.apply_model(hand,MAT.Kind.SKIN);sample.add_child(hand)
 			var left:=hand.duplicate() as Node3D;left.scale.x=-1;sample.add_child(left)
 		else:
@@ -274,7 +278,7 @@ func play(action: String, seconds: float, at: Vector3, food_item: String="") -> 
 			grip.set("wrist",grip.get("skeleton").find_bone("Wrist.L"));grip.set("grip_offset",Vector3.ZERO);grip.set("animated_tool",true)
 	if action in ["chop","build","craft","scoop","cook","grab","pick","harvest","plant","door","brake","mine","dig","paddle","anchor","pump","strike","take_fish"]:
 		_view_tool=_make_tool(action) if action in ["chop","build","craft","scoop","cook","mine","dig","paddle","anchor","pump","strike"] else Node3D.new()
-		var hand := preload("res://models/human_hand.glb").instantiate() as Node3D
+		var hand := preload("res://models/first_person_arm.scn").instantiate() as Node3D
 		MAT.apply_model(hand,MAT.Kind.SKIN);_view_tool.add_child(hand)
 		if action=="take_fish":hand.scale.x=-1.0
 		if action in ["harvest","build","craft","plant","cook","pump","strike","scoop"]:
@@ -320,7 +324,7 @@ func _make_garden_props(item: String) -> void:
 	for is_left in [false,true]:
 		var holder:=Node3D.new();_view_tool.add_child(holder)
 		if not is_left:_garden_right=holder
-		var hand:=preload("res://models/human_hand.glb").instantiate() as Node3D
+		var hand:=preload("res://models/first_person_arm.scn").instantiate() as Node3D
 		MAT.apply_model(hand,MAT.Kind.SKIN);hand.set_meta("first_person_hand",true)
 		if is_left:hand.scale.x=-1;hand.position=Vector3(-.33,-.11,-.08)
 		holder.add_child(hand)
@@ -343,7 +347,7 @@ func _make_repair_props(item: String) -> void:
 	player.get_node("CamPivot/SpringArm3D/Camera3D/HandPivot/Fist").add_child(_view_tool)
 	for is_left in [false,true]:
 		var holder:=Node3D.new();holder.name="LeftRepairHand" if is_left else "RightRepairHand";_view_tool.add_child(holder)
-		var hand:=preload("res://models/human_hand.glb").instantiate() as Node3D
+		var hand:=preload("res://models/first_person_arm.scn").instantiate() as Node3D
 		MAT.apply_model(hand,MAT.Kind.SKIN);hand.set_meta("first_person_hand",true)
 		if is_left:hand.scale.x=-1
 		holder.add_child(hand)
@@ -389,7 +393,7 @@ func _make_fire_props(action: String) -> void:
 	player.get_node("CamPivot/SpringArm3D/Camera3D/HandPivot/Fist").add_child(_view_tool)
 	for is_left in [false,true]:
 		var grip:=Node3D.new();grip.name="LeftFireHand" if is_left else "RightFireHand";_view_tool.add_child(grip)
-		var hand:=preload("res://models/human_hand.glb").instantiate() as Node3D
+		var hand:=preload("res://models/first_person_arm.scn").instantiate() as Node3D
 		MAT.apply_model(hand,MAT.Kind.SKIN);hand.set_meta("first_person_hand",true)
 		if is_left:hand.scale.x=-1
 		if is_left and action=="torch_off":hand.rotation.x=1.1
@@ -479,9 +483,14 @@ func _make_consumption(item: String) -> void:
 		if _mouth_rig!=null:_mouth_bone=_mouth_rig.find_bone("Head")
 		_food_third.position.x=-.045
 	_view_tool=Node3D.new();_view_tool.name="EatingHands"
-	var hand:=preload("res://models/human_hand.glb").instantiate() as Node3D
+	var hand:=preload("res://models/first_person_arm.scn").instantiate() as Node3D
 	MAT.apply_model(hand,MAT.Kind.SKIN);hand.position=Vector3(.01,-.045,-.02);_view_tool.add_child(hand)
 	_food_first=FOOD.create(item);_food_first.position=Vector3(0,-.01,-.22);_view_tool.add_child(_food_first)
+	if kind=="eat":
+		# Palm turned up under the food with the fingers curling round it, so
+		# the bowl or the piece of food rests in the hand, not on the knuckles.
+		hand.rotation.z=PI;hand.position=EAT_HAND_POS
+		_food_first.position=EAT_HAND_POS+EAT_FOOD_IN_PALM
 	player.get_node("CamPivot/SpringArm3D/Camera3D/HandPivot/Fist").add_child(_view_tool)
 
 func _advance_feedback() -> void:
@@ -779,7 +788,9 @@ func sample_pose() -> Dictionary:
 			right=Vector3(0.24,0.20,-0.38).lerp(Vector3(0.30,0.52,0.10),back)
 			right=right.lerp(Vector3(0.20,0.16,-0.60),whip).lerp(Vector3(0.24,0.24,-0.46),settle)
 			left=Vector3(-0.18,0.07,-0.33).lerp(Vector3(-0.10,0.20,-0.20),back*(1.0-whip))
-			view_rot.x=lerpf(lerpf(0.0,-0.62,back),0.30,whip)*(1.0-settle)+0.06*settle
+			# Positive pitch lifts the tip: about 100 degrees puts the rod up and
+			# slightly behind the shoulder before the whip brings it forward.
+			view_rot.x=lerpf(lerpf(0.0,CAST_BACK_PITCH,back),0.30,whip)*(1.0-settle)+0.06*settle
 			view_rot.z=-0.06*back*(1.0-whip)
 			view_pos=Vector3(0.0,0.09*back*(1.0-whip),0.05*back*(1.0-whip)-0.05*whip*(1.0-settle))
 			torso.x=-0.06*back*(1.0-whip)+0.08*whip*(1.0-settle)
@@ -814,10 +825,15 @@ func sample_pose() -> Dictionary:
 			var gulp := exp(-pow((t-EAT_CUES[8])/.025,2.0))
 			right=Vector3(.25,.15,-.35).lerp(Vector3(.08,.42,-.20),hold)+Vector3(0,-.02,.02)*tear
 			left=Vector3(-.18,.12,-.30)
-			view_pos=Vector3(-.22*hold,.27*hold-.012*tear,.11*hold+.015*tear)
-			view_pos.y+=.007*chew-.006*gulp
 			view_rot=Vector3(.30*hold+.035*tear,0,-.10*hold)
 			view_rot.x+=.025*chew+.04*gulp
+			view_pos=Vector3(-.22*hold,.27*hold,.11*hold)
+			if is_instance_valid(_view_tool) and is_instance_valid(_food_first):
+				# Bring the food itself up to just under the eyes, so the bite
+				# reads as at the mouth rather than held out at arm's length.
+				var mouth: Vector3=player.get("camera").to_global(EAT_MOUTH)
+				view_pos=((_view_tool.get_parent() as Node3D).to_local(mouth)-Basis.from_euler(view_rot)*_food_first.position)*hold
+			view_pos+=Vector3(0,-.012*tear+.007*chew-.006*gulp,.015*tear)
 			torso.x=-.035*hold+.02*chew
 		"drink":
 			var lift:=smoothstep(.04,.26,t)*(1.0-smoothstep(.84,.99,t))
@@ -829,8 +845,9 @@ func sample_pose() -> Dictionary:
 				var mouth:=player.to_local(head.origin)+Vector3(0,-.015,-.075)
 				var grip_basis:=player.global_basis.inverse()*(player.get_node("Body") as Node3D).global_basis.orthonormalized()*Basis.from_euler(view_rot)
 				var rim:=grip_basis*(_food_third.position+Basis.from_euler(Vector3(1.05*lift,0,0))*Vector3(0,.095,0))*.8
-				var wrist_pose:=_mouth_rig.global_transform*_mouth_rig.get_bone_global_pose(_mouth_rig.find_bone("Wrist.R"))
-				var palm_offset:=player.global_basis.inverse()*wrist_pose.basis*Vector3(0,.00085,0)
+				var wrist_bone:=_mouth_rig.find_bone("Wrist.R")
+				var wrist_pose:=_mouth_rig.global_transform*_mouth_rig.get_bone_global_pose(wrist_bone)
+				var palm_offset:=player.global_basis.inverse()*(GRIP.palm_point(_mouth_rig,wrist_bone,_mouth_rig.find_bone("Middle1.R"))-wrist_pose.origin)
 				right=right.lerp(mouth-rim-palm_offset,lift)
 			if is_instance_valid(_view_tool):
 				var centre: Vector3=player.get("camera").to_global(Vector3(-.04,-.12,-.17))

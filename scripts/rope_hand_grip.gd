@@ -9,6 +9,19 @@ var upright := false
 var grip_offset := Vector3(0,-0.055,-0.04)
 var animated_tool := false
 var palm_clearance := 0.0
+var knuckle := -1
+var _knuckle_wrist := -1
+## Where a held thing sits: across the palm, between the wrist and the
+## knuckles and a little out on the palm side, so the curled fingers close
+## around it instead of the item floating at the wrist.
+const PALM_ALONG := 0.62
+const PALM_DEPTH := 0.022
+static func palm_point(rig: Skeleton3D, wrist_bone: int, knuckle_bone: int) -> Vector3:
+	var hand := rig.global_transform*rig.get_bone_global_pose(wrist_bone)
+	if knuckle_bone < 0: return hand.origin
+	var tip := (rig.global_transform*rig.get_bone_global_pose(knuckle_bone)).origin
+	# The survivor rig's fingers curl toward the wrist bone's +Z: that is the palm.
+	return hand.origin.lerp(tip,PALM_ALONG)+hand.basis.z.normalized()*PALM_DEPTH
 static func attach(weapon: Node3D, body: Node3D) -> void:
 	var follower := load("res://scripts/rope_hand_grip.gd").new() as Node3D
 	follower.name = "AnimatedHandGrip"
@@ -51,8 +64,12 @@ func _process(_delta: float) -> void:
 			var pose: Dictionary=action.call("sample_pose")
 			orientation=orientation*Basis.from_euler(pose.view_rot)
 		if str(player.get("active_item"))=="Bow":orientation=(player.get("camera") as Camera3D).global_basis.orthonormalized()
-	var palm := hand.origin+hand.basis*Vector3(0,0.00085,0)
-	palm-=hand.basis.z.normalized()*palm_clearance
+	if _knuckle_wrist != wrist:
+		# Left-hand props switch the wrist bone after attach; follow its side.
+		_knuckle_wrist = wrist
+		knuckle = skeleton.find_bone(skeleton.get_bone_name(wrist).replace("Wrist","Middle1"))
+	var palm := palm_point(skeleton,wrist,knuckle)
+	palm+=hand.basis.z.normalized()*palm_clearance
 	# Place the centre of the pistol grip in the palm rather than its receiver.
 	var grip := grip_offset if not upright else Vector3(0,-0.12,0)
 	weapon.global_transform = Transform3D(orientation.scaled(Vector3.ONE*0.8),palm-orientation*grip*0.8)

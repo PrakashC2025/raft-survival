@@ -86,7 +86,7 @@ const BUILD_SCENES := [
 	"res://scenes/boat_workshop.tscn",
 ]
 const RESOURCE_VISUAL := preload("res://scripts/resource_visual.gd")
-const HUMAN_HAND: PackedScene = preload("res://models/human_hand.glb")
+const HUMAN_HAND: PackedScene = preload("res://models/first_person_arm_grip.scn")
 const SURVIVAL_EQUIPMENT := preload("res://scripts/survival_equipment.gd")
 const FOOD_RULES := preload("res://scripts/food_rules.gd")
 var _equipment: Node

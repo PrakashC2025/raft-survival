@@ -86,7 +86,7 @@ static func add_worn_harness(worn: Node3D) -> void:
 
 static func swim_hand(left: bool) -> Node3D:
 	var root := Node3D.new();root.name="LeftSwimHand" if left else "RightSwimHand"
-	var model:=preload("res://models/human_hand.glb").instantiate() as Node3D
+	var model:=preload("res://models/first_person_arm.scn").instantiate() as Node3D
 	for node in model.find_children("*","MeshInstance3D",true,false):
 		var part:=node as MeshInstance3D
 		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
