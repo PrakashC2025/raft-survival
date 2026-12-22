@@ -4,6 +4,16 @@ Last updated: **2026-12-22**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Real tool shapes and better action swings (2026-12-22)
+
+The owner asked for every item to be a realistic 3D object with correct structure and small details, and for better action animation.
+
+- **Tools** (`survival_tool_visual.gd`): every handle is a turned ash handle with a taper and a swelled end knob, and a cord grip wrapped around the hand position (`GripWrap`). The Axe has a forged head that thins from the eye to a curved, bevelled edge (`_bevel_blade`), a poll and a wooden wedge. The Pickaxe has a curved head with two drawn points and a collar. The Shovel has a dished blade (`_dished_blade`) on a tapered socket and a D-grip. The Paddle has a bevelled blade and a T-grip. The Anchor has a forged shank, rope eye, cross stock with ball ends and curved arms with spade flukes. Part names are listed in `tests/tools_actions_smoke.gd`.
+- **Swings** (`survival_action.gd` `sample_pose()`): chopping and mining use `_swing()`: wind up, cock back a little further, then a strike that accelerates (cubic) and lands at 57% (unchanged contact and sound time), with a 12% recoil after contact. Hammering for `build`, `craft` and `install` uses `_hammer_lift()`: a slower lift and a quick drop that lands on each hammer contact time in `_cue_times` (or 25% and 75% when there are none), then a small bounce. The spear strike draws the arm back before the thrust, and digging speeds up into the ground.
+- **Fix:** the edit tree test read the first child of a floating Plastic as its mesh; the bottle bundle now starts with its tie cord, so both Plastic variants pass.
+
+Verification: new `tests/tools_actions_smoke.gd` 11/0, props realism 30/0, actions feel 11/0, strict compilation 157/0, survival loop 53/0, mobile 101/0. Edit tree, hunting boat, held tools garden and contact audio fail the same on main. Not checked on a phone.
+
 ### Realistic air tank and floating salvage (2026-12-22)
 
 The owner said the air tank, floating debris and other objects did not look or work well.
