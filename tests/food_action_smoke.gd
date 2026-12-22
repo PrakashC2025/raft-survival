@@ -43,12 +43,14 @@ func _run() -> void:
 	check(int(inv.call("total","Tomato"))==0,"Eating spends exactly one item")
 	check(action.kind=="eat" and is_instance_valid(action._food_first) and is_instance_valid(action._food_third),"Last food keeps independent first and third person props")
 	pose(.15);var lowered: Vector3=action.call("sample_pose").view_pos
-	# Advance through the actual contact before the later mouth-held pose.
-	pose(.37)
-	pose(.42);var raised: Dictionary=action.call("sample_pose")
+	# Owner (2026-12-22): bite, three chews, bite, three chews, swallow.
+	pose(.305);var raised: Dictionary=action.call("sample_pose")
 	check(raised.view_pos.y>lowered.y+.12,"Food rises to the mouth before the bite")
-	check(action._cues_played==1 and action._sound.playing,"Bite sound begins at mouth contact")
-	pose(.42);check(action._cues_played==1,"Same pose cannot repeat a bite cue")
+	check(action._cues_played==1 and action._sound.playing and action._cue_sounds[0]=="bite","Bite sound begins at mouth contact")
+	pose(.305);check(action._cues_played==1,"Same pose cannot repeat a bite cue")
+	pose(.39);check(action._cues_played==2 and action._cue_sounds[1]=="chew" and action._sound.stream.resource_path.contains("water/chew"),"Chewing follows the bite with its own sound")
+	var chewing: Dictionary=action.call("sample_pose");pose(.42);var between: Dictionary=action.call("sample_pose")
+	check(chewing.view_pos.y>between.view_pos.y,"The head bobs on each chew")
 	check(action._view_tool.visible and not player._hand_item.visible,"Eating shows one first person hand prop")
 	await shot("eating-first-person")
 	player.cam_mode=1;player.call("_apply_camera_mode");pose(.55)
@@ -57,7 +59,8 @@ func _run() -> void:
 	var camera:=Camera3D.new();camera.fov=42;current_scene.add_child(camera)
 	camera.global_position=player.global_position+Vector3(1.6,.95,-2.0);camera.look_at(player.global_position+Vector3(0,.2,0));camera.current=true
 	await shot("eating-third-person")
-	pose(.65);check(action._cues_played==2,"Second bite has a separate sound contact")
+	pose(.65);check(action._cues_played==5 and action._cue_sounds[4]=="bite","Second bite has a separate sound contact")
+	pose(.94);check(action._cues_played==9 and action._sound.stream.resource_path.contains("water/swallow"),"Eating ends with a swallow")
 	pose(.99);check(action.call("sample_pose").view_pos.length()<.002,"Eating settles back smoothly")
 	action.call("stop");await frames()
 	check(not is_instance_valid(action._tool) and not is_instance_valid(action._food_first) and not action._sound.playing,"Stopping frees eating props and sound")

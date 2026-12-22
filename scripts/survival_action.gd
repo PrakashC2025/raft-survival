@@ -8,6 +8,11 @@ const FOOD := preload("res://scripts/survival_item_visual.gd")
 const FOLEY := {"bite": preload("res://audio/action_bite.wav"), "sip": preload("res://audio/contact/drink_sip.wav"),
 	"water":preload("res://audio/action_stir.wav"), "earth":preload("res://audio/contact/sand2.wav"), "anchor":preload("res://audio/contact/cloth.wav"),
 	"stir": preload("res://audio/action_stir.wav")}
+const EAT_CUES: Array[float] = [.30,.38,.46,.54,.62,.70,.78,.86,.93]
+const EAT_SOUNDS: Array[String] = ["bite","chew","chew","chew","bite","chew","chew","chew","swallow"]
+const REEL_TURNS := 4
+const REEL_CUES: Array[float] = [.04,.29,.45,.54,.79]
+const REEL_SOUNDS: Array[String] = ["reel_crank","reel_crank","fish_splash","reel_crank","reel_crank"]
 const FIRE_KINDS := ["ignite_fire","snuff_fire","torch_light","torch_kindle","torch_off","torch_mount","fire"]
 const ELECTRONIC := preload("res://scripts/electronics_visual.gd")
 const CONTACT := preload("res://scripts/contact_audio.gd")
@@ -179,7 +184,8 @@ func play(action: String, seconds: float, at: Vector3, food_item: String="") -> 
 		"wrap_food":_cue_times.assign([.18,.38,.58,.78]);_cue_sound="unpack"
 		"prepare_seed":_cue_times.assign([.30,.48,.72]);_cue_sound="cut_food"
 		"unpack","recover_cargo","open_bottle":_cue_times.assign([.25,.60]);_cue_sound="unpack"
-		"eat":_cue_times.assign([0.36,0.63]);_cue_sound="bite"
+		# Owner (2026-12-22): bite, chew three times, bite again, chew, swallow.
+		"eat":_cue_times.assign(EAT_CUES);_cue_sounds.assign(EAT_SOUNDS)
 		"drink":_cue_times.assign([0.28]);_cue_sound="sip"
 		"take_fish":_cue_times.assign([.36,.52]);_cue_sounds.assign(["water","body_impact"])
 		# Tree and rock impacts are played by their targets at the swing's contact; a leaf cut has its own.
@@ -211,8 +217,10 @@ func play(action: String, seconds: float, at: Vector3, food_item: String="") -> 
 		"look","solar":_cue_times.assign([.35]);_cue_sound="cloth"
 		"fire":_cue_times.assign([.30,.65]);_cue_sound="wood"
 		"bandage":_cue_times.assign([.30,.58]);_cue_sound="bandage"
-		"cast":_cue_times.assign([.30]);_cue_sound="swing"
-		"reel":_cue_times.assign([.34,.72]);_cue_sound="reel"
+		# Whip forward, then the line hisses off the reel.
+		"cast":_cue_times.assign([.30,.36]);_cue_sounds.assign(["swing","line_whiz"])
+		# One ratchet turn per handle revolution, with the fish thrashing.
+		"reel":_cue_times.assign(REEL_CUES);_cue_sounds.assign(REEL_SOUNDS)
 		"door_close":_cue_times.assign([.36]);_cue_sound="door_close"
 		"door":_cue_times.assign([.36]);_cue_sound="door_open"
 		"switch":_cue_times.assign([.66]);_cue_sound="switch"
@@ -221,7 +229,7 @@ func play(action: String, seconds: float, at: Vector3, food_item: String="") -> 
 		"bow","throw_spear":_cue_times.assign([.55]);_cue_sound="swing"
 		"water":_cue_times.assign([.57]);_cue_sound="water"
 	if action=="eat" and food_item.begins_with("Wrapped "):
-		_cue_times.assign([.14,.36,.63]);_cue_sounds.assign(["unpack","bite","bite"])
+		_cue_times.assign([.14]+EAT_CUES);_cue_sounds.assign(["unpack"]+EAT_SOUNDS)
 	if action=="cook" and not _cook_pool.is_empty():
 		_tool=_cook_pool.tool;_view_tool=_cook_pool.view;_left_tool=_cook_pool.left
 		var dish:=food_item if not food_item.is_empty() else "Cooked Potato"
@@ -523,15 +531,18 @@ func _advance_feedback() -> void:
 			elif CONTACT.BANK.has(contact):_sound.stream=CONTACT.pick(contact)
 			elif FOLEY.has(contact):_sound.stream=FOLEY[contact]
 			else:_sound.stream=CONTACT.pick("cloth")
-			_sound.volume_db=-18 if contact in ["cloth","metal","casing"] else (-9 if contact in ["chop","fire_catch"] else -12)
+			_sound.volume_db=-18 if contact in ["cloth","metal","casing"] else (-9 if contact in ["chop","fire_catch"] else (-19 if contact in ["chew","swallow"] else (-16 if contact=="reel_crank" else -12)))
 			_sound.pitch_scale=randf_range(.98,1.02);_sound.play()
 			_foley_count+=1;played_this_frame=true
 	if kind=="eat":
-		var food_scale:=1.0-.08*float(_cues_played)
+		var bites:=0
+		for index in _cues_played:
+			if index<_cue_sounds.size() and _cue_sounds[index]=="bite":bites+=1
+		var food_scale:=1.0-.16*float(bites)
 		for food in [_food_first,_food_third]:
 			if is_instance_valid(food):food.scale=Vector3.ONE*food_scale
 	if kind in ["eat","drink"]:
-		var lift:=smoothstep(.04,.26 if kind=="drink" else .30,progress)*(1.0-smoothstep(.84 if kind=="drink" else .72,.99 if kind=="drink" else .96,progress))
+		var lift:=smoothstep(.04,.26 if kind=="drink" else .30,progress)*(1.0-smoothstep(.84,.99 if kind=="drink" else .97,progress))
 		for food in [_food_first,_food_third]:
 			if is_instance_valid(food):food.rotation.x=(-.25 if kind=="eat" else 1.05)*lift
 			if kind=="drink" and is_instance_valid(food):
@@ -759,14 +770,29 @@ func sample_pose() -> Dictionary:
 			right=Vector3(0.18,0.18+tap*0.20,-0.50);left=Vector3(-0.18,0,-0.48)
 			view_rot.x=-0.35*tap;view_pos=Vector3(-0.03,tap*0.06,-0.09)
 		"cast":
-			var release := smoothstep(0.25,0.62,t)
-			right=Vector3(0.32,0.48,0.09).lerp(Vector3(0.19,0.22,-0.56),release)
-			left=Vector3(-0.18,0.07,-0.33)
-			view_rot.x=-0.55+release*0.72;view_pos.y=0.08*(1-release)
+			# Owner (2026-12-22): a real overhead cast. Raise the rod back over
+			# the shoulder, pause, whip it forward fast so the line flies out
+			# (the whoosh at 30%), follow through low, then settle to watch the float.
+			var back := smoothstep(0.0,0.24,t)
+			var whip := smoothstep(0.27,0.36,t)
+			var settle := smoothstep(0.55,0.95,t)
+			right=Vector3(0.24,0.20,-0.38).lerp(Vector3(0.30,0.52,0.10),back)
+			right=right.lerp(Vector3(0.20,0.16,-0.60),whip).lerp(Vector3(0.24,0.24,-0.46),settle)
+			left=Vector3(-0.18,0.07,-0.33).lerp(Vector3(-0.10,0.20,-0.20),back*(1.0-whip))
+			view_rot.x=lerpf(lerpf(0.0,-0.62,back),0.30,whip)*(1.0-settle)+0.06*settle
+			view_rot.z=-0.06*back*(1.0-whip)
+			view_pos=Vector3(0.0,0.09*back*(1.0-whip),0.05*back*(1.0-whip)-0.05*whip*(1.0-settle))
+			torso.x=-0.06*back*(1.0-whip)+0.08*whip*(1.0-settle)
 		"reel":
-			var crank := t*TAU*1.5
-			right=Vector3(0.24,0.27,-0.42);left=Vector3(-0.08+cos(crank)*0.05,0.08+sin(crank)*0.05,-0.34)
-			view_rot.x=lerpf(-.12,.60,smoothstep(.20,.85,t))+sin(crank)*.025;view_pos.y=.035
+			# Four handle turns; the rod lifts against the fish and jerks when it
+			# thrashes (the splash at 45%).
+			var crank := t*TAU*REEL_TURNS
+			var fight := exp(-pow((t-.47)/.07,2.0))
+			right=Vector3(0.24,0.27,-0.42)+Vector3(0,-0.04,-0.05)*fight
+			left=Vector3(-0.08+cos(crank)*0.05,0.08+sin(crank)*0.05,-0.34)
+			view_rot.x=lerpf(-.12,.60,smoothstep(.10,.90,t))+sin(crank)*.025-.22*fight+sin(t*60.0)*.03*fight
+			view_rot.z=sin(t*47.0)*.03*fight
+			view_pos.y=.035-.03*fight
 		"board_boat","leave_boat":
 			var brace:=sin(t*PI);right=Vector3(.38,-.12,-.45);left=Vector3(-.38,-.12,-.45);torso.x=.20*brace;view_pos=Vector3(0,-.12*brace,-.10*brace);view_rot.x=.25*brace
 		"prepare_animal":
@@ -774,13 +800,25 @@ func sample_pose() -> Dictionary:
 		"lift_carcass","place_carcass","wrap_food":
 			var reach:=sin(t*PI);right=Vector3(.32,-.1,-.48);left=Vector3(-.32,-.1,-.48);torso.x=.12*reach;view_pos=Vector3(0,-.12*reach,-.12*reach);view_rot.z=sin(t*TAU*3)*.04
 		"eat":
-			var lift := smoothstep(.04,.30,t)*(1.0-smoothstep(.72,.96,t))
-			var bite := sin(smoothstep(.32,.69,t)*PI*4.0)*.012*lift
-			right=Vector3(.25,.15,-.35).lerp(Vector3(.08,.42,-.20),lift)
-			right.y+=bite;left=Vector3(-.18,.12,-.30)
-			view_pos=Vector3(-.22*lift,.27*lift+bite,.11*lift)
-			view_rot=Vector3(.30*lift,0,-.10*lift)
-			torso.x=-.035*lift
+			# Owner (2026-12-22): lift the food, bite and pull it away, chew
+			# three times while the hand rests a little lower, bite again, chew,
+			# lower it and swallow. Chews and bites land on their sounds.
+			var lift := smoothstep(.04,.26,t)*(1.0-smoothstep(.84,.97,t))
+			var at_mouth := maxf(1.0-smoothstep(0.0,.07,absf(t-EAT_CUES[0])),1.0-smoothstep(0.0,.07,absf(t-EAT_CUES[4])))
+			var hold := lift*lerpf(.78,1.0,at_mouth)
+			var tear := 0.0
+			for bite_at in [EAT_CUES[0],EAT_CUES[4]]:tear=maxf(tear,exp(-pow((t-bite_at-.025)/.018,2.0)))
+			var chew := 0.0
+			for index in EAT_CUES.size():
+				if EAT_SOUNDS[index]=="chew":chew+=exp(-pow((t-EAT_CUES[index])/.022,2.0))
+			var gulp := exp(-pow((t-EAT_CUES[8])/.025,2.0))
+			right=Vector3(.25,.15,-.35).lerp(Vector3(.08,.42,-.20),hold)+Vector3(0,-.02,.02)*tear
+			left=Vector3(-.18,.12,-.30)
+			view_pos=Vector3(-.22*hold,.27*hold-.012*tear,.11*hold+.015*tear)
+			view_pos.y+=.007*chew-.006*gulp
+			view_rot=Vector3(.30*hold+.035*tear,0,-.10*hold)
+			view_rot.x+=.025*chew+.04*gulp
+			torso.x=-.035*hold+.02*chew
 		"drink":
 			var lift:=smoothstep(.04,.26,t)*(1.0-smoothstep(.84,.99,t))
 			view_rot=Vector3(.15*lift,0,0)

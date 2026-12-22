@@ -96,7 +96,7 @@ func use_item(item: String) -> bool:
 		var values:=RULES.effects(item)
 		Stats.eat(float(values[0]));Stats.drink(float(values[1]));Stats.change_health(float(values[2]))
 		var drinking:=RULES.is_drink(item)
-		player.get_node("SurvivalAction").call("play","drink" if drinking else "eat",2.8 if drinking else 1.75,Vector3.ZERO,item)
+		player.get_node("SurvivalAction").call("play","drink" if drinking else "eat",2.8 if drinking else 2.6,Vector3.ZERO,item)
 		if item=="Ocean Water Tumbler":player.call("_hud_toast","RAW SEAWATER · -8 HEALTH · BOIL YOUR NEXT CUP")
 		elif item in ["Fish","Raw Meat","Raw Crab","Raw Bird"]:player.call("_hud_toast","RAW FOOD · %d HEALTH · COOK YOUR NEXT MEAL"%int(values[2]))
 		player.call("_queue_save")

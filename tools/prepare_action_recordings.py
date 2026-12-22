@@ -43,8 +43,6 @@ SAMPLES = [
     ("water1", "water", "splash_01.ogg", 0, .65, False),
     ("water2", "water", "splash_02.ogg", 0, .65, False),
     ("water3", "water", "splash_03.ogg", 0, .65, False),
-    ("swim_stroke", "swim", "", 0, .58, False),
-    ("water_entry", "water_entry", "", 0, .45, False),
     ("bubbles", "bubble", "", 0, 1.0, False),
     ("cut_food", "cut", "", 0, .28, False),
     ("stir1", "rpg", "Audio/metalPot1.ogg", 0, .30, False),
@@ -67,7 +65,6 @@ SAMPLES = [
     ("boil_loop", "boil", "", 0, 6, True),
     ("cook_loop", "cook", "", 0, 6, True),
     ("rain_loop", "water", "loop_rain.ogg", 0, 8, True),
-    ("underwater_loop", "water", "loop_bubbles_1.ogg", 0, 6, True),
     ("radio_send", "radio", "", 0, .60, False),
     ("radio_receive", "radio", "", 2, 1.05, False),
 ]
