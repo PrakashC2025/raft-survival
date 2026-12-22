@@ -60,7 +60,9 @@ func _process_modification() -> void:
 			var thumb := rig.find_bone("Thumb2."+side)
 			if thumb>=0:_thumb_bones.append(thumb)
 	var curl := 0.8 if holding else 0.0
-	if acting and str(action.get("kind")) in ["eat","drink","cook"]:curl=.8
+	if acting and str(action.get("kind")) in ["drink","cook"]:curl=.8
+	# A bowl or a piece of food rests in a cupped hand rather than a fist.
+	if acting and str(action.get("kind"))=="eat":curl=.55
 	if acting and str(action.get("kind")) in ["grab","pick","harvest","plant","scoop"]:
 		var progress:=float(action.get("elapsed"))/float(action.get("duration"))
 		curl=.85*smoothstep(.28,.42,progress)*(1.0-smoothstep(.92,1.0,progress))
@@ -100,9 +102,10 @@ func _process_modification() -> void:
 
 func _curl_finger(rig: Skeleton3D,bone: int,curl: float) -> void:
 	var finger_pose := rig.get_bone_global_pose(bone)
-	# Finger bones extend along local Y; flexion is negative local X. The
+	# Finger bones extend along local Y; on the animated survivor rig flexion is
+	# positive local X (negative bent the fingers backwards, open). The
 	# metacarpal stays almost straight while the actual phalanges wrap the grip.
-	var angle := -curl*0.1 if rig.get_bone_name(bone).contains("1.") else -curl
+	var angle := curl*0.1 if rig.get_bone_name(bone).contains("1.") else curl
 	finger_pose.basis=finger_pose.basis*Basis(Vector3.RIGHT,angle)
 	rig.set_bone_global_pose(bone,finger_pose)
 
