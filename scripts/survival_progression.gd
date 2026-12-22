@@ -218,9 +218,12 @@ func _process(delta: float) -> void:
 		player.call("_hud_toast","TORCH WET · RELIGHT AT A SHELTERED CAMPFIRE")
 	stamina = clampf(stamina + (-5.0 if swimming and moving > 1.8 else (-3.0 if moving > 4.0 else 7.0)) * step, 0, 100)
 	wetness = clampf(wetness + (12.0 if swimming else (3.0*clampf(float(rain.get("_intensity")),0.0,1.0) if exposed else -5.0)) * step, 0, 100)
-	var camera := player.get_node("CamPivot/SpringArm3D/Camera3D") as Camera3D
+	# Breath follows the survivor's head, not the camera: in third person the
+	# camera can sit above the water while the head is under it, or below the
+	# surface while the head is in the air.
+	var head: Vector3 = (player.get_node("CamPivot") as Node3D).global_position
 	var ocean := scene.get_node_or_null("Ocean")
-	var underwater := ocean != null and camera.global_position.y < float(ocean.call("get_height", camera.global_position))
+	var underwater := ocean != null and head.y < float(ocean.call("get_height", head))
 	var supplied := underwater and diving_tank and air_tank_seconds>0
 	if supplied: air_tank_seconds=maxf(0,air_tank_seconds-step)
 	var breath_rate := (1.0 if supplied else -5.0) if underwater else 18.0

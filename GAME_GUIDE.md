@@ -1,8 +1,20 @@
 # Ocean Survival — game, code, and maintenance guide
 
-Last updated: **2026-12-21**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
+Last updated: **2026-12-22**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
 
 ## Owner's requirements and current delivery
+
+### Realistic air tank and floating salvage (2026-12-22)
+
+The owner said the air tank, floating debris and other objects did not look or work well.
+
+- **Shapes.** New `scripts/prop_meshes.gd` builds shared meshes once: `lathe()` (turned bodies), `tube()` (paths, with optional twisted rope strands), `rounded_box()`, `corrugated_sheet()`, `rope_coil()`, `sack()` and `rock()` (with pores for pumice). `part()` adds one without shadows.
+- **Air tank** (`dive_visual.gd` `tank()`): a repainted steel dive cylinder with domed shoulder, rubber boot, faded label band, brass valve with a ridged knob, regulator first stage, hose to a second stage and mouthpiece, a pressure gauge with face and needle on its own hose, a backplate with two webbing cam bands and buckles, and a rope carry lashing at the neck. About 4,000 triangles; part names are listed in `tests/props_realism_smoke.gd`.
+- **Floating salvage** (`resource_visual.gd`): Plastic arrives as a moulded jerrycan (`_jerrycan`) or a tied bundle of float bottles (`_bottle_bundle`); Metal as torn corrugated roofing with nail heads (`_corrugated_scrap`) or a bolted panel with a folded flange (`_panel_scrap`); Rope as a coiled three-strand rope with a loose tail; Soil as a tied burlap sack; Stone as pale porous pumice (the floating rock); Wood gains a broken branch stub; Barrel gains a lid and bung; small parts and portable electronics ride on chipped foam blocks (`_foam_float`). Each floating piece stays under about 2,500 triangles.
+- **Riding the waves.** `debris.gd` reads the water slope every third physics frame and turns each piece to lean with it; light pieces follow almost at once, heavy ones slowly (`follow` from `mass_kg`).
+- **Air from the head.** `survival_progression.gd` used the camera to decide whether the survivor was underwater, so in third person the tank could run, or breath refill, at the wrong time. It now uses `CamPivot` (the head).
+
+Verification: new `tests/props_realism_smoke.gd` 30/0. Same results as main for item clarity (2), realism polish (4), meals and night supplies (4), storm predator (1) and garden cycle (2). Not checked on a phone.
 
 ### Grass all round the islands, seagrass meadows, round lagoons (2026-12-21)
 
