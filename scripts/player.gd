@@ -2514,8 +2514,8 @@ func _update_hand_item() -> void:
 			held_arrow.position=Vector3(0,0,-.26);held_arrow.rotation_degrees=Vector3(25,0,10);_hand_item.add_child(held_arrow)
 
 		"Carrot":
-			var carrot := CylinderMesh.new();carrot.top_radius=0.034;carrot.bottom_radius=0.003;carrot.height=0.22
-			_hand_part(carrot,_hand_mat(Color(0.82,0.31,0.05)),Transform3D(Basis(Vector3.RIGHT,0.4),Vector3(0,0,-0.2)))
+			var carrot := preload("res://scripts/survival_item_visual.gd").carrot()
+			carrot.rotation.x=-1.15;carrot.position=Vector3(0,0,-0.2);_hand_item.add_child(carrot)
 		"Water":
 			var water_can := RESOURCE_VISUAL.create("Plastic")
 			# Its raised handle sits at the fingers; the can hangs below the palm.

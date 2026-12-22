@@ -16,14 +16,15 @@ void fragment() {
     vec3 p=surface_point;
     vec3 colour=original_color.rgb*COLOR.rgb;
     if (textured) colour*=texture(original_texture,UV).rgb;
-    float grime=smoothstep(0.40,0.76,noise(p*46.0+vec3(7.4)));
+    // Fine, light wear: dirt settles in small patches, not big camouflage blotches.
+    float grime=smoothstep(0.58,0.86,noise(p*120.0+vec3(7.4)));
     float faded=noise(p*18.0);
     float scratch=(1.0-smoothstep(0.015,0.055,abs(sin(p.x*310.0+p.y*49.0))))*smoothstep(0.45,0.70,noise(p*92.0));
     scratch*=1.0-smoothstep(0.5,1.5,fwidth(p.x*310.0+p.y*49.0));
-    colour=mix(colour*(0.84+faded*0.16),vec3(0.18,0.135,0.075),grime*0.43);
+    colour=mix(colour*(0.95+faded*0.05),vec3(0.18,0.135,0.075),grime*0.03);
     colour=mix(colour,mix(colour*1.25+vec3(0.025),vec3(0.28,0.25,0.20),original_metallic),scratch*0.30);
     ALBEDO=colour;
-    ROUGHNESS=0.78+grime*0.17;
+    ROUGHNESS=0.62+grime*0.06;
     METALLIC=original_metallic*(1.0-grime*0.8);
-    SPECULAR=0.28;
+    SPECULAR=0.38;
 }
