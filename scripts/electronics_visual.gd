@@ -34,8 +34,11 @@ static func create(item: String) -> Node3D:
 	# silhouette imperfect; authored electronics textures remain underneath.
 	var bounds:=model.get_aabb()
 	var centre:=bounds.get_center();var size:=bounds.size
-	var tape:=_part(root,"OldClothTape",Vector3(size.x*1.025,size.y*.065,size.z*1.025),centre+Vector3(0,-size.y*.20,0),Color(.24,.22,.16))
-	tape.rotation.z=.045
+	# A short strip of cloth tape stuck across a crack on the front of the casing.
+	var tape := MeshInstance3D.new();tape.name="OldClothTape"
+	tape.mesh=preload("res://scripts/prop_meshes.gd").rounded_box("electronics_tape_%s"%label,Vector3(size.x*.30,size.y*.06,.004),.0015,1)
+	tape.position=centre+Vector3(size.x*.12,-size.y*.20,size.z*.5+.001);tape.rotation.z=.18
+	tape.material_override=SURFACE.worn(SURFACE.Kind.CLOTH,Color(.30,.28,.22),.95);root.add_child(tape)
 	_part(root,"ChippedCasing",Vector3(size.x*.22,.007,.003),centre+Vector3(size.x*.22,size.y*.29,size.z*.51),Color(.34,.31,.23))
 	if item=="Walkie Talkie":
 		# Screen faces the player; the side key and removable back cover remain physical.
@@ -79,9 +82,7 @@ static func screwdriver() -> Node3D:
 static func _part(root: Node3D,label: String,size: Vector3,at: Vector3,color: Color) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.name=label
-	var box := BoxMesh.new()
-	box.size=size
-	part.mesh=box
+	part.mesh=preload("res://scripts/prop_meshes.gd").rounded_box("electronics_%s_%.3f_%.3f_%.3f"%[label,size.x,size.y,size.z],size,minf(minf(size.x,size.y),size.z)*.35,1)
 	part.position=at
 	part.material_override=SURFACE.worn(SURFACE.Kind.PLASTIC,color,.88)
 	root.add_child(part)

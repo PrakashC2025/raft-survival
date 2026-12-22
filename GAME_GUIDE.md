@@ -4,6 +4,15 @@ Last updated: **2026-12-22**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Held items with real structure (2026-12-22)
+
+- **Food and drink** (`survival_item_visual.gd`): tins (`_tin()`) are turned tin plate with rolled rims, pressed ribs and a paper label, open at the top, with water inside the water tins. The Medkit (`_medkit()`) is a moulded case with a lid seam, two latches, a carry handle and a raised red cross. Bowls are turned wood with a foot ring and a hollow. `carrot()` is a tapered root with growth rings and green stems (also used for the held carrot in `player.gd`). Foil is a crinkled sheet, and wrapped meals are a crumpled parcel with a crimped seam. Tins and foil use a clean metal material (`_clean_metal()`), not the rusty salvage shader.
+- **Fishing rod** (`fishing_rod_visual.gd`): lacquered tapered rod with small steel guides, a cork grip with a butt cap, a metal reel seat, and a spinning reel under the rod with its body, spool of line, wire bail and a turning crank with a knob. The bending rod and `FishingTip` work as before.
+- **Torch** (`torch_visual.gd`): a pitch-soaked core wound with two spiral rag strips, charred at the top, tied with twisted twine, with soot streaks down the stick. Flames and light are unchanged.
+- **Electronics** (`electronics_visual.gd`, `salvaged_electronics.gdshader`): the wear shader now leaves only light dirt, so the solar torch, binoculars and radio no longer look camouflage-blotched. The cloth tape is a short strip on the front, not a slab under the whole item, and the added parts have rounded edges.
+
+Verification: new `tests/held_items_realism_smoke.gd` 27/0, strict 158/0, torch fire 14/0, mobile 101/0, tumbler 21/0, food action 34/0. Fishing drinking (2), equipment repair (develop_fault missing), crop torch (3), item clarity (2) and held tools garden (1) fail the same on main. Not checked on a phone.
+
 ### Hanging, worn tank fit, camera view and real drift cargo (2026-12-22)
 
 The owner said the game still felt like it was hanging, the worn air tank didn't fit the body, the camera view was poor and the cargo flag in the ocean looked fake.

@@ -1,7 +1,8 @@
 extends RefCounted
-static var _bowl_mesh: CylinderMesh
-static var _bowl_material: StandardMaterial3D
+const MAT := preload("res://scripts/object_materials.gd")
+const MESH := preload("res://scripts/prop_meshes.gd")
 static var _pan_meshes: Dictionary={}
+static var _metals: Dictionary={}
 static func create(item: String) -> Node3D:
 	if item == "Banana Leaf":return preload("res://scripts/banana_visual.gd").plate()
 	if item.begins_with("Leaf Plate "):
@@ -23,12 +24,7 @@ static func create(item: String) -> Node3D:
 	if item.ends_with("Tumbler"):return _tumbler(item)
 	if item in ["Banana","Green Banana","Partly Ripe Banana","Tomato","Potato","Baked Potato"]:
 		return preload("res://scripts/produce_visual.gd").create(item)
-	if item=="Carrot":
-		var carrot_root:=Node3D.new();carrot_root.name="CarrotFood"
-		var carrot:=CylinderMesh.new();carrot.top_radius=.034;carrot.bottom_radius=.004;carrot.height=.22;carrot.radial_segments=16
-		var carrot_visual:=MeshInstance3D.new();carrot_visual.mesh=carrot
-		var orange:=StandardMaterial3D.new();orange.albedo_color=Color(.82,.31,.05);orange.roughness=.8;carrot_visual.material_override=orange;carrot_root.add_child(carrot_visual)
-		return carrot_root
+	if item=="Carrot":return carrot()
 	var models: Dictionary={"Coconut":"res://models/kenney_coconut.glb","Onion":"res://models/onion_bulb.glb","Fish":"res://models/coastal_fish.glb","Raw Meat":"res://models/raw_meat.glb","Raw Bird":"res://models/raw_meat.glb","Raw Crab":"res://models/shore_crab.glb"}
 	if models.has(item) and ResourceLoader.exists(models[item]):
 		var produce: Node3D=load(models[item]).instantiate()
@@ -46,37 +42,96 @@ static func create(item: String) -> Node3D:
 		return container
 	if item=="Water":item="Clean Water Can"
 	var root:=Node3D.new();root.name="SurvivalItem"
-	var material:=StandardMaterial3D.new();material.roughness=.7
-	var mesh: Mesh
 	if item=="Medkit":
-		var box:=BoxMesh.new();box.size=Vector3(.23,.14,.08);mesh=box;material.albedo_color=Color(.82,.84,.77)
+		_medkit(root)
 	elif item.ends_with("Can"):
-		var can:=CylinderMesh.new();can.top_radius=.075;can.bottom_radius=.075;can.height=.19;can.radial_segments=16;mesh=can;material.albedo_color=Color(.50,.57,.59);material.metallic=.65
+		_tin(root,item)
 	else:
-		if _bowl_mesh==null:
-			_bowl_mesh=CylinderMesh.new();_bowl_mesh.top_radius=.12;_bowl_mesh.bottom_radius=.08;_bowl_mesh.height=.08;_bowl_mesh.radial_segments=16
-			_bowl_material=StandardMaterial3D.new();_bowl_material.roughness=.7;_bowl_material.albedo_color=Color(.40,.25,.13)
-		mesh=_bowl_mesh;material=_bowl_material
-	var visual:=MeshInstance3D.new();visual.mesh=mesh;visual.material_override=material;root.add_child(visual)
-	if item=="Medkit":
-		var red:=StandardMaterial3D.new();red.albedo_color=Color(.72,.12,.12)
-		for size in [Vector3(.09,.024,.002),Vector3(.024,.09,.002)]:
-			var cross:=MeshInstance3D.new();var box:=BoxMesh.new();box.size=size;cross.mesh=box;cross.position.z=.041;cross.material_override=red;root.add_child(cross)
-	elif preload("res://scripts/food_rules.gd").RECIPES.has(item):
-		var food:=preload("res://scripts/meal_visual.gd").create(item);food.position.y=.042;root.add_child(food)
-	elif item!="Can":
-		var top:=MeshInstance3D.new();var disc:=CylinderMesh.new();disc.top_radius=.068 if item.ends_with("Can") else .108;disc.bottom_radius=disc.top_radius;disc.height=.005;disc.radial_segments=16
-		top.mesh=disc;top.position.y=.09 if item.ends_with("Can") else .042
-		var fill:=StandardMaterial3D.new();fill.albedo_color=Color(.28,.50,.63) if item=="Clean Water Can" else (Color(.29,.25,.12) if item=="Dirty Water Can" else Color(.66,.34,.12));top.material_override=fill;root.add_child(top)
+		# A turned wooden bowl with a thick rim, a foot ring and a hollow.
+		var bowl:=MESH.lathe("item_wooden_bowl",PackedVector2Array([Vector2(0,-.040),Vector2(.060,-.040),Vector2(.064,-.034),Vector2(.072,-.031),Vector2(.098,-.010),Vector2(.114,.016),Vector2(.121,.036),Vector2(.118,.042),Vector2(.110,.041),Vector2(.104,.020),Vector2(.086,-.006),Vector2(.055,-.022),Vector2(0,-.026)]),24)
+		MESH.part(root,bowl,MAT.make(MAT.Kind.WOOD,Color(.45,.28,.15),.62),Vector3.ZERO,"WoodenBowl")
+		if preload("res://scripts/food_rules.gd").RECIPES.has(item):
+			var food:=preload("res://scripts/meal_visual.gd").create(item);food.position.y=.012;root.add_child(food)
+		else:
+			_liquid(root,item,.096,.012)
+	return root
+
+## A food tin with rolled rims, pressed ribs and a paper label, open at the top.
+static func _tin(root: Node3D, item: String) -> void:
+	var tin:=MESH.lathe("item_tin_can",PackedVector2Array([Vector2(0,-.090),Vector2(.066,-.090),Vector2(.072,-.094),Vector2(.076,-.089),Vector2(.073,-.083),Vector2(.073,-.064),Vector2(.0755,-.060),Vector2(.073,-.056),Vector2(.073,.056),Vector2(.0755,.060),Vector2(.073,.064),Vector2(.073,.083),Vector2(.076,.089),Vector2(.072,.094),Vector2(.068,.091),Vector2(.068,-.084),Vector2(0,-.084)]),24)
+	MESH.part(root,tin,_clean_metal(Color(.78,.79,.78),.32),Vector3.ZERO,"TinCan")
+	var label_colour:=Color(.58,.18,.12) if item=="Can" else (Color(.20,.38,.52) if item=="Clean Water Can" else Color(.42,.36,.20))
+	var label:=MESH.lathe("item_tin_label",PackedVector2Array([Vector2(.0738,-.052),Vector2(.0738,.052)]),24)
+	MESH.part(root,label,MAT.make(MAT.Kind.CLOTH,label_colour,.75),Vector3.ZERO,"PaperLabel")
+	if item!="Can":_liquid(root,item,.066,.07)
+
+## Bright, unrusted sheet metal (tin plate, foil). The salvage metal shader
+## adds rust and grime, which these new items don't have.
+static func _clean_metal(colour: Color, roughness: float) -> StandardMaterial3D:
+	var key:="%s:%.2f"%[colour.to_html(),roughness]
+	if not _metals.has(key):
+		var material:=StandardMaterial3D.new();material.albedo_color=colour;material.metallic=.72;material.roughness=roughness
+		_metals[key]=material
+	return _metals[key]
+
+static func _liquid(root: Node3D, item: String, radius: float, height: float) -> void:
+	var top:=MeshInstance3D.new();top.name="Contents"
+	var disc:=CylinderMesh.new();disc.top_radius=radius;disc.bottom_radius=radius;disc.height=.004;disc.radial_segments=20
+	top.mesh=disc;top.position.y=height
+	var fill:=StandardMaterial3D.new();fill.roughness=.12
+	fill.albedo_color=Color(.24,.44,.55) if item=="Clean Water Can" else (Color(.29,.25,.12) if item=="Dirty Water Can" else Color(.62,.34,.13))
+	top.material_override=fill;root.add_child(top)
+
+## A first-aid case: moulded shell with a lid seam, two latches, a carry handle
+## and a raised red cross.
+static func _medkit(root: Node3D) -> void:
+	var shell:=MAT.make(MAT.Kind.PLASTIC,Color(.90,.90,.85),.45)
+	MESH.part(root,MESH.rounded_box("medkit_shell",Vector3(.23,.15,.08),.018,2),shell,Vector3.ZERO,"MedkitCase")
+	var dark:=MAT.make(MAT.Kind.PLASTIC,Color(.30,.30,.28),.6)
+	MESH.part(root,MESH.rounded_box("medkit_seam",Vector3(.232,.006,.082),.003,1),dark,Vector3(0,.02,0),"LidSeam")
+	for x in [-.075,.075]:
+		MESH.part(root,MESH.rounded_box("medkit_latch",Vector3(.026,.03,.012),.004,1),dark,Vector3(x,.02,.042),"Latch")
+	var grip:=PackedVector3Array()
+	for index in 9:
+		var a:=PI*float(index)/8.0
+		grip.append(Vector3(-cos(a)*.05,.075+sin(a)*.028,0))
+	MESH.part(root,MESH.tube("medkit_handle",grip,.008,8),dark,Vector3.ZERO,"CarryHandle")
+	var red:=MAT.make(MAT.Kind.PLASTIC,Color(.74,.11,.10),.5)
+	MESH.part(root,MESH.rounded_box("medkit_cross_a",Vector3(.085,.026,.006),.003,1),red,Vector3(0,-.012,.041),"RedCross")
+	MESH.part(root,MESH.rounded_box("medkit_cross_b",Vector3(.026,.085,.006),.003,1),red,Vector3(0,-.012,.041),"RedCross")
+
+## A real carrot: tapered root with growth rings, a rounded shoulder and a
+## few green stems.
+static func carrot() -> Node3D:
+	var root:=Node3D.new();root.name="CarrotFood"
+	var profile:=PackedVector2Array([Vector2(0,-.115)])
+	for index in 14:
+		var t:=float(index+1)/14.0
+		var r:=lerpf(.004,.034,pow(t,.8))*(1.0-.06*float(index%3==1))
+		profile.append(Vector2(r,-.115+t*.205))
+	profile.append_array(PackedVector2Array([Vector2(.032,.096),Vector2(.024,.104),Vector2(.010,.107),Vector2(0,.107)]))
+	MESH.part(root,MESH.lathe("item_carrot",profile,16),MAT.make(MAT.Kind.FOOD,Color(.86,.38,.08),.7),Vector3.ZERO,"CarrotRoot")
+	var green:=MAT.make(MAT.Kind.FOOD,Color(.24,.48,.15),.75)
+	for index in 4:
+		var a:=index*1.9
+		var stem:=PackedVector3Array([Vector3(0,.104,0),Vector3(cos(a)*.012,.14,sin(a)*.012),Vector3(cos(a)*.035,.19,sin(a)*.035)])
+		MESH.part(root,MESH.tube("item_carrot_stem_%d"%index,stem,.0035,5),green,Vector3.ZERO,"CarrotTop")
 	return root
 
 static func foil(item: String) -> Node3D:
-	var root:=Node3D.new();root.name="SilverFoilMeal" if item.begins_with("Wrapped ") else "CookingFoil"
-	var silver:=StandardMaterial3D.new();silver.albedo_color=Color(.72,.79,.82);silver.metallic=.92;silver.roughness=.30
-	var body:=BoxMesh.new();body.size=Vector3(.27,.08 if item.begins_with("Wrapped ") else .015,.19)
-	var parcel:=MeshInstance3D.new();parcel.mesh=body;parcel.material_override=silver;root.add_child(parcel)
-	for index in 9:
-		var fold:=BoxMesh.new();fold.size=Vector3(.012,.006,.18);var ridge:=MeshInstance3D.new();ridge.mesh=fold;ridge.material_override=silver;ridge.position=Vector3(-.12+index*.03,body.size.y*.5,0);ridge.rotation.y=sin(index*1.7)*.22;root.add_child(ridge)
+	var wrapped:=item.begins_with("Wrapped ")
+	var root:=Node3D.new();root.name="SilverFoilMeal" if wrapped else "CookingFoil"
+	var silver:=_clean_metal(Color(.88,.90,.92),.26)
+	if wrapped:
+		# A crumpled foil parcel with a crimped seam along the top.
+		var parcel:=MESH.part(root,MESH.rock("foil_parcel",.13,false),silver,Vector3.ZERO,"FoilParcel")
+		parcel.scale=Vector3(1.05,.42,.75)
+		var seam:=PackedVector3Array()
+		for index in 9:seam.append(Vector3(-.11+index*.0275,.042+sin(index*2.3)*.004,sin(index*1.7)*.006))
+		MESH.part(root,MESH.tube("foil_crimp",seam,.007,5,40.0,2),silver,Vector3.ZERO,"CrimpedSeam")
+	else:
+		# A loose sheet torn off a roll, slightly crinkled.
+		MESH.part(root,MESH.corrugated_sheet("foil_sheet",.27,.19,7.0,.004,.6),silver,Vector3.ZERO,"FoilSheet")
 	return root
 
 static func _tumbler(item: String) -> Node3D:
