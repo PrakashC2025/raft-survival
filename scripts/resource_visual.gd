@@ -1,6 +1,7 @@
 extends RefCounted
 ## Small recognizable salvage props; meshes/materials are reused after creation.
 const MATERIALS := preload("res://scripts/object_materials.gd")
+const MESH := preload("res://scripts/prop_meshes.gd")
 static var _meshes: Dictionary = {}
 const WEATHER := preload("res://shaders/debris_weathered.gdshader")
 const TIMBER_ATLAS := preload("res://textures/construction/timber_photographic_atlas.png")
@@ -21,12 +22,11 @@ static func create(item: String) -> Node3D:
 		"Solar Torch","Walkie Talkie","Binoculars":
 			var equipment:=preload("res://scripts/electronics_visual.gd").create(item)
 			equipment.name="RecoveredPortable";equipment.rotation.x=PI*.5;equipment.position.y=.06;root.add_child(equipment)
-			_part(root,_box("electronics_float",Vector3(.35,.06,.28)),MATERIALS.worn(MATERIALS.Kind.PLASTIC,Color(.32,.33,.26)),Vector3(0,-.05,0))
+			_foam_float(root,Vector3(.36,.07,.29),Vector3(0,-.05,0))
 		"Screw","Wire","Motor","Battery":
 			root.add_child(preload("res://scripts/machine_visual.gd").component(item))
 			# Small heavy electrical parts arrive on an actual scrap float.
-			var float_material:=MATERIALS.make(MATERIALS.Kind.PLASTIC,Color(.36,.40,.37),.85)
-			_part(root,_box("component_float",Vector3(.30,.045,.24)),float_material,Vector3(0,-.10,0))
+			_foam_float(root,Vector3(.32,.06,.26),Vector3(0,-.10,0))
 		"WindGenerator","ElectricLamp":
 			var equipment:=preload("res://scripts/machine_visual.gd").create(item)
 			equipment.name="RecoveredEquipment";equipment.scale=Vector3.ONE*(.27 if item=="WindGenerator" else .65)
@@ -39,6 +39,15 @@ static func create(item: String) -> Node3D:
 			var key := "drift_log" if is_log else "stave_barrel"
 			if not _meshes.has(key):_meshes[key]=_timber_body(is_log)
 			_part(root,_meshes[key],MATERIALS.make(MATERIALS.Kind.WOOD,Color(0.44,0.30,0.17),0.85),Vector3.ZERO)
+			if is_log:
+				# A broken-off branch stub and a split end, as real driftwood has.
+				var wood:=MATERIALS.make(MATERIALS.Kind.WOOD,Color(0.40,0.28,0.16),0.88)
+				var stub:=MESH.part(root,MESH.lathe("log_stub",PackedVector2Array([Vector2(0,-.01),Vector2(.045,-.01),Vector2(.038,.07),Vector2(.03,.11),Vector2(0,.115)]),10),wood,Vector3(.02,.09,.12),"BranchStub")
+				stub.rotation=Vector3(.35,0,-.25)
+			else:
+				var lid:=MATERIALS.make(MATERIALS.Kind.WOOD,Color(0.38,0.26,0.15),0.88)
+				MESH.part(root,MESH.lathe("barrel_lid",PackedVector2Array([Vector2(0,.236),Vector2(.172,.236),Vector2(.172,.244),Vector2(0,.244)]),32),lid,Vector3.ZERO,"BarrelLid")
+				MESH.part(root,MESH.lathe("barrel_bung",PackedVector2Array([Vector2(0,0),Vector2(.026,0),Vector2(.022,.022),Vector2(0,.024)]),12),lid,Vector3(.08,.24,.03),"Bung")
 			if not is_log:
 				if not _meshes.has("barrel_hoop"):
 					_meshes["barrel_hoop"]=_barrel_hoop()
@@ -46,24 +55,17 @@ static func create(item: String) -> Node3D:
 					var hoop:=_part(root,_meshes["barrel_hoop"],MATERIALS.make(MATERIALS.Kind.METAL,Color(0.16,0.18,0.17),0.5,0.7),Vector3(0,y,0))
 					hoop.name="MetalBand"
 		"Stone":
-			if not _meshes.has("worn_stone"):
-				var sphere:=SphereMesh.new();sphere.radius=0.22;sphere.height=0.30;sphere.radial_segments=20;sphere.rings=12
-				var arrays:=sphere.surface_get_arrays(0);var vertices: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
-				for index in vertices.size():
-					var p:=vertices[index];vertices[index]*=1.0+0.10*sin(p.x*23.0+p.z*15.0)+0.06*cos(p.y*31.0-p.z*18.0)
-				arrays[Mesh.ARRAY_VERTEX]=vertices
-				var stone:=ArrayMesh.new();stone.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-				var surface:=SurfaceTool.new();surface.create_from(stone,0);surface.generate_normals();_meshes["worn_stone"]=surface.commit()
-			_part(root,_meshes["worn_stone"],MATERIALS.make(MATERIALS.Kind.STONE,Color(0.32,0.34,0.32),0.93),Vector3.ZERO)
+			# Floating stone is pumice: pale, light and full of pores.
+			_part(root,MESH.rock("pumice",.2,true),MATERIALS.make(MATERIALS.Kind.STONE,Color(0.47,0.46,0.42),0.95),Vector3.ZERO)
 		"Soil":
-			var cloth:=MATERIALS.make(MATERIALS.Kind.CLOTH,Color(0.36,0.28,0.16),0.95)
-			if not _meshes.has("soil_sack"):
-				var sack:=SphereMesh.new();sack.radius=0.22;sack.height=0.32;sack.radial_segments=20;sack.rings=10
-				_meshes["soil_sack"]=sack
-			_part(root,_meshes["soil_sack"],cloth,Vector3.ZERO)
-			_part(root,_box("sack_neck",Vector3(0.10,0.10,0.08)),cloth,Vector3(0,0.17,0))
-			var tie:=_part(root,_torus(),MATERIALS.make(MATERIALS.Kind.CLOTH,Color(0.16,0.12,0.065)),Vector3(0,0.18,0))
-			tie.scale=Vector3(0.27,0.5,0.27)
+			# A wet burlap sack of earth, gathered and tied at the neck.
+			var cloth:=MATERIALS.make(MATERIALS.Kind.CLOTH,Color(0.42,0.33,0.19),0.95)
+			MESH.part(root,MESH.sack("soil_sack"),cloth,Vector3.ZERO,"BurlapSack")
+			var tie:=PackedVector3Array()
+			for i in 21:
+				var a:=float(i)/20*TAU
+				tie.append(Vector3(cos(a)*.052,.175+.005*sin(a*2.0),sin(a)*.047))
+			MESH.part(root,MESH.tube("sack_tie",tie,.008,6,40.0,3),MATERIALS.make(MATERIALS.Kind.CLOTH,Color(0.20,0.15,0.08),0.95),Vector3.ZERO,"TieCord")
 		"Sponge":
 			var mesh := SphereMesh.new()
 			mesh.radius=0.16;mesh.height=0.23;mesh.radial_segments=16;mesh.rings=8
@@ -72,26 +74,14 @@ static func create(item: String) -> Node3D:
 			_part(root,mesh,sponge,Vector3.ZERO)
 			_part(root,mesh,sponge,Vector3(0.07,-0.035,0.04))
 		"Rope":
-			var rope := MATERIALS.make(MATERIALS.Kind.CLOTH, Color(0.53, 0.40, 0.23), 0.94)
-			for layer in range(3):
-				_part(root, _torus(), rope, Vector3(0, float(layer) * 0.035, 0))
-			_part(root, _box("tie", Vector3(0.045, 0.13, 0.30)),
-				MATERIALS.make(MATERIALS.Kind.CLOTH, Color(0.26, 0.20, 0.12)), Vector3(0, 0.025, 0))
+			# Three-strand rope coiled on itself with a loose tail.
+			MESH.part(root,MESH.rope_coil("rope_coil",.07,.15,3.2,.017),MATERIALS.make(MATERIALS.Kind.CLOTH,Color(0.50,0.38,0.22),0.95),Vector3.ZERO,"RopeCoil")
 		"Plastic":
-			var plastic := MATERIALS.make(MATERIALS.Kind.PLASTIC, Color(0.19, 0.38, 0.43), 0.44)
-			_part(root, _box("can", Vector3(0.30, 0.30, 0.17)), plastic, Vector3.ZERO)
-			for sign_value in [-1.0, 1.0]:
-				_part(root, _box("handle_post", Vector3(0.025, 0.07, 0.045)), plastic, Vector3(sign_value * 0.062, 0.18, 0))
-			_part(root, _box("handle", Vector3(0.15, 0.025, 0.045)), plastic, Vector3(0, 0.215, 0))
-			_part(root, _box("cap", Vector3(0.055, 0.035, 0.055)),
-				MATERIALS.make(MATERIALS.Kind.PLASTIC, Color(0.11, 0.13, 0.12), 0.55), Vector3(-0.10, 0.17, 0))
-			_part(root,_box("can_seam",Vector3(0.306,0.015,0.176)),plastic,Vector3(0,-0.115,0))
+			if randi()%2==0:_jerrycan(root)
+			else:_bottle_bundle(root)
 		"Metal":
-			var metal := MATERIALS.make(MATERIALS.Kind.METAL, Color(0.40, 0.43, 0.42), 0.48, 0.78)
-			_part(root, _box("plate", Vector3(0.37, 0.035, 0.28)), metal, Vector3.ZERO)
-			var folded:=_part(root, _box("edge", Vector3(0.37, 0.14, 0.035)), metal, Vector3(0, 0.052, 0.12))
-			folded.rotation.x=-0.22
-			_part(root, _box("rib", Vector3(0.035, 0.035, 0.25)), metal, Vector3(-0.11, 0.025, 0))
+			if randi()%2==0:_corrugated_scrap(root)
+			else:_panel_scrap(root)
 		_:
 			if item.ends_with(" Seed"):
 				_part(root, _box("seed_packet", Vector3(0.20, 0.26, 0.05)),
@@ -99,6 +89,61 @@ static func create(item: String) -> Node3D:
 				_part(root, _box("seed_label", Vector3(0.14, 0.10, 0.008)),
 					MATERIALS.make(MATERIALS.Kind.CLOTH, Color(0.27, 0.35, 0.16), 0.9), Vector3(0, 0.01, -0.029))
 	return root
+
+## Weathered moulded plastic jerrycan: rounded body, hollow carry handle,
+## screw spout with cap and a recessed side panel.
+static func _jerrycan(root: Node3D) -> void:
+	var plastic:=MATERIALS.make(MATERIALS.Kind.PLASTIC,Color(0.16,0.36,0.44),0.5)
+	MESH.part(root,MESH.rounded_box("jerrycan_body",Vector3(.30,.30,.17),.035,3),plastic,Vector3.ZERO,"CanBody")
+	var grip:=PackedVector3Array()
+	for i in 13:
+		var t:=float(i)/12
+		grip.append(Vector3(lerpf(-.075,.075,t),.15+sin(t*PI)*.055,0))
+	MESH.part(root,MESH.tube("jerrycan_handle",grip,.014,8),plastic,Vector3(.02,0,0),"CarryHandle")
+	MESH.part(root,MESH.lathe("jerrycan_spout",PackedVector2Array([Vector2(0,.14),Vector2(.026,.14),Vector2(.026,.185),Vector2(0,.185)]),14),plastic,Vector3(-.10,0,0),"Spout")
+	MESH.part(root,MESH.lathe("jerrycan_cap",PackedVector2Array([Vector2(0,.18),Vector2(.031,.18),Vector2(.032,.205),Vector2(.026,.212),Vector2(0,.212)]),14),MATERIALS.make(MATERIALS.Kind.PLASTIC,Color(0.10,0.11,0.10),0.6),Vector3(-.10,0,0),"Cap")
+	for side in [-1.0,1.0]:
+		MESH.part(root,MESH.rounded_box("jerrycan_panel",Vector3(.20,.17,.012),.02,2),MATERIALS.make(MATERIALS.Kind.PLASTIC,Color(0.13,0.31,0.38),0.55),Vector3(0,-.02,side*.083),"SidePanel")
+
+## Two or three empty bottles tied together, as fishermen use for floats.
+static func _bottle_bundle(root: Node3D) -> void:
+	var bottle:=MESH.lathe("float_bottle",PackedVector2Array([Vector2(0,-.15),Vector2(.042,-.15),Vector2(.046,-.14),Vector2(.046,.06),Vector2(.034,.10),Vector2(.016,.125),Vector2(.014,.15),Vector2(0,.15)]),18)
+	var clear:=MATERIALS.make(MATERIALS.Kind.PLASTIC,Color(0.50,0.58,0.55),0.3)
+	var cap:=MESH.lathe("float_bottle_cap",PackedVector2Array([Vector2(0,.148),Vector2(.017,.148),Vector2(.017,.168),Vector2(0,.168)]),12)
+	for index in 3:
+		var holder:=Node3D.new();holder.name="Bottle%d"%index;root.add_child(holder)
+		holder.position=Vector3((index-1)*.095,-.02+.01*(index%2),.01*index)
+		holder.rotation=Vector3(PI/2,0,.08*(index-1))
+		MESH.part(holder,bottle,clear,Vector3.ZERO,"BottleBody")
+		MESH.part(holder,cap,MATERIALS.make(MATERIALS.Kind.PLASTIC,[Color(.62,.12,.08),Color(.08,.28,.55),Color(.85,.82,.72)][index],0.55),Vector3.ZERO,"BottleCap")
+	var cord:=PackedVector3Array()
+	for i in 25:
+		var a:=float(i)/24*TAU
+		cord.append(Vector3(cos(a)*.16,sin(a)*.055-.02,0))
+	MESH.part(root,MESH.tube("bottle_cord",cord,.006,6,40.0,3),MATERIALS.make(MATERIALS.Kind.CLOTH,Color(0.55,0.45,0.28),0.95),Vector3.ZERO,"TieCord")
+
+## Torn, bent piece of corrugated roofing with nail holes.
+static func _corrugated_scrap(root: Node3D) -> void:
+	var metal:=MATERIALS.make(MATERIALS.Kind.METAL,Color(0.46,0.48,0.47),0.5,0.75)
+	var sheet:=MESH.part(root,MESH.corrugated_sheet("roof_scrap",.44,.34,6.0,.016,.35),metal,Vector3.ZERO,"CorrugatedSheet")
+	sheet.rotation.y=.4
+	for x in [-.15,.0,.15]:
+		MESH.part(root,MESH.lathe("nail_head",PackedVector2Array([Vector2(0,0),Vector2(.008,0),Vector2(.007,.004),Vector2(0,.005)]),8),MATERIALS.make(MATERIALS.Kind.METAL,Color(.25,.16,.10),.8,.5),sheet.basis*Vector3(x,.016,-.15),"NailHead")
+
+## A dented steel panel with a folded flange and bolts.
+static func _panel_scrap(root: Node3D) -> void:
+	var metal:=MATERIALS.make(MATERIALS.Kind.METAL,Color(0.40,0.43,0.42),0.48,0.78)
+	MESH.part(root,MESH.rounded_box("steel_panel",Vector3(.38,.022,.29),.008,1),metal,Vector3.ZERO,"Panel")
+	var flange:=MESH.part(root,MESH.rounded_box("steel_flange",Vector3(.38,.12,.02),.006,1),metal,Vector3(0,.05,.135),"FoldedFlange")
+	flange.rotation.x=-.25
+	MESH.part(root,MESH.rounded_box("steel_rib",Vector3(.03,.03,.25),.01,1),metal,Vector3(-.11,.02,0),"Stiffener")
+	for at in [Vector3(.15,.014,-.11),Vector3(-.15,.014,-.11),Vector3(.15,.014,.09)]:
+		MESH.part(root,MESH.lathe("panel_bolt",PackedVector2Array([Vector2(0,0),Vector2(.012,0),Vector2(.012,.006),Vector2(.008,.009),Vector2(0,.009)]),6),MATERIALS.make(MATERIALS.Kind.METAL,Color(.30,.22,.16),.7,.6),at,"Bolt")
+
+## A chipped block of washed-up foam that small parts ride on.
+static func _foam_float(root: Node3D, size: Vector3, at: Vector3) -> void:
+	var foam:=MATERIALS.worn(MATERIALS.Kind.PLASTIC,Color(.74,.72,.64),.9)
+	MESH.part(root,MESH.rounded_box("foam_%.2f_%.2f"%[size.x,size.z],size,.018,2),foam,at,"FoamFloat")
 
 static func _timber_body(is_log: bool) -> ArrayMesh:
 	# Smooth shared salvage silhouettes, irregular end grain and a bulged barrel

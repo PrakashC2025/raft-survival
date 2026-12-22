@@ -28,6 +28,8 @@ var _wander_seed: float = 0.0
 var _side_drift: float = 0.0
 var _speed_variation: float = 1.0
 var _rot_speed: float = 0.0
+var _slope_tick: int = 0
+var _water_up: Vector3 = Vector3.UP
 
 # Fade in/out
 var _fade_timer: float = 0.0
@@ -271,9 +273,22 @@ func _physics_process(delta: float) -> void:
 		# Commit once rather than synchronizing the physics body four times.
 		linear_velocity = drift_velocity
 
-		# ---- Gentle natural tumble ----
+		# ---- Ride the wave: lean with the local water slope ----
+		# The slope is sampled every third physics frame (two extra height
+		# reads) to keep 48 floating pieces cheap on phones. Heavier pieces
+		# follow the slope more slowly, light ones almost at once.
+		_slope_tick += 1
+		if _slope_tick >= 3:
+			_slope_tick = 0
+			var reach := 0.35
+			var hx: float = float(ocean.get_height(global_position + Vector3(reach, 0, 0)))
+			var hz: float = float(ocean.get_height(global_position + Vector3(0, 0, reach)))
+			_water_up = Vector3(water_y - hx, reach, water_y - hz).normalized()
 		var t: float = Time.get_ticks_msec() / 1000.0 + _wander_seed
-		angular_velocity = Vector3(sin(t * 0.5) * 0.06, _rot_speed, cos(t * 0.4) * 0.06)
+		var up := global_basis.y.normalized()
+		var follow := clampf(3.2 / maxf(mass_kg, 0.3), 0.6, 4.0)
+		var lean := up.cross(_water_up) * follow
+		angular_velocity = lean + Vector3(sin(t * 0.5) * 0.03, _rot_speed, cos(t * 0.4) * 0.03)
 
 	# ---- Fade in on spawn ----
 	# Advance the timer regardless of whether this item has a fade material.
