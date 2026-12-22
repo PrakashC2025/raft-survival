@@ -45,6 +45,7 @@ var _pickup_third: Node3D
 var _sound: AudioStreamPlayer3D
 var _cues_played := 0
 var _cue_times: Array[float] = []
+const HAMMER_DEFAULT: Array[float] = [.25,.75]
 var _cue_sound := ""
 var _cue_sounds: Array[String] = []
 var _foley_count := 0
@@ -709,12 +710,17 @@ func sample_pose() -> Dictionary:
 			left=Vector3(-0.17,0.25,-0.31)
 			view_pos=Vector3(-0.08*lift,0.16*lift,0.09*lift);view_rot.x=-0.20*lift
 		"chop","mine":
-			var hit := smoothstep(0.32,0.57,t)
-			right=Vector3(0.34,0.58,-0.08).lerp(Vector3(0.18,-0.12,-0.59),hit)
-			left=Vector3(-0.23,0.34,-0.24).lerp(Vector3(-0.08,-0.08,-0.47),hit)
-			view_rot=Vector3(-0.65+hit*1.05,0.0,-0.26+hit*0.40)
-			view_pos=Vector3(0,0.14-hit*0.23,hit*-0.16)
-			torso=Vector3(hit*0.10,0.10-hit*0.18,0)
+			# Wind up, cock a little further back, then a fast accelerating
+			# downstroke that lands at 57% (where the hit and its sound are),
+			# a short recoil off the wood or rock, then recovery.
+			var swing:=_swing(t,.36,.57)
+			var hit:float=swing.x
+			var cock:float=swing.y
+			right=Vector3(0.34,0.58,-0.08).lerp(Vector3(0.18,-0.12,-0.59),hit)+Vector3(.02,.07,.06)*cock
+			left=Vector3(-0.23,0.34,-0.24).lerp(Vector3(-0.08,-0.08,-0.47),hit)+Vector3(0,.05,.05)*cock
+			view_rot=Vector3(-0.65+hit*1.05-cock*.12,0.0,-0.26+hit*0.40)
+			view_pos=Vector3(0,0.14-hit*0.23+cock*.03,hit*-0.16+cock*.03)
+			torso=Vector3(hit*0.10-cock*.04,0.10-hit*0.18+cock*.05,0)
 		"harvest":
 			var pull := smoothstep(0.20,0.60,t)
 			right=Vector3(0.15,-0.46,-0.51).lerp(Vector3(0.14,0.12,-0.32),pull)
@@ -747,9 +753,11 @@ func sample_pose() -> Dictionary:
 			right=Vector3(0.16,-0.14-dig*0.28,-0.43);left=Vector3(-0.18,-0.19,-0.33)
 			view_pos=Vector3(-0.05,-0.16*dig,-0.09*dig);view_rot.x=0.30*dig;torso.x=0.20*dig
 		"build","craft","install":
-			var tap := sin(t*PI*4)
-			right=Vector3(0.18,0.18+maxf(tap,0)*0.20,-0.50);left=Vector3(-0.18,0,-0.48)
-			view_rot.x=-0.35*maxf(tap,0);view_pos=Vector3(-0.03,maxf(tap,0)*0.06,-0.09)
+			# Four hammer blows: a slower lift, a quick drop onto the work and
+			# a small bounce, instead of an even up-and-down wave.
+			var tap:=_hammer_lift(t,_cue_times if kind=="build" and not _cue_times.is_empty() else HAMMER_DEFAULT)
+			right=Vector3(0.18,0.18+tap*0.20,-0.50);left=Vector3(-0.18,0,-0.48)
+			view_rot.x=-0.35*tap;view_pos=Vector3(-0.03,tap*0.06,-0.09)
 		"cast":
 			var release := smoothstep(0.25,0.62,t)
 			right=Vector3(0.32,0.48,0.09).lerp(Vector3(0.19,0.22,-0.56),release)
@@ -798,7 +806,8 @@ func sample_pose() -> Dictionary:
 			view_pos=Vector3(-.22+cos(angle)*.035,.12,sin(angle)*.025)*reach
 			view_rot=Vector3(.08,.08*sin(angle),-.08*cos(angle))*reach
 		"dig":
-			var drive:=smoothstep(.20,.57,t);var lift:=smoothstep(.60,.84,t)
+			# The blade speeds up into the ground (ease-in), then levers out.
+			var drive:=pow(clampf((t-.20)/.37,0.0,1.0),1.8);var lift:=smoothstep(.60,.84,t)
 			right=Vector3(.25,.35,-.30).lerp(Vector3(.14,-.30,-.52),drive).lerp(Vector3(.23,.12,-.27),lift)
 			left=Vector3(-.14,.07,-.39);torso.x=.22*drive*(1.0-lift)
 			view_pos=Vector3(-.05,-.19*drive+.18*lift,-.15*drive);view_rot.x=-.8+drive*1.9-lift*.7
@@ -818,8 +827,10 @@ func sample_pose() -> Dictionary:
 			right=Vector3(-0.06,0,-0.27);left=Vector3(-0.20,0.12,-0.32)
 			view_rot.z=sin(t*TAU*2)*0.22;view_pos.x=-0.16
 		"strike","bow","throw_spear":
+			# Draw the arm back first, then drive forward.
 			var thrust:=smoothstep(.22,.57,t)*(1-smoothstep(.62,.93,t))
-			right=Vector3(.28,.13,-.23-.44*thrust);left=Vector3(-.17,.16,-.42-.10*thrust)
+			var draw_back:=smoothstep(.02,.20,t)*(1.0-smoothstep(.22,.40,t))
+			right=Vector3(.28,.13,-.23-.44*thrust+.10*draw_back);left=Vector3(-.17,.16,-.42-.10*thrust+.03*draw_back)
 			view_pos=Vector3(-.05*thrust,.025*thrust,-.38*thrust);view_rot.x=.08-.12*thrust
 		"pump":
 			var pump:=sin(t*TAU*7)*.5+.5
@@ -835,6 +846,31 @@ func sample_pose() -> Dictionary:
 			right=Vector3(0.12,-0.08,-0.28-reach*0.21);left=Vector3(-0.15,-0.07,-0.30)
 			view_pos=Vector3(-0.04,-0.10*reach,-0.14*reach);view_rot.z=0.18*reach
 	return {"right":right,"left":left,"weight":weight,"torso":torso*weight,"view_pos":view_pos*weight,"view_rot":view_rot*weight}
+
+## Swing curve for chopping and mining: x is the strike (0 wound up, 1 on
+## contact, with a small recoil after contact), y the extra cock-back just
+## before the strike.
+func _swing(t: float, strike_start: float, contact: float) -> Vector2:
+	var u:=clampf((t-strike_start)/maxf(contact-strike_start,.01),0.0,1.0)
+	var hit:=u*u*u                       # accelerates into the blow
+	var after:=clampf((t-contact)/.12,0.0,1.0)
+	hit-=sin(after*PI)*.12               # bounces back off the target
+	var cock:=smoothstep(.12,strike_start,t)*(1.0-u)
+	return Vector2(hit,cock)
+
+## Height of a hammer through repeated blows, landing exactly on each
+## contact time (where the hammer sound plays): a slower lift, a quick drop
+## onto the work, then a small bounce off it.
+func _hammer_lift(t: float, contacts: Array[float]) -> float:
+	var previous:=0.0
+	for contact in contacts:
+		if t<=contact:
+			var phase:=(t-previous)/maxf(contact-previous,.01)
+			var lift:=smoothstep(0.0,.72,phase) if phase<.72 else 1.0-pow((phase-.72)/.28,2.0)
+			if previous>0.0:lift+=sin(clampf(phase/.18,0.0,1.0)*PI)*.12*(1.0-smoothstep(0.0,.18,phase))
+			return clampf(lift,0.0,1.1)
+		previous=contact
+	return sin(clampf((t-previous)/.12,0.0,1.0)*PI)*.12
 
 func _make_tool(action: String) -> Node3D:
 	if action=="prepare_seed":

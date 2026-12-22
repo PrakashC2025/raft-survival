@@ -107,6 +107,12 @@ static func _jerrycan(root: Node3D) -> void:
 
 ## Two or three empty bottles tied together, as fishermen use for floats.
 static func _bottle_bundle(root: Node3D) -> void:
+	# The tie cord comes first so every Plastic variant starts with a mesh.
+	var cord:=PackedVector3Array()
+	for i in 25:
+		var a:=float(i)/24*TAU
+		cord.append(Vector3(cos(a)*.16,sin(a)*.055-.02,0))
+	MESH.part(root,MESH.tube("bottle_cord",cord,.006,6,40.0,3),MATERIALS.make(MATERIALS.Kind.CLOTH,Color(0.55,0.45,0.28),0.95),Vector3.ZERO,"TieCord")
 	var bottle:=MESH.lathe("float_bottle",PackedVector2Array([Vector2(0,-.15),Vector2(.042,-.15),Vector2(.046,-.14),Vector2(.046,.06),Vector2(.034,.10),Vector2(.016,.125),Vector2(.014,.15),Vector2(0,.15)]),18)
 	var clear:=MATERIALS.make(MATERIALS.Kind.PLASTIC,Color(0.50,0.58,0.55),0.3)
 	var cap:=MESH.lathe("float_bottle_cap",PackedVector2Array([Vector2(0,.148),Vector2(.017,.148),Vector2(.017,.168),Vector2(0,.168)]),12)
@@ -116,11 +122,6 @@ static func _bottle_bundle(root: Node3D) -> void:
 		holder.rotation=Vector3(PI/2,0,.08*(index-1))
 		MESH.part(holder,bottle,clear,Vector3.ZERO,"BottleBody")
 		MESH.part(holder,cap,MATERIALS.make(MATERIALS.Kind.PLASTIC,[Color(.62,.12,.08),Color(.08,.28,.55),Color(.85,.82,.72)][index],0.55),Vector3.ZERO,"BottleCap")
-	var cord:=PackedVector3Array()
-	for i in 25:
-		var a:=float(i)/24*TAU
-		cord.append(Vector3(cos(a)*.16,sin(a)*.055-.02,0))
-	MESH.part(root,MESH.tube("bottle_cord",cord,.006,6,40.0,3),MATERIALS.make(MATERIALS.Kind.CLOTH,Color(0.55,0.45,0.28),0.95),Vector3.ZERO,"TieCord")
 
 ## Torn, bent piece of corrugated roofing with nail holes.
 static func _corrugated_scrap(root: Node3D) -> void:
