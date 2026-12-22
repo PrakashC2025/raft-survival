@@ -1,0 +1,21 @@
+extends RefCounted
+## Builds every procedural prop once while the game loads, so the shared
+## meshes and materials already exist when the first piece of salvage, a
+## motor float, the air tank or a tool appears. Without this, the first one of
+## each took 2 to 30 ms on a desktop (several times that on a phone) and the
+## game hitched. Runs on the loading worker: nodes are never added to a tree.
+const ITEMS := ["Wood","Barrel","Plastic","Metal","Rope","Soil","Stone","Sponge","Screw","Wire","Motor","Battery","Solar Torch","Walkie Talkie","Binoculars","ElectricLamp"]
+const VARIANT_TRIES := 6   # Plastic and Metal pick one of two shapes at random
+
+static func warm() -> void:
+	var visuals: GDScript = load("res://scripts/resource_visual.gd")
+	for item in ITEMS:
+		for attempt in (VARIANT_TRIES if item in ["Plastic","Metal"] else 1):
+			var prop: Node = visuals.call("create", item)
+			prop.free()
+	var tank: Node = (load("res://scripts/dive_visual.gd") as GDScript).call("tank")
+	tank.free()
+	var tools: GDScript = load("res://scripts/survival_tool_visual.gd")
+	for tool in tools.ITEMS:
+		var made: Node = tools.call("create", tool)
+		made.free()

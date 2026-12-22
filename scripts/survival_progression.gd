@@ -31,6 +31,13 @@ var _refill_start := Vector3.ZERO
 var _back_tank: Node3D
 var _tank_rig: Skeleton3D
 var _tank_chest := -1
+var _tank_spine := 0
+var _tank_neck := 0
+## Worn cylinder: a little smaller than the crafted item so it spans the back
+## from the hips to just under the head; pushed out half the torso depth
+## plus the cylinder radius.
+const TANK_WORN_SCALE := .92
+const TANK_BACK_OFFSET := .175
 var oxygen := 100.0
 var stamina := 100.0
 var wetness := 0.0
@@ -86,21 +93,35 @@ func _ready() -> void:
 	add_child(_mount_preview);_mount_preview.hide()
 	_back_tank=preload("res://scripts/dive_visual.gd").tank()
 	_back_tank.name="EquippedAirTank";player.get_node("Body").add_child(_back_tank)
+	preload("res://scripts/dive_visual.gd").add_worn_harness(_back_tank)
 	_back_tank.position=Vector3(0,.20,.23)
 	_back_tank.hide()
 	for candidate in player.get_node("Body").find_children("*", "Skeleton3D", true, false):
 		var rig := candidate as Skeleton3D
 		var chest := rig.find_bone("Chest")
-		if chest>=0:_tank_rig=rig;_tank_chest=chest;break
+		if chest>=0:
+			_tank_rig=rig;_tank_chest=chest
+			_tank_spine=maxi(rig.find_bone("Spine"),0);_tank_neck=maxi(rig.find_bone("Neck"),chest)
+			break
 
 func _update_back_tank() -> void:
 	if not is_instance_valid(_back_tank): return
 	_back_tank.visible=diving_tank and player.cam_mode>=1
 	if not _back_tank.visible or not is_instance_valid(_tank_rig) or _tank_chest<0: return
+	# Sit the cylinder on the survivor's back, not inside the chest: the torso
+	# direction comes from the spine and neck bones (so it leans and swims with
+	# the body), the back direction from the body's facing, and the cylinder is
+	# pushed out by half the torso depth plus its own radius.
 	var chest := _tank_rig.global_transform * _tank_rig.get_bone_global_pose(_tank_chest)
-	var orientation := chest.basis.orthonormalized()
-	# Match the recorded torso pitch, without inheriting FBX bone scale.
-	_back_tank.global_transform=Transform3D(orientation*Basis(Vector3.UP,PI),chest.origin+orientation*Vector3(0,-.02,.05))
+	var spine_pos := (_tank_rig.global_transform * _tank_rig.get_bone_global_pose(_tank_spine)).origin
+	var neck_pos := (_tank_rig.global_transform * _tank_rig.get_bone_global_pose(_tank_neck)).origin
+	var up := (neck_pos - spine_pos).normalized()
+	if not up.is_finite() or up.length_squared() < .5: up = Vector3.UP
+	var back := (player.get_node("Body") as Node3D).global_basis.z.normalized()
+	back = (back - up * back.dot(up)).normalized()
+	if not back.is_finite() or back.length_squared() < .5: back = Vector3.BACK
+	var side := up.cross(back).normalized()
+	_back_tank.global_transform = Transform3D(Basis(side, up, back).scaled(Vector3.ONE * TANK_WORN_SCALE), chest.origin + back * TANK_BACK_OFFSET - up * .05)
 
 func _recover_existing_camp() -> void:
 	await get_tree().physics_frame

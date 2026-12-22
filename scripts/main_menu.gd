@@ -96,6 +96,7 @@ const SCRIPT_WARM_PATHS := [
 	"res://scripts/survival_audio.gd",
 	"res://scripts/contact_audio.gd",
 	"res://scripts/dive_visual.gd",
+	"res://scripts/prop_meshes.gd",
 	"res://scripts/survival_progression.gd",
 	"res://scripts/portable_electronics.gd",
 	"res://scripts/survival_animal.gd",
@@ -643,6 +644,12 @@ func _load_resource_worker(paths: Array) -> Dictionary:
 		if resource == null: return {"resources": resources, "failed": path, "timings": timings}
 		resources.append(resource)
 		timings.append([path, Time.get_ticks_msec() - started])
+		if path == GAME_SCENE:
+			# Build every procedural prop now, while the loading bar shows,
+			# instead of hitching the first time each one floats into view.
+			var warm_started := Time.get_ticks_msec()
+			preload("res://scripts/prop_warmup.gd").warm()
+			timings.append(["prop warm-up", Time.get_ticks_msec() - warm_started])
 	return {"resources": resources, "failed": "", "timings": timings}
 
 

@@ -4,6 +4,17 @@ Last updated: **2026-12-22**. This is the current project handover for the owner
 
 ## Owner's requirements and current delivery
 
+### Hanging, worn tank fit, camera view and real drift cargo (2026-12-22)
+
+The owner said the game still felt like it was hanging, the worn air tank didn't fit the body, the camera view was poor and the cargo flag in the ocean looked fake.
+
+- **Hanging, what was measured:** game scripts are light. With the phone effects profile and no frame cap, the desktop main loop took a median 0.64 ms per frame and at most 2.9 ms. The stalls come from two first-time costs. (1) Shaders: Godot compiles each material's shader the first time it is drawn, which stalls a phone. The Android preset now has `shader_baker/enabled=true`, so the export compiles them ahead (see BUILD_ANDROID.md: export with `--rendering-driver vulkan`, not headless). (2) Procedural props: the first motor, air tank or axe took up to 32 ms to build on desktop, several times that on a phone. `scripts/prop_warmup.gd` `warm()` builds every debris visual, the tank and all tools once on the loading worker (logged as "prop warm-up"), so in play they come from the mesh cache. GPU load on the owner's phone can't be measured here.
+- **Worn tank** (`survival_progression.gd` `_update_back_tank()`): the tank now follows the spine (Spine to Neck bone direction), sits 0.175 m behind the chest bone at 92% size, and has shoulder straps, a waist belt and a buckle (`dive_visual.gd` `add_worn_harness()`). It no longer sits inside the chest.
+- **Camera** (`player.gd` `_apply_camera_mode()`): close third person uses a 2.3 m arm 0.48 m over the right shoulder, tilts a little down (−0.16) when the view was level, and uses a 68° field of view; first person keeps 75°.
+- **Drift cargo** (`drift_cache.gd` `_build_visual()`): the box crate with a flat board flag is replaced by a slatted crate riding a third under water (`Hull` at −0.22 m), wrapped in a rope cargo net, lashed to an orange marker float with a thin whip pole. A cloth pennant in the cargo's colour ripples and turns downwind (`_wave_pennant()`, about 30 vertices, updated 10 times a second only within 90 m), and a strobe on top glows and flashes at night. Recovery, drift, map and rewards are unchanged.
+
+Verification: new `tests/fit_cargo_hanging_smoke.gd` 23/0, strict compilation 158/0, menu loading 21/0, ocean salvage 67/0, props realism 30/0, mobile 101/0, survival loop 53/0, underwater expansion 63/0, swim jump 22/0. Not checked on a phone.
+
 ### Real tool shapes and better action swings (2026-12-22)
 
 The owner asked for every item to be a realistic 3D object with correct structure and small details, and for better action animation.
