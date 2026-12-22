@@ -67,6 +67,23 @@ static func tank() -> Node3D:
 	MESH.part(root,MESH.tube("tank_lashing",lash,.0055,5,30.0,3),rope,Vector3.ZERO,"RopeLashing")
 	return root
 
+## Shoulder straps and a waist belt for the cylinder when it is worn: they
+## run from the backplate over each shoulder and down the chest, so the tank
+## reads as strapped on. Local -z points into the wearer's back.
+static func add_worn_harness(worn: Node3D) -> void:
+	var webbing:=MAT.make(MAT.Kind.CLOTH,Color(.07,.075,.08),.95)
+	for side in [-1.0,1.0]:
+		var strap:=PackedVector3Array()
+		var points:=[Vector3(side*.055,.19,-.10),Vector3(side*.085,.27,-.16),Vector3(side*.095,.25,-.27),Vector3(side*.09,.13,-.34),Vector3(side*.08,-.02,-.345),Vector3(side*.07,-.14,-.33)]
+		for index in points.size():strap.append(points[index])
+		MESH.part(worn,MESH.tube("tank_shoulder_strap_%d"%int(side),strap,.011,6),webbing,Vector3.ZERO,"ShoulderStrap")
+	var belt:=PackedVector3Array()
+	for index in 17:
+		var a:=lerpf(-PI*.92,PI*.92,float(index)/16.0)
+		belt.append(Vector3(sin(a)*.16,-.20,-.21+cos(a)*.13))
+	MESH.part(worn,MESH.tube("tank_waist_belt",belt,.012,6),webbing,Vector3.ZERO,"WaistBelt")
+	MESH.part(worn,MESH.rounded_box("tank_belt_buckle",Vector3(.05,.04,.012),.004,1),MAT.make(MAT.Kind.METAL,Color(.70,.72,.74),.25,.95),Vector3(0,-.20,-.345),"BeltBuckle")
+
 static func swim_hand(left: bool) -> Node3D:
 	var root := Node3D.new();root.name="LeftSwimHand" if left else "RightSwimHand"
 	var model:=preload("res://models/human_hand.glb").instantiate() as Node3D

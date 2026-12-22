@@ -46,9 +46,15 @@ can update an installation signed with the same key.
 
 ```powershell
 $godot = 'C:\Program Files\Godot\Godot_v4.7.1-stable_mono_win64\Godot_v4.7.1-stable_mono_win64_console.exe'
-& $godot --headless --path . --export-debug Android build/OceanSurvival-updated.apk
+& $godot --path . --rendering-driver vulkan --export-debug Android build/OceanSurvival-updated.apk
 .\tools\verify_android.ps1 -ApkPath .\build\OceanSurvival-updated.apk -GodotPath $godot
 ```
+
+The preset turns on Godot's **shader baker**, which compiles every shader for
+the phone during export, so the game doesn't stall the first time a material
+appears on screen. The baker needs a real graphics driver: run the export
+without `--headless` and with `--rendering-driver vulkan`, as above. A headless
+export still works but skips the bake.
 
 The verification script extracts the **built APK**, then checks packaged scene
 loading, New Game, Continue, touch routing, action buttons, inventory dragging,

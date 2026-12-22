@@ -872,8 +872,10 @@ func _apply_camera_mode(_initial: bool = false) -> void:
 				spring_arm.spring_length = 0.0
 				spring_arm.position = Vector3.ZERO
 			CAM_TPS_CLOSE:
-				spring_arm.spring_length = 2.4
-				spring_arm.position = Vector3(0.40, 0.14, 0.0)
+				# Over the right shoulder at head height: the survivor fills the
+				# left third of the screen and the way ahead stays in view.
+				spring_arm.spring_length = 2.3
+				spring_arm.position = Vector3(0.48, 0.08, 0.0)
 			CAM_TPS_MEDIUM:
 				spring_arm.spring_length = 4.8
 				spring_arm.position = Vector3(0.0, 0.28, 0.0)
@@ -883,8 +885,14 @@ func _apply_camera_mode(_initial: bool = false) -> void:
 			_:
 				spring_arm.spring_length = 4.8
 				spring_arm.position = Vector3.ZERO
-	if is_third and cam_pivot != null and cam_pivot.rotation.x > -0.12:
-		cam_pivot.rotation.x = -0.26
+	if is_third and cam_pivot != null and cam_pivot.rotation.x > -0.08:
+		# A gentle downward look keeps the horizon in the top third instead
+		# of staring down at the deck.
+		cam_pivot.rotation.x = -0.16
+	# A slightly narrower lens in third person keeps the body from looking
+	# small and stretched at the screen edges; first person keeps 75.
+	if camera != null and is_instance_valid(camera) and absf(camera.fov - (75.0 if is_third else 68.0)) < .5:
+		camera.fov = 68.0 if is_third else 75.0
 	# In TPS the eye camera looks back at the player, so restrict how far the
 	# view can pitch (the aim ray still uses the camera transform).
 
