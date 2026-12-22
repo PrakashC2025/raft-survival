@@ -2,6 +2,8 @@ extends Node3D
 ## Fixed instanced fish pool: 10 Hz school steering, smooth nearby transforms.
 const TERRAIN:=preload("res://scripts/underwater_terrain.gd")
 const COUNT:=32
+const FISH:=preload("res://scripts/fish_visual.gd")
+var _phase:Array[float]=[]
 @export var follow_diver:=false
 var _parts:Array[MultiMeshInstance3D]=[]
 var _base:Array[Transform3D]=[]
@@ -17,23 +19,17 @@ var _light_tick:=1.0
 func _ready() -> void:
 	add_to_group("underwater_shoal")
 	_player=get_tree().get_first_node_in_group("player") as Node3D
-	var source:=preload("res://models/coastal_fish.glb").instantiate() as Node3D
 	var species:=4 if str(name).contains("DeepCity") else (1 if str(name).contains("SunkenHarbour") else 0)
-	var colours:=[Color(.88,.94,.96),Color(1.0,.74,.22),Color(.42,.86,.90),Color(.40,.62,.92),Color(.55,.60,.64)]
-	for node in source.find_children("*","MeshInstance3D",true,false):
-		var part:=node as MeshInstance3D;var tf:=part.transform;var ancestor:=part.get_parent()
-		while ancestor!=source:tf=(ancestor as Node3D).transform*tf;ancestor=ancestor.get_parent()
-		var draw:=MultiMeshInstance3D.new();var batch:=MultiMesh.new();batch.transform_format=MultiMesh.TRANSFORM_3D;batch.use_colors=true;batch.mesh=part.mesh;batch.instance_count=COUNT
-		for fish in COUNT:
-			var pigment: int = posmod(species+1+fish%3,5) if fish%5==0 else species
-			batch.set_instance_color(fish,colours[pigment].lerp(Color.WHITE,float(fish%4)*.045))
-		var material:=ShaderMaterial.new();material.shader=preload("res://shaders/underwater_fish.gdshader")
-		var original:=part.get_active_material(0) as BaseMaterial3D
-		if original!=null:
-			material.set_shader_parameter("body_colour",original.albedo_color)
-			if original.albedo_texture!=null:material.set_shader_parameter("fish_skin",original.albedo_texture);material.set_shader_parameter("textured",true)
-		draw.multimesh=batch;draw.material_override=material;draw.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;draw.visibility_range_end=110;add_child(draw);_parts.append(draw);_base.append(tf)
-	source.free()
+	var colours:=[Color(1.0,1.0,1.0),Color(1.0,.80,.42),Color(.70,.98,1.0),Color(.70,.82,1.0),Color(.80,.84,.86)]
+	# One draw batch of the shared realistic fish mesh (body and fins).
+	var draw:=MultiMeshInstance3D.new();var batch:=MultiMesh.new();batch.transform_format=MultiMesh.TRANSFORM_3D;batch.use_colors=true
+	batch.mesh=FISH.mesh();batch.instance_count=COUNT
+	for fish in COUNT:
+		var pigment: int = posmod(species+1+fish%3,5) if fish%5==0 else species
+		batch.set_instance_color(fish,colours[pigment].lerp(Color.WHITE,float(fish%4)*.045))
+		_phase.append(randf()*TAU)
+	var material:=ShaderMaterial.new();material.shader=preload("res://shaders/underwater_fish.gdshader")
+	draw.multimesh=batch;draw.material_override=material;draw.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;draw.visibility_range_end=110;add_child(draw);_parts.append(draw);_base.append(Transform3D.IDENTITY)
 	_draw_fish()
 func _process(delta:float) -> void:
 	_time+=delta;_tick+=delta;_light_tick+=delta
@@ -76,11 +72,26 @@ func _process(delta:float) -> void:
 	_forward=_forward.lerp(_desired,1.0-exp(-delta*1.8)).normalized()
 	_draw_fish()
 func _draw_fish() -> void:
-	var orientation:=Basis.looking_at(_forward,Vector3.UP)
 	for fish in COUNT:
-		# A loose oval school (sunflower spread) where each fish drifts in and out of place.
-		var spread:=sqrt((fish+.5)/COUNT);var turn:=fish*2.39996
-		var offset:=Vector3(cos(turn)*spread*2.6,sin(fish*1.7)*.9,sin(turn)*spread*3.4)
-		offset+=Vector3(sin(_time*.41+fish*1.3)*.28,sin(_time*.65+fish*1.7)*.14,cos(_time*.37+fish*.9)*.32)
-		var tf:=Transform3D(orientation.scaled(Vector3.ONE*(.90+float(fish%5)*.09)),_centre+orientation*offset)
+		var tf:=fish_transform(fish)
 		for part in _parts.size():_parts[part].multimesh.set_instance_transform(fish,tf*_base[part])
+
+## Where one fish is and which way it faces. A loose oval school (sunflower
+## spread); each fish weaves around its own place and faces the way it is
+## actually moving (the school's heading plus its own weave), so fish turn
+## and bank one by one instead of the school turning as one block.
+func fish_transform(fish: int) -> Transform3D:
+	var orientation:=Basis.looking_at(_forward,Vector3.UP)
+	var school_speed:=2.0 if _flee else 1.1
+	var spread:=sqrt((fish+.5)/COUNT);var turn:=fish*2.39996
+	var slot:=Vector3(cos(turn)*spread*2.6,sin(fish*1.7)*.9,sin(turn)*spread*3.4)
+	var p:=_phase[fish] if fish<_phase.size() else 0.0
+	var a:=_time*.55+p;var b:=_time*.8+p*1.3;var c:=_time*.47+p*.7
+	var weave:=Vector3(sin(a)*.45,sin(b)*.16,cos(c)*.40)
+	var weave_speed:=Vector3(cos(a)*.55*.45,cos(b)*.8*.16,-sin(c)*.47*.40)
+	var heading:=_forward*school_speed+orientation*weave_speed*1.6
+	var look:=Basis.looking_at(heading.normalized(),Vector3.UP)
+	# Bank into the turn a little.
+	var sideways:=(orientation*weave_speed).dot(orientation.x)
+	look=look*Basis(Vector3.FORWARD,clampf(-sideways*.9,-.35,.35))
+	return Transform3D(look.scaled(Vector3.ONE*(.90+float(fish%5)*.09)),_centre+orientation*(slot+weave))

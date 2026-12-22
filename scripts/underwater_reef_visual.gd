@@ -62,9 +62,9 @@ static func mesh(kind: String) -> ArrayMesh:
 				_blade(s,Vector3.ZERO,Vector3(cos(a)*.22,.34+float(leaf%3)*.13,sin(a)*.22),.019)
 		"Seagrass":
 			# Eelgrass: long flat ribbons that lean out of one root clump.
-			for leaf in 7:
+			for leaf in 9:
 				var a := leaf*2.4+rng.randf()*.4
-				var tall := .55+rng.randf()*.45
+				var tall := .50+rng.randf()*.55
 				_ribbon(s,Vector3(cos(a)*.04,0,sin(a)*.04),Vector3(cos(a)*.20,tall,sin(a)*.20),.028)
 		"RibbonWeed":
 			for leaf in 9:

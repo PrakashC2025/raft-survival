@@ -19,3 +19,9 @@ static func warm() -> void:
 	for tool in tools.ITEMS:
 		var made: Node = tools.call("create", tool)
 		made.free()
+	# The realistic fish mesh and the held food, drink and medkit shapes.
+	(load("res://scripts/fish_visual.gd") as GDScript).call("mesh")
+	var items: GDScript = load("res://scripts/survival_item_visual.gd")
+	for item in ["Can","Clean Water Can","Medkit","Carrot","Cooking Foil","Wrapped Cooked Fish"]:
+		var held: Node = items.call("create", item)
+		held.free()

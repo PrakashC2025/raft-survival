@@ -21,9 +21,10 @@ var _seagrass: ShaderMaterial
 var _far: ShaderMaterial
 var _player: Node3D
 ## Seagrass tufts per 48 m tile by quality (Auto, Low, Medium, High, Ultra);
-## each tuft is 42 triangles.
-const SEAGRASS_PER_TILE := [130,80,150,220,280]
-const SEAGRASS_CLUMP := 9
+## each tuft is 54 triangles (nine leaves). Owner (2026-12-22) asked for fuller
+## underwater grass, so meadows are about twice as dense as before.
+const SEAGRASS_PER_TILE := [200,120,230,330,420]
+const SEAGRASS_CLUMP := 12
 
 func _ready() -> void:
 	_player=get_tree().get_first_node_in_group("player") as Node3D

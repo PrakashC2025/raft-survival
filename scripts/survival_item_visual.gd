@@ -25,6 +25,10 @@ static func create(item: String) -> Node3D:
 	if item in ["Banana","Green Banana","Partly Ripe Banana","Tomato","Potato","Baked Potato"]:
 		return preload("res://scripts/produce_visual.gd").create(item)
 	if item=="Carrot":return carrot()
+	if item=="Fish":
+		var catch:=preload("res://scripts/fish_visual.gd").create(.36)
+		catch.name="FishFood"
+		return catch
 	var models: Dictionary={"Coconut":"res://models/kenney_coconut.glb","Onion":"res://models/onion_bulb.glb","Fish":"res://models/coastal_fish.glb","Raw Meat":"res://models/raw_meat.glb","Raw Bird":"res://models/raw_meat.glb","Raw Crab":"res://models/shore_crab.glb"}
 	if models.has(item) and ResourceLoader.exists(models[item]):
 		var produce: Node3D=load(models[item]).instantiate()

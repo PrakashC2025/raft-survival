@@ -23,9 +23,9 @@ func _ready() -> void:
 	collision_layer=2;collision_mask=1
 	health=maximum_health()
 	var collider:=CollisionShape3D.new();var sphere:=SphereShape3D.new();sphere.radius=.32 if species=="Fish" else (.60 if species=="Ray" else (.38 if species=="Turtle" else .24));collider.shape=sphere;add_child(collider)
-	_model=(preload("res://models/coastal_fish.glb") if species=="Fish" else (preload("res://models/sea_turtle.glb") if species=="Turtle" else preload("res://models/shore_crab.glb"))).instantiate() as Node3D
+	_model=preload("res://scripts/fish_visual.gd").create(.445,true) if species=="Fish" else (preload("res://models/sea_turtle.glb") if species=="Turtle" else preload("res://models/shore_crab.glb")).instantiate() as Node3D
 	if species=="Ray":_model.free();_model=preload("res://scripts/sea_fauna_visual.gd").ray()
-	if species=="Grouper":_model.free();_model=preload("res://models/coastal_fish.glb").instantiate() as Node3D
+	if species=="Grouper":_model.free();_model=preload("res://scripts/fish_visual.gd").create(.445,true)
 	if species=="Octopus":_model.free();_model=preload("res://scripts/hunting_visual.gd").octopus()
 	_model.scale=Vector3.ONE*(1.3 if species=="Fish" else 1.2);add_child(_model)
 	if species=="Grouper":_model.scale=Vector3(2.4,2.8,2.8)

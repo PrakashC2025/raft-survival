@@ -2500,7 +2500,10 @@ func _update_hand_item() -> void:
 			_hand_item.add_child(produce)
 		"Onion":
 			_add_hand_asset("res://models/onion_bulb.glb", 0.23)
-		"Fish", "Cooked Fish":
+		"Fish":
+			var held_fish := preload("res://scripts/fish_visual.gd").create(0.42)
+			held_fish.position=Vector3(0,-0.02,-0.27);_hand_item.add_child(held_fish)
+		"Cooked Fish":
 			_add_hand_asset("res://models/coastal_fish.glb", 0.42)
 		"Raw Bird", "Roast Bird":
 			_add_hand_asset("res://models/coastal_gull.glb", 0.38)

@@ -64,6 +64,8 @@ func _prepare() -> void:
 	_kelp_material=ShaderMaterial.new();_kelp_material.shader=preload("res://shaders/sea_plants.gdshader")
 	_kelp_material.set_shader_parameter("leaf_texture",preload("res://textures/underwater/kelp.svg"))
 	stream=preload("res://scripts/underwater_stream.gd").new();stream.name="ReefStream";stream.world=self;stream.ground=ground;add_child(stream)
+	# Owner (2026-12-22): fuller underwater grass. A dense meadow carpet near the diver.
+	var near_grass:=preload("res://scripts/seagrass_near.gd").new();near_grass.material_override=stream.get("_seagrass");add_child(near_grass)
 	_make_reef_passages()
 	_make_reef_accents()
 	var kelp_forest:=preload("res://scripts/kelp_forest.gd").new();kelp_forest.name="KelpForest";add_child(kelp_forest)

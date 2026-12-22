@@ -1,6 +1,6 @@
 extends Node3D
 ## Small original GLB shoal. No physics bodies; nearby only, with no shadows.
-const FISH: PackedScene = preload("res://models/coastal_fish.glb")
+const FISH := preload("res://scripts/fish_visual.gd")
 @export var follow_raft:=false
 var _fish: Array[Node3D] = []
 var _cooldowns: Array[float]=[]
@@ -15,7 +15,7 @@ func _ready() -> void:
 	_ocean = get_tree().current_scene.get_node_or_null("Ocean")
 	_player = get_tree().get_first_node_in_group("player") as Node3D
 	for i in range(6 if follow_raft else 4):
-		var model := FISH.instantiate() as Node3D
+		var model := FISH.create(.445, true)
 		model.scale = Vector3.ONE * ((.40+i*.025) if follow_raft else (0.65+i*.07))
 		for candidate in model.find_children("*", "MeshInstance3D", true, false):
 			(candidate as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
