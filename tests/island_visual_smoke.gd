@@ -24,14 +24,16 @@ func _run() -> void:
 		for name in ["Island","ReefIsle","DriftwoodCay","FarCove"]:
 			ready = ready and current_scene.get_node(name+"/IslandLandscape").landscape_ready
 		if ready: break
-	var reference_material: Material=null
 	for name in ["Island","ReefIsle","DriftwoodCay","FarCove"]:
 		var island := current_scene.get_node(name) as Node3D
 		var landscape := island.get_node("IslandLandscape")
 		check(landscape.landscape_ready, name + " finishes bounded landscape/shore preparation")
 		var setup := island.get_node_or_null("IslandSetup")
 		if setup == null: setup = current_scene.get_node("IslandSetup")
-		check(setup.get("_terrain_mats").size() > 0, name + " receives its sand material even after imported trees are installed")
+		var terrain := island.get_node("HomeTerrain") as MeshInstance3D
+		var soil := terrain.material_override as ShaderMaterial
+		check(setup.setup_complete and soil.get_shader_parameter("sand_albedo") is Texture2D and soil.get_shader_parameter("turf_albedo") is Texture2D, name + " has photographic sand and turf")
+		check(terrain.visibility_range_end < 500.0, name + " only comes into view on the way there")
 		var anchor := island.get_node("IslandBeacon")
 		check(anchor.get_child_count() == 0 and anchor.is_in_group("island_beacon"), name + " keeps navigation without glowing pillar, orb or light")
 		var dry_palms := true
@@ -47,19 +49,22 @@ func _run() -> void:
 			var palm_hit: Dictionary = current_scene.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from_position,from_position + Vector3.DOWN * 0.3,1,exclude))
 			grounded_palms = grounded_palms and not palm_hit.is_empty()
 		check(dry_palms and grounded_palms, name + " palms root on actual dry land")
-		var mountain := island.get_node("IslandMountain")
-		var collision := mountain.get_node("MountainCollision")
-		check(collision.get_child_count() == 3, name + " has three matching solid rock headlands")
-		var visual := mountain.get_node("CraggyRockMesh") as MeshInstance3D
-		var material := visual.material_override as ShaderMaterial
-		if reference_material == null: reference_material = material
-		check(material == reference_material and material.get_shader_parameter("rock_albedo") is Texture2D
-			and material.get_shader_parameter("rock_normal") is Texture2D, name + " reuses one photographic PBR rock material")
-		for index in range(3):
-			var rock := mountain.get_node("CraggyRockMesh" if index == 0 else "RockHeadland%d" % index) as MeshInstance3D
-			var shape := collision.get_child(index) as CollisionShape3D
-			check(shape.transform.is_equal_approx(rock.transform)
-				and shape.shape is ConcavePolygonShape3D, name + " rock " + str(index) + " collision matches its baked visible mesh")
+		# Level enough to build on: most of the middle rises and falls under a step.
+		var level := 0
+		var asked := 0
+		for x in range(-20,21,4):
+			for z in range(-20,21,4):
+				if Vector2(x,z).length() > 22.0: continue
+				asked += 1
+				var low := INF
+				var high := -INF
+				for side in [Vector2.ZERO,Vector2(2,0),Vector2(0,2),Vector2(2,2)]:
+					var y: float = preload("res://scripts/island_setup.gd").home_height(island,Vector2(x,z)+side)
+					low = minf(low,y);high = maxf(high,y)
+				if low > 1.0 and high-low < 0.35: level += 1
+		check(level > asked*0.85, name + " is level enough to build on (%d of %d)" % [level,asked])
+		var body := island.get_node("HomeGround") as StaticBody3D
+		check(body.is_in_group("island_ground") and (body.get_child(0) as CollisionShape3D).shape is ConcavePolygonShape3D, name + " walks on exactly what it shows")
 		var from := island.to_global(Vector3(0,22,5))
 		var hit: Dictionary = current_scene.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,from + Vector3.DOWN * 45,1))
 		check(not hit.is_empty(), name + " approach beach still has usable solid ground")
@@ -72,7 +77,7 @@ func _run() -> void:
 	var ocean := get_first_node_in_group("ocean")
 	var water := (ocean as MeshInstance3D).get_active_material(0) as ShaderMaterial
 	var zones: PackedVector4Array = water.get_shader_parameter("island_shores")
-	check(zones.size() == 7 and zones[0].z > 0 and zones[3].z > 0,"Original four shore masks retain their slots beside three new biomes")
+	check(zones.size() == 8 and zones[0].z > 0 and zones[3].z > 0,"Original four shore masks retain their slots beside the biome islands")
 	for index in range(4):
 		var texture: Texture2D = water.get_shader_parameter("shore_height_" + str(index))
 		check(texture != null and texture.get_width() == 32 and texture.get_height() == 32,"Shore " + str(index) + " uses a compact 32-square height texture")

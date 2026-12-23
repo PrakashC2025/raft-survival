@@ -734,6 +734,8 @@ func _ground_surface() -> String:
 		var place:=island.to_local(global_position)
 		return "grass" if maxf(absf(place.x),absf(place.z))>21.0 and place.y>2.2 else "sand"
 	if biome=="spring" and global_position.y-island.global_position.y>1.3:return "grass"
+	# The four small islands turn from beach to turf where the ground levels out.
+	if biome.is_empty() and Vector3(hit.position).y-island.global_position.y>1.55:return "grass"
 	return "sand"
 
 func _play_footfall(sprinting: bool) -> void:

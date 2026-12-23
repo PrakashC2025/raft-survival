@@ -24,7 +24,7 @@ func place(player: CharacterBody3D, at: Vector3) -> void:
 	var y := ground_y(at)
 	if not is_finite(y):
 		push_error("no ground at %s" % at);return
-	player.global_position = Vector3(at.x, y + 0.05, at.z)
+	player.global_position = Vector3(at.x, y + 1.0, at.z)
 	player.velocity = Vector3.ZERO
 	for unused in 60:
 		await physics_frame
@@ -39,37 +39,23 @@ func run() -> void:
 		if player.restoration_complete:break
 	_skip.append(player.get_rid())
 	var island := current_scene.get_node("Island") as Node3D
-	var mountain := island.get_node("IslandMountain") as Node3D
 	# Island ground is only built when the survivor is near: hover above the beach first.
 	player.set_physics_process(false)
-	player.global_position = island.global_position + Vector3(0.0, 12.0, 8.0)
+	player.global_position = island.global_position + Vector3(0.0, 12.0, 27.0)
 	for unused in 600:
 		await physics_frame
-		if is_finite(ground_y(island.global_position + Vector3(0.0, 0.0, 8.0))) and ground_y(island.global_position + Vector3(0.0, 0.0, 8.0)) > 0.0: break
+		if is_finite(ground_y(island.global_position + Vector3(0.0, 0.0, 27.0))) and ground_y(island.global_position + Vector3(0.0, 0.0, 27.0)) > 0.0: break
 	await create_timer(1.0).timeout
 	player.set_physics_process(true)
-	var beach := island.global_position + Vector3(0.0, 0.0, 8.0)
+	var beach := island.global_position + Vector3(0.0, 0.0, 27.0)
 	await place(player, beach)
 	check(player.call("_ground_surface") == "sand", "the beach is sand underfoot")
-	# The highest point where a ray lands on the rock itself.
-	var top := mountain.global_position
-	var best := -INF
-	for gx in range(-6, 7):
-		for gz in range(-6, 7):
-			var probe := mountain.global_position + Vector3(gx * 0.6, 0.0, gz * 0.6)
-			var hit := get_root().get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(probe + Vector3.UP * 30.0, probe + Vector3.DOWN * 5.0, 1, _skip))
-			if not hit.is_empty() and (hit.collider as Node).name == "MountainCollision" and Vector3(hit.normal).y > 0.6 and Vector3(hit.position).y > best:
-				best = Vector3(hit.position).y; top = probe
-	check(best > mountain.global_position.y + 3.0, "the rock headland rises well above the beach (%.1f m)" % (best - mountain.global_position.y))
-	# Read the surface right where the survivor would stand on the rock.
-	player.set_physics_process(false)
-	player.global_position = Vector3(top.x, best + 0.05, top.z)
-	check(player.call("_ground_surface") == "stone", "the rock headland is stone underfoot")
-	player.set_physics_process(true)
+	await place(player, island.global_position + Vector3(3.0, 0.0, 9.0))
+	check(player.call("_ground_surface") == "grass", "the level middle of the island is turf underfoot (%s at %.2f m)" % [player.call("_ground_surface"), player.global_position.y])
 	var sea := get_first_node_in_group("ocean")
 	var wading := Vector3.ZERO
 	for step in range(0, 40):
-		var probe := island.global_position + Vector3(0.0, 0.0, 10.0 + step * 0.5)
+		var probe := island.global_position + Vector3(0.0, 0.0, 26.0 + step * 0.4)
 		var floor_y := ground_y(probe)
 		if floor_y > -INF and float(sea.call("get_height", probe)) > floor_y + 0.15 and float(sea.call("get_height", probe)) < floor_y + 0.7:
 			wading = probe;break

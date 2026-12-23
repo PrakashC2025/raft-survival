@@ -35,16 +35,13 @@ func _run() -> void:
 		if current_scene.get_node_or_null("Island/CropSeedCache_Tomato") != null:
 			break
 		await physics_frame
-	check(current_scene.get_node_or_null("Island/CropSeedCache_Carrot") != null and current_scene.get_node_or_null("Island/CropSeedCache_Tomato") != null, "Home seed caches wait for terrain preparation rather than mountain collision")
+	check(current_scene.get_node_or_null("Island/CropSeedCache_Carrot") != null and current_scene.get_node_or_null("Island/CropSeedCache_Tomato") != null, "Home seed caches wait for terrain preparation before they land")
 	var ambience := current_scene.get_node("OceanAmbience")
 	var player := get_first_node_in_group("player") as Node3D
-	var mountain := current_scene.get_node_or_null("Island/IslandMountain") as Node3D
-	var mountain_mesh: MeshInstance3D = null
-	if mountain != null:
-		mountain_mesh = mountain.find_child("CraggyRockMesh", true, false) as MeshInstance3D
-	check(mountain_mesh != null and mountain_mesh.mesh != null \
-		and mountain.get_node_or_null("MountainCollision") is StaticBody3D,
-		"Home island has one generated craggy peak and matching collider")
+	var ground := current_scene.get_node_or_null("Island/HomeTerrain") as MeshInstance3D
+	var top: float = ground.mesh.get_aabb().end.y if ground != null else INF
+	check(ground != null and current_scene.get_node_or_null("Island/HomeGround") is StaticBody3D and top > 1.4 and top < 2.6,
+		"Home island is low level ground with one matching collider (%.1f m high)" % top)
 	var birds := current_scene.get_node_or_null("Island/IslandBirds")
 	check(birds != null and birds.get_child_count() == 4, "Home island has a small, non-colliding gull flock")
 	var footprints := current_scene.get_node_or_null("SandFootprints") as Node3D
