@@ -549,5 +549,10 @@ position = Vector3(600, 0, 1100)
 script = ExtResource("biome")
 biome = "spring"
 
+[node name="TempleIsle" type="Node3D" parent="."]
+position = Vector3(-560, 0, 1380)
+script = ExtResource("biome")
+biome = "temple"
+
 [node name="UnderwaterWorld" type="Node3D" parent="."]
 script = ExtResource("undersea")

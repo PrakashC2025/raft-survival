@@ -37,7 +37,7 @@ uniform vec3 moon_glint_color = vec3(0.72, 0.82, 1.0);
 uniform float sparkle_strength : hint_range(0.0, 4.0) = 0.35;
 uniform float surface_detail : hint_range(0.0, 1.0) = 1.0;
 uniform sampler2D wave_normals : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec4 island_shores[7];
+uniform vec4 island_shores[8];
 uniform sampler2D shore_height_0 : filter_linear, repeat_disable;
 uniform sampler2D shore_height_1 : filter_linear, repeat_disable;
 uniform sampler2D shore_height_2 : filter_linear, repeat_disable;
@@ -45,9 +45,10 @@ uniform sampler2D shore_height_3 : filter_linear, repeat_disable;
 uniform sampler2D shore_height_4 : filter_linear, repeat_disable;
 uniform sampler2D shore_height_5 : filter_linear, repeat_disable;
 uniform sampler2D shore_height_6 : filter_linear, repeat_disable;
+uniform sampler2D shore_height_7 : filter_linear, repeat_disable;
 
 float coastal_depth(vec3 position_value) {
-	for (int index = 0; index < 7; index++) {
+	for (int index = 0; index < 8; index++) {
 		vec4 zone = island_shores[index];
 		if (zone.z < 1.0) { continue; }
 		vec2 uv = (position_value.xz - zone.xy) / (zone.zw * 2.0) + 0.5;
@@ -59,7 +60,8 @@ float coastal_depth(vec3 position_value) {
 		else if (index == 3) { ground = texture(shore_height_3, uv).r; }
 		else if (index == 4) { ground = texture(shore_height_4, uv).r; }
 		else if (index == 5) { ground = texture(shore_height_5, uv).r; }
-		else { ground = texture(shore_height_6, uv).r; }
+		else if (index == 6) { ground = texture(shore_height_6, uv).r; }
+		else { ground = texture(shore_height_7, uv).r; }
 		// Fade the shallows out in a ragged circle, never along the square
 		// edge of the height map (that drew a visible turquoise square).
 		vec2 from_centre = (uv - 0.5) * 2.0;

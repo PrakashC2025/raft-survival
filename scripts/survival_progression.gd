@@ -27,6 +27,7 @@ const CHAPTERS := [
 	["THE TRUTH", "A machine terminal on Reef Isle is calling you by name. Go and read it.", {"story:terminal": 1}],
 	["IRON AND SALT", "Craft a Scrap Rifle and destroy the Stalkers guarding Driftwood Cay.", {"craft:Scrap Rifle": 1, "robot:Stalker": 2}],
 	["THE SUIT", "Build a Suit Core from power cells, then the Exo Suit.", {"craft:Exo Suit": 1}],
+	["THE BURIED TEMPLE", "Nova sees old stone under the sand of Temple Isle, where AEON has no map. Cut through the gate and light the four lamps.", {"story:temple_light": 1}],
 	["WARDEN", "AEON's Warden holds Far Cove. Wear the suit, load your rifle, and break the red core in its chest.", {"robot:Warden": 1}],
 	["TWO MINDS", "AEON can be reached now. Carry a Power Cell to the terminal on Reef Isle and decide its fate.", {"story:uplink": 1}],
 	["THE LAST TIDE", "AEON sends everything it has left. Destroy six machines while Nova works.", {"story:last_tide": 6}],

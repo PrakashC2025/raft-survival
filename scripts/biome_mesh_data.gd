@@ -15,6 +15,14 @@ static func height_at(point: Vector2,biome: String,radius: float) -> float:
 		if r<.285:cone=12.8+crater
 		cone+=(sin(angle*5.0+.6)*.75+sin(angle*9.0)*.45)*smoothstep(.65,.28,r)*smoothstep(.16,.25,r)
 		return shore+cone+relief
+	if biome=="temple":
+		# Low jungle ground, flat around the temple, with wind-blown sand banked
+		# high against its west and north walls.
+		var land:=-4.0+smoothstep(1.0,.76,r)*5.7+smoothstep(.80,.40,r)*1.9
+		var swell:=(sin(point.x*.16+sin(point.y*.11)*1.6)*sin(point.y*.14+1.2))*.75*smoothstep(.95,.7,r)*smoothstep(.36,.52,r)
+		var drift:=2.7*exp(-pow((point.x+9.5)/5.5,2)-pow((point.y+1.0)/8.5,2))+1.9*exp(-pow((point.x-2.0)/9.0,2)-pow((point.y+10.5)/4.5,2))
+		var ripple:=(sin(point.x*1.1+point.y*.35)+sin(point.y*.9-point.x*.2))*.035*smoothstep(.5,.3,r)
+		return land+swell+drift+ripple+relief*.35
 	if biome=="spring":return shore+smoothstep(.85,.25,r)*2.2+relief*.5
 	var hill:=smoothstep(.80,.18,r)*8.0
 	var ridge:=exp(-pow((point.x+5.0)/12.0,2)-pow((point.y-2.0)/22.0,2))*9.0
@@ -44,5 +52,5 @@ func build(biome: String,grid: int,radius: float) -> void:
 	result[Mesh.ARRAY_TEX_UV]=uv;result[Mesh.ARRAY_INDEX]=indices;arrays=result
 	var shore:=PackedFloat32Array()
 	for z in 32:
-		for x in 32:shore.append(height_at(Vector2((float(x)+.5)/32*88-44,(float(z)+.5)/32*88-44),biome,radius))
+		for x in 32:shore.append(height_at(Vector2(((float(x)+.5)/32*2-1)*radius,((float(z)+.5)/32*2-1)*radius),biome,radius))
 	shore_bytes=shore.to_byte_array()

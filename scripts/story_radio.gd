@@ -34,6 +34,9 @@ const START := {
 		["YOU","Then we teach it now. Together."]],
 	"THE SUIT":[["NOVA","Stalker armour is stronger than bone. You are mostly bone. I have drawn a design."],
 		["MIRA","A suit made of its own soldiers... Build it. Let AEON see what a human does with broken things."]],
+	"THE BURIED TEMPLE":[["NOVA","I found something odd. An island AEON never drew on its map. There is a tower under the sand, and it is a thousand years old."],
+		["YOU","Grandmother told me about a temple like that. Kings built it. She said the lamps there were never allowed to go out."],
+		["MIRA","The whole sea rose over it and it is still standing? Go. If something could outlast AEON, I want to know how."]],
 	"WARDEN":[["AEON","Survivor. The world is quiet now. The water is clean. Only you are still loud."],
 		["YOU","My mother was loud. My street was loud. That was the best part."],
 		["AEON","Then come to Far Cove, and be silent."]],
@@ -43,6 +46,11 @@ const START := {
 		["YOU","Same words. It never met any of us."],
 		["NOVA","Bring me a Power Cell. Then you must choose. I should not choose this alone. That is how it went wrong the first time."]],
 }
+## When the four lamps burn. No one explains it, and no one should.
+const TEMPLE := [["NOVA","Light source ahead. No heat. No signal. This is not me... and it is not AEON."],
+	["YOU","Don't scan it. Just... look."],
+	["NOVA","Your heart is slower. Your wounds are closing. I have no word for this."],
+	["YOU","People had one. They kept a lamp burning for it."]]
 ## The two ways the story ends, by the choice made at the terminal.
 const ENDINGS := {
 	"free":{

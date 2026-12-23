@@ -4,6 +4,7 @@ shader_type spatial;
 // few hundred cards reads as thousands of individual leaves without textures.
 // COLOR.rgb tints each card, COLOR.a is how freely it moves in the wind.
 render_mode cull_disabled, diffuse_burley;
+#include "res://shaders/wind.gdshaderinc"
 
 uniform vec3 leaf_color : source_color = vec3(0.13, 0.30, 0.09);
 uniform vec3 leaf_young_color : source_color = vec3(0.36, 0.50, 0.16);
@@ -12,18 +13,24 @@ uniform float leaf_length = 0.46;
 uniform int leaves_per_card = 6;
 uniform float gloss = 0.45;
 uniform float wind_strength = 0.06;
+uniform float tree_height = 6.0;
 varying vec4 card_color;
 
 void vertex() {
 	card_color = COLOR;
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float phase = dot(NODE_POSITION_WORLD.xz, vec2(0.31, 0.23));
-	float gust = 0.6 + 0.4 * sin(TIME * 0.37 + wp.x * 0.05 + wp.z * 0.04);
-	float sway = sin(TIME * 1.3 + phase + wp.y * 0.35) * gust;
-	float flutter = sin(TIME * 6.0 + dot(wp, vec3(3.1, 1.7, 2.3))) * 0.25;
+	float strength = clamp(length(world_wind) * 0.38, 0.25, 2.4);
+	float gust = wind_gust(wp.xz) * strength;
+	// Branches move with the gust that is over them; leaves shiver on top.
+	float sway = sin(TIME * 1.3 + phase + wp.y * 0.35 + wp.x * 0.4) * (0.35 + gust);
+	float flutter = sin(TIME * (5.0 + fract(phase) * 3.0) + dot(wp, vec3(3.1, 1.7, 2.3))) * (0.10 + gust * 0.45);
 	float w = wind_strength * COLOR.a;
-	VERTEX += (inverse(mat3(MODEL_MATRIX)) * vec3(0.8, 0.0, 0.6)) * (sway + flutter) * w;
-	VERTEX.y += flutter * w * 0.4;
+	vec3 off = vec3(world_wind.x, 0.0, world_wind.y) / max(length(world_wind), 0.001) * (sway + gust * 0.8) * w;
+	off += vec3(flutter, flutter * 0.5, -flutter) * w;
+	float high = max(0.0, VERTEX.y / tree_height);
+	off.xz += tree_lean(NODE_POSITION_WORLD.xz) * high * high;
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * off;
 }
 
 float leaf(vec2 p, vec2 base, float ang, float len, float wid, out float along) {

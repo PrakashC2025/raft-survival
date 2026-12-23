@@ -709,11 +709,14 @@ func _ground_surface() -> String:
 	if sea!=null and float(sea.call("get_height",global_position))>Vector3(hit.position).y+0.08:return "water"
 	var node:=hit.get("collider") as Node
 	while node!=null and node!=island:
-		if node.name in ["MountainCollision","ShoreRockCollision"]:return "stone"
+		if node.name in ["MountainCollision","ShoreRockCollision"] or str(node.get_meta("surface",""))=="stone":return "stone"
 		node=node.get_parent()
 	var biome:=str(island.get_meta("biome",""))
 	if biome=="winter":return "snow"
 	if biome=="volcano":return "stone"
+	if biome=="temple":
+		var place:=island.to_local(global_position)
+		return "grass" if maxf(absf(place.x),absf(place.z))>21.0 and place.y>2.2 else "sand"
 	if biome=="spring" and global_position.y-island.global_position.y>1.3:return "grass"
 	return "sand"
 

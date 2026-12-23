@@ -1,10 +1,12 @@
 extends Node3D
 ## Two additive destinations. Setup yields under the shared 2 ms frame budget.
 ## Static indexed terrain/collision, shared rocks/trees, no smoke/fog/particles.
-@export_enum("volcano","winter","spring") var biome := "volcano"
+@export_enum("volcano","winter","spring","temple") var biome := "volcano"
 @export var pickup_seed := 48117
 const GRID := 52
 const RADIUS := 44.0
+var radius := RADIUS
+var grid := GRID
 const MESH_DATA := preload("res://scripts/biome_mesh_data.gd")
 var _mesh_task := -1
 var _mesh_data: RefCounted
@@ -22,9 +24,10 @@ var _lava_light: OmniLight3D
 func _enter_tree() -> void:
 	add_to_group("island")
 	add_to_group("biome_island")
-	set_meta("map_label",{"volcano":"Volcano Isle","winter":"Winter Isle","spring":"Spring Isle"}.get(biome,"Island"))
+	set_meta("map_label",{"volcano":"Volcano Isle","winter":"Winter Isle","spring":"Spring Isle","temple":"Temple Isle"}.get(biome,"Island"))
 	set_meta("biome",biome)
-	set_meta("arrival_radius",52.0)
+	if biome=="temple":radius=60.0;grid=72
+	set_meta("arrival_radius",radius+8.0)
 
 func _ready() -> void:
 	var beacon := Node3D.new();beacon.name="IslandBeacon";beacon.add_to_group("island_beacon");beacon.position=Vector3(0,14,0);add_child(beacon)
@@ -32,13 +35,13 @@ func _ready() -> void:
 	call_deferred("_prepare")
 
 func height_at(point: Vector2) -> float:
-	return MESH_DATA.height_at(point,biome,RADIUS)
+	return MESH_DATA.height_at(point,biome,radius)
 
 func surface_height(point: Vector2) -> float:
 	# Interpolate the same indexed triangles used for collision and rendering.
-	var grid:Vector2=(point/88.0+Vector2.ONE*.5)*GRID
-	var cell:=Vector2(floorf(grid.x),floorf(grid.y));var f:=grid-cell
-	var p:Vector2=(cell/GRID-Vector2.ONE*.5)*88.0;var step:=88.0/GRID
+	var place:Vector2=(point/(radius*2.0)+Vector2.ONE*.5)*grid
+	var cell:=Vector2(floorf(place.x),floorf(place.y));var f:=place-cell
+	var p:Vector2=(cell/grid-Vector2.ONE*.5)*radius*2.0;var step:=radius*2.0/grid
 	var h00:=height_at(p);var h10:=height_at(p+Vector2(step,0));var h01:=height_at(p+Vector2(0,step))
 	if f.x+f.y<=1:return h00+(h10-h00)*f.x+(h01-h00)*f.y
 	var h11:=height_at(p+Vector2.ONE*step)
@@ -48,7 +51,7 @@ func _prepare() -> void:
 	await get_tree().process_frame
 	if not is_inside_tree():return
 	_mesh_data=MESH_DATA.new()
-	_mesh_task=WorkerThreadPool.add_task(Callable(_mesh_data,"build").bind(biome,GRID,RADIUS),false,"Biome terrain data")
+	_mesh_task=WorkerThreadPool.add_task(Callable(_mesh_data,"build").bind(biome,grid,radius),false,"Biome terrain data")
 	while not WorkerThreadPool.is_task_completed(_mesh_task):
 		await get_tree().process_frame
 		if not is_inside_tree():return
@@ -59,6 +62,10 @@ func _prepare() -> void:
 	var material := ShaderMaterial.new();material.shader=preload("res://shaders/biome_terrain.gdshader")
 	material.set_shader_parameter("winter",biome=="winter")
 	material.set_shader_parameter("spring",biome=="spring")
+	if biome=="temple":
+		material=ShaderMaterial.new();material.shader=preload("res://shaders/jungle_ground.gdshader")
+		material.set_shader_parameter("sand_albedo",preload("res://textures/island/sand_diff.jpg"))
+		material.set_shader_parameter("sand_normal",preload("res://textures/island/sand_nor_gl.jpg"))
 	material.set_shader_parameter("rock_albedo",preload("res://textures/island/rock_diff.jpg"))
 	material.set_shader_parameter("rock_normal",preload("res://textures/island/rock_nor_gl.jpg"))
 	material.set_shader_parameter("rock_arm",preload("res://textures/island/rock_arm.jpg"))
@@ -70,9 +77,13 @@ func _prepare() -> void:
 	# Height mask uses the same surface, without hundreds of terrain raycasts.
 	var image := Image.create_from_data(32,32,false,Image.FORMAT_RF,shore_bytes)
 	var ocean := get_tree().get_first_node_in_group("ocean")
-	if ocean!=null:ocean.call("register_island_shore",self,ImageTexture.create_from_image(image),RADIUS)
+	if ocean!=null:ocean.call("register_island_shore",self,ImageTexture.create_from_image(image),radius)
 	if biome=="volcano":_lava()
-	await _resources()
+	if biome=="temple":
+		var temple:=preload("res://scripts/buried_temple.gd").new();add_child(temple);await temple.build()
+		if not is_inside_tree():return
+		var jungle:=preload("res://scripts/jungle.gd").new();add_child(jungle);await jungle.build()
+	else:await _resources()
 	if not is_inside_tree():return
 	if biome=="spring":
 		var setup:=Node3D.new();setup.name="IslandSetup";add_child(setup)
@@ -171,11 +182,14 @@ func _process(delta: float) -> void:
 	_tick+=delta
 	if _tick<.5 or not prepared or _player==null:return
 	var step := minf(_tick,1.0);_tick=0
+	if biome=="temple":
+		for resource in get_node("Jungle").get_children():
+			if resource.has_method("advance_tree"):resource.call("advance_tree",step)
 	if biome=="winter":
 		for resource in get_children():
 			if resource.has_method("advance_tree"):resource.call("advance_tree",step)
 	var local := to_local(_player.global_position)
-	var near := Vector2(local.x,local.z).length()<RADIUS and local.y>0 and local.y<35
+	var near := Vector2(local.x,local.z).length()<radius and local.y>0 and local.y<35
 	if is_instance_valid(_lava_light):_lava_light.visible=local.length_squared()<80.0*80.0
 	var hud := _player.get_node_or_null("CanvasLayer/SurvivalHUD")
 	var blocked:bool = GameSettings.is_open or Stats.health<=0 or (hud!=null and hud.call("gameplay_input_blocked"))
@@ -194,6 +208,8 @@ func _process(delta: float) -> void:
 		winter_exposure=clampf(winter_exposure+(-4.0 if warm else 1.0)*step,0,240)
 		if _status!=null:_status.text="WARMING UP" if warm else ("COLD - WARM UP AT A FIRE" if winter_exposure>=60 else "WINTER ISLE - KEEP A TORCH OR FIRE READY");_status.modulate=Color(.68,.85,1)
 		if winter_exposure>=180 and Stats.enabled:Stats.change_health(-.3*step)
+	elif biome=="temple":
+		if _status!=null:_status.hide()
 	elif _status!=null:
 		_status.text="SPRING ISLE · CLEAR A PATCH AND PLANT YOUR CROPS";_status.modulate=Color(.75,.95,.57)
 

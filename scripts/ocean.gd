@@ -57,7 +57,7 @@ var _time := 0.0
 var _sky3d: Node = null
 var _sky: Node = null
 var _mat: ShaderMaterial = null
-var _shore_zones := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO,Vector4.ZERO,Vector4.ZERO,Vector4.ZERO])
+var _shore_zones := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO,Vector4.ZERO,Vector4.ZERO,Vector4.ZERO,Vector4.ZERO])
 static var _wave_normals: NoiseTexture2D
 var _raft_ref: Node3D
 var _boat_ref: Node3D
@@ -67,7 +67,7 @@ var _deck_refresh := 0.0
 var _deck_signature := -1
 
 func register_island_shore(island: Node3D, height_texture: Texture2D, extent: float) -> void:
-	var index: int = ["Island","ReefIsle","DriftwoodCay","FarCove","VolcanoIsle","WinterIsle","SpringIsle"].find(str(island.name))
+	var index: int = ["Island","ReefIsle","DriftwoodCay","FarCove","VolcanoIsle","WinterIsle","SpringIsle","TempleIsle"].find(str(island.name))
 	if index < 0 or _mat == null: return
 	_shore_zones[index] = Vector4(island.global_position.x, island.global_position.z, extent, extent)
 	_mat.set_shader_parameter("island_shores", _shore_zones)

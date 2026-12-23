@@ -2,12 +2,21 @@ shader_type spatial;
 // Bark for the planted tree species. UV.x runs around the stem, UV.y along it
 // in metres. ring_count > 0 draws bamboo nodes instead of furrowed bark.
 render_mode diffuse_burley;
+#include "res://shaders/wind.gdshaderinc"
 
 uniform vec3 bark_color : source_color = vec3(0.33, 0.26, 0.19);
 uniform vec3 bark_dark : source_color = vec3(0.17, 0.13, 0.10);
 uniform float furrows = 14.0;
 uniform float ring_spacing = 0.0;
 uniform float gloss = 0.0;
+uniform float tree_height = 6.0;
+
+void vertex() {
+	// The same lean as the leaves, so branches and crown stay together.
+	float high = max(0.0, VERTEX.y / tree_height);
+	vec2 lean = tree_lean(NODE_POSITION_WORLD.xz) * high * high;
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(lean.x, 0.0, lean.y);
+}
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);

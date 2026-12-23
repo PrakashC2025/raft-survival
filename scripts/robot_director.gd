@@ -108,6 +108,7 @@ func _story() -> Dictionary:
 
 func _process(delta: float) -> void:
 	_fight_quiet += delta
+	if _fight_quiet>30.0: _ward_used = false
 	_shake = maxf(0.0,_shake-delta*1.7)
 	if is_instance_valid(player) and player.camera!=null:
 		var strength := _shake*_shake
@@ -210,10 +211,27 @@ func hurt_player(from: Vector3, damage: float, zone: String = "body") -> void:
 	_fight_quiet = 0.0
 	var suit := player.get_node_or_null("ExoSuit")
 	var reaches: float = suit.call("absorb",damage) if suit!=null else damage
+	if reaches>=Stats.health and _light_ward(): return
 	Stats.change_health(-reaches)
 	shake(.35+damage*.02)
 	if hud()!=null: hud().hurt(from,reaches,zone)
 	if reaches==damage: player.call("play_world_sfx",CONTACT.pick_action("body_impact"),-6.0)
+
+## The temple's gift: once in every fight a deadly hit becomes light instead.
+var _ward_used := false
+func _light_ward() -> bool:
+	var progress := player.get_node_or_null("SurvivalProgression")
+	if _ward_used or progress==null or int(progress.events.get("light_ward",0))<1: return false
+	_ward_used = true
+	Stats.change_health(45.0-Stats.health)
+	var halo := preload("res://scripts/holy_light.gd").new()
+	get_tree().current_scene.add_child(halo)
+	halo.global_position = player.global_position-player.global_basis.z*2.6+Vector3.UP*1.4
+	get_tree().create_timer(2.6).timeout.connect(halo.fade_out)
+	slow(.35,1.1)
+	effects.clear_bolts(player.global_position,12.0)
+	if hud()!=null: hud().warn("THE LIGHT LIFTS YOU UP","STAND AGAIN",2.0)
+	return true
 
 func warn_slam(robot: Node3D, radius: float, seconds: float) -> void:
 	effects.ring(robot.global_position+Vector3.UP*.15,radius,radius*.98,seconds,Color(1,.12,.03,1))

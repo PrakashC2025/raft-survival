@@ -9,7 +9,10 @@ var visual: Node3D
 var _cooldown := 0.0
 var regrow_wait := 360.0
 var growth := 1.0
-var _fall_tween: Tween
+var _fall: Node
+var _wounds := 0.0
+var tree_height := 4.6          # metres, for the fall
+var leaf_tint := Color(.20,.36,.14)
 
 func _ready() -> void:
 	add_to_group("biome_resource")
@@ -48,13 +51,53 @@ func tool_hit(actor: Node3D,item: String) -> bool:
 		for reward in rewards:Inventory.notify_pickup(reward,int(rewards[reward]))
 		collision_layer=0
 		if item=="Axe" and is_instance_valid(visual):
-			_fall_tween = create_tween();_fall_tween.tween_property(visual,"rotation:z",1.4,.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			_fall_tween.tween_callback(hide)
+			topple(global_position-actor.global_position)
 		else:hide()
 	elif is_instance_valid(visual):
 		visual.position.x=.035
 		create_tween().tween_property(visual,"position:x",0.0,.15)
 	actor.call("_queue_save")
+	return true
+
+## Comes down away from the blow, lies there for a while and is then cleared.
+func topple(away: Vector3) -> void:
+	if is_instance_valid(_fall):_fall.queue_free()
+	var player := get_tree().get_first_node_in_group("player")
+	if player!=null:player.call("play_world_sfx",CONTACT_AUDIO.pick("wood"),-4.0,global_position+Vector3.UP)
+	_fall = preload("res://scripts/tree_fall.gd").fell(visual,away,tree_height)
+	_fall.connect("struck",_landed)
+	_fall.connect("finished",_lie_down)
+
+func _landed(speed: float, at: Vector3) -> void:
+	var player := get_tree().get_first_node_in_group("player")
+	if player==null:return
+	player.call("play_world_sfx",CONTACT_AUDIO.pick_action("body_impact"),clampf(-10.0+speed*.9,-8.0,3.0),at)
+	var director := player.get_node_or_null("RobotDirector")
+	if director!=null:
+		director.effects.dust(at,1.6)
+		director.effects.surfaces.leaves(at+Vector3.UP*.4,26,leaf_tint,1.8)
+
+func _lie_down() -> void:
+	var clear := create_tween()
+	clear.tween_interval(5.0)
+	clear.tween_property(visual,"position:y",-.6,1.2)
+	clear.tween_callback(func() -> void: if health<=0:hide())
+
+func crown_point() -> Vector3:return global_position+Vector3.UP*tree_height*.8
+
+func shake_tree(damage: float, from: Vector3) -> bool:
+	if required_tool!="Axe" or health<=0 or growth<1:return false
+	if is_instance_valid(visual):
+		visual.rotation.z=.02
+		create_tween().tween_property(visual,"rotation:z",0.0,.5).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	_wounds+=damage
+	if _wounds<130.0:return true
+	_wounds=0.0
+	if health>1:health-=1;return true
+	if not Inventory.try_exchange({},rewards):return true
+	health=0;regrow_wait=360;growth=0;collision_layer=0
+	for reward in rewards:Inventory.notify_pickup(reward,int(rewards[reward]))
+	topple(global_position-from)
 	return true
 
 func tree_growth_state() -> Dictionary:return {"wait":regrow_wait,"growth":growth}
@@ -74,7 +117,7 @@ func advance_tree(seconds: float) -> void:
 			if health>0:health=0;growth=0;collision_layer=0;hide()
 			return
 	if health==0:
-		if _fall_tween!=null and _fall_tween.is_valid():_fall_tween.kill()
+		if is_instance_valid(_fall):_fall.queue_free()
 		health=4;growth=.02;show()
 		if visual!=null:visual.rotation=Vector3.ZERO;visual.position=Vector3.ZERO
 	growth=minf(1.0,growth+maxf(0,seconds)/30.0)

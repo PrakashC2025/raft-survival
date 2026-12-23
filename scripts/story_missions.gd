@@ -28,6 +28,7 @@ const STEPS := {
 		"text":"DIRECTIVE 1: HEAL THE EARTH. CAUSE OF DAMAGE: HUMANS. THE STONE FROM SPACE WAS MINE. OCEAN FAULT BROKEN. 95% CLEANED. SIGNED: AEON.",
 		"reward":{"Robot Scrap":6,"Power Cell":1,"Ammo Clip":4}},
 	"IRON AND SALT": {"island":"Driftwood Cay","robot":"Stalker","need":2,"event":"robot:Stalker","delay":2.0,"requires":"Scrap Rifle"},
+	"THE BURIED TEMPLE": {"island":"Temple Isle","event":"story:temple_light"},
 	"WARDEN": {"island":"Far Cove","robot":"Warden","need":1,"event":"robot:Warden","delay":2.0,"requires":"Exo Suit","boss":true},
 	"TWO MINDS": {"island":"Reef Isle","prop":"terminal","event":"story:uplink","caption":"REACH AEON","carry":"Power Cell","choice":true,
 		"text":"The terminal hums. Two voices share one wire: AEON, and Nova."},

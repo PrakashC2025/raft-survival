@@ -204,6 +204,7 @@ func wind_velocity() -> Vector2:
 
 func _update_weather(delta: float) -> void:
 	_weather_time += delta
+	RenderingServer.global_shader_parameter_set("world_wind",wind_velocity())
 	if _pending_duration>0.0:
 		_front_remaining = maxf(0.0,_front_remaining-delta)
 		if _front_remaining<=0.0:start_rain(_pending_duration)

@@ -1199,17 +1199,27 @@ func _start_fall() -> void:
 	var actor := _get_player()
 	if actor != null and actor.has_method("play_world_sfx"):
 		actor.call("play_world_sfx", CONTACT_AUDIO.pick("wood"), -5.0, global_position + Vector3.UP)
-	var tw := create_tween()
-	var target_ang: float = PI * 0.5 * 0.95
-	# A slow lean, a fast drop, then a short rebound when the crown hits the ground.
-	tw.tween_method(_apply_fall, 0.0, target_ang, 1.0) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(_fall_impact)
-	tw.tween_method(_apply_fall, target_ang, target_ang - 0.11, 0.14) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tw.tween_method(_apply_fall, target_ang - 0.11, target_ang, 0.2) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(_finish_fell)
+	var fall := preload("res://scripts/tree_fall.gd").fell(_visual,away,_fall_length)
+	fall.connect("struck",_fall_impact)
+	fall.connect("finished",_finish_fell)
+
+
+## A bullet or arrow in the trunk: the crown shivers and drops leaves. Enough
+## hits (about 25 rifle rounds) cut the last wood through and it comes down.
+var _wounds := 0.0
+func shake_tree(damage: float, _from: Vector3) -> bool:
+	if _stage in [Stage.FALLING,Stage.STUMP] or _def.get("category","")!="FRUIT_TREE" or _health<=0:return false
+	if is_instance_valid(_container):
+		var tw := create_tween()
+		_container.rotation.z += 0.03
+		tw.tween_property(_container, "rotation:z", 0.0, 0.45).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	_wounds += damage
+	if _wounds>=130.0:
+		_wounds=0.0;_health-=1
+		if _health<=0:_start_fall()
+	return true
+
+func crown_point() -> Vector3:return global_position+Vector3.UP*_measure_tree_height()*.8
 
 
 func _measure_tree_height() -> float:
@@ -1223,11 +1233,15 @@ func _measure_tree_height() -> float:
 	return clampf(top, 1.0, 14.0)
 
 
-func _fall_impact() -> void:
+func _fall_impact(speed: float = 8.0, _at: Vector3 = Vector3.ZERO) -> void:
 	var actor := _get_player()
 	var crown := global_position + _fall_away * _fall_length * 0.8 + Vector3.UP * 0.3
 	if actor != null and actor.has_method("play_world_sfx"):
-		actor.call("play_world_sfx", CONTACT_AUDIO.pick_action("body_impact"), -2.0, crown)
+		actor.call("play_world_sfx", CONTACT_AUDIO.pick_action("body_impact"), clampf(-10.0+speed*.9,-8.0,2.0), crown)
+	var director := actor.get_node_or_null("RobotDirector") if actor != null else null
+	if director != null:
+		director.effects.dust(crown, 1.6)
+		director.effects.surfaces.leaves(crown, 26, _def.get("leaf_color", Color(0.24, 0.42, 0.16)), 1.6)
 	var leaf: Color = _def.get("leaf_color", Color(0.24, 0.42, 0.16))
 	var local_crown := to_local(crown)
 	for i in 14:
@@ -1246,11 +1260,6 @@ func _fall_impact() -> void:
 		add_child(bit)
 		var vel := Vector3(_rng.randf_range(-1.4, 1.4), _rng.randf_range(1.0, 2.6), _rng.randf_range(-1.4, 1.4))
 		_chips.append({"node": bit, "vel": vel, "life": _rng.randf_range(0.6, 1.1)})
-
-
-func _apply_fall(a: float) -> void:
-	_visual.rotation = Vector3.ZERO
-	_visual.rotate(_fell_axis, a)
 
 
 func _roll_fell_drops() -> Dictionary:

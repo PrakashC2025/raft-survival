@@ -9,6 +9,7 @@ extends Node3D
 ## Bullets: quadratic drag stops them within a couple of metres of water.
 const CONTACT := preload("res://scripts/contact_audio.gd")
 const SMOKE := preload("res://textures/fx/smoke.png")
+const LEAF := preload("res://textures/fx/leaf.png")
 const DROP := preload("res://textures/underwater/swim_droplet.svg")
 const CRATER := preload("res://textures/fx/sand_crater.png")
 const G := 9.81
@@ -23,7 +24,8 @@ var _mists: Array[CPUParticles3D] = []
 var _trails: Array[CPUParticles3D] = []
 var _grains: Array[CPUParticles3D] = []
 var _craters: Array[MeshInstance3D] = []
-var _next := {"crown":0,"trail":0,"grain":0,"crater":0}
+var _leaves: Array[CPUParticles3D] = []
+var _next := {"leaf":0,"crown":0,"trail":0,"grain":0,"crater":0}
 var _was_swimming := false
 var _fall_speed := 0.0
 var _stroke := 0.0
@@ -77,6 +79,18 @@ func _ready() -> void:
 		mark.mesh = quad;mark.material_override = material;mark.visible = false
 		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mark);_craters.append(mark)
+	for index in 3:
+		var fall := _emitter(LEAF,.13,20,Color.WHITE)
+		fall.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		fall.explosiveness = .55
+		fall.gravity = Vector3(.35,-1.6,.15)
+		fall.damping_min = .9;fall.damping_max = 1.6
+		fall.direction = Vector3.DOWN;fall.spread = 70.0
+		fall.initial_velocity_min = .2;fall.initial_velocity_max = 1.0
+		fall.angle_min = -180.0;fall.angle_max = 180.0
+		fall.angular_velocity_min = -160.0;fall.angular_velocity_max = 160.0
+		fall.tangential_accel_min = -.9;fall.tangential_accel_max = .9
+		_leaves.append(fall)
 	for index in 3:
 		var voice := AudioStreamPlayer3D.new()
 		voice.unit_size = 7.0;voice.max_distance = 90.0
@@ -227,6 +241,43 @@ func sand(at: Vector3, normal: Vector3, energy: float, tint: Color = Color(.78,.
 	mark.global_transform = Transform3D((Basis.looking_at(-normal,side)*Basis(Vector3.BACK,randf()*TAU)).scaled_local(Vector3.ONE*size*randf_range(.85,1.15)),at+normal*.008)
 	mark.visible = true
 	_sound("sand",at,-4.0,randf_range(.72,.85))
+
+# --------------------------------------------------------------------- wood
+## A bullet in a trunk: pale splinters fly back out of the hole, bark dust
+## hangs for a moment. `energy` is in joules.
+func wood(at: Vector3, normal: Vector3, energy: float) -> void:
+	var size := clampf(pow(energy/500.0,1.0/3.0),.4,2.0)
+	var up := launch_speed(.7*size)
+	var index := _take("grain",POOL)
+	var chips := _grains[index]
+	chips.global_position = at+normal*.02
+	chips.direction = (normal+Vector3.UP*.35).normalized();chips.spread = 38.0
+	chips.initial_velocity_min = up*.4;chips.initial_velocity_max = up*1.3
+	chips.lifetime = air_time(.7*size)*1.4
+	chips.scale_amount_min = .7;chips.scale_amount_max = 2.6*sqrt(size)
+	chips.color = Color(.80,.64,.42)
+	chips.restart()
+	var dust := _mists[index]
+	dust.global_position = at+normal*.05
+	dust.direction = normal;dust.spread = 25.0
+	dust.initial_velocity_min = .2;dust.initial_velocity_max = 1.1
+	dust.lifetime = .8
+	dust.scale_amount_min = .20*size;dust.scale_amount_max = .5*size
+	dust.color = Color(.46,.36,.26,.32)
+	dust.restart()
+	_sound("wood",at,-3.0,randf_range(1.05,1.25))
+
+## Leaves shaken loose: they reach falling speed at once (about 1 m/s) and rock
+## from side to side on the way down.
+func leaves(at: Vector3, amount: int, tint: Color, spread: float = 1.0) -> void:
+	var index := _take("leaf",_leaves.size())
+	var fall := _leaves[index]
+	fall.global_position = at
+	fall.amount = clampi(amount,4,40)
+	fall.emission_sphere_radius = spread
+	fall.color = tint.lightened(.12)
+	fall.lifetime = clampf(at.y/1.1,1.6,6.0)
+	fall.restart()
 
 # ------------------------------------------------------------------- update
 func _physics_process(delta: float) -> void:

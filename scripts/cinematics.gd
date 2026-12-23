@@ -12,6 +12,7 @@ const SCENES := {
 	"THE DROWNED ISLANDS":[{"on":"nova","from":Vector3(.9,.10,-.9),"to":Vector3(.55,.18,-1.2),"look":0.0,"time":4.2},{"on":"player","from":Vector3(2.6,1.0,-3.2),"to":Vector3(3.6,1.5,-3.8),"look":.5,"time":4.0}],
 	"HOLD THE LINE":[{"on":"prop","from":Vector3(3.4,1.2,3.8),"to":Vector3(13,9,16),"look":1.4,"time":5.5}],
 	"IRON AND SALT":[{"on":"player","from":Vector3(-1.1,.75,-2.0),"to":Vector3(-.7,.80,-1.35),"look":.62,"time":6.0}],
+	"THE BURIED TEMPLE":[{"on":"temple","from":Vector3(-46,30,74),"to":Vector3(-16,13,38),"look":10.0,"time":8.0}],
 	"TWO MINDS":[{"on":"nova","from":Vector3(.8,.12,-1.0),"to":Vector3(.45,.10,-.9),"look":0.0,"time":7.0}],
 	"THE LAST TIDE":[{"on":"prop","from":Vector3(2.2,.8,3.0),"to":Vector3(7,5,9),"look":1.0,"time":5.0}],
 	"LEGEND OF THE DROWNED SEA":[{"on":"player","from":Vector3(-1.4,.7,-2.2),"to":Vector3(-3.4,1.9,-4.6),"look":.5,"time":5.5},{"on":"player","from":Vector3(5,3,8),"to":Vector3(30,24,44),"look":.5,"time":8.0}],
@@ -177,6 +178,7 @@ func _find(kind: String, subject: Node3D) -> Node3D:
 		"prop":
 			var prop: Variant = player.get_node("StoryMissions").get("prop")
 			return prop as Node3D if is_instance_valid(prop) else player
+	if kind=="temple": return get_tree().get_first_node_in_group("buried_temple") as Node3D
 	return subject if is_instance_valid(subject) else null
 
 func _place(t: float) -> void:

@@ -6,6 +6,7 @@
 //   blade sways slightly out of sync. Works fine with all-zero custom data too.
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://shaders/wind.gdshaderinc"
 
 uniform vec3 grass_color : source_color = vec3(0.23, 0.36, 0.12);
 uniform vec3 tip_color : source_color = vec3(0.48, 0.55, 0.25);
@@ -46,12 +47,14 @@ void vertex() {
     }
     VERTEX *= distance_fade;
     // Traveling gusts cross the field; individual blades flutter behind them.
-    float gust = sin(TIME * 0.55 - dot(wp.xz, vec2(-0.10, 0.10))) * 0.5 + 0.5;
+    float gust = wind_gust(wp.xz) * clamp(length(world_wind) * 0.38, 0.3, 2.6);
     float amp = wind_strength * rand * (1.0 + wind_gustiness * gust);
 
     float wave = sin(TIME * wind_speed + phase + v_mask * 1.5);
     // Quadratic falloff: base barely moves, tip moves fully
-    VERTEX += wind_direction * (wave * amp * v_mask * v_mask) * distance_fade;
+    // The whole field leans away from the wind; the wave rides on that lean.
+    vec3 way = length(world_wind) > 0.01 ? normalize(vec3(world_wind.x, 0.0, world_wind.y)) : wind_direction;
+    VERTEX += inverse(mat3(MODEL_MATRIX)) * way * ((wave * 0.6 + gust * 0.9) * amp * v_mask * v_mask) * distance_fade;
     VERTEX.y -= abs(wave) * amp * 0.12 * v_mask * distance_fade;
 }
 

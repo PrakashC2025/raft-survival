@@ -256,6 +256,14 @@ func _strike(hit: Dictionary, damage: float, effects: Node, travel: Vector3, dat
 	elif target!=null:
 		while target!=null and not target.has_method("take_damage") and not target.has_method("take_projectile_damage"): target = target.get_parent()
 		if target!=null: target.call("take_projectile_damage" if target.has_method("take_projectile_damage") else "take_damage",damage,player)
+	var trunk := hit.collider as Node
+	while trunk!=null and not trunk.has_method("shake_tree"): trunk = trunk.get_parent()
+	if trunk!=null and trunk.call("shake_tree",damage,player.global_position):
+		if is_instance_valid(effects):
+			effects.surfaces.wood(at,hit.normal,.5*float(data.get("mass",.05))*pow(float(data.get("speed",300.0)),2.0))
+			effects.scorch(at,hit.normal,hit.collider)
+			effects.surfaces.leaves(trunk.call("crown_point"),6,Color(.22,.38,.14),1.1)
+		return
 	if is_instance_valid(effects) and effects.surfaces!=null and _is_sand(hit):
 		effects.surfaces.sand(at,(hit.normal as Vector3-travel*.25).normalized(),.5*float(data.get("mass",.05))*pow(float(data.get("speed",300.0)),2.0))
 		return
