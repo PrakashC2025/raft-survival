@@ -63,7 +63,8 @@ func _ready() -> void:
 			"right": model.find_child("WingRight", true, false), "phase": TAU * float(i) / float(maxi(bird_count, 1)),
 			"radius": orbit_radius + i % 2 * 2.0, "speed": 0.10 + i % 3 * 0.018,
 			"height": flight_height + i % 2 * 1.2, "state": "flying", "cooldown": 0.0, "fall_speed": 0.0,
-			"origin": global_position, "travel": 0.0})
+			"origin": global_position, "travel": 0.0, "bank": 0.0, "flap": randf()*TAU})
+		model.scale *= randf_range(.9,1.12)
 
 	# Keep the flock's own children to the birds; the call player rides on the first bird.
 	if not _birds.is_empty():
@@ -121,10 +122,18 @@ func _physics_process(delta: float) -> void:
 		bird.visible=not migrating or fposmod(_time+12.0,MIGRATION_PERIOD)<MIGRATION_PASS
 		(data.target as Area3D).collision_layer=2 if bird.visible else 0
 		bird.global_position = pos
-		var tangent := (flight_position(data,_time+0.25)-bird.global_position).normalized()
-		bird.rotation = Vector3(0.0, atan2(-tangent.x, -tangent.z), sin(phase * 2.0) * 0.10)
-		var flap := sin(_time * 6.4 + float(data["phase"])) * 0.42
-		if migrating and fposmod(_time+float(data.phase),5.0)>2.1:flap=.08
+		var ahead := flight_position(data,_time+0.25)
+		var tangent := (ahead-pos).normalized()
+		var later := (flight_position(data,_time+0.75)-ahead).normalized()
+		var yaw := atan2(-tangent.x, -tangent.z)
+		# Banks into the turn it is flying and pitches with its climb.
+		var bank := clampf(angle_difference(yaw,atan2(-later.x,-later.z))*1.6,-.55,.55)
+		data.bank = lerpf(float(data.bank),bank,1.0-exp(-delta*3.0))
+		bird.rotation = Vector3(asin(clampf(tangent.y,-.6,.6))*.6, yaw, float(data.bank)+sin(phase * 2.0) * 0.04)
+		# Wing beats come in bursts with glides between, faster when climbing.
+		var burst := smoothstep(-.25,.35,sin(_time*.9+float(data["phase"])*3.0)+tangent.y*3.0)
+		data.flap = fposmod(float(data.flap)+delta*(5.6+maxf(0.0,tangent.y)*5.0),TAU)
+		var flap := lerpf(.09,sin(float(data.flap))*.48,burst)
 		if data["left"] != null:
 			(data["left"] as Node3D).rotation.z = flap
 		if data["right"] != null:

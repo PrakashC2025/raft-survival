@@ -7,7 +7,7 @@ extends Node
 ## Foundations are never destroyed, so supports, sockets and saves stay intact.
 const CONTACT := preload("res://scripts/contact_audio.gd")
 const MAX_DAMAGE := 3
-const FIRST_ATTACK := 180.0
+const FIRST_ATTACK := 600.0
 const REPAIR_SECONDS := 2.4
 const SPEED_LOSS_PER_BITE := 0.06
 const MIN_CONDITION := 0.55
@@ -165,10 +165,10 @@ func attack_finished(shark: Node, reason: String) -> void:
 	target = null
 	if reason=="repelled":
 		repelled += 1
-		next_attack = randf_range(300.0,420.0)
+		next_attack = randf_range(700.0,1000.0)
 		player.call("_hud_toast","SHARK DRIVEN OFF · IT WILL STAY AWAY FOR A WHILE",3.5)
 	else:
-		next_attack = randf_range(200.0,320.0)
+		next_attack = randf_range(600.0,900.0)
 		if reason=="done" and total_damage()>0:
 			player.call("_hud_toast","THE SHARK SWAM OFF · PATCH THE BITES WITH WOOD TO SAIL AT FULL SPEED",4.0)
 	player.call("_queue_save")
@@ -341,7 +341,7 @@ static func _number(value: Variant, fallback: float, minimum: float, maximum: fl
 func restore_state(data: Variant) -> void:
 	next_attack = FIRST_ATTACK;attacks = 0;repelled = 0
 	if not data is Dictionary:return
-	next_attack = _number(data.get("next_attack"),FIRST_ATTACK,0.0,600.0)
+	next_attack = _number(data.get("next_attack"),FIRST_ATTACK,0.0,1000.0)
 	attacks = int(_number(data.get("attacks"),0,0,1000000))
 	repelled = int(_number(data.get("repelled"),0,0,1000000))
 

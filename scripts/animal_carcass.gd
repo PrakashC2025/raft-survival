@@ -6,6 +6,11 @@ var floating:=false
 var visual: Node3D
 var _sea: Node3D
 var _clock:=0.0
+var _fall:=1.0
+var _fall_from:=Vector3.ZERO
+var _fall_turn:=0.0
+var _rest:=Transform3D.IDENTITY
+const FALL_TIME:=.7
 const MODELS:={"Boar":"hunting_boar","Crocodile":"hunting_crocodile","Crab":"shore_crab","Turtle":"sea_turtle","Bird":"coastal_gull","Fish":"coastal_fish","Grouper":"coastal_fish","Ray":"coastal_fish","Octopus":"shore_crab","Shark":"reef_shark"}
 
 func _ready() -> void:
@@ -44,7 +49,30 @@ static func make_visual(kind: String) -> Node3D:
 func interaction_caption() -> String:return "HUNTED "+species.to_upper()
 func interact_survival(actor: Node) -> void:actor.get_node("HuntingCargo").open(self)
 
+## Shows the death: the body starts upright where the animal stood, is knocked
+## along `push`, topples and settles. Only the look; the loot is already here.
+func play_fall(at: Vector3,yaw: float,push: Vector3) -> void:
+	var model:=visual.get_child(0) as Node3D
+	rotation.y=yaw
+	if not floating and push.length_squared()>.0001:
+		var goal:=global_position+push
+		var ground:=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(goal+Vector3.UP*1.2,goal+Vector3.DOWN*1.5,1))
+		if not ground.is_empty() and absf(Vector3(ground.position).y-at.y)<.8:global_position=Vector3(ground.position)+Vector3.UP*.02
+	_rest=model.transform;_fall=0.0;_fall_from=to_local(at);_fall_turn=model.rotation.z
+	_pose_fall()
+
+func _pose_fall() -> void:
+	var model:=visual.get_child(0) as Node3D
+	var t:=clampf(_fall,0.0,1.0)
+	var drop:=t*t
+	model.transform=_rest
+	model.rotation.z=_fall_turn*drop
+	# Slides out of the hit with a small hop, then thumps down once.
+	model.position=_fall_from.lerp(_rest.origin,1.0-(1.0-t)*(1.0-t))+Vector3.UP*(sin(t*PI)*.16+(maxf(0.0,sin((t-.8)*5.0*PI))*.03 if t>.8 else 0.0))
+
 func _process(delta: float) -> void:
+	if _fall<1.0:
+		_fall=minf(1.0,_fall+delta/FALL_TIME);_pose_fall()
 	if carried or not floating or not is_instance_valid(_sea):return
 	_clock+=delta;global_position.y=float(_sea.call("get_height",global_position))+.12+sin(_clock*1.5)*.025
 	visual.rotation.z=sin(_clock)*.035

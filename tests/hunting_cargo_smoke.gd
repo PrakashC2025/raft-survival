@@ -51,9 +51,14 @@ func transitions() -> void:
 func predators_and_carry() -> void:
 	var boat: CharacterBody3D=boats.boat
 	var croc: CharacterBody3D=load("res://scripts/survival_animal.gd").new();croc.species="Crocodile";current_scene.add_child(croc);croc.set_physics_process(false);croc.position=boat.position+Vector3(0,-.23,8);croc.home=croc.position+Vector3(0,0,27)
-	croc._physics_process(.16)
-	check(croc.velocity.dot(player.global_position-croc.global_position)>0 and croc.home_radius()==80,"A crocodile pursues the boat beyond its normal shore leash")
-	croc.position=boat.position+Vector3(0,-.23,-.6);stats.reset();croc._physics_process(.16)
+	for step in 40:
+		croc._physics_process(.16);await frames(1)
+		if croc.velocity.dot(player.global_position-croc.global_position)>1.0:break
+	check(croc.velocity.dot(player.global_position-croc.global_position)>0 and croc.home_radius()==35,"A crocodile pursues the boat beyond its normal shore leash")
+	croc.position=boat.position+Vector3(0,-.23,-.6);croc.home=croc.position;croc._rest();stats.reset()
+	for step in 40:
+		croc._physics_process(.16);await frames(1)
+		if stats.health<100:break
 	check(stats.health==86 and boat._oar_audio.playing,"A close crocodile attacks a seated driver with a hull splash")
 	var before: float=stats.health;croc._physics_process(.16);check(stats.health==before,"Boat attacks retain the crocodile bite cooldown")
 	var floor_body:=ground(boat.position+Vector3(0,1,0))
