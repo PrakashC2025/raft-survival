@@ -43,6 +43,7 @@ func _populate() -> void:
 			body.species = ["Boar", "Crab", "Turtle", "Crab","Boar","Crocodile"][index]
 			body.animal_id = str(island.name) + ":animal:" + str(index)
 			body.name = body.species + "_" + str(index)
+			body.rotation.y=float(hash(body.animal_id)%628)*.01
 			get_tree().current_scene.add_child(body)
 			body.global_position = Vector3(hit["position"]) + Vector3.UP * 0.08
 			body.home = body.global_position
