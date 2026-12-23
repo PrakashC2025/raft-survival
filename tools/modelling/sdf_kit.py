@@ -12,7 +12,7 @@ import math
 import os
 import numpy as np
 from skimage import measure
-import bpy
+import bpy, bmesh
 from mathutils import Matrix
 
 # name: colour (linear), metal, roughness, worn colour, worn metal, edge wear, grain kind, glow
@@ -311,7 +311,7 @@ def _node_material(name):
     bevel = N("ShaderNodeBevel", samples=8); bevel.inputs["Radius"].default_value = .0042 * size
     dot = N("ShaderNodeVectorMath", operation="DOT_PRODUCT"); L.new(geo.outputs["Normal"], dot.inputs[0]); L.new(bevel.outputs[0], dot.inputs[1])
     edge = ramp(dot.outputs["Value"], .995, .86)
-    ao = N("ShaderNodeAmbientOcclusion", samples=12); ao.inputs["Distance"].default_value = .022 * size
+    ao = N("ShaderNodeAmbientOcclusion", samples=12); ao.inputs["Distance"].default_value = (.010 if grain == "rock" else .022) * size
     open_ = ramp(ao.outputs["AO"], .55, .97)
     patchy = noise(42 / size, 7, .68)
     edge = mathn("MULTIPLY", mathn("MULTIPLY", edge, open_), ramp(patchy, .60 - .25 * wear, .74 - .25 * wear))
@@ -370,15 +370,15 @@ def _node_material(name):
             scaled = N("ShaderNodeVectorMath", operation="SCALE"); L.new(warp.outputs["Color"], scaled.inputs[0]); scaled.inputs["Scale"].default_value = .55 / scale
             L.new(scaled.outputs[0], add.inputs[1]); shift = N("ShaderNodeVectorMath", operation="ADD"); L.new(add.outputs[0], shift.inputs[0]); shift.inputs[1].default_value = (seed, seed * 1.7, 0)
             L.new(shift.outputs[0], v.inputs["Vector"]); return ramp(v.outputs[0], width, width * .25)
-        wide = cracks(.62, .030, 3.1); thin = cracks(1.9, .030, 9.4)
-        gate = ramp(noise(.42, 3, .5), .50, .58)
+        wide = cracks(.62, .021, 3.1); thin = cracks(1.9, .018, 9.4)
+        gate = ramp(noise(.42, 3, .5), .53, .61)
         split = mathn("MAXIMUM", wide, mathn("MULTIPLY", thin, .7))
         colour = mix(mathn("MULTIPLY", split, .85), colour, (.020, .016, .014))
         lava = mathn("MULTIPLY", mathn("MAXIMUM", wide, mathn("MULTIPLY", thin, ramp(noise(.9, 2), .56, .62))), gate)
         height = mathn("SUBTRACT", mathn("ADD", mathn("MULTIPLY", pits, .5), mathn("MULTIPLY", noise(5, 7, .7), .9), False), mathn("MULTIPLY", split, 1.1), False)
     # Grime gathers in seams and corners, streaks lightly on open faces.
     crevice = ramp(ao.outputs["AO"], .92, .42)
-    grime_amount = 0.0 if glow or grain == "clean" else mathn("MAXIMUM", mathn("MULTIPLY", crevice, .80), mathn("MULTIPLY", ramp(noise(11 / size, 8, .72), .54, .80), .15 if grain == "carpaint" else .34))
+    grime_amount = 0.0 if glow or grain == "clean" else mathn("MAXIMUM", mathn("MULTIPLY", crevice, .55 if grain == "rock" else .80), mathn("MULTIPLY", ramp(noise(11 / size, 8, .72), .54, .80), .15 if grain in ("carpaint", "rock") else .34))
     colour = mix(worn_mask, colour, worn)
     colour = mix(grime_amount, colour, (.022, .017, .012))
     def scalar(a, b, f):
@@ -396,7 +396,7 @@ def _node_material(name):
     L.new(height, bump.inputs["Height"])
     out = N("ShaderNodeOutputMaterial"); emit = N("ShaderNodeEmission")
     bsdf = N("ShaderNodeBsdfDiffuse"); L.new(bump.outputs[0], bsdf.inputs["Normal"])
-    cav = N("ShaderNodeAmbientOcclusion", samples=24); cav.inputs["Distance"].default_value = .06 * size
+    cav = N("ShaderNodeAmbientOcclusion", samples=24); cav.inputs["Distance"].default_value = (.022 if grain == "rock" else .06) * size
     orm = N("ShaderNodeCombineColor")
     for i, v in ((0, cav.outputs["AO"]), (1, ro), (2, met)):
         if isinstance(v, (int, float)): orm.inputs[i].default_value = v
@@ -415,7 +415,44 @@ SCALE = [1.0]
 GROW = 100.0
 
 # -------------------------------------------------------------------- build
-def build(asset, pieces, out_dir, size=2048, scale=1.0, glow=False, high_png=None):
+def chart_unwrap(low):
+    """Broad charts for weathered stone. Smart projection splits a bumpy surface
+    into thousands of scraps; here each face follows the smoothed shape instead."""
+    bm = bmesh.new(); bm.from_mesh(low.data); bm.faces.ensure_lookup_table()
+    n = len(bm.faces)
+    pairs = np.array([(e.link_faces[0].index, e.link_faces[1].index) for e in bm.edges if len(e.link_faces) == 2])
+    own = np.array([f.normal[:] for f in bm.faces]); area = np.array([f.calc_area() for f in bm.faces])[:, None]
+    soft = own * area
+    for _ in range(14):
+        total = soft.copy(); np.add.at(total, pairs[:, 0], soft[pairs[:, 1]]); np.add.at(total, pairs[:, 1], soft[pairs[:, 0]])
+        soft = total / np.maximum(np.linalg.norm(total, axis=1, keepdims=True), 1e-9) * area
+    soft /= np.maximum(np.linalg.norm(soft, axis=1, keepdims=True), 1e-9)
+    axes = np.array([(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)], float)
+    label = (soft @ axes.T).argmax(1)
+    for _ in range(6):                          # neighbours out-vote stray faces
+        votes = np.zeros((n, 6)); votes[np.arange(n), label] = 1.1
+        np.add.at(votes, (pairs[:, 0], label[pairs[:, 1]]), 1); np.add.at(votes, (pairs[:, 1], label[pairs[:, 0]]), 1)
+        votes[(own @ axes.T) < .10] = -1        # never a chart that sees the face edge-on
+        label = votes.argmax(1)
+    uv = bm.loops.layers.uv.verify()
+    plane = [(1, 2, 1), (1, 2, -1), (0, 2, -1), (0, 2, 1), (0, 1, 1), (0, 1, -1)]
+    seen = np.full(n, -1); island = 0
+    for start in range(n):
+        if seen[start] >= 0: continue
+        seen[start] = island; queue = [bm.faces[start]]
+        while queue:
+            face = queue.pop()
+            for edge in face.edges:
+                for other in edge.link_faces:
+                    if seen[other.index] < 0 and label[other.index] == label[start]: seen[other.index] = island; queue.append(other)
+        island += 1
+    for face in bm.faces:
+        u, v, way = plane[label[face.index]]
+        for loop in face.loops: loop[uv].uv = (loop.vert.co[u] * way + seen[face.index] * 40.0, loop.vert.co[v])
+    bm.to_mesh(low.data); bm.free()
+    print(low.name, "charts", island, flush=True)
+
+def build(asset, pieces, out_dir, size=2048, scale=1.0, glow=False, charts=False):
     """Meshes, unwraps, bakes and returns {piece name: low object}."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     SCALE[0] = scale
@@ -472,8 +509,11 @@ def build(asset, pieces, out_dir, size=2048, scale=1.0, glow=False, high_png=Non
     for low in lows.values():
         low.select_set(True); bpy.context.view_layer.objects.active = low
     bpy.ops.object.shade_smooth_by_angle(angle=math.radians(50))
+    if charts:
+        for low in lows.values(): chart_unwrap(low)
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=.0025, area_weight=.3)
+    if charts: bpy.ops.uv.select_all(action="SELECT")
+    else: bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=.0025, area_weight=.3)
     bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(margin=.0025, rotate=True)
     bpy.ops.object.mode_set(mode="OBJECT")
     baked = bpy.data.materials.new(asset); baked.use_nodes = True

@@ -175,7 +175,10 @@ static func _pine() -> ArrayMesh:
 
 func _ice_outcrops() -> void:
 	# Grounded, faceted blue ice amongst the snowy rocks; shared opaque material.
-	var ice:=StandardMaterial3D.new();ice.albedo_color=Color(.22,.46,.61);ice.roughness=.24;ice.metallic=.05
+	var ice:=StandardMaterial3D.new();ice.albedo_color=Color(.50,.69,.78);ice.roughness=.38;ice.metallic=.0
+	# Fractured and frosted, not a smooth plastic drop.
+	ice.uv1_triplanar=true;ice.uv1_scale=Vector3.ONE*.55
+	ice.normal_enabled=true;ice.normal_texture=preload("res://textures/island/rock_nor_gl.jpg");ice.normal_scale=1.6
 	for index in 8:
 		var p:=Vector2(cos(index*2.4),sin(index*2.4))*lerpf(13,24,float(index)/8)
 		var rock:=ART.part(self,preload("res://scripts/island_landscape.gd")._rock_mesh(),Vector3(p.x,surface_height(p),p.y),ice,"GlacialIce%d"%index)

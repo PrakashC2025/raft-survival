@@ -34,7 +34,7 @@ void fragment() {
 	float lamp = texture(glow_map, UV).r;
 	laid *= 1.0 - smoothstep(0.05, 0.3, lamp);
 	ALBEDO = mix(base * stone, cover * (0.86 + g.y * 0.5), laid);
-	AO = orm.r;
+	AO = mix(0.30, 1.0, orm.r);
 	AO_LIGHT_AFFECT = 0.45;
 	ROUGHNESS = mix(orm.g, cover_rough, laid);
 	METALLIC = orm.b * (1.0 - laid);

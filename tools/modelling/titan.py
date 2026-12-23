@@ -254,4 +254,4 @@ if __name__ == "__main__":
     only = os.environ.get("ONLY")
     back_surface(os.path.join(out, "titan_back.json"))
     pieces = [Piece(n, f(), step=s, faces=c) for n, f, s, c in PARTS if not only or n in only.split(",")]
-    export("titan", build("titan", pieces, out, size, 30.0, True), out)
+    export("titan", build("titan", pieces, out, size, 30.0, True, charts=True), out)

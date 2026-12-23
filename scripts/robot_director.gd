@@ -241,30 +241,47 @@ func wake_titan(kind: String, island: Node3D) -> Node3D:
 	# The fight begins under a low golden sun, or under the stars if it is night.
 	# Hours only ever move forward, inside the same day.
 	var sky := get_tree().current_scene.get_node_or_null("Sky3D")
-	if sky!=null and float(sky.get("current_time"))>=6.0 and float(sky.get("current_time"))<16.7: sky.set("current_time",16.7)
+	if sky!=null and float(sky.get("current_time"))>=6.0 and float(sky.get("current_time"))<17.1: sky.set("current_time",17.1)
 	var dust: GPUParticles3D = preload("res://scripts/ocean_atmosphere.gd").particles(36,Vector3(13,3.5,13),Color(1.0,.80,.50,.34),Vector2(.045,.045),false)
 	dust.name = "FightDust";dust.position.y = 3.0;made.add_child(dust);dust.emitting = true
 	player.call("play_world_sfx",CONTACT.pick("alarm"),-6.0)
 	if cinema()!=null: cinema().play("titan",cinema().TITAN_SHOTS,made)
 	return made
 
-## The most open and level ground of the island, not right on top of anyone.
+## The most open, dry and level ground of the island, not right on top of
+## anyone. Looks over the whole island: small ones offer only their middle.
 func _titan_ground(island: Node3D) -> Vector3:
-	var hunt := player.get_node("TreasureHunt")
+	var reach := float(island.get_meta("arrival_radius",20.0))*.58
 	var best := Vector3.INF;var top := -INF
-	for seed_value in hunt.SPOTS.size():
-		var at: Vector3 = hunt.call("find_spot",island,seed_value)
-		if not at.is_finite(): continue
-		var worth := 0.0
-		for index in 12:
-			var angle := index*TAU/6.0
-			var spot := at+Vector3(cos(angle),0,sin(angle))*(4.5 if index<6 else 9.0)
-			var hit := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(spot+Vector3.UP*11.0,spot+Vector3.DOWN*11.0,1,[player.get_rid()]))
-			if hit.is_empty() or Vector3(hit.normal).y<.8 or effects.surfaces.height(spot)>Vector3(hit.position).y-.2: worth -= 1.0
-			else: worth += 1.0-absf(Vector3(hit.position).y-at.y)*.45
-		if at.distance_to(player.global_position)<8.0: worth -= 4.0
-		if worth>top: top = worth;best = at
+	var known := {}
+	for ring in 7:
+		var count := 1 if ring==0 else 4+ring*2
+		for step in count:
+			var angle := step*TAU/count+ring*.6
+			var at := _open_ground(island,island.global_position+Vector3(cos(angle),0,sin(angle))*reach*ring/6.0,known)
+			if not at.is_finite(): continue
+			var worth := 0.0
+			for index in 12:
+				var turn := index*TAU/6.0+(.5 if index>5 else 0.0)
+				var near := _open_ground(island,at+Vector3(cos(turn),0,sin(turn))*(4.0 if index<6 else 8.0),known)
+				worth += 1.0-minf(absf(near.y-at.y),4.0)*.40 if near.is_finite() else -1.0
+			worth -= maxf(0.0,at.y-island.global_position.y-7.0)*.25     # not on a peak
+			var far := Vector2(at.x-player.global_position.x,at.z-player.global_position.z).length()
+			worth -= 4.0 if far<7.0 else maxf(0.0,far-14.0)*.12           # in sight of the survivor
+			if worth>top: top = worth;best = at
 	return best
+
+func _open_ground(island: Node3D, at: Vector3, known: Dictionary) -> Vector3:
+	var cell := Vector2i(roundi(at.x),roundi(at.z))
+	if known.has(cell): return known[cell]
+	known[cell] = Vector3.INF
+	var from := Vector3(cell.x,island.global_position.y+42.0,cell.y)
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,from+Vector3.DOWN*46.0,1,[player.get_rid()]))
+	if hit.is_empty() or Vector3(hit.normal).y<.76 or effects.surfaces.height(from)>Vector3(hit.position).y-.25: return Vector3.INF
+	if player.call("_find_island_ancestor",hit.collider)!=island: return Vector3.INF
+	if island.has_method("is_lava") and island.call("is_lava",island.to_local(hit.position)): return Vector3.INF
+	known[cell] = hit.position
+	return hit.position
 
 func titan_down(fallen: Node3D) -> void:
 	kills += 1
