@@ -94,11 +94,27 @@ func note(key: String) -> void:
 	if progress()!=null: progress().events[key] = 1
 	if is_instance_valid(player): player.call("_queue_save")
 
+## Smooth random values, 32 cells across at 4 points a cell, that tile.
+static func _noise_picture() -> ImageTexture:
+	var random := RandomNumberGenerator.new();random.seed = 4711
+	var cells := PackedFloat32Array();cells.resize(1024)
+	for index in 1024: cells[index] = random.randf()
+	var bytes := PackedByteArray();bytes.resize(128*128)
+	for y in 128:
+		for x in 128:
+			var fx := smoothstep(0.0,1.0,(x%4)*.25)
+			var fy := smoothstep(0.0,1.0,(y%4)*.25)
+			var left := x>>2;var right := (left+1)%32
+			var top := (y>>2)*32;var low := (((y>>2)+1)%32)*32
+			bytes[y*128+x] = int(255.0*lerpf(lerpf(cells[top+left],cells[top+right],fx),lerpf(cells[low+left],cells[low+right],fx),fy))
+	return ImageTexture.create_from_image(Image.create_from_data(128,128,false,Image.FORMAT_L8,bytes))
+
 func stone() -> ShaderMaterial:
 	if _stone==null:
 		_stone = ShaderMaterial.new();_stone.shader = preload("res://shaders/temple_stone.gdshader")
 		_stone.set_shader_parameter("rock_albedo",preload("res://textures/island/rock_diff.jpg"))
 		_stone.set_shader_parameter("rock_normal",preload("res://textures/island/rock_nor_gl.jpg"))
+		_stone.set_shader_parameter("noise_map",_noise_picture())
 		_stone.set_shader_parameter("sand_albedo",preload("res://textures/island/sand_diff.jpg"))
 	return _stone
 

@@ -94,7 +94,7 @@ func _ready() -> void:
 	_body("torso",visual.torso,Vector3(0,1.5,.0),Vector3(3.0,2.9,1.5),2)
 	_body("head",visual.head,Vector3(0,.5,-.1),Vector3(1.0,1.1,1.1),2)
 	_body("core",visual.core,Vector3.ZERO,Vector3(1.1,1.1,1.0),0)
-	_light = OmniLight3D.new();_light.light_color = spec().fire;_light.omni_range = 7.0*size;_light.light_energy = 1.4;_light.shadow_enabled = false
+	_light = OmniLight3D.new();_light.light_color = (spec().fire as Color).lerp(Color(1.0,.86,.70),.5);_light.omni_range = 5.0*size;_light.light_energy = 1.4;_light.shadow_enabled = false
 	visual.torso.add_child(_light);_light.position = Vector3(0,1.3,-1.6)
 	_rope = MeshInstance3D.new();_rope.top_level = true;_rope.visible = false
 	var cord := CylinderMesh.new();cord.top_radius = .022;cord.bottom_radius = .022;cord.height = 1.0;cord.radial_segments = 6;cord.rings = 1

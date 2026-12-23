@@ -2,19 +2,18 @@ shader_type spatial;
 // Thousand-year-old granite that was under sand and sea: three-way projected
 // rock photo, warm lichen, black rain streaks, moss where it stays damp, and
 // sand lying on every ledge and drifting up the walls near the ground.
-uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D sand_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D sand_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D noise_map : filter_linear, repeat_enable;
 uniform float ground = 3.4;        // world height of the sand around the walls
 uniform float baked_ao = 1.0;
 varying vec3 at;
 varying vec3 facing;
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+// Smooth value noise read from a small ready-made picture (32 cells across):
+// one cheap lookup in place of four sines, which phones pay for on every pixel.
+float noise(vec2 p) { return textureLod(noise_map, p * 0.03125, 0.0).r; }
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -27,7 +26,7 @@ void fragment() {
 	vec3 rock = texture(rock_albedo, p.zy).rgb * w.x + texture(rock_albedo, p.xz).rgb * w.y + texture(rock_albedo, p.xy).rgb * w.z;
 	float tone = dot(rock, vec3(0.30, 0.55, 0.15));
 	vec3 fine = at * 1.9;
-	float detail = dot(texture(rock_albedo, fine.zy).rgb * w.x + texture(rock_albedo, fine.xz).rgb * w.y + texture(rock_albedo, fine.xy).rgb * w.z, vec3(0.34));
+	float detail = dot(texture(rock_albedo, w.y > 0.5 ? fine.xz : (w.x > w.z ? fine.zy : fine.xy)).rgb, vec3(0.34));
 	float big = noise(at.xz * 0.35 + at.y * 0.5);
 	vec3 granite = mix(vec3(0.190, 0.145, 0.100), vec3(0.310, 0.245, 0.170), big) * (0.25 + tone * 1.0 + detail * 0.85);
 	// Rain has run down the vertical faces for centuries.
