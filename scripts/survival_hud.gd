@@ -1626,7 +1626,11 @@ func _draw_trip_card() -> void:
 	else:_draw_text("Approaching · Keep sailing",rect.position+Vector2(12,83),13,Color(.66,.89,.74))
 
 
+## A titan fight clears the screen: only health, weapon and the giant matter.
+func _titan_fight() -> bool: return not get_tree().get_nodes_in_group("titan").is_empty()
+
 func _draw_mission() -> void:
+	if _titan_fight():return
 	if gameplay_input_blocked() or _trip_card_rect.has_area() or _vp.x < 500:
 		return
 	var player := _get_player()
@@ -1793,6 +1797,7 @@ func _draw_bottom_bar() -> void:
 		_draw_held_card()
 
 func _draw_held_card() -> void:
+	if _titan_fight():return
 	if gameplay_input_blocked() or _editing() or not _held_card_rect.has_area():return
 	var actor:=_get_player()
 	if actor==null:return

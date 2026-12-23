@@ -87,6 +87,7 @@ The sections dated 2026-12-23 were written from the source. These systems were c
 - **Attacks:** slam, sweep, throw, burst (marked ground), line, charge. Every one is announced for at least 0.9 s. A charge into an arena wall stuns it.
 - **Riding** (`titan_rider.gd`, player child `TitanRider`): the stick walks over the back using the height grid in `titan_back.gd` (made with the model). HOLD ON survives bucking; otherwise the survivor is thrown clear. While riding, the view is third person and USE replaces the fire button.
 - **Body** (`titan_visual.gd`, `shaders/titan_stone.gdshader`, `tools/modelling/titan.py`): rigid stone parts, two-bone IK for arms and legs, one shared 2K texture set. Snow, moss, sand or ash and the fire colour are added by the shader.
+- **Screen:** during a titan fight the mission panel and the held-item card are hidden.
 - **Mood** (`ocean_atmosphere.gd` `fight_mood`): deeper shade, more contrast and richer colour while a titan is awake. Everyday contrast is 1.10 and saturation 1.04. No fog or extra pass is used on phones.
 - **Saved:** only `titan:<kind>` and `supply:<kind>` in progression `events`. A fight in progress is not saved; the titan sleeps again after loading or dying. Test: `tests/titan_smoke.gd`.
 
