@@ -1,0 +1,11 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/house_station.gd" id="1"]
+[sub_resource type="BoxShape3D" id="shape"]
+size = Vector3(1.3,1.52,1.3)
+[node name="WaterTank" type="StaticBody3D"]
+script = ExtResource("1")
+part = "WaterTank"
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("shape")
+position = Vector3(0,0,0)
+[node name="BuildSockets" type="Node3D" parent="."]

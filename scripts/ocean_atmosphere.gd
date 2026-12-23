@@ -10,7 +10,6 @@ var fight_mood := 0.0
 var _sample := 0.0
 var _dry_sun_energy := 1.0
 var _dry_moon_energy := 0.3
-static var _occluders: Dictionary = {}
 const EVENING_PANORAMA: Texture2D = preload("res://textures/sky/golden_evening_v1.png")
 const MOON := preload("res://scripts/moon_calendar.gd")
 const NIGHT_CLOUDS: Texture2D = preload("res://textures/sky/moonlit_clouds_v1.png")
@@ -178,21 +177,6 @@ func _setup_island_effects() -> void:
 		flies.position.y = 2.8
 		island.add_child(flies)
 		_fireflies.append(flies)
-		var ridge := island.get_node_or_null("IslandMountain/CraggyRockMesh") as MeshInstance3D
-		if ridge == null or ridge.mesh == null: continue
-		# Exact static ridge triangles: no unsafe oversized boxes and no moving
-		# raft occluders that would continuously rebuild the occlusion BVH.
-		var mesh := ridge.mesh
-		if not _occluders.has(mesh):
-			var faces := mesh.get_faces()
-			var indices := PackedInt32Array()
-			for index in faces.size(): indices.append(index)
-			var occluder := ArrayOccluder3D.new()
-			occluder.set_arrays(faces,indices)
-			_occluders[mesh] = occluder
-		var instance := OccluderInstance3D.new()
-		instance.occluder = _occluders[mesh]
-		ridge.add_child(instance)
 
 func _process(delta: float) -> void:
 	_update_night_moon()

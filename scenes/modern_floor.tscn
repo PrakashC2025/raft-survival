@@ -1,0 +1,11 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/house_piece.gd" id="1"]
+[sub_resource type="BoxShape3D" id="shape"]
+size = Vector3(2,0.3,2)
+[node name="ModernFloor" type="StaticBody3D"]
+script = ExtResource("1")
+part = "ModernFloor"
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("shape")
+position = Vector3(0,0,0)
+[node name="BuildSockets" type="Node3D" parent="."]

@@ -3,6 +3,9 @@ extends Node3D
 ## Static indexed terrain/collision, shared rocks/trees, no smoke/fog/particles.
 @export_enum("volcano","winter","spring","temple") var biome := "volcano"
 @export var pickup_seed := 48117
+## Crater floor plus the depth of the pool; the rim stands a metre higher.
+const SEEN_FROM := 430.0
+const LAVA_LEVEL := 6.0
 const GRID := 52
 const RADIUS := 44.0
 var radius := RADIUS
@@ -72,7 +75,9 @@ func _prepare() -> void:
 	material.set_shader_parameter("rock_albedo",preload("res://textures/island/rock_diff.jpg"))
 	material.set_shader_parameter("rock_normal",preload("res://textures/island/rock_nor_gl.jpg"))
 	material.set_shader_parameter("rock_arm",preload("res://textures/island/rock_arm.jpg"))
-	ART.part(self,mesh,Vector3.ZERO,material,"BiomeTerrain")
+	var terrain:=ART.part(self,mesh,Vector3.ZERO,material,"BiomeTerrain")
+	# Land comes over the horizon as you travel; it is not seen across the sea.
+	terrain.visibility_range_end=SEEN_FROM+radius
 	await get_tree().process_frame
 	if not is_inside_tree():return
 	var ground := StaticBody3D.new();ground.name="BiomeGround";ground.add_to_group("island_ground");add_child(ground)
@@ -105,9 +110,9 @@ func _prepare() -> void:
 
 func _lava() -> void:
 	var material := ShaderMaterial.new();material.shader=preload("res://shaders/volcanic_lava.gdshader")
-	var pool := CylinderMesh.new();pool.top_radius=7.5;pool.bottom_radius=7.5;pool.height=.12;pool.radial_segments=48
-	ART.part(self,pool,Vector3(0,14.90,0),material,"CraterLava")
-	_lava_light=OmniLight3D.new();_lava_light.name="LavaGlow";_lava_light.position=Vector3(0,16,0)
+	var pool := CylinderMesh.new();pool.top_radius=5.4;pool.bottom_radius=5.4;pool.height=.12;pool.radial_segments=48
+	ART.part(self,pool,Vector3(0,LAVA_LEVEL,0),material,"CraterLava")
+	_lava_light=OmniLight3D.new();_lava_light.name="LavaGlow";_lava_light.position=Vector3(0,LAVA_LEVEL+1.2,0)
 	_lava_light.light_color=Color(1,.19,.025);_lava_light.light_energy=1.2;_lava_light.omni_range=14;_lava_light.shadow_enabled=false;_lava_light.hide();add_child(_lava_light)
 	# A narrow channel follows the cone instead of floating above a flat plane.
 	var surface := SurfaceTool.new();surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -120,13 +125,13 @@ func _lava() -> void:
 
 func lava_path(t: float) -> Vector2:
 	var angle := 2.4+sin(t*5.0)*.12
-	return Vector2(cos(angle),sin(angle))*lerpf(11.5,30.0,t)
+	return Vector2(cos(angle),sin(angle))*lerpf(8.2,31.0,t)
 
 func is_lava(point: Vector3) -> bool:
 	if biome!="volcano":return false
 	var p := Vector2(point.x,point.z)
-	if p.length()<7.5:return point.y<17.0
-	var t := clampf((p.length()-11.5)/18.5,0,1)
+	if p.length()<5.4:return point.y<LAVA_LEVEL+2.0
+	var t := clampf((p.length()-8.2)/22.8,0,1)
 	return p.distance_to(lava_path(t))<.65 and point.y<height_at(p)+2.4
 
 func _resources() -> void:
@@ -135,9 +140,9 @@ func _resources() -> void:
 	var rng := RandomNumberGenerator.new();rng.seed=81223 if biome=="winter" else 91323
 	for index in range(20 if biome=="winter" else 12):
 		var tree := biome=="winter" and index>=6
-		var angle := float(index)*2.39996;var radius := rng.randf_range(20,33)
+		var angle := float(index)*2.39996;var radius := rng.randf_range(21,31)
 		var point := Vector2(cos(angle),sin(angle))*radius
-		if biome=="volcano" and point.distance_to(lava_path(clampf((radius-11.5)/18.5,0,1)))<1.5:point=point.rotated(.35)
+		if biome=="volcano" and point.distance_to(lava_path(clampf((radius-8.2)/22.8,0,1)))<1.5:point=point.rotated(.35)
 		var node := RESOURCE.new();node.name=("Spruce" if tree else "Mineral")+str(index);node.resource_id=str(name)+":"+str(index)
 		node.required_tool="Axe" if tree else "Pickaxe";node.rewards={"Wood":6} if tree else {"Stone":4,"Metal":2 if biome=="volcano" else 1}
 		node.position=Vector3(point.x,surface_height(point),point.y)

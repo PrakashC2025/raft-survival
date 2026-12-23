@@ -21,7 +21,6 @@
 [ext_resource type="Script" uid="uid://cjmkcj8hwm7ts" path="res://addons/sky_3d/src/TimeOfDay.gd" id="18_a6jrf"]
 [ext_resource type="Script" uid="uid://dpfwvnwwsrja4" path="res://scripts/mobile_controls.gd" id="19_mobile"]
 [ext_resource type="Script" uid="uid://c5t6sybbgxaqh" path="res://scripts/survival_hud.gd" id="20_hud"]
-[ext_resource type="PackedScene" uid="uid://c1y6s375pbu01" path="res://models/sand_raftsurvival.glb" id="21_island"]
 [ext_resource type="PackedScene" path="res://models/kenney_palm_detailed_tall.glb" id="22_palm"]
 [ext_resource type="Script" uid="uid://diowgnrc2v4dy" path="res://scripts/island_setup.gd" id="23_islandsetup"]
 [ext_resource type="Script" uid="uid://prn6nkf22jbc" path="res://scripts/island_grass.gd" id="24_islandgrass"]
@@ -34,7 +33,6 @@
 [ext_resource type="PackedScene" path="res://scenes/destination_island.tscn" id="31_destination"]
 [ext_resource type="Script" path="res://scripts/shark_spawner.gd" id="32_sharks"]
 [ext_resource type="Script" path="res://scripts/island_destination.gd" id="33_island_dressing"]
-[ext_resource type="Script" path="res://scripts/island_mountain.gd" id="34_mountain"]
 [ext_resource type="Script" path="res://scripts/island_birds.gd" id="35_island_birds"]
 
 [ext_resource type="Script" path="res://scripts/fish_school.gd" id="40_fish"]
@@ -340,17 +338,6 @@ map_label = "Home Isle"
 pickup_seed = 5317
 pickup_count = 12
 
-[node name="IslandTerrain" parent="Island" instance=ExtResource("21_island")]
-transform = Transform3D(0.126930, 0, 0, 0, 0.078697, 0, 0, 0, 0.126930, 0, -0.8657, 0)
-
-[node name="IslandMountain" type="Node3D" parent="Island"]
-position = Vector3(0.0, 2.4, -4.4)
-script = ExtResource("34_mountain")
-base_radius = 5.2
-peak_height = 8.8
-radial_segments = 32
-height_rings = 11
-
 [node name="OceanBirds" type="Node3D" parent="."]
 script = ExtResource("35_island_birds")
 bird_count = 8
@@ -411,8 +398,8 @@ transform = Transform3D(-1.720219, 0, -1.204511, 0, 2.1000, 0, 1.204511, 0, -1.7
 [node name="IslandGrass" type="Node3D" parent="Island" unique_id=555555555]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 3.316)
 script = ExtResource("24_islandgrass")
-instance_count = 9000
-scatter_radius = 15.5
+instance_count = 13000
+scatter_radius = 25.0
 raycast_up = 14.0
 raycast_down = 22.0
 max_height_above_water = 3.4

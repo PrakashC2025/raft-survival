@@ -30,13 +30,13 @@ func _process(delta: float) -> void:
 		var raft:=get_tree().get_first_node_in_group("raft") as Node3D
 		if raft!=null:global_position=global_position.lerp(raft.global_position,1.0-exp(-delta*.8))
 	for index in _cooldowns.size():_cooldowns[index]=maxf(0,_cooldowns[index]-delta)
-	visible = _player != null and _player.global_position.distance_to(global_position) < 45.0
+	visible = _player != null and _player.global_position.distance_to(global_position) < 80.0
 	if not visible:
 		return
 	for i in range(_fish.size()):
 		var phase := _time * (0.12 if follow_raft else .045) + i * 0.38
 		var model := _fish[i]
-		var radius: float = 3.4+i*.08 if follow_raft else 21.0+i*.65
+		var radius: float = 3.4+i*.08 if follow_raft else 44.0+i*.65
 		var at := global_position + Vector3(cos(phase) * radius, 0.0, sin(phase) * radius)
 		at.y = float(_ocean.call("get_height", at)) - 0.65 - i * 0.12 if _ocean != null else -0.7
 		if _cooldowns[i]<=0:_return_depth[i]=maxf(0,_return_depth[i]-delta*.3)

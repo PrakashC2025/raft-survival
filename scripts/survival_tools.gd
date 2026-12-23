@@ -53,6 +53,7 @@ func caption() -> String:
 		if _buried()!=null:return _buried().call("interaction_caption")
 		var hunt := player.get_node_or_null("TreasureHunt")
 		if hunt!=null and hunt.call("near_spot",player.aim_point):return "DIG FOR TREASURE"
+		if player.get_node("LandBuilder").well_spot(player.aim_point):return "DIG A WELL"
 		return "DIG SOIL" if player.aim_point.y>1 else "DIG SAND"
 	var deposit := target()
 	if deposit!=null:return deposit.call("interaction_caption")
@@ -123,6 +124,8 @@ func advance(delta: float) -> void:
 			var item := "Soil" if Vector3(pending.at).y>1 else "Sand"
 			if _buried()!=null:_buried().call("tool_hit",player,"Shovel")
 			elif hunt!=null and hunt.call("dig_at",Vector3(pending.at)):pass
+			elif player.get_node("LandBuilder").dig_well(Vector3(pending.at)):
+				player.call("_hud_toast","WATER SEEPS IN · A WELL NEAR THE SEA")
 			elif Inventory.try_exchange({},{item:3}):
 				Inventory.notify_pickup(item,3);player.call("_hud_toast",item.to_upper()+" +3")
 			else:player.call("_hud_toast","BAG FULL")

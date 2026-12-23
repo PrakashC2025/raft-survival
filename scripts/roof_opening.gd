@@ -58,7 +58,7 @@ func refresh(force_scan: bool = true) -> void:
 		var snapshot: Array[Transform3D] = []
 		var lengths: Array[float] = []
 		for piece in container.get_children():
-			if piece is Node3D and piece.name.begins_with("Stairs") and not piece.is_queued_for_deletion():
+			if piece is Node3D and str(piece.name).contains("Stairs") and not piece.is_queued_for_deletion():
 				snapshot.append(piece.transform)
 				lengths.append(piece.run)
 		container.set_meta("roof_flight_frame",frame)
@@ -94,6 +94,9 @@ func refresh(force_scan: bool = true) -> void:
 			collision.name="StairwellCollision_%d"%get_child_count()
 			collision.set_meta("stair_cut",true);add_child(collision)
 			var visual:=MeshInstance3D.new()
-			if not _meshes.has(dimensions):_meshes[dimensions]=TIMBER.panel(dimensions,false)
-			visual.mesh=_meshes[dimensions];visual.position=centre;_cut_root.add_child(visual)
+			visual.mesh=panel_mesh(dimensions);visual.position=centre;_cut_root.add_child(visual)
 	set_meta("geometry_revision",next_signature)
+
+func panel_mesh(dimensions: Vector3) -> Mesh:
+	if not _meshes.has(dimensions):_meshes[dimensions]=TIMBER.panel(dimensions,false)
+	return _meshes[dimensions]

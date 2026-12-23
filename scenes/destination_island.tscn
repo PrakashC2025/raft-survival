@@ -1,13 +1,11 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://models/island_terrain.glb" id="1_terrain"]
 [ext_resource type="Script" path="res://scripts/island_destination.gd" id="2_destination"]
 [ext_resource type="Script" path="res://scripts/island_setup.gd" id="3_setup"]
 [ext_resource type="Script" path="res://scripts/island_grass.gd" id="4_grass"]
 [ext_resource type="Script" path="res://scripts/island_beacon.gd" id="5_beacon"]
 [ext_resource type="PackedScene" path="res://models/kenney_palm_detailed_tall.glb" id="6_palm_tall"]
 [ext_resource type="PackedScene" path="res://models/kenney_palm_detailed_short.glb" id="7_palm_short"]
-[ext_resource type="Script" path="res://scripts/island_mountain.gd" id="8_mountain"]
 
 [node name="DestinationIsland" type="Node3D"]
 script = ExtResource("2_destination")
@@ -15,17 +13,9 @@ map_label = "Island"
 beacon_color = Color(0.28, 0.86, 1.0, 1)
 pickup_count = 6
 
-[node name="IslandTerrain" parent="." instance=ExtResource("1_terrain")]
-
 [node name="IslandBeacon" type="Node3D" parent="."]
 position = Vector3(0, 3.2, 0)
 script = ExtResource("5_beacon")
-
-[node name="IslandMountain" type="Node3D" parent="."]
-position = Vector3(0, 1.4, -3.8)
-script = ExtResource("8_mountain")
-base_radius = 4.5
-peak_height = 8.0
 
 [node name="PalmTreeOne" parent="." instance=ExtResource("6_palm_tall")]
 transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -3.8, 1.8, -3.2)
@@ -51,8 +41,8 @@ transform = Transform3D(-1.916725, 0, -1.444356, 0, 2.4000, 0, 1.444356, 0, -1.9
 [node name="IslandGrass" type="Node3D" parent="."]
 position = Vector3(0, 4, 0)
 script = ExtResource("4_grass")
-instance_count = 3200
-scatter_radius = 13.5
+instance_count = 9000
+scatter_radius = 24.0
 raycast_up = 10.0
 raycast_down = 16.0
 max_height_above_water = 2.4

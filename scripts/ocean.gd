@@ -158,10 +158,6 @@ func _ready() -> void:
 		_mat.set_shader_parameter("wave_speed", wave_speed)
 		_push_factors(0.0, 0.0, 0.0)
 	_create_far_water()
-	if get_node_or_null("HorizonRanges") == null:
-		var ranges := preload("res://scripts/horizon_ranges.gd").new()
-		ranges.name = "HorizonRanges"
-		add_child(ranges)
 	# Prepare the dive pipeline while the world is loading, before entering water.
 	_ensure_underwater();_under_layer.show()
 

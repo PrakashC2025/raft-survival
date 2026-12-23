@@ -98,6 +98,15 @@ const RECIPES := {
 	"ElectricLamp": {"Metal": 2, "Plastic": 2},
 	"ElectricPurifier": {"Metal": 8, "Plastic": 5, "Rope": 2},
 	"RescueRadio": {"Metal": 10, "Plastic": 6, "Rope": 2},
+	"ModernFloor": {"Stone":4,"Sand":2},
+	"ModernWall": {"Stone":4,"Sand":2,"Wood":2},
+	"GlassWall": {"Sand":4,"Metal":2},
+	"ModernDoor": {"Sand":3,"Metal":2},
+	"ModernRoof": {"Stone":4,"Sand":2},
+	"ModernStairs": {"Wood":5,"Metal":2},
+	"BunkerHatch": {"Stone":6,"Metal":4},
+	"BunkerRoom": {"Stone":8,"Wood":4},
+	"WaterTank": {"Plastic":6,"Metal":2},
 }
 
 ## Portable survival and raft equipment. These recipes produce an inventory

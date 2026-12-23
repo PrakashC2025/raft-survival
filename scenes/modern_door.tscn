@@ -1,0 +1,25 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/house_door.gd" id="1"]
+[sub_resource type="BoxShape3D" id="post"]
+size = Vector3(0.3,2.15,0.2)
+[sub_resource type="BoxShape3D" id="top"]
+size = Vector3(2,0.35,0.2)
+[sub_resource type="BoxShape3D" id="leaf"]
+size = Vector3(1.42,2.13,0.06)
+[node name="ModernDoor" type="StaticBody3D"]
+script = ExtResource("1")
+[node name="ColFrameLeft" type="CollisionShape3D" parent="."]
+shape = SubResource("post")
+position = Vector3(-0.85,-0.175,0)
+[node name="ColFrameRight" type="CollisionShape3D" parent="."]
+shape = SubResource("post")
+position = Vector3(0.85,-0.175,0)
+[node name="ColFrameTop" type="CollisionShape3D" parent="."]
+shape = SubResource("top")
+position = Vector3(0,1.075,0)
+[node name="LeafBody" type="AnimatableBody3D" parent="."]
+position = Vector3(0,-0.175,0)
+sync_to_physics = false
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LeafBody"]
+shape = SubResource("leaf")
+[node name="BuildSockets" type="Node3D" parent="."]

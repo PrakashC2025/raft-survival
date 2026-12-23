@@ -2,8 +2,6 @@ extends Node3D
 ## Owner plant kit and shared original rocks. Terrain rays run in bounded batches.
 const WILD_PLANTS := preload("res://scripts/island_wild_plants.gd")
 const ROCK_VISUAL := preload("res://scripts/island_mountain.gd")
-const SHORE_SIZE := 32
-const FRAME_WORK_BUDGET := preload("res://scripts/frame_work_budget.gd")
 static var _boulder_mesh: ArrayMesh
 var landscape_ready := false
 
@@ -18,7 +16,7 @@ func _prepare() -> void:
 		if setup != null and setup.get("setup_complete") == true: break
 		await get_tree().physics_frame
 		if not is_inside_tree(): return
-	var radius := 15.0 if island.name == "Island" else 9.0
+	var radius := 33.0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(island.get("pickup_seed"))
 	var stones: Array[Transform3D] = []
@@ -45,8 +43,6 @@ func _prepare() -> void:
 		shore_rocks.add_child(collider)
 	_add_batch("ShoreBoulders", _rock_mesh(), ROCK_VISUAL.rock_material(), stones, false)
 	await get_tree().physics_frame
-	if not is_inside_tree(): return
-	await _shore_mask(radius + 6.0)
 	if not is_inside_tree(): return
 	var wild := WILD_PLANTS.new()
 	wild.name = "WildPlants"
@@ -99,22 +95,3 @@ static func _rock_mesh() -> ArrayMesh:
 	_boulder_mesh = ArrayMesh.new()
 	_boulder_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return _boulder_mesh
-
-func _shore_mask(extent: float) -> void:
-	# 4 KB per island, one optional water lookup; no screen/depth/reflection pass.
-	var height_image := Image.create(SHORE_SIZE, SHORE_SIZE, false, Image.FORMAT_RF)
-	var center := global_position
-	for index in range(SHORE_SIZE * SHORE_SIZE):
-		var x := index % SHORE_SIZE
-		var z := floori(float(index) / float(SHORE_SIZE))
-		var position_value := center + Vector3(
-			((float(x) + 0.5) / SHORE_SIZE * 2.0 - 1.0) * extent,0,
-			((float(z) + 0.5) / SHORE_SIZE * 2.0 - 1.0) * extent)
-		var hit := _ground(position_value)
-		height_image.set_pixel(x,z,Color(float(Vector3(hit.position).y) if not hit.is_empty() else -20.0,0,0,1))
-		if FRAME_WORK_BUDGET.exhausted():
-			await get_tree().process_frame
-			if not is_inside_tree(): return
-	var ocean := get_tree().get_first_node_in_group("ocean")
-	if ocean != null:
-		ocean.call("register_island_shore", get_parent(), ImageTexture.create_from_image(height_image), extent)

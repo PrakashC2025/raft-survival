@@ -57,7 +57,7 @@ const CLIMB_LAND_INSET := 0.45
 # Build
 ## How far from the player an aimed wall spot can take a torch or lamp.
 const WALL_MOUNT_REACH := 3.6
-const BUILD_RECIPE_NAMES := ["Foundation", "Wall", "Roof", "Stairs", "Door", "Window", "PlanterPot", "PlanterBox", "TreePot", "Bonfire", "RainCollector", "WaterPurifier", "WindGenerator", "ElectricLamp", "ElectricPurifier", "RescueRadio", "HalfWall", "CargoCrate", "WallTorch", "SandFilter","StorageBox","CookingSetup","FishingNet","SeedDryingTray","BoatWorkshop"]
+const BUILD_RECIPE_NAMES := ["Foundation", "Wall", "Roof", "Stairs", "Door", "Window", "PlanterPot", "PlanterBox", "TreePot", "Bonfire", "RainCollector", "WaterPurifier", "WindGenerator", "ElectricLamp", "ElectricPurifier", "RescueRadio", "HalfWall", "CargoCrate", "WallTorch", "SandFilter","StorageBox","CookingSetup","FishingNet","SeedDryingTray","BoatWorkshop","ModernFloor","ModernWall","GlassWall","ModernDoor","ModernRoof","ModernStairs","BunkerHatch","BunkerRoom","WaterTank"]
 const BUILD_SCENES := [
 	"res://scenes/foundation.tscn",
 	"res://scenes/wall.tscn",
@@ -84,6 +84,15 @@ const BUILD_SCENES := [
 	"res://scenes/fishing_net.tscn",
 	"res://scenes/seed_drying_tray.tscn",
 	"res://scenes/boat_workshop.tscn",
+	"res://scenes/modern_floor.tscn",
+	"res://scenes/modern_wall.tscn",
+	"res://scenes/glass_wall.tscn",
+	"res://scenes/modern_door.tscn",
+	"res://scenes/modern_roof.tscn",
+	"res://scenes/modern_stairs.tscn",
+	"res://scenes/bunker_hatch.tscn",
+	"res://scenes/bunker_room.tscn",
+	"res://scenes/water_tank.tscn",
 ]
 const RESOURCE_VISUAL := preload("res://scripts/resource_visual.gd")
 const HUMAN_HAND: PackedScene = preload("res://models/first_person_arm_grip.scn")
@@ -299,6 +308,7 @@ func _ready() -> void:
 	var salvage:=preload("res://scripts/ocean_salvage.gd").new();salvage.name="OceanSalvage";add_child(salvage)
 	var defense:=preload("res://scripts/raft_defense.gd").new();defense.name="RaftDefense";add_child(defense)
 	var hunt:=preload("res://scripts/treasure_hunt.gd").new();hunt.name="TreasureHunt";add_child(hunt)
+	var land:=preload("res://scripts/land_builder.gd").new();land.name="LandBuilder";add_child(land)
 	var story:=preload("res://scripts/story_missions.gd").new();story.name="StoryMissions";add_child(story)
 	var suit:=preload("res://scripts/exo_suit.gd").new();suit.name="ExoSuit";add_child(suit)
 	var guns:=preload("res://scripts/firearms.gd").new();guns.name="Firearms";add_child(guns)
@@ -1934,6 +1944,10 @@ func _toggle_build() -> void:
 		_clear_overlay_markers()
 
 var _build_preview_root: Node3D = null
+## Answer of the land solver behind the present ghost; empty on the raft.
+var _ghost_land := {}
+var _edit_land := {}
+var _edit_on_land := false
 
 func _get_build_preview_root() -> Node3D:
 	if _build_preview_root != null and is_instance_valid(_build_preview_root):
@@ -2146,6 +2160,8 @@ func _write_save(slot: String) -> bool:
 	# save file holds only inventory and Continue returns an empty raft.
 	meta["built"] = _serialize_built_pieces()
 	meta["ground_crops"] = _serialize_ground_crops()
+	# Until everything saved is standing again, keep the record it came from.
+	meta["land_buildings"] = Inventory.loaded_meta.get("land_buildings",[]) if get_node("LandBuilder").restoring else get_node("LandBuilder").save_state()
 	if not Inventory.save_game(meta, slot):
 		_hud_toast(Inventory.last_save_error)
 		return false
@@ -2201,39 +2217,63 @@ func _serialize_built_pieces() -> Array:
 		return []
 	var out: Array = []
 	for piece in container.get_children():
-		if not (piece is Node3D) or not is_instance_valid(piece):
-			continue
-		var pname: String = _find_piece_name(piece as Node3D)
-		if piece.name.begins_with("HalfWall"): pname = "HalfWall"
-		if pname == "" or pname == "Raft":
-			continue
-		var t := _edit_original_local_transform if piece == _editing else (piece as Node3D).transform
-		var b := t.basis
-		var entry := {
-			"t": pname,
-			"x": [
-				b.x.x, b.x.y, b.x.z,
-				b.y.x, b.y.y, b.y.z,
-				b.z.x, b.z.y, b.z.z,
-				t.origin.x, t.origin.y, t.origin.z,
-			],
-		}
-		if piece.has_meta("construction_cost"):
-			entry["cost"]=piece.get_meta("construction_cost")
-		if piece is Planter:
-			entry["sand"] = (piece as Planter).has_sand()
-			entry["moisture"] = (piece as Planter).moisture
-			var plant_state: Dictionary = (piece as Planter).save_plant_state()
-			if not plant_state.is_empty():
-				entry["plant"] = plant_state
-		if piece.has_method("save_survival_state"):
-			entry["survival"] = piece.call("save_survival_state")
-		if pname == "Foundation":
-			entry.merge(get_node("RaftDefense").call("piece_record", piece))
-		var station_job := piece.get_node_or_null("StationJob")
-		if station_job!=null and not station_job.job.is_empty():entry["station_job"]=station_job.save_job()
-		out.append(entry)
+		if not (piece is Node3D) or not is_instance_valid(piece): continue
+		var entry := piece_record(piece)
+		if not entry.is_empty(): out.append(entry)
 	return out
+
+## One placed piece as saved data, in the local space of what it stands on.
+func piece_record(piece: Node3D) -> Dictionary:
+	var pname := _piece_name_from_node(piece)
+	if pname == "" or pname == "Raft": return {}
+	var t := _edit_original_local_transform if piece == _editing else piece.transform
+	var b := t.basis
+	var entry := {"t":pname,"x":[b.x.x,b.x.y,b.x.z,b.y.x,b.y.y,b.y.z,b.z.x,b.z.y,b.z.z,t.origin.x,t.origin.y,t.origin.z]}
+	if piece.has_meta("construction_cost"): entry["cost"]=piece.get_meta("construction_cost")
+	if piece is Planter:
+		entry["sand"] = (piece as Planter).has_sand()
+		entry["moisture"] = (piece as Planter).moisture
+		var plant_state: Dictionary = (piece as Planter).save_plant_state()
+		if not plant_state.is_empty(): entry["plant"] = plant_state
+	if piece.has_method("save_survival_state"): entry["survival"] = piece.call("save_survival_state")
+	if pname == "Foundation" and not get_node("LandBuilder").owns(piece):
+		entry.merge(get_node("RaftDefense").call("piece_record", piece))
+	var station_job := piece.get_node_or_null("StationJob")
+	if station_job!=null and not station_job.job.is_empty(): entry["station_job"]=station_job.save_job()
+	return entry
+
+## The saved piece, named and in place but not yet in the world.
+func piece_from_record(entry: Variant) -> Node3D:
+	if not entry is Dictionary: return null
+	var pname := str(entry.get("t",""))
+	var index := BUILD_RECIPE_NAMES.find(pname)
+	var scene: PackedScene = build_pieces[index] if index>=0 else preload("res://scenes/beach_well.tscn") if pname=="BeachWell" else null
+	var values: Variant = entry.get("x",[])
+	if scene == null or not _valid_saved_transform(values): return null
+	var piece: Node3D = scene.instantiate()
+	piece.name = "%s_%d" % [pname, piece.get_instance_id()]
+	if entry.get("cost") is Dictionary:
+		var restored_cost := {}
+		for material in entry.cost:
+			if material in ["Wood","Rope","Plastic","Metal","Stone","Barrel","Soil","Sand","Sponge","Screw","Wire","Motor","Battery"]:
+				restored_cost[material]=clampi(int(entry.cost[material]),0,100)
+			elif material==pname and pname in ["WindGenerator","ElectricLamp"]:
+				restored_cost[material]=clampi(int(entry.cost[material]),0,1)
+		piece.set_meta("construction_cost",restored_cost)
+	piece.transform = Transform3D(Basis(Vector3(values[0],values[1],values[2]),Vector3(values[3],values[4],values[5]),Vector3(values[6],values[7],values[8])),Vector3(values[9],values[10],values[11]))
+	return piece
+
+## What a piece held when it was saved: plants, water, contents, running jobs.
+func restore_piece_state(piece: Node3D, entry: Dictionary) -> void:
+	if piece is Planter:
+		(piece as Planter).moisture = clampf(float(entry.get("moisture", 0.75)), 0.0, 1.0)
+		if bool(entry.get("sand", false)): (piece as Planter).restore_sand_state(true)
+		if entry.get("plant") is Dictionary: (piece as Planter).restore_plant_state(entry["plant"])
+	if piece.has_method("restore_survival_state") and entry.get("survival") is Dictionary:
+		piece.call("restore_survival_state", entry["survival"])
+	elif piece.name.begins_with("Stairs"): piece.call("restore_survival_state", {})
+	if entry.get("station_job") is Dictionary and (piece.is_in_group("campfire") or str(piece.get("machine_type")) in ["SandFilter","WaterPurifier","ElectricPurifier"]):
+		get_node("SurvivalServices").ensure_job(piece).restore_job(entry.station_job)
 
 
 ## Rebuild the saved structure after a Continue. Runs deferred so the whole
@@ -2245,6 +2285,8 @@ func _restore_built_pieces() -> void:
 	_restore_in_progress = true
 	restoration_complete = false
 	await _restore_ground_crops(true)
+	if not is_inside_tree(): return
+	await get_node("LandBuilder").restore(Inventory.loaded_meta.get("land_buildings",[]))
 	if not is_inside_tree(): return
 	var built: Array = Inventory.loaded_meta.get("built", [])
 	# One extra real grid tile doubles the starting deck to 2 x 4 metres.
@@ -2268,35 +2310,9 @@ func _restore_built_pieces() -> void:
 	container.set_meta("restoring", true)
 	var restored: Array = []
 	for entry in built:
-		if not (entry is Dictionary):
-			continue
-		var pname: String = str(entry.get("t", ""))
-		var idx := BUILD_RECIPE_NAMES.find(pname)
-		if idx < 0:
-			continue
-		var scene: PackedScene = build_pieces[idx]
-		if scene == null:
-			continue
-		var saved_transform: Variant = entry.get("x", [])
-		if not _valid_saved_transform(saved_transform):
-			continue
-		var piece: Node3D = scene.instantiate()
-		piece.name = "%s_%d" % [pname, piece.get_instance_id()]
-		if entry.get("cost",null) is Dictionary:
-			var restored_cost := {}
-			for material in entry.cost:
-				if material in ["Wood","Rope","Plastic","Metal","Stone","Barrel","Soil","Sand","Sponge","Screw","Wire","Motor","Battery"]:
-					restored_cost[material]=clampi(int(entry.cost[material]),0,100)
-				elif material==pname and pname in ["WindGenerator","ElectricLamp"]:
-					restored_cost[material]=clampi(int(entry.cost[material]),0,1)
-			piece.set_meta("construction_cost",restored_cost)
-		var floats: Array = entry.get("x", [])
-		if floats.size() == 12:
-			var tb := Basis(
-				Vector3(floats[0], floats[1], floats[2]),
-				Vector3(floats[3], floats[4], floats[5]),
-				Vector3(floats[6], floats[7], floats[8]))
-			piece.transform = Transform3D(tb, Vector3(floats[9], floats[10], floats[11]))
+		var piece := piece_from_record(entry)
+		if piece == null: continue
+		var pname: String = str(entry.t)
 		# Disable collision before adding (same as _try_build) so the body
 		# never pushes the player on load.
 		var cols: Array[Node] = piece.find_children("*", "CollisionShape3D", true, false)
@@ -2305,18 +2321,7 @@ func _restore_built_pieces() -> void:
 		container.add_child(piece)
 		for c in cols:
 			(c as CollisionShape3D).set_deferred("disabled", false)
-		if piece is Planter:
-			(piece as Planter).moisture = clampf(float(entry.get("moisture", 0.75)), 0.0, 1.0)
-			if bool(entry.get("sand", false)):
-				(piece as Planter).restore_sand_state(true)
-			if entry.has("plant") and entry["plant"] is Dictionary:
-				(piece as Planter).restore_plant_state(entry["plant"])
-		if piece.has_method("restore_survival_state") and entry.get("survival", null) is Dictionary:
-			piece.call("restore_survival_state", entry["survival"])
-		elif pname == "Stairs":
-			piece.call("restore_survival_state", {})
-		if entry.get("station_job") is Dictionary and (piece.is_in_group("campfire") or str(piece.get("machine_type")) in ["SandFilter","WaterPurifier","ElectricPurifier"]):
-			get_node("SurvivalServices").ensure_job(piece).restore_job(entry.station_job)
+		restore_piece_state(piece, entry)
 		piece.add_to_group("build_surface")
 		if pname == "Foundation" and entry.has("dmg"):
 			get_node("RaftDefense").call("restore_piece", piece, entry)
@@ -3308,6 +3313,7 @@ func _find_piece_name(node: Node3D) -> String:
 	for n in BUILD_RECIPE_NAMES:
 		if node.name.begins_with(n):
 			return n
+	if node.name.begins_with("BeachWell"): return "BeachWell"
 	if node.name.begins_with("Raft"):
 		return "Raft"
 	return ""
@@ -4354,7 +4360,7 @@ func _resolve_wall_torch(mount_kind: String="WallTorch") -> Dictionary:
 	if wall.name == "LeafBody" and wall.get_parent() != null and wall.get_parent().get_parent() is Node3D:
 		wall = wall.get_parent().get_parent() as Node3D
 	var kind := _find_piece_name(wall)
-	if kind not in ["Wall","Window","Door"]: return invalid
+	if kind not in ["Wall","Window","Door","ModernWall"]: return invalid
 	if global_position.distance_to(aim_point) > WALL_MOUNT_REACH: return {"valid":false, "socket":null, "reason":"MOVE CLOSER TO THE WALL"}
 	var local := wall.to_local(aim_point)
 	var side := 1.0 if wall.global_basis.z.dot(aim_normal) >= 0.0 else -1.0
@@ -4375,14 +4381,15 @@ func _resolve_wall_torch(mount_kind: String="WallTorch") -> Dictionary:
 	var orientation := Basis(up.cross(normal).normalized(),up,normal)
 	var raft := _get_raft_node()
 	if raft == null: return invalid
-	var container := raft.get_node_or_null("BuiltPieces")
+	var land_home := get_node("LandBuilder").owner_of(wall) as Node3D
+	var container: Node = raft.get_node_or_null("BuiltPieces") if land_home == null else land_home.pieces
 	if container != null:
 		var count := 0
 		for mounted in _placement_children(container):
 			if _find_piece_name(mounted as Node3D) not in ["WallTorch","ElectricLamp"]: continue
 			count += 1
 			if (mounted as Node3D).global_position.distance_to(pos) < 0.65: return {"valid":false, "socket":null, "reason":"TOO CLOSE TO ANOTHER LIGHT"}
-		if count >= 16: return {"valid":false, "socket":null, "reason":"RAFT HAS 16 WALL LIGHTS ALREADY"}
+		if count >= 16: return {"valid":false, "socket":null, "reason":"16 WALL LIGHTS ARE ENOUGH HERE"}
 	var sphere := SphereShape3D.new()
 	sphere.radius = 0.075
 	var query := PhysicsShapeQueryParameters3D.new()
@@ -4458,6 +4465,10 @@ func _placement_ray_direction() -> Vector3:
 	return _placement_ray_override.get("direction",-camera.global_basis.z)
 
 func _resolve_placement(piece_name: String, _hit_point: Vector3) -> Dictionary:
+	var on_land: Dictionary=get_node("LandBuilder").resolve(piece_name)
+	if not on_land.is_empty():
+		_diag={"piece":piece_name,"invalid_reason":str(on_land.get("reason",""))}
+		return on_land
 	if piece_name=="FishingNet":return _resolve_fishing_net()
 	if piece_name=="ElectricLamp" and aim_valid and is_instance_valid(aim_collider) and _find_piece_name(aim_collider) in ["Wall","Window"]:
 		return _resolve_wall_torch("ElectricLamp")
@@ -5803,9 +5814,8 @@ func _resolve_placement(piece_name: String, _hit_point: Vector3) -> Dictionary:
 # ============================================================
 func _update_build_preview() -> void:
 	if not _pending_build.is_empty():
-		var raft := _get_raft_node()
-		if raft!=null and is_instance_valid(ghost):
-			_ghost_transform=raft.global_transform*_pending_build.local_transform
+		if is_instance_valid(ghost):
+			_ghost_transform=_build_frame(bool(_pending_build.land))*_pending_build.local_transform
 			ghost.global_transform=_ghost_transform
 		return
 	_update_build_grid()
@@ -5815,6 +5825,7 @@ func _update_build_preview() -> void:
 	_ensure_ghost_materials()
 	var resolved := _resolve_placement(piece_name, aim_point)
 	_smart_roof_plan = resolved.get("roof_plan", {})
+	_ghost_land = resolved if resolved.get("land",false) else {}
 	_update_room_preview()
 	var is_valid: bool = bool(resolved.get("valid", false)) and Inventory.recipe_unlocked(piece_name)
 	if not Inventory.recipe_unlocked(piece_name):
@@ -5845,6 +5856,8 @@ func _update_build_preview() -> void:
 		var fallback_xform: Transform3D = ghost.global_transform
 		if resolved.has("transform"):
 			fallback_xform = resolved["transform"]
+		elif not _ghost_land.is_empty():
+			fallback_xform = Transform3D(Basis(Vector3.UP,build_rotation),aim_point)
 		elif piece_name == "Foundation":
 			var raft_fb: Node3D = _get_raft_node()
 			if raft_fb != null:
@@ -6191,22 +6204,31 @@ func _begin_build_action() -> void:
 		return
 	var raft := _get_raft_node()
 	if raft==null:return
-	var tiles: int = _smart_roof_plan.get("transforms",[]).size() if name2=="Roof" else 1
+	var on_land := not _ghost_land.is_empty()
+	var frame := _build_frame(on_land)
+	var tiles: int = _ghost_land.get("tiles",[0]).size() if on_land else _smart_roof_plan.get("transforms",[]).size() if name2=="Roof" else 1
 	if tiles>1 and not Inventory.infinite:
 		var costs := {}
 		for item in Inventory.recipe_cost(name2):costs[item]=int(Inventory.recipe_cost(name2)[item])*tiles
 		if not Inventory.has_cost(costs):
-			_hud_toast("ROOF · NEED %d WOOD + %d ROPE FOR %d TILES"%[costs.Wood,costs.Rope,tiles]);return
+			_hud_toast("NEED MATERIALS FOR %d ROOF TILES"%tiles);return
 	var locked_support: Node3D = _ghost_support if is_instance_valid(_ghost_support) else aim_collider
 	var seconds:=6.0 if name2 in ["WindGenerator","ElectricPurifier","RescueRadio"] else .75
 	_pending_build={"time":0.0,"index":selected_piece_index,"collider":locked_support,
 		"seconds":seconds,
-		"point":raft.to_local(aim_point),"normal":aim_normal,"distance":aim_distance,
-		"ray_origin":raft.to_local(camera.global_position),"ray_direction":raft.global_basis.inverse()*-camera.global_basis.z,
+		"land":on_land,
+		"point":frame.affine_inverse()*aim_point,"normal":aim_normal,"distance":aim_distance,
+		"ray_origin":frame.affine_inverse()*camera.global_position,"ray_direction":frame.basis.inverse()*-camera.global_basis.z,
 		"rotation":build_rotation,"pitch":build_rotation_x,
-		"local_transform":raft.global_transform.affine_inverse()*_ghost_transform}
+		"local_transform":frame.affine_inverse()*_ghost_transform}
 	play_action("assemble_electronics" if seconds>1.0 else "build",seconds,_ghost_transform.origin,name2)
 	_action.get("_label").text="ASSEMBLING "+name2.to_upper()+ (" · %d TILES"%tiles if tiles>1 else "")
+
+## Pieces on the raft ride with it; pieces on land stay where the world is.
+func _build_frame(on_land: bool) -> Transform3D:
+	if on_land: return Transform3D.IDENTITY
+	var raft := _get_raft_node()
+	return raft.global_transform if raft!=null else Transform3D.IDENTITY
 
 func _tick_build_action(delta: float) -> void:
 	if _pending_build.is_empty():return
@@ -6220,21 +6242,22 @@ func _tick_build_action(delta: float) -> void:
 	_pending_build.time=float(_pending_build.time)+delta
 	if float(_pending_build.time)<float(_pending_build.get("seconds",.75)):return
 	var saved := _pending_build.duplicate();_pending_build.clear()
-	var placement: Vector3=raft.to_global(saved.point)
+	var frame := _build_frame(bool(saved.land))
+	var placement: Vector3=frame*(saved.point as Vector3)
 	# A sky ray can end hundreds of metres away while its fitted ceiling is
 	# directly overhead. Reach belongs to the locked, visible building piece.
-	var fitted: Vector3=raft.to_global((saved.local_transform as Transform3D).origin)
+	var fitted: Vector3=frame*(saved.local_transform as Transform3D).origin
 	if not fitted.is_finite() or global_position.distance_to(fitted)>PICKUP_RANGE+4.0:
 		_hud_toast("BUILD CANCELLED · OUT OF REACH");return
 	var old_aim := [aim_point,aim_normal,aim_collider,aim_distance,aim_valid]
 	var old_rotation:=Vector2(build_rotation,build_rotation_x)
 	build_rotation=float(saved.rotation);build_rotation_x=float(saved.pitch)
-	aim_point=fitted if BUILD_RECIPE_NAMES[selected_piece_index]=="Roof" else placement
+	aim_point=fitted if BUILD_RECIPE_NAMES[selected_piece_index]=="Roof" and not saved.land else placement
 	aim_normal=saved.normal
 	aim_collider=saved.collider
 	aim_distance=float(saved.distance)
 	aim_valid=true
-	_placement_ray_override = {"origin":raft.to_global(saved.ray_origin),"direction":raft.global_basis*saved.ray_direction}
+	_placement_ray_override = {"origin":frame*(saved.ray_origin as Vector3),"direction":frame.basis*(saved.ray_direction as Vector3)}
 	_update_build_preview()
 	_timed_build_commit=true
 	_try_build()
@@ -6252,6 +6275,9 @@ func _try_build() -> void:
 		_hud_toast("CAN'T PLACE HERE: " + str(_diag.get("invalid_reason", "AIM AT A SUPPORTED SPACE")))
 		return
 	var piece_name: String = BUILD_RECIPE_NAMES[selected_piece_index]
+	if not _ghost_land.is_empty():
+		_build_on_land(piece_name)
+		return
 	if piece_name in ["PlanterPot","PlanterBox","TreePot"]:
 		var final_planter_spot := _resolve_placement(piece_name,aim_point)
 		if not final_planter_spot.get("valid",false):
@@ -6389,6 +6415,45 @@ func _try_build() -> void:
 	if not _timed_build_commit:play_world_sfx(CONTACT_AUDIO.pick("hammer"))
 	_update_build_preview()
 
+## Pays for and places what the land solver fitted (one roof action may fill a
+## whole room). Nothing is spent for a tile that cannot be made.
+func _build_on_land(piece_name: String) -> void:
+	var answer := _ghost_land
+	if not Inventory.recipe_unlocked(piece_name):
+		_hud_toast("LOCKED · COMPLETE YOUR LEVEL MISSION");return
+	var spots: Array = answer.get("tiles",[_ghost_transform])
+	var scene: PackedScene = build_pieces[BUILD_RECIPE_NAMES.find(piece_name)]
+	var land := get_node("LandBuilder")
+	var placed := 0
+	for spot: Transform3D in spots:
+		var cost: Dictionary = Inventory.recipe_cost(piece_name)
+		if not Inventory.can_afford(piece_name):
+			var needed: PackedStringArray = []
+			for material in cost:
+				var missing: int = int(cost[material])-Inventory.total(material)
+				if missing>0: needed.append("%d %s"%[missing,material])
+			_hud_toast("NEED "+", ".join(needed))
+			break
+		var piece := scene.instantiate() as Node3D
+		if piece_name=="ElectricLamp" and cost.has("ElectricLamp"):
+			var electronics:=get_node("PortableElectronics")
+			piece.set("led_battery",float(electronics.charge.ElectricLamp));piece.set("led_cell",bool(electronics.installed.ElectricLamp))
+			piece.set("enabled",bool(electronics.enabled.ElectricLamp));piece.set("automatic_night",false)
+			piece.set("fault",str(electronics.faults.ElectricLamp));piece.set("fault_after",float(electronics.fault_after.ElectricLamp))
+		if not Inventory.craft(piece_name):
+			piece.free();break
+		piece.name = "%s_%d" % [piece_name, piece.get_instance_id()]
+		piece.set_meta("construction_cost",cost)
+		if piece_name=="BunkerRoom":land.underground.dig(answer.home,piece,spot)
+		else:answer.home=land.place(piece,spot,answer)
+		get_node("SurvivalProgression").call("record","build:"+piece_name)
+		placed += 1
+	if placed==0:return
+	_queue_save()
+	_hud_toast(piece_name.capitalize().to_upper()+(" BUILT · %d TILES"%placed if placed>1 else " BUILT"))
+	if not _timed_build_commit:play_world_sfx(CONTACT_AUDIO.pick("hammer"))
+	_update_build_preview()
+
 func _link_reciprocal_socket(new_piece: Node3D, parent_socket: BuildSocket) -> void:
 	var best: BuildSocket = null
 	var best_dist: float = 0.35
@@ -6430,6 +6495,15 @@ const RECIPE_REFUND := {
 	"ElectricLamp": {"Metal": 2, "Plastic": 2},
 	"ElectricPurifier": {"Metal": 8, "Plastic": 5, "Rope": 2},
 	"RescueRadio": {"Metal": 10, "Plastic": 6, "Rope": 2},
+	"ModernFloor": {"Stone":4,"Sand":2},
+	"ModernWall": {"Stone":4,"Sand":2,"Wood":2},
+	"GlassWall": {"Sand":4,"Metal":2},
+	"ModernDoor": {"Sand":3,"Metal":2},
+	"ModernRoof": {"Stone":4,"Sand":2},
+	"ModernStairs": {"Wood":5,"Metal":2},
+	"BunkerHatch": {"Stone":6,"Metal":4},
+	"BunkerRoom": {"Stone":8,"Wood":4},
+	"WaterTank": {"Plastic":6,"Metal":2},
 }
 
 
@@ -6443,7 +6517,7 @@ func _find_editable_target(collider: Node3D) -> Node3D:
 		if current is Node3D and current.get_node_or_null("BuildSockets") != null:
 			if current.name == "Raft" or current.is_in_group("raft"):
 				return null
-			if current == ghost:
+			if current == ghost or current.name.begins_with("BunkerRoom") and current.position.is_zero_approx():
 				return null
 			return current as Node3D
 		current = current.get_parent()
@@ -6475,9 +6549,10 @@ func _start_edit(target: Node3D) -> void:
 	_edit_socket_snapshot.clear()
 	_edit_target_socket = null
 	var raft_for_rotation := _get_raft_node()
-	build_rotation = target.rotation.y if raft_for_rotation != null else target.global_rotation.y
+	build_rotation = target.rotation.y if raft_for_rotation != null and not get_node("LandBuilder").owns(target) else target.global_rotation.y
 	build_rotation_x = 0.0
-	_edit_original_cell = _world_to_grid(target.global_position)
+	_edit_on_land = get_node("LandBuilder").owns(target)
+	_edit_original_cell = Vector2i(999999,999999) if _edit_on_land else _world_to_grid(target.global_position)
 	_edit_valid = false
 	_edit_candidate_transform = target.global_transform
 	_edit_candidate_cell = _edit_original_cell
@@ -6487,7 +6562,7 @@ func _start_edit(target: Node3D) -> void:
 		c.set_meta("edit_collision_disabled",(c as CollisionShape3D).disabled)
 		(c as CollisionShape3D).disabled = true
 	# Unregister from grid — its cell is now free for candidate evaluation
-	if _piece_name_from_node(target) == "Foundation":
+	if _piece_name_from_node(target) == "Foundation" and not _edit_on_land:
 		_grid_unregister(_edit_original_cell)
 	# Free sockets this piece occupies
 	for s in _get_all_sockets(target):
@@ -6520,6 +6595,11 @@ func _update_edit_follow() -> void:
 		return
 	var resolved := _resolve_placement(_piece_name_from_node(_editing), aim_point)
 	_edit_valid = bool(resolved.get("valid", false))
+	_edit_land = resolved
+	# A piece belongs to the raft or to the land; it is not carried across.
+	if _edit_on_land != bool(resolved.get("land",false)):
+		_edit_valid = false
+		_diag["invalid_reason"] = "KEEP IT ON THE LAND" if _edit_on_land else "KEEP IT ON THE RAFT"
 	_edit_target_socket = resolved.get("socket", null) if _edit_valid else null
 	_edit_candidate_cell = resolved.get("cell", Vector2i(999999,999999))
 	if resolved.has("transform"):
@@ -6539,6 +6619,8 @@ func _confirm_edit() -> void:
 		_hud_toast(str(_diag.get("invalid_reason", "AIM AT A CLEAR SUPPORTED PLACE")))
 		return
 	var piece := _editing
+	if _edit_on_land or _edit_land.get("land",false):
+		_confirm_land_edit(piece);return
 	piece.global_transform = _edit_candidate_transform
 	if _piece_name_from_node(piece) == "Foundation":
 		_grid_register(_edit_candidate_cell, piece)
@@ -6554,12 +6636,29 @@ func _cancel_edit() -> void:
 		_editing = null
 		return
 	_editing.transform = _edit_original_local_transform
-	if _piece_name_from_node(_editing) == "Foundation":
+	if _piece_name_from_node(_editing) == "Foundation" and not _edit_on_land:
 		_grid_register(_edit_original_cell, _editing)
 	for link in _edit_socket_snapshot:
 		if is_instance_valid(link.socket) and is_instance_valid(link.piece):
 			link.socket.occupy(link.piece)
 	_finish_edit()
+
+func _confirm_land_edit(piece: Node3D) -> void:
+	var land := get_node("LandBuilder")
+	var before := land.owner_of(piece) as Node3D
+	var from: Vector3 = before.global_transform*_edit_original_local_transform.origin
+	var answer := _edit_land
+	_finish_edit()
+	if answer.get("home") != before:
+		piece.get_parent().remove_child(piece)
+		land.place(piece,_edit_candidate_transform,answer)
+		land.tidy(before)
+	else:
+		piece.global_transform = _edit_candidate_transform
+		land.settle(piece)
+	if piece.name.begins_with("BunkerHatch"): land.underground.hatch_moved(from,piece.global_position)
+	_queue_save()
+	_hud_toast("PIECE MOVED")
 
 func _finish_edit() -> void:
 	var piece := _editing
@@ -6588,6 +6687,19 @@ func _remove_editing() -> void:
 	var running_job := _editing.get_node_or_null("StationJob")
 	if running_job!=null and not running_job.job.is_empty():
 		_hud_toast("LET THE STATION FINISH BEFORE REMOVING IT");return
+	var land := get_node("LandBuilder")
+	var land_home := land.owner_of(_editing) as Node3D
+	if land_home != null:
+		if _editing.name.begins_with("BunkerHatch"):
+			_editing.transform = _edit_original_local_transform
+			if land.underground.hatch_in_use(_editing):
+				_hud_toast("EMPTY THE BUNKER BEFORE CLOSING IT");return
+			land.underground.fill_in(_editing)
+		var moved := _editing.transform
+		_editing.transform = _edit_original_local_transform
+		if land.depends_on(_editing):
+			_editing.transform = moved
+			_hud_toast("SOMETHING STANDS ON THIS · REMOVE THAT FIRST");return
 	var building_name := _editing.name
 	var refund: Dictionary = {}
 	for recipe_name in RECIPE_REFUND:
@@ -6622,6 +6734,9 @@ func _remove_editing() -> void:
 	_editing.queue_free()
 	_editing = null
 	_edit_valid = false
+	if land_home != null:
+		if land_home.kind == "bunker": land.underground.rebuild(land_home)
+		land.tidy(land_home)
 	_queue_save()
 	# If still in build mode, restore ghost visibility
 	if build_mode and ghost != null:

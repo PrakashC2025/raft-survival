@@ -2,18 +2,30 @@ extends RefCounted
 ## Pure CPU data; rendering, colliders and nodes stay on the main thread.
 var arrays: Array=[]
 var shore_bytes:=PackedByteArray()
+## Metres. The crater is small and its cone low, so a wide shelf stays level.
+const CRATER := 7.0
+const CONE_HEIGHT := 5.4
+const CONE_REACH := 13.0
 static func height_at(point: Vector2,biome: String,radius: float) -> float:
 	var angle:=atan2(point.y,point.x)
+	if biome.begins_with("home"):
+		# Small, low islands: an uneven shore, a gentle beach and level ground.
+		var phase:=float(biome.get_slice(":",1).to_int())*1.7
+		var shape:=1.0+sin(angle*2.0+phase)*.07+sin(angle*3.0-phase*1.3)*.06+sin(angle*7.0+phase)*.018
+		var out:=point.length()/(radius*.93*shape)
+		if out>=1.0:return -4.0
+		var beach:=lerpf(-.55,1.62,smoothstep(.84,.58,out)) if out<.84 else lerpf(-4.0,-.55,smoothstep(1.0,.84,out))
+		return beach+.30*smoothstep(.60,.30,out)+sin(point.x*.21+phase)*sin(point.y*.18-phase)*.11*smoothstep(.75,.55,out)
 	var irregular:=1.0+sin(angle*3.0+.4)*.045+sin(angle*7.0)*.025
 	var r:=point.length()/(radius*irregular)
 	if r>=1.0:return -4.0
 	var shore:=-4.0+smoothstep(1.0,.69,r)*5.6
 	var relief:=(sin(point.x*.38+sin(point.y*.23))*sin(point.y*.29))*.34*smoothstep(.98,.55,r)
 	if biome=="volcano":
-		var cone:=maxf(0.0,1.0-absf(r-.285)/.48)*16.8
-		var crater:=smoothstep(.18,.285,r)*4.0
-		if r<.285:cone=12.8+crater
-		cone+=(sin(angle*5.0+.6)*.75+sin(angle*9.0)*.45)*smoothstep(.65,.28,r)*smoothstep(.16,.25,r)
+		var metres:=r*radius
+		var cone:=CONE_HEIGHT*smoothstep(CRATER+CONE_REACH,CRATER,metres)
+		if metres<CRATER:cone=CONE_HEIGHT-1.5+1.5*smoothstep(CRATER*.72,CRATER,metres)
+		cone+=(sin(angle*5.0+.6)*.35+sin(angle*9.0)*.22)*smoothstep(CRATER+CONE_REACH,CRATER+2.0,metres)*smoothstep(CRATER*.75,CRATER,metres)
 		return shore+cone+relief
 	if biome=="temple":
 		# Low jungle ground, flat around the temple, with wind-blown sand banked
@@ -24,9 +36,9 @@ static func height_at(point: Vector2,biome: String,radius: float) -> float:
 		var ripple:=(sin(point.x*1.1+point.y*.35)+sin(point.y*.9-point.x*.2))*.035*smoothstep(.5,.3,r)
 		return land+swell+drift+ripple+relief*.35
 	if biome=="spring":return shore+smoothstep(.85,.25,r)*2.2+relief*.5
-	var hill:=smoothstep(.80,.18,r)*8.0
-	var ridge:=exp(-pow((point.x+5.0)/12.0,2)-pow((point.y-2.0)/22.0,2))*9.0
-	return shore+hill+ridge+relief
+	# Winter Isle: a level snow field with one low drift along its north side.
+	var drift:=exp(-pow((point.x+4.0)/15.0,2)-pow((point.y+24.0)/5.5,2))*2.4
+	return shore+smoothstep(.80,.55,r)*.9+drift*smoothstep(.95,.7,r)+relief*.45
 func build(biome: String,grid: int,radius: float) -> void:
 	var vertices:=PackedVector3Array();var normals:=PackedVector3Array()
 	var uv:=PackedVector2Array();var indices:=PackedInt32Array()

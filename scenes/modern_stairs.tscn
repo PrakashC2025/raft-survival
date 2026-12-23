@@ -1,0 +1,15 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/house_piece.gd" id="1"]
+[sub_resource type="ConvexPolygonShape3D" id="ramp"]
+points = PackedVector3Array(-0.7,-0.2,0,0.7,-0.2,0,-0.7,-0.2,2.4,0.7,-0.2,2.4,-0.7,-0.1,0,0.7,-0.1,0,-0.7,2.55,2.4,0.7,2.55,2.4)
+[sub_resource type="BoxShape3D" id="landing"]
+size = Vector3(1.4,0.18,0.2)
+[node name="ModernStairs" type="StaticBody3D"]
+script = ExtResource("1")
+part = "ModernStairs"
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("ramp")
+[node name="CollisionLanding" type="CollisionShape3D" parent="."]
+shape = SubResource("landing")
+position = Vector3(0,2.46,2.5)
+[node name="BuildSockets" type="Node3D" parent="."]

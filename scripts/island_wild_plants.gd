@@ -57,10 +57,14 @@ static func _with_leaf_shader(mesh_value: Mesh) -> Mesh:
 func prepare() -> void:
 	_prepare_meshes()
 	var island := island_node()
-	radius = 28.0 if island.name=="SpringIsle" else (15.0 if island.name == "Island" else 9.0)
+	radius = 28.0 if island.name=="SpringIsle" else 27.0
 	var saved: Variant = Inventory.loaded_meta.get("wild_plants", {}).get(str(island.name), {})
 	if saved is Dictionary and saved.get("records") is Array:
 		_restore_records(saved.records)
+		if not island.is_in_group("biome_island"):
+			# Older saves remember heights from before the ground was levelled.
+			for record in records:
+				record.at.y = to_local(island.to_global(Vector3(record.at.x,preload("res://scripts/island_setup.gd").home_height(island,Vector2(record.at.x,record.at.z)),record.at.z))).y
 	if records.is_empty():
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(island.get("pickup_seed")) + 48013
@@ -142,7 +146,7 @@ func _terrain_hit(body: Node) -> bool:
 	var current := body
 	while current != null and current != island_node():
 		if current.is_in_group("plant") or current.is_in_group("ground_plot") or current.is_in_group("wild_plant") \
-				or current.name.begins_with("Palm") or current.name == "IslandMountain" or current.name == "CoastalGrove": return false
+				or current.name.begins_with("Palm") or current.name == "CoastalGrove": return false
 		current = current.get_parent()
 	return current == island_node()
 
