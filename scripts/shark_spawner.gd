@@ -2,16 +2,25 @@ extends Node3D
 
 @export_range(0, 8, 1) var shark_count := 2
 @export var patrol_radius := 52.0
-var _cooldown := 0.0
+## One shared rest for real attacks: none in the first minutes of play, then at
+## least ten minutes between one and the next, so two never come together.
+const FIRST_ATTACK := Vector2(420.0,720.0)
+const ATTACK_REST := Vector2(600.0,960.0)
+var _cooldown := randf_range(FIRST_ATTACK.x,FIRST_ATTACK.y)
 var _tick := 0.0
 
 func allow_encounter(_shark: Node) -> bool:
 	if _cooldown > 0: return false
-	_cooldown = randf_range(110.0,170.0)
+	_cooldown = randf_range(ATTACK_REST.x,ATTACK_REST.y)
 	return true
 
+func hold_attacks() -> void:
+	_cooldown = maxf(_cooldown,ATTACK_REST.x)
+
 func _process(delta: float) -> void:
-	_cooldown = maxf(0,_cooldown-delta)
+	# Only active play counts towards the next attack.
+	var player := get_tree().get_first_node_in_group("player")
+	if player != null and not GameSettings.is_open: _cooldown = maxf(0,_cooldown-delta)
 	_tick += delta
 	if _tick < 0.5: return
 	_tick = 0.0
