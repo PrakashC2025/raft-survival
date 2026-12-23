@@ -400,15 +400,16 @@ func boss_lacks() -> PackedStringArray:
 ## Broken walls round the arena, between open ground and the boss.
 func _build_arena(island: Node3D, middle: Vector3, reach: float = 7.0) -> void:
 	for old in get_tree().get_nodes_in_group("breakable_cover"): old.queue_free()
-	for index in 5:
-		var angle := index*TAU/5.0+.35
+	var giant := reach>9.0
+	for index in (9 if giant else 5):
+		var angle := index*TAU/(9.0 if giant else 5.0)+.35
 		var at := middle+Vector3(cos(angle),0,sin(angle))*(reach+1.2*(index%2))
 		var hit := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*9.0,at+Vector3.DOWN*9.0,1,[player.get_rid()]))
 		if hit.is_empty() or Vector3(hit.normal).y<.80 or effects.surfaces.height(at)>Vector3(hit.position).y-.2: continue
 		if player.call("_find_island_ancestor",hit.collider)!=island: continue
 		if Vector3(hit.position).distance_to(player.global_position)<1.6: continue
 		var wall: StaticBody3D = preload("res://scripts/breakable_cover.gd").new()
-		wall.player = player
+		wall.player = player;wall.pillar = giant and index%2==1
 		get_tree().current_scene.add_child(wall)
 		wall.global_position = hit.position
 		wall.look_at(Vector3(middle.x,hit.position.y,middle.z),Vector3.UP)

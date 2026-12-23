@@ -69,6 +69,7 @@ static func create(kind: String) -> Node3D:
 
 func spec() -> Dictionary: return KINDS[species]
 func is_titan() -> bool: return true
+func stone_bodies() -> Array[RID]: return _rids
 func charging() -> bool: return act in ["slam","sweep","charge","line"] and _t<.9
 func leave() -> void: pass
 func rider() -> Node: return player.get_node("TitanRider")

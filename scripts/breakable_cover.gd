@@ -7,10 +7,12 @@ const COLUMNS := 4
 const ROWS := 3
 const BLOCK := Vector3(.62,.56,.44)
 var player: CharacterBody3D
+var pillar := false            # a broken temple column instead of a wall
 var _blocks: Array[Dictionary] = []
 var _loose: Array[Dictionary] = []
 static var _material: StandardMaterial3D
 static var _shapes: Array[ArrayMesh] = []
+static var _drum: ArrayMesh
 
 ## Uneven stone block: a subdivided box pushed in and out, flat-shaded chips.
 static func _block_mesh(seed_value: int) -> ArrayMesh:
@@ -32,6 +34,21 @@ static func _block_mesh(seed_value: int) -> ArrayMesh:
 	tool.generate_normals()
 	return tool.commit()
 
+## One drum of a fluted column, chipped at its edges.
+static func _drum_mesh() -> ArrayMesh:
+	var tool := SurfaceTool.new();tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings := [Vector2(.0,-.36),Vector2(.40,-.36),Vector2(.46,-.32),Vector2(.46,.32),Vector2(.40,.36),Vector2(.0,.36)]
+	for ring in rings.size()-1:
+		for side in 40:
+			var quad: Array[Vector3] = []
+			for corner in [[ring,side],[ring+1,side],[ring+1,side+1],[ring,side+1]]:
+				var shape: Vector2 = rings[corner[0]]
+				var angle := float(corner[1]%40)*TAU/40.0
+				var wide := shape.x*(1.0-.055*(.5-.5*cos(angle*20.0))-.05*maxf(0.0,sin(angle*3.0+shape.y*9.0)))
+				quad.append(Vector3(cos(angle)*wide,shape.y,sin(angle)*wide))
+			for index in [0,1,2,0,2,3]: tool.set_smooth_group(-1);tool.add_vertex(quad[index])
+	tool.generate_normals();return tool.commit()
+
 func _ready() -> void:
 	name = "BreakableCover"
 	collision_layer = 1;collision_mask = 0
@@ -52,23 +69,28 @@ func _ready() -> void:
 		_material.albedo_texture = grain
 		_material.uv1_triplanar = true
 		_material.uv1_scale = Vector3.ONE*.9
+	if pillar:
+		if _drum==null: _drum = _drum_mesh()
+		for row in 2+randi()%3: _add(_drum,Vector3(randf_range(-.03,.03),row*.70+.22,0),Vector3(randf_range(-.02,.02),randf()*TAU,randf_range(-.02,.02)),Vector3(.86,.70,.86),row,0,44.0)
+		return
 	for row in ROWS:
 		for column in COLUMNS:
 			# The top row is already broken: a ruin, not a new wall.
 			if row==ROWS-1 and column in [0,3]: continue
 			var shift := .16 if row%2==1 else -.05
 			var at := Vector3((column-(COLUMNS-1)*.5)*BLOCK.x*.98+shift,(row+.5)*BLOCK.y*.97-.10,0)
-			var node := MeshInstance3D.new()
-			node.mesh = _shapes[(row*3+column)%_shapes.size()]
-			node.material_override = _material
-			node.position = at
-			node.rotation = Vector3(0,PI*float((row+column)%2)+randf_range(-.05,.05),randf_range(-.03,.03))
-			add_child(node)
-			var shape := CollisionShape3D.new()
-			var box := BoxShape3D.new();box.size = BLOCK*.98
-			shape.shape = box;shape.position = at
-			add_child(shape)
-			_blocks.append({"node":node,"shape":shape,"row":row,"column":column,"left":26.0,"home":at})
+			_add(_shapes[(row*3+column)%_shapes.size()],at,Vector3(0,PI*float((row+column)%2)+randf_range(-.05,.05),randf_range(-.03,.03)),BLOCK*.98,row,column,26.0)
+
+func _add(mesh: Mesh, at: Vector3, turn: Vector3, room: Vector3, row: int, column: int, strength: float) -> void:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh;node.material_override = _material
+	node.position = at;node.rotation = turn
+	add_child(node)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new();box.size = room
+	shape.shape = box;shape.position = at
+	add_child(shape)
+	_blocks.append({"node":node,"shape":shape,"row":row,"column":column,"left":strength,"home":at})
 
 func blocks_left() -> int: return _blocks.size()
 

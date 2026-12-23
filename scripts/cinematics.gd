@@ -196,6 +196,7 @@ func _place(t: float) -> void:
 	# Never look through a wall, a hill or the deck.
 	var skip_bodies: Array[RID] = [player.get_rid()]
 	if target is CollisionObject3D: skip_bodies.append((target as CollisionObject3D).get_rid())
+	if target.has_method("is_titan"): skip_bodies.append_array(target.stone_bodies())   # its own legs are not a wall
 	var ray := PhysicsRayQueryParameters3D.create(look,at,1,skip_bodies)
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(ray)
 	if not hit.is_empty() and look.distance_to(hit.position)>.8: at = Vector3(hit.position).lerp(look,.08)
