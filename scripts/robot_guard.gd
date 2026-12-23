@@ -147,6 +147,7 @@ func _fight(delta: float) -> void:
 	var target: Node3D = null;var best := 30.0
 	for robot in boss.robots():
 		var far: float = robot.chest().distance_to(global_position)
+		if robot.has_method("is_titan") and not (robot.phase=="armour" and not robot.knees_broken()) and not (robot.phase=="core" and robot.hatch>0.0): continue
 		if far<best: best = far;target = robot
 	var turret := _body.get_node("Turret") as Node3D
 	var look: Vector3 = target.chest() if target!=null else global_position+Vector3.UP*1.3-player.global_basis.z*6.0

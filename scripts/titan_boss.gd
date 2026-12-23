@@ -162,12 +162,15 @@ func take_projectile_damage(amount: float, source: Node = null) -> void: take_hi
 func take_damage(amount: float, source: Node = null) -> void: take_hit(amount,chest(),source)
 
 ## True when the blow landed on something that matters.
-func strike(part: String, amount: float, at: Vector3, _source: Node = null) -> bool:
+func strike(part: String, amount: float, at: Vector3, source: Node = null) -> bool:
 	if dying or act=="wake" or amount<=0.0: return false
+	var helper := source!=null and source!=player      # friends wear it down; the last blow is the survivor's
 	if part.begins_with("knee") and phase=="armour":
 		var index := int(part.right(1))
 		if knees[index]<=0.0: return false
 		var worth := amount*(2.0 if act=="reel" else 1.0)
+		if helper: worth = minf(worth,knees[index]-knee_full*.12)
+		if worth<=0.0: return false
 		knees[index] -= worth;_flash = 1.0
 		_report(worth,act=="reel",at)
 		if knees[index]<=0.0: _break_knee(index)
@@ -175,7 +178,10 @@ func strike(part: String, amount: float, at: Vector3, _source: Node = null) -> b
 	if part.begins_with("seal") and phase=="seals" and rider().active:
 		return false              # only a hand on its back can break a seal: seal_blow()
 	if part=="core" and phase=="core" and hatch>0.0:
-		_core_blow(amount/140.0,at);return true
+		var share := amount/140.0
+		if helper: share = minf(share,core_left-.35)
+		if share<=0.0: return false
+		_core_blow(share,at);return true
 	director.player.call("play_world_sfx",CONTACT.pick("stone"),-9.0,at)
 	return false
 

@@ -181,6 +181,9 @@ func run() -> void:
 	var bull: Node3D = director.wake_titan("Drifthorn",reef)
 	check(bull!=null,"Another titan can wake")
 	await until(func() -> bool: return bull.act!="wake",600)
+	var friend := Node.new();root.add_child(friend)
+	for unused in 40: bull.strike("knee0",50.0,bull.knee_point(0),friend)
+	check(bull.knees[0]>0.0 and bull.knees[0]<bull.knee_full*.2,"A helper wears a knee down but leaves the last blow");friend.free()
 	for index in 2: bull.knees[index] = 0.0
 	bull.phase = "seals";bull.act = "kneel";await ticks(60)
 	stand(bull.visual.pelvis.global_position+bull.global_basis.x*2.2*bull.size);await ticks(4);rider.use();await ticks(60)

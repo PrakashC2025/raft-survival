@@ -4,6 +4,9 @@ extends Node3D
 var _sky: WorldEnvironment
 var _clock: Node
 var _fireflies: Array[GPUParticles3D] = []
+## 0 in ordinary play, 1 while a stone titan is awake: deeper shade and richer
+## colour, so the low sun and the fire in the cracks carry the picture. Costs nothing.
+var fight_mood := 0.0
 var _sample := 0.0
 var _dry_sun_energy := 1.0
 var _dry_moon_energy := 0.3
@@ -162,7 +165,8 @@ func _quality_changed() -> void:
 	env.fog_sky_affect = 0.15
 	env.fog_sun_scatter = 0.4
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.08
+	env.adjustment_contrast = 1.10
+	env.adjustment_saturation = 1.04
 	_sample = 1.0
 
 func _setup_island_effects() -> void:
@@ -232,7 +236,10 @@ func _process(delta: float) -> void:
 		env.fog_light_color = Color("192b44") if night else (Color("a88672") if dawn or dusk else Color("91b9ca"))
 	# Match the celestial light continuously, including restored calendar dates.
 	# Hour thresholds caused a visible brightness jump before sunrise/sunset.
-	env.ambient_light_energy = lerpf(0.52,1.05,daylight) * lerpf(1.0,0.64,storm) * lerpf(1.0,.36,MOON.eclipse)
+	fight_mood = move_toward(fight_mood,1.0 if get_tree().get_nodes_in_group("titan").size()>0 else 0.0,.2)
+	env.adjustment_contrast = lerpf(1.10,1.20,fight_mood)
+	env.adjustment_saturation = lerpf(1.04,1.12,fight_mood)
+	env.ambient_light_energy = lerpf(1.0,.70,fight_mood) * lerpf(0.52,1.05,daylight) * lerpf(1.0,0.64,storm) * lerpf(1.0,.36,MOON.eclipse)
 	# Open shade under trees and walls is lit by the whole bright sky.
 	if not underwater: env.ambient_light_color = Color(.26,.31,.45).lerp(Color(.68,.71,.70),daylight)
 	_sky.set("sun_energy",_dry_sun_energy * lerpf(1.0,0.22,storm) * lerpf(1.0,.045,MOON.eclipse*MOON.eclipse))

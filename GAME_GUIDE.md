@@ -56,9 +56,9 @@ The sections dated 2026-12-23 were written from the source. These systems were c
 
 ### Story chapters, endings and checkpoints (2026-12-23)
 
-- **Chapters** (`survival_progression.gd` `CHAPTERS`, now 25): adds EYES IN THE SKY, FIRST SHOT, THE TRUTH, IRON AND SALT, THE SUIT, THE BURIED TEMPLE, WARDEN, TWO MINDS, THE LAST TIDE, then LEGEND OF THE DROWNED SEA. Mission steps are in `story_missions.gd`.
+- **Chapters** (`survival_progression.gd` `CHAPTERS`, now 31): adds EYES IN THE SKY, FIRST SHOT, THE TRUTH, THE REEF WAKES, IRON AND SALT, HORNS OF THE CAY, THE SUIT, THE BURNING MOUNTAIN, THE WHITE LION, THE ROOT KING, THE BURIED TEMPLE, THE STONEKEEPER, WARDEN, TWO MINDS, THE LAST TIDE, then LEGEND OF THE DROWNED SEA. Mission steps are in `story_missions.gd`.
 - **Radio story** (`scripts/story_radio.gd`): text only, said once per chapter.
-- **Unlocks by level:** Salvage Pistol and Ammo Clip 8, Power Cell 9, Scrap Rifle 18, Suit Core, Exo Suit and Arc Cannon 20. Recipes are in `inventory.gd`.
+- **Unlocks by level:** Salvage Pistol and Ammo Clip 8, Power Cell 9, Scrap Rifle 18, the four Guard parts 20, Suit Core, Exo Suit and Arc Cannon 22. Recipes are in `inventory.gd`.
 - **Endings:** at the Reef Isle terminal, carrying a Power Cell, TWO MINDS asks TEACH IT or ERASE IT (`choose()`). THE LAST TIDE then needs six machines destroyed.
 - **Checkpoints** (`player.gd` `checkpoint()`): the `main` save that Continue opens is written after each chapter and before the Warden. The quick-save slot is not touched.
 - **Old saves:** they store only a level number, which `OLD_ORDER` maps to a chapter name. A save that had finished the old story continues at THE TRUTH.
@@ -78,7 +78,23 @@ The sections dated 2026-12-23 were written from the source. These systems were c
 - **Exo Suit** (`scripts/exo_suit.gd`): takes 65% of a hit from its battery, flies while JUMP is held in the air (to about 16 m above sea level), and BLAST (G, costs 35) hits machines within 9 m.
 - **Baked models:** `tools/modelling/` (`guns.py`, `robots.py`, `suit.py`, `sdf_kit.py`; needs Python with `bpy`, numpy, scipy, scikit-image) writes to `models/armoury/`, loaded by `scripts/armoury.gd`.
 - **While a model is missing:** `has()` checks only the `.glb`. A missing gun or machine part is an empty mesh, so it is invisible but still works. A missing suit is not drawn and the survivor's own body stays visible; its protection and flight still work.
-- When this was written, `arc`, `suit`, `warden` and `terminal` had no files in `models/armoury/`.
+
+### Stone titans: one boss for each island (2026-12-23)
+
+- **Who** (`scripts/titan_kinds.gd`): Reefback (Reef Isle), Drifthorn (Driftwood Cay), Cindermaw (Volcano Isle), Frostmane (Winter Isle), Rootking (Spring Isle), Stonekeeper (Temple Isle). Far Cove keeps the Warden. Each has its own size, crest, stone, fire colour, moves and loot. The names are invented; none stands for a real deity.
+- **Start** (`robot_director.gd` `_run_titan`, `wake_titan`): the chapter's titan wakes on the most open ground once the survivor is on the island with a weapon, a Rope and 55 health (`titan_lacks()`). Supplies are given once per kind and a checkpoint is saved first. Waking moves the clock forward to 16.7 if it is between 6:00 and 16:42; a night fight stays at night.
+- **Three phases** (`titan_boss.gd`): *armour* (break both knee plates, then HOOK THE LEG), *seals* (CLIMB UP, BREAK SEAL on each shoulder), *core* (HOOK HATCH, STRIKE CORE before the hatch falls shut). Only the weak points of the current phase take damage. Kaval and Nova can wear a titan down but never land the last blow on a knee or the core.
+- **Attacks:** slam, sweep, throw, burst (marked ground), line, charge. Every one is announced for at least 0.9 s. A charge into an arena wall stuns it.
+- **Riding** (`titan_rider.gd`, player child `TitanRider`): the stick walks over the back using the height grid in `titan_back.gd` (made with the model). HOLD ON survives bucking; otherwise the survivor is thrown clear. While riding, the view is third person and USE replaces the fire button.
+- **Body** (`titan_visual.gd`, `shaders/titan_stone.gdshader`, `tools/modelling/titan.py`): rigid stone parts, two-bone IK for arms and legs, one shared 2K texture set. Snow, moss, sand or ash and the fire colour are added by the shader.
+- **Mood** (`ocean_atmosphere.gd` `fight_mood`): deeper shade, more contrast and richer colour while a titan is awake. Everyday contrast is 1.10 and saturation 1.04. No fog or extra pass is used on phones.
+- **Saved:** only `titan:<kind>` and `supply:<kind>` in progression `events`. A fight in progress is not saved; the titan sleeps again after loading or dying. Test: `tests/titan_smoke.gd`.
+
+### Kaval, the robot you build (2026-12-23)
+
+- **Parts** (`robot_workshop.gd`, player child `RobotWorkshop`): Guard Frame, Guard Legs, Guard Cannon, Guard Mind, crafted after THE REEF WAKES and fitted by hand in that order. Each part appears on the machine as it is fitted; the Mind wakes it.
+- **Behaviour** (`robot_guard.gd`): walks beside the survivor on land and deck, leaps to catch up, waits when told, and does not follow into water or a boat. It shoots machines and titan weak points within 30 m for `11 + 3 * rank` damage; rank is one plus the titans defeated. It cannot be destroyed.
+- **Saved:** meta `guard` (`fitted`, `waiting`). Missing or damaged data gives an unbuilt robot. Test: `tests/robot_guard_smoke.gd`.
 
 ### Camera views and story shots (2026-12-23)
 
