@@ -22,6 +22,8 @@ var _leap := 0.0
 var _from := Vector3.ZERO
 var _to := Vector3.ZERO
 var _stand := .36
+var _floor: Node3D             # what it stands on, so a drifting raft carries it
+var _floor_was := Transform3D.IDENTITY
 
 func _ready() -> void:
 	name = "Kaval"
@@ -82,6 +84,7 @@ func interact_survival(_actor: Node) -> void:
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(player): queue_free();return
 	_age += delta
+	_ride()
 	for index in range(_fresh.size()-1,-1,-1):
 		var entry := _fresh[index];entry.age += delta
 		var u := smoothstep(0.0,.45,entry.age)
@@ -103,6 +106,18 @@ func _physics_process(delta: float) -> void:
 		leg.rotation.y = side*(-PI*.5)+side*fore*.55+cos(phase)*.22*side*moving
 		(leg.get_node("Knee") as Node3D).rotation.x = -leg.rotation.x*.8
 	_fight(delta)
+
+func _ride() -> void:
+	if _leap>0.0: _floor = null;return
+	if is_instance_valid(_floor) and _floor.is_inside_tree():
+		var moved := _floor.global_transform*_floor_was.affine_inverse()
+		if moved.origin.is_finite() and (moved*global_position).distance_to(global_position)<3.0:
+			global_position = moved*global_position
+			rotation.y += moved.basis.get_euler().y
+	var ray := PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*.7,global_position+Vector3.DOWN*.9,1,[player.get_rid(),get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	_floor = null if hit.is_empty() else hit.collider as Node3D
+	if _floor!=null: _floor_was = _floor.global_transform
 
 func _follow(delta: float) -> float:
 	if _leap>0.0:

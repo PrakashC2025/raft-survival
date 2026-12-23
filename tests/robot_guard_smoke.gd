@@ -64,6 +64,15 @@ func run() -> void:
 	scout.free();await ticks(2)
 	guard.interact_survival(player);var place := guard.global_position
 	check(shop.waiting and guard.interaction_caption()=="FOLLOW ME","It can be told to wait")
+	await ticks(3)
+	var deck: Node3D = guard._floor
+	check(deck!=null,"It knows what it stands on")
+	if deck!=null:
+		var raft: Node3D = deck
+		while raft.get_parent() is Node3D and raft.get_parent()!=current_scene: raft = raft.get_parent()
+		var offset: Vector3 = raft.to_local(guard.global_position)
+		for unused in 30: raft.global_position.x += .05;await ticks(1)
+		check(raft.to_local(guard.global_position).distance_to(offset)<.35,"A drifting raft carries it along (%.2f m off)"%raft.to_local(guard.global_position).distance_to(offset))
 	guard.interact_survival(player)
 	guard.global_position += Vector3(14,0,0);await ticks(110)
 	check(guard.global_position.distance_to(player.global_position)<5.0,"It leaps back when left behind (%.1f m)"%guard.global_position.distance_to(player.global_position))
