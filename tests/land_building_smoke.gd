@@ -38,7 +38,6 @@ func build(kind: String,at: Vector3,turn: float = NAN) -> bool:
 	var before := count()
 	player._update_build_preview()
 	if not player.build_valid:
-		print("  no: ",kind," ",player._diag.get("invalid_reason"))
 		return false
 	player._try_build()
 	await frames(3)
@@ -82,7 +81,7 @@ func run() -> void:
 	root.size = Vector2i(1280,720)
 	inv = root.get_node("Inventory")
 	inv.new_game_reset(true)
-	inv.infinite = true
+	inv.infinite = true;inv.unlimited = true
 	root.get_node("Stats").enabled = false
 	change_scene_to_file("res://scenes/main.tscn")
 	await scene_changed
@@ -100,7 +99,7 @@ func run() -> void:
 	player.global_position = spot+Vector3(1,1.0,3.4)
 	land._under = true
 	player.build_mode = true
-	inv.unlock_all = true
+	inv.unlock_all = true;inv.unlimited = true
 	check(await build("Bonfire",spot+Vector3(5,0,1.5)),"A bonfire can be built on bare ground")
 	var fire: Node3D = land.homes(island)[0].living()[0]
 	var under: Dictionary = land.ground_at(fire.global_position)
@@ -171,11 +170,11 @@ func run() -> void:
 	for piece in get_nodes_in_group("build_surface"):
 		if str(piece.name).begins_with("BeachWell"): well = piece
 	well.advance(60)
-	inv.infinite = false
+	inv.infinite = false;inv.unlimited = false
 	var water: int = inv.carried("Water")
 	well.interact_survival(player)
 	check(inv.carried("Water") > water+3 and well.water == 0,"The well gives fresh water and then fills again")
-	inv.infinite = true
+	inv.infinite = true;inv.unlimited = true
 	check(not land.dig_well(player.aim_point),"A second well needs its own ground")
 	# Saving and loading.
 	var saved: Array = land.save_state()
