@@ -274,6 +274,8 @@ func _titan_ground(island: Node3D) -> Vector3:
 				var side := PhysicsRayQueryParameters3D.create(at+Vector3.UP*1.8,at+Vector3.UP*1.8+Vector3(cos(index*TAU/12.0),0,sin(index*TAU/12.0))*6.5,1,[player.get_rid()])
 				var wall := player.get_world_3d().direct_space_state.intersect_ray(side)
 				if not wall.is_empty() and absf(Vector3(wall.normal).y)<.5: worth -= 1.2
+			var view := PhysicsRayQueryParameters3D.create(at+Vector3.UP*1.8,player.global_position+Vector3.UP*1.2,1,[player.get_rid()])
+			if not player.get_world_3d().direct_space_state.intersect_ray(view).is_empty(): worth -= 3.0   # same side of a wall
 			worth -= maxf(0.0,at.y-island.global_position.y-7.0)*.25     # not on a peak
 			var far := Vector2(at.x-player.global_position.x,at.z-player.global_position.z).length()
 			worth -= 4.0 if far<7.0 else maxf(0.0,far-14.0)*.12           # in sight of the survivor
