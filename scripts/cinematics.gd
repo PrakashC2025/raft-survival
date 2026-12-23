@@ -21,7 +21,7 @@ const BOSS_SHOTS := [
 	{"on":"robot","from":Vector3(1.9,.45,-4.0),"to":Vector3(1.1,.75,-3.4),"look":1.0,"time":2.0},
 	{"on":"robot","from":Vector3(-3.4,3.2,-5.2),"to":Vector3(-1.2,2.6,-3.6),"look":2.65,"time":2.6}]
 const TITAN_SHOTS := [
-	{"on":"robot","from":Vector3(4.5,1.3,-13.0),"to":Vector3(2.6,1.0,-10.5),"look":3.6,"time":3.0},
+	{"on":"robot","from":Vector3(6.5,1.2,-19.0),"to":Vector3(3.4,.9,-14.5),"look":4.6,"time":3.0},
 	{"on":"robot","from":Vector3(-6.5,9.5,-9.5),"to":Vector3(-3.0,8.6,-7.0),"look":7.2,"time":2.6}]
 const SCOUT_SHOT := [{"on":"robot","from":Vector3(1.6,-.5,-3.2),"to":Vector3(.8,-.2,-2.2),"look":0.0,"time":2.2}]
 var player: CharacterBody3D

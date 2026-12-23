@@ -16,8 +16,8 @@ void fragment() {
     vec3 orm = texture(orm_map, UV).rgb;
     vec3 glow = texture(glow_map, UV).rgb;
     float lamp = max(glow.r, max(glow.g, glow.b));
-    ALBEDO = texture(albedo_map, UV).rgb;
-    AO = orm.r;
+    ALBEDO = texture(albedo_map, UV).rgb * 1.5;
+    AO = mix(0.55, 1.0, orm.r);          // the bake is dark in the folds; keep sky light on the metal
     AO_LIGHT_AFFECT = 0.25;
     ROUGHNESS = orm.g;
     METALLIC = orm.b;

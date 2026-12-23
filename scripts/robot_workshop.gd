@@ -73,6 +73,9 @@ func _process(_delta: float) -> void:
 	# After loading, the unfinished machine stands ready beside the survivor again.
 	if not _restored or fitted.is_empty() or is_instance_valid(guard) or not player.is_on_floor() or player.is_swimming: return
 	var at: Vector3 = GUARD.footing(player,_ahead())
+	for turn in 8:                               # a small raft: any side will do
+		if at.is_finite(): break
+		at = GUARD.footing(player,player.global_position+player.global_basis.z.rotated(Vector3.UP,turn*PI*.25)*1.6)
 	if not at.is_finite(): return
 	_place(at)
 	for part in fitted: guard.fit(part,false)

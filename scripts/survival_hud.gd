@@ -394,7 +394,7 @@ func _process(delta: float) -> void:
 	var actor:=_get_player()
 	var action:=actor.get_node_or_null("SurvivalAction") if actor!=null else null
 	if action!=null and is_instance_valid(action.get("_panel")):
-		action.get("_panel").visible=not gameplay_input_blocked() and not get_tree().paused and not str(action.kind).is_empty() and not action._construction_idle
+		action.get("_panel").visible=not gameplay_input_blocked() and not get_tree().paused and not str(action.kind).is_empty() and not action._construction_idle and get_tree().get_nodes_in_group("titan").is_empty()
 	if _pickup_remaining>0.0 and not get_tree().paused:
 		_pickup_remaining-=delta
 		if _pickup_remaining<=0.0:_advance_pickup()
