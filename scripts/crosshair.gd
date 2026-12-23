@@ -16,6 +16,7 @@ enum State { NONE, ITEM, BUILD }
 @export var color_build: Color = Color(0.4, 0.8, 1.0, 0.95)
 
 var state: int = State.NONE
+var _gun := false
 
 func _ready() -> void:
 	# Never intercept the mouse — camera look must pass through.
@@ -29,8 +30,12 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_position_reticle()
 	var player := get_tree().get_first_node_in_group("player")
-	if player != null and player.get("active_item") in ["Bow","Spear"]:
+	if _holding_gun() != _gun or (player != null and player.get("active_item") in ["Bow","Spear"]):
 		queue_redraw()
+
+func _holding_gun() -> bool:
+	var player := get_tree().get_first_node_in_group("player")
+	return player != null and str(player.get("active_item")) in ["Salvage Pistol","Scrap Rifle","Arc Cannon"]
 
 func set_state(value: int) -> void:
 	state = value
@@ -43,6 +48,9 @@ func _position_reticle() -> void:
 	position = Vector2(vp.x * 0.5 - half.x, vp.y * 0.5 + aim_vertical_offset - half.y)
 
 func _draw() -> void:
+	# A held gun draws its own opening reticle in combat_hud.gd.
+	_gun = _holding_gun()
+	if _gun: return
 	var col: Color = color_idle
 	if state == State.ITEM:
 		col = color_item

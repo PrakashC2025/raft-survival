@@ -1,0 +1,290 @@
+extends Node
+## The fight camera and the story shots.
+##  - Story scenes: short in-engine shots with black bars and subtitles, played
+##    when a chapter opens. Any tap skips them; nothing can hurt the survivor.
+##  - Boss framing: near a walker the third-person camera pulls back to fit all
+##    of it and eases round to it, but only while the player is not looking
+##    around by hand. Settings > Controls > Fight camera turns this off.
+##  - Slow motion: core breaks, finishers and boss deaths, in real seconds.
+signal finished(scene: String)
+const SCENES := {
+	"MAKE CAMP":[{"on":"raft","from":Vector3(34,19,38),"to":Vector3(9,3.4,10),"look":.8,"time":6.5}],
+	"THE DROWNED ISLANDS":[{"on":"nova","from":Vector3(.9,.10,-.9),"to":Vector3(.55,.18,-1.2),"look":0.0,"time":4.2},{"on":"player","from":Vector3(2.6,1.0,-3.2),"to":Vector3(3.6,1.5,-3.8),"look":.5,"time":4.0}],
+	"HOLD THE LINE":[{"on":"prop","from":Vector3(3.4,1.2,3.8),"to":Vector3(13,9,16),"look":1.4,"time":5.5}],
+	"IRON AND SALT":[{"on":"player","from":Vector3(-1.1,.75,-2.0),"to":Vector3(-.7,.80,-1.35),"look":.62,"time":6.0}],
+	"TWO MINDS":[{"on":"nova","from":Vector3(.8,.12,-1.0),"to":Vector3(.45,.10,-.9),"look":0.0,"time":7.0}],
+	"THE LAST TIDE":[{"on":"prop","from":Vector3(2.2,.8,3.0),"to":Vector3(7,5,9),"look":1.0,"time":5.0}],
+	"LEGEND OF THE DROWNED SEA":[{"on":"player","from":Vector3(-1.4,.7,-2.2),"to":Vector3(-3.4,1.9,-4.6),"look":.5,"time":5.5},{"on":"player","from":Vector3(5,3,8),"to":Vector3(30,24,44),"look":.5,"time":8.0}],
+}
+const BOSS_SHOTS := [
+	{"on":"robot","from":Vector3(1.9,.45,-4.0),"to":Vector3(1.1,.75,-3.4),"look":1.0,"time":2.0},
+	{"on":"robot","from":Vector3(-3.4,3.2,-5.2),"to":Vector3(-1.2,2.6,-3.6),"look":2.65,"time":2.6}]
+const SCOUT_SHOT := [{"on":"robot","from":Vector3(1.6,-.5,-3.2),"to":Vector3(.8,-.2,-2.2),"look":0.0,"time":2.2}]
+var player: CharacterBody3D
+var allow := true            # turned off for headless tests unless they ask
+var playing := ""
+var _queue: Array[Dictionary] = []
+var _shots: Array = []
+var _shot := 0
+var _t := 0.0
+var _subject: Node3D
+var _camera: Camera3D
+var _screen: Control
+var _bars := 0.0
+var _slow_left := 0.0
+var _slow := 1.0
+var _last_us := 0
+var _hands_off := 0.0
+var _last_yaw := 0.0
+var _last_pitch := 0.0
+var _pull := 0.0
+
+func _ready() -> void:
+	player = get_parent() as CharacterBody3D
+	allow = DisplayServer.get_name()!="headless"
+	process_priority = 20
+	_camera = Camera3D.new()
+	_camera.top_level = true
+	_camera.fov = 52.0
+	_camera.near = .06
+	add_child(_camera)
+	var layer := CanvasLayer.new()
+	layer.layer = 60
+	add_child(layer)
+	_screen = Control.new()
+	_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_screen.draw.connect(_draw_screen)
+	_screen.visible = false
+	layer.add_child(_screen)
+	_last_us = Time.get_ticks_usec()
+
+func _exit_tree() -> void: Engine.time_scale = 1.0
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_PAUSED,NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT]: _end_slow()
+
+func busy() -> bool: return not playing.is_empty()
+
+# ------------------------------------------------------------ story choice
+var _panel: Control
+func choosing() -> bool: return is_instance_valid(_panel) and not _panel.is_queued_for_deletion()
+
+## Two big buttons; the game waits for an answer. `chosen` gets 0 or 1.
+func ask(title: String, options: Array, chosen: Callable) -> void:
+	if choosing(): return
+	GameSettings.release_gameplay_input()
+	var layer := CanvasLayer.new()
+	layer.layer = 61
+	add_child(layer)
+	_panel = ColorRect.new()
+	(_panel as ColorRect).color = Color(0,.02,.03,.72)
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(_panel)
+	var middle := CenterContainer.new()
+	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_panel.add_child(middle)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation",18)
+	middle.add_child(column)
+	var head := Label.new()
+	head.text = title;head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_font_size_override("font_size",28)
+	column.add_child(head)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",20)
+	column.add_child(row)
+	var mouse := Input.mouse_mode
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	for index in options.size():
+		var button := Button.new()
+		button.name = "Choice%d"%index
+		button.text = "%s\n\n%s"%options[index]
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.custom_minimum_size = Vector2(300,190)
+		button.add_theme_font_size_override("font_size",18)
+		var tint := Color(.08,.32,.40,.96) if index==0 else Color(.36,.10,.07,.96)
+		for state in ["normal","hover","pressed","focus"]:
+			button.add_theme_stylebox_override(state,preload("res://scripts/ocean_ui.gd").box(tint.lightened(.12 if state in ["hover","focus"] else 0.0),tint.lightened(.4),16))
+		button.pressed.connect(func():
+			layer.queue_free();_panel = null
+			Input.mouse_mode = mouse
+			chosen.call(index))
+		row.add_child(button)
+
+# ------------------------------------------------------------- slow motion
+func slow_motion(scale: float, seconds: float) -> void:
+	if not GameSettings.fight_camera or not allow: return
+	_slow = clampf(scale,.1,1.0)
+	_slow_left = maxf(_slow_left,clampf(seconds,0.0,2.5))
+	Engine.time_scale = _slow
+
+func _end_slow() -> void:
+	_slow_left = 0.0
+	Engine.time_scale = 1.0
+
+# ------------------------------------------------------------------ scenes
+func chapter(label: String) -> void:
+	if SCENES.has(label): play(label,SCENES[label])
+
+func play(label: String, shots: Array, subject: Node3D = null) -> void:
+	if not allow: return
+	_queue.append({"label":label,"shots":shots,"subject":subject})
+
+func _begin() -> void:
+	var next: Dictionary = _queue.pop_front()
+	_shots = next.shots.filter(func(shot: Dictionary) -> bool: return _find(shot.on,next.subject)!=null)
+	if _shots.is_empty(): return
+	playing = next.label
+	_subject = next.subject if is_instance_valid(next.subject) else null
+	_shot = 0;_t = 0.0
+	GameSettings.release_gameplay_input()
+	_show_player(true)
+	_camera.global_transform = player.camera.global_transform
+	_camera.current = true
+	_screen.visible = true
+	player.get_node("CanvasLayer").visible = false
+	for controls in get_tree().get_nodes_in_group("mobile_controls"):
+		if controls is CanvasLayer or controls is CanvasItem: controls.visible = false
+	_place(0.0)
+
+func skip() -> void:
+	if busy(): _finish()
+
+func _finish() -> void:
+	var done := playing
+	playing = ""
+	_subject = null
+	player.camera.current = true
+	_show_player(false)
+	player.get_node("CanvasLayer").visible = true
+	for controls in get_tree().get_nodes_in_group("mobile_controls"):
+		if controls is CanvasLayer or controls is CanvasItem: controls.visible = true
+	GameSettings.release_gameplay_input()
+	finished.emit(done)
+
+## First person hides the body; a story shot needs to see it.
+func _show_player(on: bool) -> void:
+	if on: player.get_node("Body").visible = true
+	else: player.call("_apply_camera_mode")
+
+func _find(kind: String, subject: Node3D) -> Node3D:
+	match kind:
+		"player": return player
+		"raft": return get_tree().get_first_node_in_group("raft") as Node3D
+		"nova":
+			var nova: Variant = player.get_node("RobotDirector").get("_nova")
+			return nova as Node3D if is_instance_valid(nova) else player
+		"prop":
+			var prop: Variant = player.get_node("StoryMissions").get("prop")
+			return prop as Node3D if is_instance_valid(prop) else player
+	return subject if is_instance_valid(subject) else null
+
+func _place(t: float) -> void:
+	var shot: Dictionary = _shots[_shot]
+	var target := _find(shot.on,_subject)
+	if target==null: _finish();return
+	var turn := Basis(Vector3.UP,target.global_rotation.y)
+	var look := target.global_position+Vector3.UP*float(shot.look)
+	var at := target.global_position+turn*(shot.from as Vector3).lerp(shot.to,smoothstep(0,1,t))
+	var sea := get_tree().get_first_node_in_group("ocean")
+	if sea!=null: at.y = maxf(at.y,float(sea.call("get_height",at))+.45)
+	# Never look through a wall, a hill or the deck.
+	var skip_bodies: Array[RID] = [player.get_rid()]
+	if target is CollisionObject3D: skip_bodies.append((target as CollisionObject3D).get_rid())
+	var ray := PhysicsRayQueryParameters3D.create(look,at,1,skip_bodies)
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(ray)
+	if not hit.is_empty() and look.distance_to(hit.position)>.8: at = Vector3(hit.position).lerp(look,.08)
+	if at.distance_to(look)>.05: _camera.global_transform = Transform3D(Basis.looking_at(look-at,Vector3.UP),at)
+
+func _input(event: InputEvent) -> void:
+	if not busy(): return
+	var press: bool = (event is InputEventKey or event is InputEventMouseButton or event is InputEventScreenTouch) and event.is_pressed()
+	if press and (_t>.7 or _shot>0): _finish()
+	if not event is InputEventMouseMotion or press: get_viewport().set_input_as_handled()
+
+# ------------------------------------------------------------------ update
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_usec()
+	var real := clampf((now-_last_us)*.000001,0.0,.1)
+	_last_us = now
+	if not is_instance_valid(player): return
+	if _slow_left>0.0:
+		_slow_left -= real
+		if _slow_left<=0.0: _end_slow()
+		# Ease back to full speed instead of snapping.
+		else: Engine.time_scale = lerpf(1.0,_slow,clampf(_slow_left/.25,0,1))
+	_bars = move_toward(_bars,1.0 if busy() else 0.0,real*3.0)
+	if _bars<=0.0: _screen.visible = false
+	else: _screen.queue_redraw()
+	if busy():
+		_t += real
+		if Stats.health<=0.0: _finish();return
+		if _t>=float(_shots[_shot].time):
+			_shot += 1;_t = 0.0
+			if _shot>=_shots.size(): _finish();return
+		_place(_t/float(_shots[_shot].time))
+	elif not _queue.is_empty() and _free_to_start(): _begin()
+	else: _frame_fight(real)
+
+func _free_to_start() -> bool:
+	if not bool(player.restoration_complete) or get_tree().paused or Stats.health<=0.0 or player.is_swimming: return false
+	if not player.camera.current or is_instance_valid(player.boat_vehicle) or player.build_mode: return false
+	var hud := player.get_node_or_null("CanvasLayer/SurvivalHUD")
+	return hud==null or not bool(hud.call("gameplay_input_blocked"))
+
+# ------------------------------------------------------------ boss framing
+## The walker being fought, if it is close enough to matter.
+func foe() -> Node3D:
+	var best: Node3D = null
+	var reach := 26.0
+	for robot in player.get_node("RobotDirector").robots():
+		if robot.species=="Skimmer": continue
+		var far: float = robot.global_position.distance_to(player.global_position)
+		if far<reach: reach = far;best = robot
+	return best
+
+func _frame_fight(delta: float) -> void:
+	var yaw := player.rotation.y
+	var pitch: float = player.cam_pivot.rotation.x
+	# Any turn this node did not make itself is the player looking around.
+	if absf(angle_difference(_last_yaw,yaw))>.0006 or absf(pitch-_last_pitch)>.0006: _hands_off = 0.0
+	else: _hands_off += delta
+	var enemy := foe() if GameSettings.fight_camera and _free_to_start() else null
+	var third: bool = int(player.cam_mode)!=0
+	var goal := 0.0
+	if enemy!=null:
+		var far := enemy.global_position.distance_to(player.global_position)
+		if third: goal = clampf((14.0-far)*.22,0.0,2.2) if enemy.species=="Warden" else clampf((9.0-far)*.16,0.0,1.1)
+		if _hands_off>.9 and not player.get_node("SurvivalEquipment").aiming:
+			var to: Vector3 = (enemy.core_point() if enemy.species=="Warden" else enemy.chest())-player.cam_pivot.global_position
+			var rate := 1.0-exp(-1.9*smoothstep(.9,1.6,_hands_off)*delta)
+			player.rotation.y = lerp_angle(yaw,atan2(-to.x,-to.z),rate)
+			var tilt := atan2(to.y,Vector2(to.x,to.z).length())*(.55 if third else .9)-(.08 if third else 0.0)
+			player.cam_pivot.rotation.x = lerpf(pitch,clampf(tilt,-.40,.75),rate)
+	_last_yaw = player.rotation.y
+	_last_pitch = player.cam_pivot.rotation.x
+	var before := _pull
+	_pull = lerpf(_pull,goal,1.0-exp(-3.0*delta))
+	if _pull<.01 and goal==0.0: _pull = 0.0
+	if third and _pull!=before: player.spring_arm.spring_length = float(player.call("camera_distance"))+_pull
+
+# ---------------------------------------------------------------- subtitles
+func _draw_screen() -> void:
+	var size := _screen.get_viewport_rect().size
+	var tall := size.y*.105*smoothstep(0,1,_bars)
+	_screen.draw_rect(Rect2(0,0,size.x,tall),Color.BLACK)
+	_screen.draw_rect(Rect2(0,size.y-tall,size.x,tall),Color.BLACK)
+	if not busy(): return
+	var unit := clampf(size.y/720.0,.8,1.5)
+	var font := ThemeDB.fallback_font
+	_screen.draw_string(font,Vector2(0,tall*.62),"TAP TO SKIP",HORIZONTAL_ALIGNMENT_RIGHT,size.x-24*unit,int(12*unit),Color(1,1,1,.55))
+	var hud := player.get_node("CanvasLayer/CombatHUD")
+	if hud._lines.is_empty(): return
+	var line: Dictionary = hud._lines[0]
+	var px := int(19*unit)
+	var wide := size.x*.66
+	var high := font.get_multiline_string_size(line.text,HORIZONTAL_ALIGNMENT_CENTER,wide,px).y
+	var at := Vector2(size.x*.5-wide*.5,size.y-tall-high-10*unit)
+	_screen.draw_string(font,at-Vector2(0,6*unit),line.who,HORIZONTAL_ALIGNMENT_CENTER,wide,int(13*unit),hud.VOICES.get(line.who,Color.WHITE))
+	_screen.draw_multiline_string_outline(font,at+Vector2(0,px),line.text,HORIZONTAL_ALIGNMENT_CENTER,wide,px,-1,int(6*unit),Color(0,0,0,.75))
+	_screen.draw_multiline_string(font,at+Vector2(0,px),line.text,HORIZONTAL_ALIGNMENT_CENTER,wide,px)

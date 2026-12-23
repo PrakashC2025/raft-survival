@@ -74,7 +74,7 @@ func _process_modification() -> void:
 	if acting:
 		target=target.lerp(player.global_transform*pose.right,pose.weight)
 	_solve(rig,upper,lower,wrist,target,1.0)
-	if acting or str(player.get("active_item")) in ["Fishing Rod","Bow","Spear"]:
+	if acting or str(player.get("active_item")) in ["Fishing Rod","Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon"]:
 		var left_target: Vector3=player.global_transform*(pose.left if acting else Vector3(-0.12,0.13,-0.39))
 		_solve(rig,rig.find_bone("UpperArm.L"),rig.find_bone("LowerArm.L"),rig.find_bone("Wrist.L"),left_target,-1.0)
 	if acting and str(action.get("kind"))=="drink":
@@ -89,7 +89,7 @@ func _process_modification() -> void:
 				rig.set_bone_global_pose(wrist,hand_pose)
 	# Apply fingers after the upper/lower-arm global overrides; local pose edits
 	# made before those overrides were lost in the rendered skin.
-	var left_grip := acting or str(player.get("active_item")) in ["Fishing Rod","Bow","Spear"]
+	var left_grip := acting or str(player.get("active_item")) in ["Fishing Rod","Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon"]
 	var left_curl := curl
 	if acting and str(action.get("kind"))=="take_fish":
 		left_curl=.85*smoothstep(.26,.40,float(action.get("elapsed"))/float(action.get("duration")))

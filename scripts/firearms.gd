@@ -1,0 +1,321 @@
+extends Node
+## Guns. Holding USE (E, or the left mouse button) fires the selected gun until
+## it is empty; it then reloads by itself. RELOAD (R) tops it up early. Shots
+## are instant rays from the reticle, with a little aim assist on touch screens.
+const CONTACT := preload("res://scripts/contact_audio.gd")
+const VISUAL := preload("res://scripts/weapon_visual.gd")
+const GUNS := {
+	"Salvage Pistol":{"damage":18.0,"wait":.24,"mag":12,"ammo":"Ammo Clip","reload":1.25,"hip":.016,"aim":.004,"kick":.55,"sound":"pistol","range":80.0,"mass":.008,"calibre":.0045,"speed":360.0},
+	"Scrap Rifle":{"damage":19.0,"wait":.115,"mag":30,"ammo":"Ammo Clip","reload":1.9,"hip":.026,"aim":.007,"kick":.36,"sound":"rifle","range":110.0,"mass":.0079,"calibre":.0039,"speed":715.0},
+	"Arc Cannon":{"damage":125.0,"wait":.95,"mag":5,"ammo":"Power Cell","reload":1.7,"hip":.008,"aim":.0,"kick":1.35,"sound":"arc","range":120.0,"splash":3.2},
+}
+const GRIP := {"Salvage Pistol":Vector3(.0,.005,-.045),"Scrap Rifle":Vector3(.0,.0,-.045),"Arc Cannon":Vector3(.0,.0,-.045)}
+var player: CharacterBody3D
+var loaded: Dictionary = {}
+var spare: Dictionary = {}
+var trigger := false
+var cooldown := 0.0
+var reload_left := 0.0
+var reload_item := ""
+var kick := 0.0
+var bloom := 0.0
+var shots := 0
+var _reload_step := 0
+var _aim_blend := 0.0
+var _mouse_fire := false
+var _wall := 0.0
+var _voices: Array[AudioStreamPlayer] = []
+
+func _ready() -> void:
+	player = get_parent() as CharacterBody3D
+	for index in 3:
+		var voice := AudioStreamPlayer.new()
+		voice.volume_db = -7.0
+		add_child(voice)
+		_voices.append(voice)
+	restore_state(Inventory.loaded_meta.get("firearms",{}))
+
+func gun() -> String:
+	var item := str(player.get("active_item"))
+	return item if GUNS.has(item) and Inventory.has(item,1) else ""
+
+func rounds(item: String) -> int: return int(loaded.get(item,0))
+func magazine(item: String) -> int: return int(GUNS[item].mag) if GUNS.has(item) else 0
+func reserve(item: String) -> int:
+	return int(spare.get(item,0))+Inventory.total(str(GUNS[item].ammo))*magazine(item) if GUNS.has(item) else 0
+func reloading() -> bool: return reload_left>0.0
+func reload_fraction() -> float:
+	return 1.0-reload_left/float(GUNS[reload_item].reload) if reloading() and GUNS.has(reload_item) else 0.0
+func aiming() -> bool:
+	var equipment := player.get_node_or_null("SurvivalEquipment")
+	return equipment!=null and bool(equipment.aiming)
+
+func blocked() -> bool:
+	if get_tree().paused or GameSettings.is_open or Stats.health<=0.0 or not bool(player.restoration_complete): return true
+	if player.build_mode or is_instance_valid(player.get("_editing")) or is_instance_valid(player.boat_vehicle) or player.is_swimming: return true
+	var hud := player.get_node_or_null("CanvasLayer/SurvivalHUD")
+	if hud!=null and bool(hud.call("gameplay_input_blocked")): return true
+	for busy in ["SurvivalServices","OceanSalvage","HuntingCargo","TreasureHunt","RaftDefense"]:
+		var node := player.get_node_or_null(busy)
+		if node!=null and node.has_method("busy") and bool(node.call("busy")): return true
+	return is_instance_valid(player.get_node("HuntingCargo").held)
+
+func caption() -> String:
+	var item := gun()
+	if item.is_empty(): return ""
+	if player.is_swimming: return ""
+	if reloading(): return "RELOADING"
+	if rounds(item)<=0: return "RELOAD" if reserve(item)>0 else "NO AMMO"
+	return "FIRE"
+
+## Called for the USE press itself, so a press that opened a crate never fires.
+func pull_trigger() -> void:
+	var item := gun()
+	if item.is_empty() or blocked(): return
+	trigger = true
+	if rounds(item)<=0 and not reloading(): _empty(item)
+
+func _empty(item: String) -> void:
+	if reserve(item)>0: start_reload()
+	else:
+		trigger = false
+		_play("dry",-12.0)
+		player.call("_hud_toast","NO AMMO · CRAFT %s"%("AMMO CLIPS FROM METAL" if str(GUNS[item].ammo)=="Ammo Clip" else "POWER CELLS"),2.5)
+
+func can_reload() -> bool:
+	var item := gun()
+	return not item.is_empty() and not reloading() and rounds(item)<magazine(item) and reserve(item)>0 and not blocked()
+
+func start_reload() -> bool:
+	if not can_reload(): return false
+	reload_item = gun()
+	reload_left = float(GUNS[reload_item].reload)
+	_reload_step = 0
+	return true
+
+func _finish_reload() -> void:
+	var item := reload_item
+	var pool := rounds(item)+int(spare.get(item,0))
+	if pool<magazine(item) and Inventory.try_exchange({str(GUNS[item].ammo):1},{}): pool += magazine(item)
+	loaded[item] = mini(magazine(item),pool)
+	spare[item] = maxi(0,pool-int(loaded[item]))
+	reload_left = 0.0
+	player.call("_queue_save")
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_R and not gun().is_empty(): start_reload()
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.device!=-1:
+		_mouse_fire = event.pressed and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
+		if _mouse_fire: pull_trigger()
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
+		trigger = false;_mouse_fire = false
+
+func _physics_process(delta: float) -> void:
+	cooldown = maxf(0.0,cooldown-delta)
+	kick = lerpf(kick,0.0,1.0-exp(-13.0*delta))
+	bloom = maxf(0.0,bloom-delta*2.6)
+	var item := gun()
+	_aim_blend = move_toward(_aim_blend,1.0 if aiming() and not item.is_empty() else 0.0,delta*7.0)
+	var near_wall := 0.0
+	if not item.is_empty():
+		var length := .75 if item=="Salvage Pistol" else 1.20
+		var eye: Vector3 = player.cam_pivot.global_position
+		var ahead: Vector3 = -(player.camera as Camera3D).global_basis.z
+		var probe := PhysicsRayQueryParameters3D.create(eye,eye+ahead*length,1,[player.get_rid()])
+		var stop := player.get_world_3d().direct_space_state.intersect_ray(probe)
+		if not stop.is_empty(): near_wall = clampf(1.25-eye.distance_to(stop.position)/length,0,1)
+	_wall = lerpf(_wall,near_wall,1.0-exp(-14.0*delta))
+	if reloading():
+		if item!=reload_item or blocked(): reload_left = 0.0
+		else:
+			reload_left -= delta
+			var t := reload_fraction()
+			for step in [[.12,"reload_out"],[.62,"reload_in"],[.84,"rack"]]:
+				var index := [.12,.62,.84].find(step[0])
+				if _reload_step==index and t>=float(step[0]): _reload_step += 1;_play(step[1],-10.0)
+			if reload_left<=0.0: _finish_reload()
+	if not (Input.is_action_pressed("interact") or _mouse_fire): trigger = false
+	if trigger and not item.is_empty() and not blocked() and cooldown<=0.0 and not reloading():
+		if rounds(item)>0: fire()
+		else: _empty(item)
+	_pose_parts(item)
+
+func _play(bank: String, level: float) -> void:
+	for voice in _voices:
+		if not voice.playing or voice==_voices[-1]:
+			voice.stream = CONTACT.pick(bank)
+			voice.volume_db = level
+			voice.pitch_scale = randf_range(.96,1.04)
+			voice.play()
+			return
+
+# -------------------------------------------------------------------- shot
+func aim_ray(spread: float = 0.0) -> Dictionary:
+	var camera := player.camera as Camera3D
+	var screen := camera.get_viewport().get_visible_rect().size*.5
+	var reticle := player.get_node_or_null("CanvasLayer/Crosshair")
+	if reticle!=null: screen.y += float(reticle.get("aim_vertical_offset"))
+	var from := camera.project_ray_origin(screen)
+	var forward := camera.project_ray_normal(screen)
+	var best := .055 if bool(player.call("_mobile_ui_active")) else .022
+	var assisted := forward
+	for robot in get_tree().get_nodes_in_group("robot"):
+		if robot.dying: continue
+		var to: Vector3 = robot.chest()-from
+		if to.length()<1.0 or to.length()>75.0: continue
+		var angle := forward.angle_to(to)-atan(.45/to.length())
+		if angle<best and angle>0.0:
+			best = angle
+			# Bend only as far as the edge of the machine, so aiming still matters.
+			assisted = forward.slerp(to.normalized(),clampf(angle/maxf(forward.angle_to(to),.001)+.12,0,1))
+	forward = assisted
+	if spread>0.0:
+		forward = (forward+camera.global_basis.x*randfn(0,spread)+camera.global_basis.y*randfn(0,spread)).normalized()
+	return {"from":from,"direction":forward}
+
+func muzzle() -> Node3D:
+	var holder: Node = player.get("_hand_item")
+	if int(player.cam_mode)!=0: holder = player.get_node("SurvivalAction").get("_held")
+	return holder.find_child("Muzzle",true,false) as Node3D if is_instance_valid(holder) else null
+
+func fire() -> bool:
+	var item := gun()
+	if item.is_empty() or rounds(item)<=0 or cooldown>0.0: return false
+	var data: Dictionary = GUNS[item]
+	loaded[item] = rounds(item)-1
+	cooldown = float(data.wait)
+	shots += 1
+	kick = minf(1.6,kick+float(data.kick))
+	bloom = minf(1.0,bloom+.16)
+	var spread := lerpf(float(data.hip)*(.55+bloom),float(data.aim)*(.5+bloom),_aim_blend)
+	var ray := aim_ray(spread)
+	var from: Vector3 = ray.from
+	var direction: Vector3 = ray.direction
+	# In third person start past the survivor, so nothing behind them is hit.
+	if int(player.cam_mode)!=0: from += direction*maxf(0.0,(player.global_position-from).dot(direction))
+	var reach := float(data.range)
+	var query := PhysicsRayQueryParameters3D.create(from,from+direction*reach,3,[player.get_rid()])
+	query.collide_with_areas = true
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(query)
+	var end: Vector3 = hit.position if not hit.is_empty() else from+direction*reach
+	# The reticle can see past a corner the barrel is behind. Test the bullet's
+	# own path too, from the survivor's chest, so nothing is shot through walls.
+	var chest := player.global_position+Vector3.UP*.45
+	var path := PhysicsRayQueryParameters3D.create(chest,chest.lerp(end,.985),1,[player.get_rid()])
+	var wall := player.get_world_3d().direct_space_state.intersect_ray(path)
+	if not wall.is_empty(): hit = wall;end = wall.position
+	var director := player.get_node_or_null("RobotDirector")
+	var effects: Node = director.effects if director!=null else null
+	var damage := float(data.damage)
+	# Water between the gun and the target: drag eats the bullet's energy.
+	var surfaces: Node = effects.surfaces if is_instance_valid(effects) else null
+	if surfaces!=null:
+		var wet: Dictionary = surfaces.water_entry(chest,end)
+		if not wet.is_empty():
+			var travel := (end-chest).normalized()
+			if data.has("mass"):
+				var deep: float = surfaces.bullet(wet.position,travel,data.mass,data.calibre,data.speed)
+				var swum: float = wet.position.distance_to(end)
+				var left: float = surfaces.speed_left(swum,surfaces.drag_length(data.mass,data.calibre))
+				damage *= left*left      # damage follows kinetic energy
+				if swum>deep: hit = {};end = wet.position+travel*deep
+			else:
+				# The arc earths itself at the surface.
+				surfaces.splash(wet.position,Vector3.DOWN*9.0,.30)
+				hit = {};end = wet.position
+	var tip := muzzle()
+	var barrel := tip.global_position if tip!=null else player.global_position+Vector3.UP*.4
+	var blue := item=="Arc Cannon"
+	if is_instance_valid(effects):
+		if tip!=null: effects.muzzle(tip,Color(.4,.85,1,.95) if blue else Color(1,.88,.66,1),1.7 if blue else (1.0 if item=="Salvage Pistol" else 1.25))
+		if blue:
+			effects.tracer(barrel,end,Color(.35,.85,1,.95),.10,.20)
+			effects.tracer(barrel,end,Color(1,1,1,.95),.035,.12)
+			if tip!=null: effects.flare_light(tip.global_position,Color(.4,.8,1),3.0,.16)
+		elif shots%2==0 or item=="Salvage Pistol": effects.tracer(barrel,end,Color(1,.86,.5,.7),.028,.05)
+	if is_instance_valid(effects) and tip!=null and not blue:
+		var port := (tip.get_parent() as Node3D).global_transform
+		effects.eject(Transform3D(port.basis,port*Vector3(.02,.08,-.05)),player.velocity)
+	_play(str(data.sound),-6.0 if not blue else -3.0)
+	if not hit.is_empty(): _strike(hit,damage,effects,(end-chest).normalized(),data)
+	if data.has("splash"): _splash(end,float(data.splash),float(data.damage)*.45,hit.get("collider") as Node if not hit.is_empty() else null,effects)
+	player.cam_pivot.rotation.x = clampf(player.cam_pivot.rotation.x+float(data.kick)*lerpf(.012,.007,_aim_blend),-float(player.call("_look_pitch_limit")),1.4)
+	player.rotation.y += randf_range(-1,1)*float(data.kick)*.004
+	if director!=null and director.has_method("noise"): director.noise()
+	return true
+
+func _strike(hit: Dictionary, damage: float, effects: Node, travel: Vector3, data: Dictionary) -> void:
+	var target := hit.collider as Node
+	var at: Vector3 = hit.position
+	var metal := target!=null and target.has_method("take_hit")
+	if metal: target.call("take_hit",damage,at,player)
+	elif target!=null and target.is_in_group("huntable_bird"):
+		target.get_meta("flock").call("hit_bird",int(target.get_meta("bird_index")))
+	elif target!=null:
+		while target!=null and not target.has_method("take_damage") and not target.has_method("take_projectile_damage"): target = target.get_parent()
+		if target!=null: target.call("take_projectile_damage" if target.has_method("take_projectile_damage") else "take_damage",damage,player)
+	if is_instance_valid(effects) and effects.surfaces!=null and _is_sand(hit):
+		effects.surfaces.sand(at,(hit.normal as Vector3-travel*.25).normalized(),.5*float(data.get("mass",.05))*pow(float(data.get("speed",300.0)),2.0))
+		return
+	if is_instance_valid(effects): effects.sparks(at,hit.normal,10 if metal else 5,Color.WHITE if metal else Color(.8,.7,.55))
+	if is_instance_valid(effects) and not metal: effects.scorch(at,hit.normal,hit.collider)
+
+## Open island ground that faces up: beach, soil and dunes, not trees or rocks.
+func _is_sand(hit: Dictionary) -> bool:
+	if (hit.normal as Vector3).y<.55: return false
+	var node := hit.collider as Node
+	while node!=null:
+		if node.is_in_group("wild_plant") or node.is_in_group("biome_resource") or node.name.begins_with("Palm"): return false
+		if node.is_in_group("island"): return true
+		node = node.get_parent()
+	return false
+
+func _splash(at: Vector3, radius: float, damage: float, direct: Node, effects: Node) -> void:
+	if is_instance_valid(effects): effects.ring(at,.2,radius,.3,Color(.3,.8,1,.8))
+	for robot in get_tree().get_nodes_in_group("robot"):
+		if robot!=direct and not robot.dying and robot.chest().distance_to(at)<radius+.6: robot.take_hit(damage,robot.chest(),player)
+
+# -------------------------------------------------------------------- pose
+## Extra motion for the held gun: recoil, aiming down the sights, reload tilt.
+func view_position() -> Vector3:
+	var item := gun()
+	if item.is_empty(): return Vector3.ZERO
+	var tilt := sin(clampf(reload_fraction(),0,1)*PI) if reloading() else 0.0
+	var sight: Vector3 = {"Salvage Pistol":Vector3(-.18,.170,.02),"Scrap Rifle":Vector3(-.18,.125,.10),"Arc Cannon":Vector3(-.13,.100,.06)}.get(item,Vector3.ZERO)
+	return sight*smoothstep(0,1,_aim_blend)*(1.0-tilt)*(1.0-_wall)+Vector3(-.02,-.05,.16)*_wall+Vector3(-.02,-.07,.03)*tilt+Vector3(0,.012,.055)*kick
+
+func view_rotation() -> Vector3:
+	var tilt := sin(clampf(reload_fraction(),0,1)*PI) if reloading() else 0.0
+	# Close to a wall the barrel swings up instead of poking through it.
+	return Vector3(kick*.10+tilt*.45+_wall*.95,0,-tilt*.55)
+
+func _pose_parts(item: String) -> void:
+	if item.is_empty(): return
+	var t := reload_fraction()
+	var out := smoothstep(.10,.30,t)*(1.0-smoothstep(.50,.64,t)) if reloading() else 0.0
+	var action := player.get_node_or_null("SurvivalAction")
+	for holder in [player.get("_hand_item"),action.get("_held") if action!=null else null]:
+		if not is_instance_valid(holder): continue
+		var model := holder.find_child(item.replace(" ","")+"Model",true,false) as Node3D
+		if model==null: continue
+		var slide := model.get_node("Slide") as Node3D
+		var magazine_part := model.get_node("Magazine") as Node3D
+		for part in [slide,magazine_part]:
+			if not part.has_meta("rest"): part.set_meta("rest",part.position)
+		if item=="Arc Cannon": slide.rotation.z += get_physics_process_delta_time()*(1.5+kick*30.0)
+		else: slide.position = slide.get_meta("rest")+Vector3(0,0,.045 if rounds(item)==0 and not reloading() else clampf(kick*1.6,0,1)*.045)
+		magazine_part.position = magazine_part.get_meta("rest")+Vector3(0,-.22,.03)*out
+		magazine_part.visible = out<.92
+
+# -------------------------------------------------------------------- save
+func save_state() -> Dictionary: return {"loaded":loaded.duplicate(),"spare":spare.duplicate()}
+func restore_state(data: Variant) -> void:
+	loaded.clear();spare.clear()
+	for item in GUNS:
+		var full := int(GUNS[item].mag)
+		for pair in [["loaded",loaded],["spare",spare]]:
+			var saved: Variant = data.get(pair[0],{}) if data is Dictionary else {}
+			var value: Variant = saved.get(item,0) if saved is Dictionary else 0
+			pair[1][item] = clampi(int(value),0,full) if (value is int or value is float) and is_finite(float(value)) else 0

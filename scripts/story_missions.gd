@@ -21,6 +21,17 @@ const STEPS := {
 		"text":"The beacon roars into flame. Far away, a ship's horn answers. Rescue is coming, but the sharks have noticed the light too.",
 		"reward":{"Medkit":1,"Repair Kit":1}},
 	"HOLD THE LINE": {"raid":true,"need":1,"event":"story:raid"},
+	"EYES IN THE SKY": {"robot":"Skimmer","need":1,"event":"robot:Skimmer","delay":22.0,"wide":2.2},
+	"FIRST SHOT": {"robot":"Skimmer","need":3,"event":"robot:Skimmer","delay":12.0,"wide":1.4,"requires":"Salvage Pistol"},
+	"THE TRUTH": {"island":"Reef Isle","prop":"terminal","event":"story:terminal",
+		"caption":"READ THE TERMINAL",
+		"text":"DIRECTIVE 1: HEAL THE EARTH. CAUSE OF DAMAGE: HUMANS. THE STONE FROM SPACE WAS MINE. OCEAN FAULT BROKEN. 95% CLEANED. SIGNED: AEON.",
+		"reward":{"Robot Scrap":6,"Power Cell":1,"Ammo Clip":4}},
+	"IRON AND SALT": {"island":"Driftwood Cay","robot":"Stalker","need":2,"event":"robot:Stalker","delay":2.0,"requires":"Scrap Rifle"},
+	"WARDEN": {"island":"Far Cove","robot":"Warden","need":1,"event":"robot:Warden","delay":2.0,"requires":"Exo Suit","boss":true},
+	"TWO MINDS": {"island":"Reef Isle","prop":"terminal","event":"story:uplink","caption":"REACH AEON","carry":"Power Cell","choice":true,
+		"text":"The terminal hums. Two voices share one wire: AEON, and Nova."},
+	"THE LAST TIDE": {"island":"Reef Isle","wave":6,"need":6,"event":"story:last_tide","prop":"terminal","caption":"NOVA IS WORKING"},
 }
 const PROP_REACH := 4.0
 var player: CharacterBody3D
@@ -28,6 +39,7 @@ var prop: StaticBody3D
 var _prop_chapter := ""
 var _target_island: Node3D
 var _tick := 0.0
+var _spoken := ""
 
 func _ready() -> void:
 	player = get_parent() as CharacterBody3D
@@ -56,6 +68,7 @@ func refresh() -> void:
 	if progress == null or not bool(player.get("restoration_complete")):return
 	var current := step()
 	var chapter := chapter_name()
+	_speak(chapter)
 	_mark_island(_island_named(str(current.get("island",""))) if not current.is_empty() else null)
 	if current.has("kill"):
 		var key := "hunt:"+str(current.kill)
@@ -64,6 +77,14 @@ func refresh() -> void:
 		var done := int(progress.events.get(key,0))-int(progress.events[base_key])
 		progress.events[current.event]=clampi(done,0,int(current.need))
 		progress.advance_chapters()
+	elif current.has("wave"):
+		# Every machine that falls after the uplink opened counts.
+		var director := player.get_node_or_null("RobotDirector")
+		var base_key := "story_base:"+chapter
+		if director != null and bool(director._restored):
+			if not progress.events.has(base_key):progress.events[base_key]=int(director.kills)
+			progress.events[current.event]=clampi(int(director.kills)-int(progress.events[base_key]),0,int(current.need))
+			progress.advance_chapters()
 	elif current.has("raid"):
 		var defense := player.get_node_or_null("RaftDefense")
 		var base_key := "story_base:"+chapter
@@ -80,6 +101,36 @@ func refresh() -> void:
 	elif is_instance_valid(prop) and not (_prop_chapter=="THE LIGHTHOUSE" and chapter=="HOLD THE LINE"):
 		# The lit beacon stays burning while the sharks come for the raft.
 		_clear_prop()
+
+## Radio lines are said once per chapter and remembered in the save.
+func _speak(chapter: String) -> void:
+	if _spoken == chapter:return
+	var overlay := player.get_node_or_null("CanvasLayer/CombatHUD")
+	if overlay == null:return
+	_spoken = chapter
+	var progress := progression()
+	if progress.events.has("told:"+chapter):return
+	progress.events["told:"+chapter] = 1
+	var radio := preload("res://scripts/story_radio.gd")
+	var lines: Array = radio.START.get(chapter,[])
+	if chapter=="THE LAST TIDE" or chapter=="LEGEND OF THE DROWNED SEA":lines=radio.ENDINGS["free" if path()=="free" else "erase"][chapter]
+	for entry in lines:overlay.say(entry[0],entry[1])
+	var cinema := player.get_node_or_null("Cinematics")
+	if cinema != null:cinema.chapter(chapter)
+
+## The decision at the terminal: "free" teaches AEON, "erase" destroys it.
+## Saves from before the choice existed read as "erase", the older ending.
+func path() -> String:
+	return "free" if int(progression().events.get("story:path_free",0))>0 else "erase"
+
+func choose(free: bool) -> void:
+	var progress := progression()
+	if progress==null or chapter_name()!="TWO MINDS" or int(progress.events.get("story:uplink",0))>0:return
+	if not Inventory.try_exchange({"Power Cell":1},{}):return
+	if free:progress.events["story:path_free"]=1
+	progress.record("story:uplink")
+	refresh()
+	player.call("_queue_save")
 
 func _island_named(label: String) -> Node3D:
 	if label.is_empty():return null
@@ -167,6 +218,9 @@ func _build_visual(root: Node3D, kind: String) -> void:
 			_part(root,post,Vector3(.9,.5,.6),wood)
 			var note := BoxMesh.new();note.size=Vector3(.22,.28,.01)
 			_part(root,note,Vector3(.9,.78,.645),_material(Color(.92,.88,.74)))
+		"terminal":
+			var kit_node := preload("res://scripts/robot_visual.gd").terminal()
+			root.add_child(kit_node)
 		"crate":
 			var body := BoxMesh.new();body.size=Vector3(1.0,.6,.7)
 			_part(root,body,Vector3(0,.3,0),wood)
@@ -210,6 +264,16 @@ func use_prop() -> bool:
 		if not player.get_node("SurvivalProgression").is_held_lit():
 			player.call("_hud_toast","HOLD A BURNING TORCH TO LIGHT THE BEACON",3.5)
 			return false
+	if chapter_name()=="THE LAST TIDE":return false
+	if current.has("carry") and not Inventory.has(str(current.carry),1):
+		player.call("_hud_toast","BRING A %s FROM A STALKER OR CRAFT ONE"%str(current.carry).to_upper(),3.5)
+		return false
+	if bool(current.get("choice",false)):
+		player.get_node("Cinematics").ask("WHAT SHOULD HAPPEN TO AEON?",[
+			["TEACH IT","Nova joins its mind to AEON's and shows it why people are worth keeping."],
+			["ERASE IT","Nova burns AEON out of the network. It may not come back itself."]],
+			func(index: int): choose(index==0))
+		return true
 	var reward: Dictionary = current.get("reward",{})
 	if not reward.is_empty() and not Inventory.can_store_rewards(reward):
 		player.call("_hud_toast","BAG FULL · MAKE ROOM FOR THE REWARD",3.5)

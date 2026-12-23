@@ -9,7 +9,31 @@ const BANK := {
 	"metal": [preload("res://audio/contact/metal1.wav"),preload("res://audio/contact/metal2.wav"),preload("res://audio/contact/metal3.wav")],
 	"casing": [preload("res://audio/contact/casing1.wav"),preload("res://audio/contact/casing2.wav"),preload("res://audio/contact/casing3.wav")],
 	"cloth": [preload("res://audio/contact/cloth.wav")],
-	"hammer": [preload("res://audio/contact/hammer.wav")]
+	"hammer": [preload("res://audio/contact/hammer.wav")],
+	# Robots, guns and the exo suit: tools/generate_combat_audio.py
+	"pistol": [preload("res://audio/combat/pistol1.wav"),preload("res://audio/combat/pistol2.wav"),preload("res://audio/combat/pistol3.wav")],
+	"rifle": [preload("res://audio/combat/rifle1.wav"),preload("res://audio/combat/rifle2.wav"),preload("res://audio/combat/rifle3.wav")],
+	"arc": [preload("res://audio/combat/arc.wav")],
+	"reload_out": [preload("res://audio/combat/reload_out.wav")],
+	"reload_in": [preload("res://audio/combat/reload_in.wav")],
+	"rack": [preload("res://audio/combat/rack.wav")],
+	"dry": [preload("res://audio/combat/dry.wav")],
+	"critical": [preload("res://audio/combat/critical.wav")],
+	"robot_charge": [preload("res://audio/combat/robot_charge.wav")],
+	"explosion": [preload("res://audio/combat/explosion.wav")],
+	"bolt_whiz": [preload("res://audio/combat/bolt_whiz.wav")],
+	"robot_rotor": [preload("res://audio/combat/robot_rotor.wav")],
+	"robot_servo": [preload("res://audio/combat/robot_servo.wav")],
+	"suit_on": [preload("res://audio/combat/suit_on.wav")],
+	"thruster": [preload("res://audio/combat/thruster.wav")],
+	"blast": [preload("res://audio/combat/blast.wav")],
+	"armor_hit": [preload("res://audio/combat/armor_hit.wav")],
+	"radio_open": [preload("res://audio/combat/radio_open.wav")],
+	"alarm": [preload("res://audio/combat/alarm.wav")],
+	"dive": [preload("res://audio/combat/dive1.wav"),preload("res://audio/combat/dive2.wav")],
+	"bullet_water": [preload("res://audio/combat/bullet_water1.wav"),preload("res://audio/combat/bullet_water2.wav"),preload("res://audio/combat/bullet_water3.wav")],
+	"robot_hit": [preload("res://audio/combat/robot_hit1.wav"),preload("res://audio/combat/robot_hit2.wav")],
+	"robot_shot": [preload("res://audio/combat/robot_shot1.wav"),preload("res://audio/combat/robot_shot2.wav")]
 }
 ## Short CC0 recordings for action contacts; kept separate from footsteps so
 ## existing terrain selection and its surface variation remain unchanged.

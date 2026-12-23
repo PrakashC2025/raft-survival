@@ -1,0 +1,360 @@
+extends Control
+## Fight overlay: ammunition ring round the reticle, hit markers, damage
+## numbers, machine health, off-screen threats, damage direction, suit power,
+## boss bar and the radio panel that carries the story. It never takes input
+## and redraws only while something on it is moving.
+const UI := preload("res://scripts/ui_surface.gd")
+const CONTACT := preload("res://scripts/contact_audio.gd")
+const CYAN := Color(.36,.88,1.0)
+const WARM := Color(1.0,.80,.40)
+const HOT := Color(1.0,.27,.16)
+const VOICES := {"NOVA":CYAN,"MIRA":Color(1.0,.76,.42),"AEON":HOT,"YOU":Color(.85,.90,.88)}
+var player: CharacterBody3D
+var _marker := 0.0
+var _marker_kill := false
+var _marker_crit := false
+var _numbers: Array[Dictionary] = []
+var _hurts: Array[Dictionary] = []
+var _seen: Dictionary = {}
+var _banner := ""
+var _banner_sub := ""
+var _banner_left := 0.0
+var _banner_time := 1.0
+var _feed: Array[Dictionary] = []
+var _lines: Array[Dictionary] = []
+var _line_age := 0.0
+var _boss_shown := 0.0
+var _boss_trail := 1.0
+var _pulse := 0.0
+var _was_live := false
+var _suit_shown := 0.0
+
+func _ready() -> void:
+	name = "CombatHUD"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	player = get_parent().get_parent() as CharacterBody3D
+
+# ------------------------------------------------------------------ events
+func hit(robot: Node3D, amount: float, critical: bool, killed: bool) -> void:
+	_marker = 1.0;_marker_kill = killed;_marker_crit = critical
+	_seen[robot.get_instance_id()] = 4.0
+	if _numbers.size()>14: _numbers.pop_front()
+	_numbers.append({"at":robot.chest()+Vector3(randf_range(-.3,.3),.45,0),"text":str(roundi(amount)),"crit":critical,"age":0.0,"side":randf_range(-1,1)})
+
+func hurt(from: Vector3, amount: float, zone: String = "body") -> void:
+	if zone=="head": warn("HEAD HIT","KEEP MOVING",.8)
+	_hurts.append({"from":from,"left":1.1,"force":clampf(amount/10.0,.4,1.0)})
+	if _hurts.size()>5: _hurts.pop_front()
+
+func downed(kind: String, loot: Dictionary) -> void:
+	var parts: PackedStringArray = []
+	for item in loot: parts.append("+%d %s"%[int(loot[item]),str(item).to_upper()])
+	_feed.append({"text":kind+" DESTROYED","sub":"  ".join(parts),"left":3.6})
+	if _feed.size()>3: _feed.pop_front()
+
+func warn(title: String, sub: String = "", seconds: float = 3.0) -> void:
+	_banner = title;_banner_sub = sub;_banner_left = seconds;_banner_time = seconds
+
+func say(who: String, text: String, seconds: float = 0.0) -> void:
+	if _lines.size()>9: return
+	_lines.append({"who":who,"text":text,"time":seconds if seconds>0.0 else 1.9+text.length()*.056})
+	if _lines.size()==1: _line_age = 0.0;_chirp()
+
+func talking() -> bool: return not _lines.is_empty()
+func _chirp() -> void:
+	if is_instance_valid(player): player.call("play_world_sfx",CONTACT.pick("radio_open"),-16.0)
+
+func _blocked() -> bool:
+	var overlay := player.get_node_or_null("CanvasLayer/SurvivalHUD")
+	return GameSettings.is_open or (overlay!=null and bool(overlay.call("gameplay_input_blocked")))
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(player): return
+	if size!=get_viewport_rect().size: size = get_viewport_rect().size
+	_pulse += delta
+	_marker = maxf(0.0,_marker-delta*3.6)
+	_banner_left = maxf(0.0,_banner_left-delta)
+	for list in [_numbers]:
+		for index in range(list.size()-1,-1,-1):
+			list[index].age += delta
+			if list[index].age>.85: list.remove_at(index)
+	for list in [_hurts,_feed]:
+		for index in range(list.size()-1,-1,-1):
+			list[index].left -= delta
+			if list[index].left<=0.0: list.remove_at(index)
+	for key in _seen.keys():
+		_seen[key] -= delta
+		if _seen[key]<=0.0: _seen.erase(key)
+	if not _lines.is_empty() and (not _blocked() or player.get_node("Cinematics").busy()):
+		_line_age += delta
+		if _line_age>float(_lines[0].time):
+			_lines.pop_front();_line_age = 0.0
+			if not _lines.is_empty(): _chirp()
+	var suit := player.get_node_or_null("ExoSuit")
+	_suit_shown = move_toward(_suit_shown,1.0 if suit!=null and suit.active() else 0.0,delta*2.2)
+	var guns := player.get_node_or_null("Firearms")
+	var director := player.get_node_or_null("RobotDirector")
+	var live: bool = _marker>0 or _banner_left>0 or not _numbers.is_empty() or not _hurts.is_empty() or not _feed.is_empty() or not _lines.is_empty() \
+		or _suit_shown>0 or (guns!=null and not guns.gun().is_empty()) or (director!=null and not director.robots().is_empty())
+	if live or _was_live: queue_redraw()
+	_was_live = live
+
+# ----------------------------------------------------------------- drawing
+func _text(value: String, at: Vector2, px: int, color: Color, align: float = 0.0) -> void:
+	var font := ThemeDB.fallback_font
+	at.x -= font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x*align
+	draw_string_outline(font,at,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,maxi(3,px/5),Color(0,.02,.03,color.a*.7))
+	draw_string(font,at,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
+
+func _draw() -> void:
+	if not is_instance_valid(player) or _blocked() or Stats.health<=0.0: return
+	var unit := clampf(size.y/720.0,.8,1.5)
+	var centre := size*.5
+	var reticle := player.get_node_or_null("CanvasLayer/Crosshair")
+	if reticle!=null: centre.y += float(reticle.get("aim_vertical_offset"))
+	_draw_hurts(centre,unit)
+	_draw_suit(centre,unit)
+	_draw_robots(centre,unit)
+	_draw_gun(centre,unit)
+	_draw_marker(centre,unit)
+	_draw_numbers(unit)
+	_draw_banner(unit)
+	_draw_feed(unit)
+	_draw_radio(unit)
+
+func _draw_gun(centre: Vector2, unit: float) -> void:
+	var guns := player.get_node_or_null("Firearms")
+	if guns==null: return
+	var item: String = guns.gun()
+	if item.is_empty(): return
+	var left: int = guns.rounds(item)
+	var full: int = guns.magazine(item)
+	var blue := item=="Arc Cannon"
+	var tint := CYAN if blue else WARM
+	var gap: float = lerpf(9.0,4.0,guns._aim_blend)*unit+(guns.bloom*13.0+guns.kick*4.0)*unit
+	var ink := HOT if _aim_on_robot() else Color(1,1,1,.92)
+	for way in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
+		draw_line(centre+way*gap,centre+way*(gap+8.0*unit),Color(0,0,0,.45),3.6*unit,true)
+		draw_line(centre+way*gap,centre+way*(gap+8.0*unit),ink,1.8*unit,true)
+	draw_circle(centre,1.5*unit,ink)
+	# Magazine arc on the lower right of the reticle: one tick per round.
+	var radius := 44.0*unit
+	var from := deg_to_rad(-6.0)
+	var to := deg_to_rad(66.0)
+	if guns.reloading():
+		draw_arc(centre,radius,from,to,30,Color(1,1,1,.14),4.0*unit,true)
+		draw_arc(centre,radius,from,lerpf(from,to,guns.reload_fraction()),30,Color(1,1,1,.9),4.0*unit,true)
+	else:
+		var step := (to-from)/full
+		for index in full:
+			var on := index<left
+			draw_arc(centre,radius,from+step*(index+.14),from+step*(index+.86),4,(HOT if left<=ceili(full*.25) else tint) if on else Color(1,1,1,.13),4.0*unit,true)
+	var spot := centre+Vector2(58,30)*unit
+	_text(str(left) if not guns.reloading() else "··",spot,int(25*unit),HOT if left==0 else Color.WHITE)
+	var wide := ThemeDB.fallback_font.get_string_size(str(left),HORIZONTAL_ALIGNMENT_LEFT,-1,int(25*unit)).x
+	_text("/ %d"%guns.reserve(item),spot+Vector2(wide+6*unit,0),int(14*unit),Color(.82,.88,.88,.85))
+	if left==0 and not guns.reloading() and guns.reserve(item)==0: _text("NO AMMO",spot+Vector2(0,18)*unit,int(12*unit),HOT)
+
+func _aim_on_robot() -> bool:
+	var target: Variant = player.get("aim_collider")
+	return bool(player.get("aim_valid")) and is_instance_valid(target) and target.is_in_group("robot")
+
+func _draw_marker(centre: Vector2, unit: float) -> void:
+	if _marker<=0.0: return
+	var tint := HOT if _marker_kill else (WARM if _marker_crit else Color.WHITE)
+	tint.a = minf(1.0,_marker*1.6)
+	var reach := (9.0+(1.0-_marker)*5.0+(5.0 if _marker_kill else 0.0))*unit
+	for way in [Vector2(1,1),Vector2(-1,1),Vector2(1,-1),Vector2(-1,-1)]:
+		draw_line(centre+way*reach*.55,centre+way*reach*1.15,tint,(3.4 if _marker_kill else 2.4)*unit,true)
+
+func _draw_numbers(unit: float) -> void:
+	var camera := player.camera as Camera3D
+	for entry in _numbers:
+		if camera.is_position_behind(entry.at): continue
+		var t: float = entry.age/.85
+		var at := camera.unproject_position(entry.at)+Vector2(entry.side*24.0*t,-46.0*sqrt(t))*unit
+		var tint := WARM if entry.crit else Color(1,1,1)
+		tint.a = clampf((1.0-t)*2.2,0,1)
+		var px := int((23 if entry.crit else 17)*unit*(1.0+.5*maxf(0.0,1.0-t*8.0)))
+		_text(entry.text+("!" if entry.crit else ""),at,px,tint,.5)
+
+func _bar(rect: Rect2, value: float, tint: Color, trail: float = -1.0) -> void:
+	draw_rect(rect.grow(1.5),Color(0,.02,.03,.62))
+	if trail>value: draw_rect(Rect2(rect.position,Vector2(rect.size.x*clampf(trail,0,1),rect.size.y)),Color(1,1,1,.55))
+	draw_rect(Rect2(rect.position,Vector2(rect.size.x*clampf(value,0,1),rect.size.y)),tint)
+
+func _draw_robots(centre: Vector2, unit: float) -> void:
+	var director := player.get_node_or_null("RobotDirector")
+	if director==null: return
+	var camera := player.camera as Camera3D
+	var boss: Node3D = null
+	for robot in director.robots():
+		if robot.species=="Warden": boss = robot
+		var at: Vector3 = robot.chest()+Vector3.UP*(.62 if robot.species=="Skimmer" else .95)
+		var spot := camera.unproject_position(at)
+		var behind := camera.is_position_behind(at)
+		var inside := not behind and Rect2(Vector2.ZERO,size).grow(-30*unit).has_point(spot)
+		if inside:
+			if robot.species=="Warden": continue
+			var far: float = robot.global_position.distance_to(player.global_position)
+			var wide := lerpf(64.0,34.0,clampf(far/50.0,0,1))*unit
+			var alert: bool = robot.charging()
+			if _seen.has(robot.get_instance_id()) or robot.health<robot.max_health:
+				_bar(Rect2(spot-Vector2(wide*.5,0),Vector2(wide,4.0*unit)),robot.health/robot.max_health,HOT)
+			var mark := spot-Vector2(0,10*unit)
+			var tint := Color(1,.92,.3) if alert and fmod(_pulse,.2)<.12 else HOT
+			var s := (6.0 if alert else 4.2)*unit
+			draw_colored_polygon(PackedVector2Array([mark+Vector2(-s,-s),mark+Vector2(s,-s),mark+Vector2(0,s*.7)]),tint)
+		else:
+			# Off screen: a chevron on a ring round the reticle, brighter while it charges.
+			var local := camera.global_transform.affine_inverse()*at
+			var way := Vector2(local.x,-local.y if not behind else absf(local.y)+absf(local.z)*.35).normalized()
+			var ring := centre+way*minf(size.x,size.y)*.36
+			var tip := way*11.0*unit
+			var side := way.orthogonal()*9.0*unit
+			var tint := Color(1,.92,.3) if robot.charging() and fmod(_pulse,.2)<.12 else Color(HOT,.9)
+			draw_colored_polygon(PackedVector2Array([ring+tip,ring-tip*.5+side,ring-tip*.05,ring-tip*.5-side]),tint)
+	_boss_shown = move_toward(_boss_shown,1.0 if boss!=null else 0.0,.05)
+	# The weak point: a closing bracket on the core while a walker is in view.
+	for robot in director.robots():
+		if robot.species=="Skimmer" or robot.global_position.distance_to(player.global_position)>30.0 or camera.is_position_behind(robot.core_point()): continue
+		var core := camera.unproject_position(robot.core_point())
+		var reach := clampf(230.0/maxf(3.0,robot.global_position.distance_to(player.global_position)),9.0,34.0)*unit*(1.0+.10*sin(_pulse*5.0))
+		for quarter in 4: draw_arc(core,reach,quarter*PI/2+.35,quarter*PI/2+1.22,8,Color(WARM,.80),2.2*unit,true)
+	if boss!=null:
+		var value: float = boss.health/boss.max_health
+		_boss_trail = maxf(value,_boss_trail-.0035)
+		var wide := minf(size.x*.36,460*unit)
+		var rect := Rect2(size.x*.5-wide*.5,46*unit,wide,9*unit)
+		_text("THE WARDEN",Vector2(size.x*.5,38*unit),int(17*unit),Color(1,.86,.8),.5)
+		_bar(rect,value,HOT,_boss_trail)
+		for cut in 3: draw_line(rect.position+Vector2(wide*(cut+1)/4.0,0),rect.position+Vector2(wide*(cut+1)/4.0,rect.size.y),Color(0,0,0,.6),2)
+	else: _boss_trail = 1.0
+
+func _draw_hurts(centre: Vector2, unit: float) -> void:
+	for entry in _hurts:
+		var local: Vector3 = (player.camera as Camera3D).global_transform.affine_inverse()*Vector3(entry.from)
+		var angle := atan2(local.z,local.x)
+		var fade: float = clampf(entry.left/1.1,0,1)
+		var radius := minf(size.x,size.y)*.27
+		for ring in 5:
+			draw_arc(centre,radius+ring*4.0*unit,angle-.34+ring*.045,angle+.34-ring*.045,22,Color(1,.12,.06,fade*entry.force*(.75-ring*.14)),4.4*unit,true)
+	# Edges redden when health is low; a slow heartbeat, not a flash.
+	var low := clampf((38.0-Stats.health)/38.0,0,1)
+	var strength := low*(.30+.10*sin(_pulse*4.4))
+	for entry in _hurts: strength = maxf(strength,entry.left*.26*entry.force)
+	if strength>.01: _vignette(Color(.62,.015,.0,strength),.20)
+
+func _vignette(tint: Color, share: float) -> void:
+	var clear := Color(tint,0.0)
+	var d := Vector2(size.x*share,size.y*share*1.3)
+	for quad in [[Vector2.ZERO,Vector2(size.x,0),size-Vector2(d.x,size.y-d.y),d],[Vector2(size.x,0),size,size-d,Vector2(size.x-d.x,d.y)],
+			[size,Vector2(0,size.y),Vector2(d.x,size.y-d.y),size-d],[Vector2(0,size.y),Vector2.ZERO,d,Vector2(d.x,size.y-d.y)]]:
+		draw_polygon(PackedVector2Array(quad),PackedColorArray([tint,tint,clear,clear]))
+
+func _draw_suit(centre: Vector2, unit: float) -> void:
+	if _suit_shown<=.01: return
+	var suit := player.get_node("ExoSuit")
+	var ease_in := smoothstep(0,1,_suit_shown)
+	var tint: Color = CYAN if suit.energy>25.0 else HOT
+	# Power arc on the left of the reticle mirrors the magazine arc.
+	var radius := 44.0*unit
+	var from := deg_to_rad(186.0)
+	var to := deg_to_rad(114.0)
+	draw_arc(centre,radius,to,from,26,Color(1,1,1,.13*ease_in),4*unit,true)
+	if suit.energy>1.0: draw_arc(centre,radius,lerpf(from,to,suit.energy/100.0),from,26,Color(tint,.95*ease_in),4*unit,true)
+	_text("%d%%"%roundi(suit.energy),centre+Vector2(-58,30)*unit,int(14*unit),Color(tint,ease_in),1.0)
+	if int(player.cam_mode)!=0: return
+	# First person looks out through the helmet: corner frame lines only.
+	var edge := Color(CYAN,.42*ease_in)
+	var inset := 14.0*unit+(1.0-ease_in)*60.0
+	for corner in [Vector2(0,0),Vector2(1,0),Vector2(0,1),Vector2(1,1)]:
+		var at := Vector2(lerpf(inset,size.x-inset,corner.x),lerpf(inset,size.y-inset,corner.y))
+		var way := Vector2(1-2*corner.x,1-2*corner.y)
+		draw_polyline(PackedVector2Array([at+Vector2(way.x*96*unit,0),at+Vector2(way.x*22*unit,0),at+Vector2(0,way.y*22*unit),at+Vector2(0,way.y*64*unit)]),edge,2*unit,true)
+
+func _draw_banner(unit: float) -> void:
+	if _banner_left<=0.0: return
+	var t := _banner_time-_banner_left
+	var shown := smoothstep(0,.18,t)*smoothstep(0,.35,_banner_left)
+	var y := size.y*.255
+	var wide := 330.0*unit*shown
+	var middle := size.x*.5
+	for band in [[-1.0,0.0],[0.0,1.0]]:
+		draw_polygon(PackedVector2Array([Vector2(middle+wide*band[0],y-24*unit),Vector2(middle+wide*band[1],y-24*unit),Vector2(middle+wide*band[1],y+24*unit),Vector2(middle+wide*band[0],y+24*unit)]),
+			PackedColorArray([Color(.35,.02,.0,0 if band[0]<0 else .62),Color(.35,.02,.0,.62 if band[0]<0 else 0.0),Color(.35,.02,.0,.62 if band[0]<0 else 0.0),Color(.35,.02,.0,0 if band[0]<0 else .62)]))
+	_text(_banner,Vector2(middle,y+(1 if not _banner_sub.is_empty() else 7)*unit),int(22*unit),Color(1,.86,.78,shown),.5)
+	if not _banner_sub.is_empty(): _text(_banner_sub,Vector2(middle,y+17*unit),int(12*unit),Color(1,.66,.52,shown),.5)
+
+func _draw_feed(unit: float) -> void:
+	var y := size.y*.5+92*unit
+	for index in _feed.size():
+		var entry := _feed[_feed.size()-1-index]
+		var fade := clampf(float(entry.left),0,1)*(1.0-index*.32)
+		_text(entry.text,Vector2(size.x*.5,y),int(15*unit),Color(1,.9,.72,fade),.5)
+		_text(entry.sub,Vector2(size.x*.5,y+16*unit),int(12*unit),Color(.62,.95,.84,fade),.5)
+		y += 38*unit
+
+func _draw_radio(unit: float) -> void:
+	if _lines.is_empty(): return
+	var line := _lines[0]
+	var tint: Color = VOICES.get(line.who,Color.WHITE)
+	var shown := smoothstep(0,.22,_line_age)*smoothstep(0,.25,float(line.time)-_line_age)
+	var wide := minf(size.x*.42,520*unit)
+	var font := ThemeDB.fallback_font
+	var px := int(15*unit)
+	var text_wide := wide-92*unit
+	var tall := maxf(70*unit,font.get_multiline_string_size(line.text,HORIZONTAL_ALIGNMENT_LEFT,text_wide,px).y+38*unit)
+	var top := (66.0 if _boss_shown>0 else 16.0)*unit
+	var rect := Rect2(size.x*.5-wide*.5,top-(1.0-shown)*18*unit,wide,tall)
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(.018,.045,.055,.86*shown)
+	box.set_corner_radius_all(int(12*unit))
+	box.border_color = Color(tint,.55*shown)
+	box.border_width_left = int(4*unit)
+	box.corner_detail = 6
+	draw_style_box(box,rect)
+	_portrait(rect.position+Vector2(42,tall/unit*.5)*unit,25*unit,str(line.who),tint,shown)
+	_text(line.who,rect.position+Vector2(80,21)*unit,int(12*unit),Color(tint,shown))
+	var letters := mini(line.text.length(),int(_line_age*46.0))
+	_paragraph(line.text,letters,rect.position+Vector2(80,40)*unit,text_wide,px,Color(.94,.97,.96,shown))
+
+## Word-wrapped text typed out letter by letter without re-flowing.
+func _paragraph(text: String, letters: int, at: Vector2, wide: float, px: int, tint: Color) -> void:
+	var font := ThemeDB.fallback_font
+	var row := ""
+	var used := 0
+	for word in text.split(" "):
+		var trial := word if row.is_empty() else row+" "+word
+		if font.get_string_size(trial,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>wide and not row.is_empty():
+			draw_string(font,at,row.left(maxi(0,letters-used)),HORIZONTAL_ALIGNMENT_LEFT,-1,px,tint)
+			used += row.length()+1
+			at.y += px*1.32
+			row = word
+		else: row = trial
+	draw_string(font,at,row.left(maxi(0,letters-used)),HORIZONTAL_ALIGNMENT_LEFT,-1,px,tint)
+
+func _portrait(at: Vector2, radius: float, who: String, tint: Color, shown: float) -> void:
+	draw_circle(at,radius,Color(tint.r*.13,tint.g*.13,tint.b*.13,shown))
+	draw_arc(at,radius,0,TAU,40,Color(tint,.85*shown),1.8,true)
+	var speak := .5+.5*sin(_line_age*17.0)*sin(_line_age*6.3)
+	var ink := Color(tint,shown)
+	match who:
+		"AEON":
+			draw_arc(at,radius*.62,_line_age,_line_age+4.6,30,Color(ink,.5*shown),1.6,true)
+			draw_circle(at,radius*(.24+.10*speak),ink)
+			draw_circle(at,radius*.10,Color(1,1,1,shown))
+		"NOVA":
+			for side in [-1.0,1.0]:
+				draw_arc(at+Vector2(side*radius*.52,-radius*.08),radius*.24,0,TAU,18,ink,1.8,true)
+			draw_circle(at,radius*.30,ink)
+			draw_circle(at,radius*(.10+.06*speak),Color(1,1,1,shown))
+		"MIRA":
+			draw_circle(at+Vector2(0,-radius*.14),radius*.27,ink)
+			draw_arc(at+Vector2(0,-radius*.16),radius*.33,PI*.95,TAU*1.03,20,Color(.35,.17,.08,shown),radius*.16,true)
+			draw_colored_polygon(PackedVector2Array([at+Vector2(-radius*.46,radius*.58),at+Vector2(-radius*.26,radius*.18),at+Vector2(radius*.26,radius*.18),at+Vector2(radius*.46,radius*.58)]),ink)
+		_:
+			for bar in 5:
+				var tall := radius*(.18+.5*absf(sin(_line_age*9.0+bar*1.7)))
+				draw_line(at+Vector2((bar-2)*radius*.24,-tall),at+Vector2((bar-2)*radius*.24,tall),ink,2.6,true)

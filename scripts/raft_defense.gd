@@ -247,6 +247,7 @@ func advance_repair(delta: float) -> void:
 		return
 	set_damage(piece as Node3D,0,Vector3.ZERO)
 	refresh_condition()
+	player.get_node("SurvivalProgression").call("record","raft_patched")
 	var left := total_damage()
 	player.call("_hud_toast","RAFT PATCHED · FULL SAILING SPEED" if left==0 else "FOUNDATION PATCHED · %d MORE BITE%s TO FIX"%[left,"" if left==1 else "S"],3.0)
 	player.call("_queue_save")

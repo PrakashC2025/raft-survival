@@ -21,17 +21,29 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float relief(vec2 p) { return noise(p) * 0.62 + noise(p * vec2(2.3, 2.1) + 7.3) * 0.38; }
+
 void fragment() {
 	// Gullies and ridges: streaks down the slopes so the silhouettes read as rock.
 	float a = UV.x;
-	float gully = 0.5 + 0.5 * sin(a * 1900.0 + sin(a * 310.0) * 4.0 + height01 * 7.0);
-	float band = 0.5 + 0.5 * sin(a * 520.0 + height01 * 3.0);
-	vec3 rock = rock_color * (0.80 + 0.14 * gully + 0.08 * band);
+	// Irregular spurs leaning down the slope, shaded from one side like real relief.
+	vec2 slope = vec2(a * 420.0 + height01 * 1.6, height01 * 3.2);
+	float here = relief(slope);
+	float gully = clamp(0.5 + (here - relief(slope + vec2(0.55, 0.18))) * 1.5, 0.0, 1.0);
+	float band = here;
+	// Forest on the lower slopes, bare rock toward the crest.
+	vec3 ground = mix(rock_color * vec3(0.74, 1.02, 0.80), rock_color, smoothstep(0.35, 0.85, height01 + (here - 0.5) * 0.5));
+	vec3 rock = ground * (0.62 + 0.62 * gully + 0.16 * band);
 	// Slopes facing the sun catch a little warm light (UV.y holds slope side: -1..1).
 	vec3 to_sun = normalize(vec3(sun_dir.x, 0.0, sun_dir.z) + vec3(0.0001, 0.0, 0.0));
 	vec3 outward = normalize(vec3(world_pos.x - CAMERA_POSITION_WORLD.x, 0.0, world_pos.z - CAMERA_POSITION_WORLD.z) + vec3(0.0001, 0.0, 0.0));
 	float facing = clamp(-dot(outward, to_sun), 0.0, 1.0) * clamp(sun_dir.y * 3.0, 0.0, 1.0);
-	rock += sun_color * 0.05 * facing * (0.4 + 0.6 * gully) * (1.0 - storm_amount);
+	rock += sun_color * 0.10 * facing * (0.4 + 0.6 * gully) * (1.0 - storm_amount);
 	// Mist pools around the feet of every range; farther layers sink into haze.
 	float mist = 1.0 - smoothstep(0.0, 0.42, height01);
 	float haze_k = clamp(layer_haze + mist * 0.65 + storm_amount * 0.3, 0.0, 1.0);

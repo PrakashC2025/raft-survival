@@ -63,7 +63,7 @@ func _process(_delta: float) -> void:
 		if action!=null:
 			var pose: Dictionary=action.call("sample_pose")
 			orientation=orientation*Basis.from_euler(pose.view_rot)
-		if str(player.get("active_item"))=="Bow":orientation=(player.get("camera") as Camera3D).global_basis.orthonormalized()
+		if str(player.get("active_item")) in ["Bow","Salvage Pistol","Scrap Rifle","Arc Cannon"]:orientation=(player.get("camera") as Camera3D).global_basis.orthonormalized()
 	if _knuckle_wrist != wrist:
 		# Left-hand props switch the wrist bone after attach; follow its side.
 		_knuckle_wrist = wrist

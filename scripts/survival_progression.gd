@@ -1,7 +1,11 @@
 extends Node3D
 ## Activity-based chapters. Materials granted for testing never advance missions.
 const UNLOCKS := {"WaterPurifier": 2, "WindGenerator": 3, "ElectricLamp": 3,
-	"ElectricPurifier": 4, "RescueRadio": 5}
+	"ElectricPurifier": 4, "RescueRadio": 5,
+	"Salvage Pistol": 8, "Ammo Clip": 8, "Power Cell": 9, "Scrap Rifle": 18, "Suit Core": 20, "Exo Suit": 20, "Arc Cannon": 20}
+## Chapter order of saves written before chapters were saved by name.
+const OLD_ORDER := ["MAKE CAMP","SAFE WATER","HARNESS THE WIND","POWERED CAMP","SEND A SIGNAL","OCEAN SURVIVOR","THE DROWNED ISLANDS",
+	"REEF HUNTER","SHIPWRIGHT","VOICES ON THE RADIO","BOAR COUNTRY","THE RADIO PART","JAWS OF FAR COVE","THE LIGHTHOUSE","HOLD THE LINE","THE TRUTH"]
 const CHAPTERS := [
 	["MAKE CAMP", "Craft a fishing rod and spear; build a campfire.", {"craft:Fishing Rod": 1, "craft:Spear": 1, "build:Campfire": 1}],
 	["SAFE WATER", "Build a Water Purifier; collect two distilled waters.", {"build:WaterPurifier": 1, "purify": 2}],
@@ -9,6 +13,8 @@ const CHAPTERS := [
 	["POWERED CAMP", "Build an Electric Purifier; collect two powered waters.", {"build:ElectricPurifier": 1, "electric_purify": 2}],
 	["SEND A SIGNAL", "Build a Rescue Radio; power and transmit an SOS.", {"build:RescueRadio": 1, "signal": 1}],
 	["OCEAN SURVIVOR", "The radio crackles: ships are searching, but it may take weeks. Stock up for the wait.", {"catch_fish": 3, "salvage_cache": 1}],
+	["EYES IN THE SKY", "Your SOS woke the machines. Bring down their scout with an arrow or a spear.", {"robot:Skimmer": 1}],
+	["FIRST SHOT", "Turn its parts into a Salvage Pistol and shoot down the next scouts.", {"craft:Salvage Pistol": 1, "robot:Skimmer": 3}],
 	["THE DROWNED ISLANDS", "A faint voice mentions survivors on the islands. Sail out and explore them.", {"explore_island": 2}],
 	["REEF HUNTER", "Food runs short. Dive the reef and hunt with your spear.", {"hunt:Fish": 2}],
 	["SHIPWRIGHT", "The far islands need a real boat. Build a rowboat at the workshop.", {"build_boat": 1}],
@@ -18,7 +24,13 @@ const CHAPTERS := [
 	["JAWS OF FAR COVE", "A huge crocodile guards the cove at Far Cove. Defeat it.", {"story:croc": 1}],
 	["THE LIGHTHOUSE", "Carry a burning torch to the beacon at Far Cove and light it.", {"story:beacon": 1}],
 	["HOLD THE LINE", "The beacon drew the sharks. Defend your raft and drive off a shark raid.", {"story:raid": 1}],
-	["LEGEND OF THE DROWNED SEA", "The rescue ship answered your beacon and Mira is safe. Explore, hunt and expand your camp.", {}]
+	["THE TRUTH", "A machine terminal on Reef Isle is calling you by name. Go and read it.", {"story:terminal": 1}],
+	["IRON AND SALT", "Craft a Scrap Rifle and destroy the Stalkers guarding Driftwood Cay.", {"craft:Scrap Rifle": 1, "robot:Stalker": 2}],
+	["THE SUIT", "Build a Suit Core from power cells, then the Exo Suit.", {"craft:Exo Suit": 1}],
+	["WARDEN", "AEON's Warden holds Far Cove. Wear the suit, load your rifle, and break the red core in its chest.", {"robot:Warden": 1}],
+	["TWO MINDS", "AEON can be reached now. Carry a Power Cell to the terminal on Reef Isle and decide its fate.", {"story:uplink": 1}],
+	["THE LAST TIDE", "AEON sends everything it has left. Destroy six machines while Nova works.", {"story:last_tide": 6}],
+	["LEGEND OF THE DROWNED SEA", "The long war is over and the sea is yours. Explore, hunt, build, and find who else is left.", {}]
 ]
 var level := 1
 var events: Dictionary = {}
@@ -151,6 +163,7 @@ func advance_chapters() -> void:
 	if level != previous:
 		player.call("_hud_toast", "LEVEL %d · %s" % [level, CHAPTERS[level - 1][0]])
 		player.call("_queue_save")
+		if bool(player.get("restoration_complete")): player.call_deferred("checkpoint",str(CHAPTERS[level-2][0]))
 
 func chapter_complete() -> bool:
 	var needs: Dictionary = CHAPTERS[level - 1][2]
@@ -160,6 +173,12 @@ func chapter_complete() -> bool:
 		if int(events.get(event, 0)) < int(needs[event]):
 			return false
 	return true
+
+## True once the story has got to this chapter (or past it).
+func reached(chapter: String) -> bool:
+	for index in CHAPTERS.size():
+		if CHAPTERS[index][0]==chapter: return level>index
+	return false
 
 func unlocked(recipe: String) -> bool:
 	return level >= int(UNLOCKS.get(recipe, 1))
@@ -186,9 +205,13 @@ func objective() -> String:
 			"story:radio_part": description = "Recover the radio part"
 			"story:croc": description = "Defeat the Far Cove crocodile"
 			"story:beacon": description = "Light the lighthouse beacon"
+			"story:terminal": description = "Read the machine terminal"
+			"robot:Skimmer": description = "Shoot down Skimmers"
+			"robot:Stalker": description = "Destroy Stalkers"
+			"robot:Warden": description = "Defeat the Warden"
 			"story:raid": description = "Drive off a shark raid"
 		var story := player.get_node_or_null("StoryMissions")
-		var where := str(story.call("objective_hint")) if story != null and str(event).begins_with("story:") else ""
+		var where := str(story.call("objective_hint")) if story != null and (str(event).begins_with("story:") or str(event) in ["robot:Stalker","robot:Warden"]) else ""
 		return "%s · %d/%d%s" % [description, have, int(needs[event]), "" if where.is_empty() else " · "+where]
 	var salvage:=player.get_node_or_null("OceanSalvage")
 	return str(salvage.objective()) if level==CHAPTERS.size() and salvage!=null else str(CHAPTERS[level - 1][1])
@@ -283,11 +306,15 @@ func refill_air() -> bool:
 	return true
 
 func save_state() -> Dictionary:
-	return {"level": level, "events": events.duplicate(), "diving_tank": diving_tank,
+	return {"level": level, "chapter": str(CHAPTERS[level-1][0]), "events": events.duplicate(), "diving_tank": diving_tank,
 		"oxygen": oxygen, "air_tank_seconds": air_tank_seconds, "stamina": stamina, "wetness": wetness, "torch_fuel": torch_fuel, "torch_end_time": torch_end_time, "legacy_torch": legacy_torch}
 
 func restore_state(data: Dictionary) -> void:
 	level = clampi(int(data.get("level", 1)), 1, CHAPTERS.size())
+	# Older saves only have a number, counted in the older, shorter chapter list.
+	var chapter := str(data.get("chapter", OLD_ORDER[mini(level,OLD_ORDER.size())-1]))
+	for index in CHAPTERS.size():
+		if CHAPTERS[index][0] == chapter: level = index + 1
 	events.clear()
 	var stored: Variant = data.get("events", {})
 	if stored is Dictionary:

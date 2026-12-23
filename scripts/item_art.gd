@@ -104,7 +104,7 @@ static func food_texture(item: String) -> Texture2D:
 static func draw(canvas: CanvasItem, item: String, center: Vector2, radius: float) -> bool:
 	var garden:=garden_texture(item)
 	if garden!=null:canvas.draw_texture_rect(garden,Rect2(center-Vector2.ONE*radius,Vector2.ONE*radius*2),false);return true
-	if item in ["Solar Torch","Walkie Talkie","Binoculars","Repair Kit"]:
+	if item in ["Solar Torch","Walkie Talkie","Binoculars","Repair Kit"] or item in preload("res://scripts/weapon_visual.gd").ITEMS:
 		var key:="electronics:"+item
 		if not _pictures.has(key):
 			var path:="res://textures/ui/tools/"+item.to_lower().replace(" ","_")+".png"

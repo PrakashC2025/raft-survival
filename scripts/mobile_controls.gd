@@ -53,6 +53,8 @@ var _btn_use: Button
 var _btn_aim: Button
 var _btn_dive: Button
 var _btn_rope: Button
+var _btn_reload: Button
+var _btn_blast: Button
 var _btn_recall: Button
 var _btn_edit: Button
 var _btn_climb: Button
@@ -73,6 +75,7 @@ var _help_dim: Button = null
 var _help_panel: ColorRect = null
 var _help_text: RichTextLabel = null
 var _help_close: Button = null
+var _help_tabs: Array[Button] = []
 
 # cached mode state
 var _mode := "init"  # "normal" | "build" | "edit"
@@ -251,7 +254,7 @@ func _input(event: InputEvent) -> void:
 		if _button_touches.has(event.index):
 			var held: Button = _button_touches[event.index]
 			var actor:=_get_player()
-			if held==_btn_use and held.is_visible_in_tree() and actor!=null and actor.get("active_item") in ["Bow","Spear"]:
+			if held==_btn_use and held.is_visible_in_tree() and actor!=null and actor.get("active_item") in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon"]:
 				# A held SHOOT finger can aim by dragging, then release to fire.
 				_update_look(event.relative)
 				get_viewport().set_input_as_handled()
@@ -434,6 +437,8 @@ func _build_buttons() -> void:
 	_btn_run = _make_button("run")
 	_btn_use = _make_button("hand")
 	_btn_aim = _make_button("aim")
+	_btn_reload = _make_button("reload")
+	_btn_blast = _make_button("blast")
 	_btn_dive = _make_button("down")
 	_btn_edit = _make_button("pencil")
 	_btn_climb = _make_button("climb")
@@ -446,7 +451,7 @@ func _build_buttons() -> void:
 	_btn_cam = _make_button("cam")
 	_btn_leave = _make_button("back")
 
-	_all_buttons = [_btn_jump, _btn_rope, _btn_recall, _btn_run, _btn_use, _btn_aim, _btn_dive,
+	_all_buttons = [_btn_jump, _btn_rope, _btn_recall, _btn_run, _btn_use, _btn_aim, _btn_reload, _btn_blast, _btn_dive,
 			_btn_climb, _btn_edit, _btn_build, _btn_place, _btn_rotate, _btn_next,
 			_btn_remove, _btn_help, _btn_cam, _btn_leave]
 
@@ -477,6 +482,8 @@ func _build_buttons() -> void:
 	_btn_use.button_down.connect(_on_use_down)
 	_btn_use.button_up.connect(_release_action.bind("interact"))
 	_btn_aim.pressed.connect(_on_aim_pressed)
+	_btn_reload.pressed.connect(func() -> void: _combat_call("Firearms","start_reload"))
+	_btn_blast.pressed.connect(func() -> void: _combat_call("ExoSuit","blast"))
 	_btn_edit.pressed.connect(_on_edit_pressed)
 	_btn_climb.pressed.connect(_on_climb_pressed)
 	_btn_help.pressed.connect(_toggle_help)
@@ -515,6 +522,10 @@ func _on_use_down() -> void:
 		# ticks. begin_draw ignores the subsequent keyboard/action poll.
 		p.get_node("SurvivalEquipment").call("begin_draw")
 
+
+func _combat_call(node: String, method: String) -> void:
+	var p := _get_player()
+	if visible and p != null and not _input_blocked(): p.get_node(node).call(method)
 
 func _press_action(action: StringName) -> void:
 	if visible and not _input_blocked():
@@ -610,14 +621,16 @@ func _sync_mode() -> void:
 	var use_caption := str(p.call("interaction_caption")) if p != null and p.has_method("interaction_caption") else "USE"
 	var moving := _move_id != -1
 	var rope_equipped: bool = p != null and p.get("rope_gun_selected") == true and not boating and not carrying and not cargo_busy and rope != null and rope.can_cast_from_raft()
-	var bow_equipped: bool = p != null and p.get("active_item") in ["Bow","Spear"] and not boating and not carrying and not cargo_busy and use_caption not in ["CARRY / CUT","RECOVER CARGO","OPEN BOTTLE"]
+	var bow_equipped: bool = p != null and p.get("active_item") in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon"] and not boating and not carrying and not cargo_busy and use_caption not in ["CARRY / CUT","RECOVER CARGO","OPEN BOTTLE"]
 	var can_build: bool = mode != "normal"
 	if p != null:
 		var raft := get_tree().get_first_node_in_group("raft") as Node3D
 		can_build = can_build or (raft != null and (p as Node3D).global_position.distance_to(raft.global_position) <= 9.0)
 		can_build = can_build or (can_edit and float(p.get("aim_distance")) <= 5.0)
 	if boating or carrying or cargo_busy:can_build=false;can_climb=false;can_edit=false
-	if mode == _mode and rope_busy == _rope_busy and swimming == _swimming \
+	var can_reload: bool = p != null and bow_equipped and bool(p.get_node("Firearms").call("can_reload"))
+	var can_blast: bool = p != null and not boating and not carrying and bool(p.get_node("ExoSuit").call("active"))
+	if can_reload == _btn_reload.visible and can_blast == _btn_blast.visible and mode == _mode and rope_busy == _rope_busy and swimming == _swimming \
 			and can_edit == _can_edit and can_interact == _can_interact and can_climb == _can_climb \
 			and moving == _moving and rope_equipped == _rope_equipped and bow_equipped == _bow_equipped and can_build == _can_build and use_caption == _use_caption and boating==_boating:
 		return
@@ -635,6 +648,8 @@ func _sync_mode() -> void:
 	_can_climb = can_climb
 
 	var normal: bool = mode == "normal"
+	_btn_reload.visible = normal and can_reload
+	_btn_blast.visible = normal and can_blast
 	_btn_jump.visible = normal and not boating
 	_btn_leave.visible = normal and boating and use_caption!="LEAVE BOAT"
 	_btn_run.visible = normal and moving and not boating
@@ -735,6 +750,12 @@ func _layout() -> void:
 		minf(_btn_rope.position.y - gap - secondary, _btn_edit.position.y - gap * 0.5 - secondary))
 	_btn_dive.position = Vector2(inner_left - gap - utility, inner_bottom - utility)
 	_btn_dive.size = Vector2.ONE * utility
+	# Combat: RELOAD takes CAST's spot (a gun and the rope gun are never held
+	# together); BLAST sits left of AIM, clear of USE and DIVE below it.
+	_btn_reload.position = _btn_rope.position + Vector2.ONE * (primary - secondary) * 0.5
+	_btn_reload.size = Vector2.ONE * secondary
+	_btn_blast.position = Vector2(inner_left - gap - secondary, _btn_aim.position.y)
+	_btn_blast.size = Vector2.ONE * secondary
 	# Build mode reuses the same thumb spots: PLACE where CAST is, ROT where USE is.
 	_btn_place.position = _btn_rope.position
 	_btn_place.size = _btn_rope.size
@@ -853,7 +874,7 @@ func _button_caption(b: Button) -> String:
 		var player := _get_player()
 		if player != null and player.has_method("interaction_caption"):
 			return str(player.call("interaction_caption"))
-	var captions := {"jump": "JUMP", "run": "RUN", "hand": "USE", "down": "DIVE", "hook": "CAST", "back": "RETURN", "climb": "CLIMB", "hammer": "BUILD", "x": "CANCEL", "check": "PLACE", "rot": "ROTATE", "next": "NEXT", "pencil": "EDIT", "trash": "REMOVE", "help": "HELP", "cam": "VIEW"}
+	var captions := {"jump": "JUMP", "run": "RUN", "hand": "USE", "down": "DIVE", "reload": "RELOAD", "blast": "BLAST", "hook": "CAST", "back": "RETURN", "climb": "CLIMB", "hammer": "BUILD", "x": "CANCEL", "check": "PLACE", "rot": "ROTATE", "next": "NEXT", "pencil": "EDIT", "trash": "REMOVE", "help": "HELP", "cam": "VIEW"}
 	return str(captions.get(_button_icon_kind(b), "USE"))
 
 
@@ -870,6 +891,14 @@ func _draw_icon_glyph(b: Button, center: Vector2, r: float, col: Color) -> void:
 			draw_arc(center, r * 0.65, 0.0, TAU, 24, col, maxf(w * 0.4, 1.0), true)
 			for direction in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 				draw_line(center + direction * r * 0.45, center + direction * r, col, maxf(w * 0.4, 1.0), true)
+		"reload":
+			draw_arc(center,r*.66,-PI*.35,PI*1.25,26,col,maxf(w*.5,2.0),true)
+			var tip := center+Vector2.from_angle(-PI*.35)*r*.66
+			draw_colored_polygon(PackedVector2Array([tip+Vector2(-r*.34,-r*.10),tip+Vector2(r*.16,-r*.30),tip+Vector2(r*.10,r*.24)]),col)
+			for shell in 3:draw_line(center+Vector2((shell-1)*r*.22,-r*.20),center+Vector2((shell-1)*r*.22,r*.24),col,maxf(w*.5,2.0),true)
+		"blast":
+			draw_circle(center,r*.24,col)
+			for ring in 2:draw_arc(center,r*(.50+ring*.30),0,TAU,28,Color(col,.9-ring*.4),maxf(w*.45,1.5),true)
 		"shoot":
 			Icons.item_icon(self, "Bow", center, r * 1.35)
 		"jump":
@@ -976,6 +1005,7 @@ func _dock_center() -> Vector2:
 # ============================================================
 # HELP PANEL — the "?" button opens an in-game controls guide
 # ============================================================
+const GUIDE := preload("res://scripts/survival_guide.gd")
 const HELP_CONTENT := "[center][b]GAME CONTROLS[/b][/center]\n\n" \
 	+ "[b]BIRD HUNTING[/b]\nCraft a Bow and Arrows in BAG → CRAFT. Move the Bow to a hotbar slot and select it; Arrows can stay in the bag. Tap AIM to zoom, drag the view to line up a bird, then hold SHOOT to draw and release to fire. Lead moving birds and aim slightly above distant ones. Tap UN-AIM to return to normal view. Collect the bird where it lands and cook Raw Bird on a bonfire.\n\n" \
 	+ "[b]MOVE[/b]\nJoystick (bottom-left) = walk. Action buttons are on the right. Big button = jump / swim up. Hold RUN above JUMP to sprint; in water it becomes FAST SWIM (3.5 m/s). Release to swim normally. Fast swimming uses stamina.\n\n" \
@@ -985,8 +1015,9 @@ const HELP_CONTENT := "[center][b]GAME CONTROLS[/b][/center]\n\n" \
 	+ "[b]EDIT / REPAIR[/b]\nWhile aiming at your own piece, tap the pencil to lift it, then PLACE to set it down or the trash button to remove it (materials refunded).\n\n" \
 	+ "[b]FARMING QUICK START[/b]\n1) BAG → CRAFT → select Plant Pot, Plant Bed or Tree Pot. Review HAVE / NEED, choose a spot, then PLACE. Gather Soil on higher island land if needed. 2) Exit build mode. Tap a crop in the bag, then HOLD TO PLANT, or select it in the hotbar. 3) Aim at the empty pot or dry island sand/soil and tap PLANT. Coconut and banana need a Tree Pot on the raft. 4) Water soil and wait for maturity. 5) Hold HARVEST on root crops; tap ripe tree fruit to pick it. Banana bunches can be picked at any visible stage: green must be cooked, yellow can be eaten. Cut leaves for plates; cut the soft stem for cookable cores. At a fire, SERVE ON BANANA LEAF puts a cooked solid meal on a leaf. The harvested produce can be eaten with USE / EAT or planted again.\n\n" \
 	+ "[b]ROPE GUN[/b]\nStand on your raft and select the gun in the first quick slot. It cannot fire from islands, boats or the ocean. Hold CAST to charge and release to launch. RETURN appears while the hook is out and brings back its catch. Empty casts also return automatically. Selecting another quick slot hides CAST. Your gun cannot be dropped, spent or lost; Rope stacks in the bag are crafting materials.\n\n" \
+	+ "[b]GUNS AND EXO SUIT[/b]\nSelect a gun: USE becomes FIRE. Hold it to keep shooting and drag it to aim. RELOAD appears when the magazine is not full. With the Exo Suit on, hold JUMP in the air to fly and tap BLAST. Next to a stunned machine USE becomes FINISH.\n\n" \
 	+ "[b]BAG[/b]\nTap the BAG button to open your 30-slot inventory; drag items to move/swap/merge them. Tap a hotbar slot to select that item.\n\n" \
-	+ "[b]KEYBOARD (PC)[/b]\nWASD move · Space jump · Ctrl dive · E use · C craft · M map · B build · Tab next piece · P place · R/Y rotate · Delete remove · Q rope · F3 build overlay · F5 quick-save"
+	+ "[b]KEYBOARD (PC)[/b]\nWASD move · Space jump · Ctrl dive · E use · C craft · M map · B build · Tab next piece · P place · R/Y rotate · Delete remove · Q rope · Left mouse or E fire · R reload · G blast · F3 build overlay · F5 quick-save"
 
 
 func _toggle_help() -> void:
@@ -1043,10 +1074,25 @@ func _build_help_panel() -> void:
 
 	_help_text = RichTextLabel.new()
 	_help_text.bbcode_enabled = true
-	_help_text.text = HELP_CONTENT
+	_help_text.text = GUIDE.page(GUIDE.PAGES[0],HELP_CONTENT)
 	_help_text.scroll_active = true
 	_help_text.mouse_filter = Control.MOUSE_FILTER_STOP
 	_help_ui.add_child(_help_text)
+	for title in GUIDE.PAGES:
+		var tab := Button.new()
+		tab.text = title
+		tab.toggle_mode = true
+		tab.button_pressed = title==GUIDE.PAGES[0]
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.pressed.connect(_show_help_page.bind(str(title)))
+		_help_ui.add_child(tab)
+		_help_tabs.append(tab)
+	_help_ui.theme = UI_SURFACE.theme()
+
+func _show_help_page(title: String) -> void:
+	for tab in _help_tabs: tab.set_pressed_no_signal(tab.text==title)
+	_help_text.text = GUIDE.page(title,HELP_CONTENT)
+	_help_text.scroll_to_line(0)
 
 
 func _layout_help() -> void:
@@ -1068,6 +1114,12 @@ func _layout_help() -> void:
 	var fs := clampi(int(panel_h * 0.024), 14, 20)
 	_help_text.add_theme_font_size_override("normal_font_size", fs)
 	var close_s := fs * 2.6
+	var tab_gap := 6.0
+	var tab_w := (panel_w - pad_x * 2.0 - close_s - 10.0 - tab_gap * (_help_tabs.size()-1)) / maxi(1,_help_tabs.size())
+	for index in _help_tabs.size():
+		_help_tabs[index].add_theme_font_size_override("font_size", clampi(int(tab_w*.135),11,16))
+		_help_tabs[index].position = _help_panel.position + Vector2(pad_x + index*(tab_w+tab_gap), pad_y)
+		_help_tabs[index].size = Vector2(tab_w, maxf(close_s,40.0))
 	var top_off := pad_y + close_s * 1.4
 	_help_text.position = _help_panel.position + Vector2(pad_x, top_off)
 	_help_text.size = Vector2(panel_w - pad_x * 2.0, panel_h - top_off - pad_y)

@@ -296,12 +296,18 @@ func _ready() -> void:
 	var defense:=preload("res://scripts/raft_defense.gd").new();defense.name="RaftDefense";add_child(defense)
 	var hunt:=preload("res://scripts/treasure_hunt.gd").new();hunt.name="TreasureHunt";add_child(hunt)
 	var story:=preload("res://scripts/story_missions.gd").new();story.name="StoryMissions";add_child(story)
+	var suit:=preload("res://scripts/exo_suit.gd").new();suit.name="ExoSuit";add_child(suit)
+	var guns:=preload("res://scripts/firearms.gd").new();guns.name="Firearms";add_child(guns)
+	var combat_hud:=preload("res://scripts/combat_hud.gd").new();combat_hud.name="CombatHUD";$CanvasLayer.add_child(combat_hud);$CanvasLayer.move_child(combat_hud,0)
+	var director:=preload("res://scripts/robot_director.gd").new();director.name="RobotDirector";add_child(director)
+	var cinema:=preload("res://scripts/cinematics.gd").new();cinema.name="Cinematics";add_child(cinema)
+	var sea_tasks:=preload("res://scripts/sea_tasks.gd").new();sea_tasks.name="SeaTasks";add_child(sea_tasks)
 	rope_system.player = self
 	rope_system.camera = camera
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	camera.current = true
 	_apply_camera_mode(true)
-	cam_mode = CAM_TPS if GameSettings.third_person else CAM_FPS
+	cam_mode = GameSettings.camera_view
 	var entry_handoff := get_tree().root.get_node_or_null("WakeHandoff")
 	if entry_handoff != null and entry_handoff.get("resuming") != true:
 		cam_mode = CAM_FPS
@@ -846,6 +852,9 @@ func _advance_look(delta: float) -> void:
 func is_third_person() -> bool:
 	return cam_mode != CAM_FPS
 
+## Resting length of the follow arm for the chosen view.
+func camera_distance() -> float: return [0.0,2.3,4.8,7.5][cam_mode]
+
 func cycle_camera_mode() -> void:
 	cam_mode = (cam_mode + 1) % CAM_MODE_COUNT
 	_apply_camera_mode()
@@ -1198,6 +1207,7 @@ func _handle_pickup() -> void:
 	if not Input.is_action_just_pressed("interact"):
 		return
 	if is_instance_valid(get_node("HuntingCargo").held):get_node("HuntingCargo").place();return
+	if get_node("RobotDirector").finish():return
 	var salvage_target:=get_node("OceanSalvage").aimed_cache() as StaticBody3D
 	if salvage_target!=null:get_node("OceanSalvage").start_recovery(salvage_target);return
 	var bottle_target:=get_node("TreasureHunt").aimed_bottle() as StaticBody3D
@@ -1217,7 +1227,7 @@ func _handle_pickup() -> void:
 		get_node("SurvivalTools").call("use")
 		return
 	# SHOOT is dedicated to the selected bow; CLIMB has its own touch button.
-	if active_item in ["Bow","Spear", "Bandage", "Diving Tank", "Torch","Burning Torch","Medkit","Can","Tumbler","Solar Torch","Binoculars","Walkie Talkie","WindGenerator","ElectricLamp","Wire"] and (active_item!="ElectricLamp" or _held_led_target()==null):
+	if active_item in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Exo Suit","Bandage", "Diving Tank", "Torch","Burning Torch","Medkit","Can","Tumbler","Solar Torch","Binoculars","Walkie Talkie","WindGenerator","ElectricLamp","Wire"] and (active_item!="ElectricLamp" or _held_led_target()==null):
 		_handle_selected_item_use()
 		return
 	# Boarding the raft from the water takes priority over pickups: when the
@@ -1328,6 +1338,12 @@ func _handle_selected_item_use() -> void:
 		get_node("SurvivalServices").call("use_item",active_item)
 		return
 	match active_item:
+		"Salvage Pistol","Scrap Rifle","Arc Cannon":
+			get_node("Firearms").call("pull_trigger")
+			return
+		"Exo Suit":
+			get_node("ExoSuit").call("toggle")
+			return
 		"Solar Torch","Binoculars","Walkie Talkie","ElectricLamp":
 			get_node("PortableElectronics").call("use")
 			return
@@ -1719,6 +1735,7 @@ func _collect_debris(debris: Node3D) -> void:
 		return
 	play_action("grab",.85,debris.global_position,Inventory.canonical_item(item_name))
 	debris.set("collected", true)
+	get_node("SurvivalProgression").call("record","collect_debris")
 	if debris.has_method("get_pickup_id"):
 		Inventory.mark_island_pickup_collected(str(debris.call("get_pickup_id")))
 	play_world_sfx(PICKUP_SOUND,-8.0,debris.global_position)
@@ -1771,7 +1788,7 @@ func _poll_gameplay_actions() -> void:
 		_poll_edit_actions()
 		return
 	# E double-click: pickup a piece for editing (works in and out of build mode).
-	if Input.is_action_just_pressed("interact") and active_item not in ["Bow","Spear"]:
+	if Input.is_action_just_pressed("interact") and active_item not in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon"]:
 		_handle_double_click_edit()
 		if _editing != null:
 			_update_edit_follow()
@@ -2052,6 +2069,10 @@ func _write_save(slot: String) -> bool:
 	meta["ocean_salvage"] = get_node("OceanSalvage").call("save_state")
 	meta["raft_defense"] = get_node("RaftDefense").call("save_state")
 	meta["treasure_hunt"] = get_node("TreasureHunt").call("save_state")
+	meta["firearms"] = get_node("Firearms").call("save_state")
+	meta["exo_suit"] = get_node("ExoSuit").call("save_state")
+	meta["sea_tasks"] = get_node("SeaTasks").call("save_state")
+	meta["robots"] = get_node("RobotDirector").call("save_state")
 	var supply:=get_tree().current_scene.get_node_or_null("DebrisSpawner")
 	if supply!=null:meta["garden_supply"]=supply.call("save_garden_supply")
 	meta["wildlife"] = get_node("IslandWildlife").call("save_state")
@@ -2100,6 +2121,15 @@ func _flush_save() -> void:
 func quick_save() -> bool:
 	if not _write_save("quick"): return false
 	_hud_toast("QUICK-SAVED")
+	return true
+
+
+## Written by itself after every chapter, story scene and boss: the "main"
+## save that Continue opens. The quick-save slot stays the player's own.
+func checkpoint(label: String) -> bool:
+	if Stats.health<=0.0 or not _write_save("main"): return false
+	_save_pending = false
+	_hud_toast("CHECKPOINT SAVED · "+label,3.0)
 	return true
 
 
@@ -2374,6 +2404,11 @@ func _update_hand_item() -> void:
 		var tool:=preload("res://scripts/survival_tool_visual.gd").create(active_item)
 		tool.position=Vector3(0,-.04,-.13);tool.rotation.x=-.18
 		_hand_item.add_child(tool);return
+	if active_item in preload("res://scripts/weapon_visual.gd").ITEMS:
+		var weapon:=preload("res://scripts/weapon_visual.gd").create(active_item)
+		var gun:=active_item in preload("res://scripts/weapon_visual.gd").GUNS
+		weapon.position=preload("res://scripts/firearms.gd").GRIP[active_item] if gun else Vector3(0,-.02,-.24)
+		_hand_item.add_child(weapon);return
 	if active_item in ["WindGenerator","ElectricLamp"]:
 		var recovered:=preload("res://scripts/resource_visual.gd").create(active_item)
 		recovered.scale=Vector3.ONE*.45;recovered.position=Vector3(0,-.05,-.25);_hand_item.add_child(recovered);return
@@ -2687,6 +2722,10 @@ func _update_hand_sway(_delta: float) -> void:
 	if active_item in ["Bow","Spear"] and _equipment!=null and _equipment.aiming:bob=0;sway=0;roll=0
 	_hand_item.position = Vector3(0.0, bob, kick * 0.055)
 	_hand_item.rotation = Vector3(-kick * 0.12, sway, roll)
+	var guns := get_node_or_null("Firearms")
+	if guns != null and not str(guns.call("gun")).is_empty():
+		_hand_item.position = _hand_item.position*(1.0-.85*float(guns.get("_aim_blend"))) + guns.call("view_position")
+		_hand_item.rotation = _hand_item.rotation*(1.0-.85*float(guns.get("_aim_blend"))) + guns.call("view_rotation")
 	if active_item == "Fishing Rod" and _fishing_time_remaining > 0.0:
 		_hand_item.rotation.x += sin(_hand_time * 5.0) * 0.035
 	if active_item == "Bow" and _equipment != null:
@@ -2718,6 +2757,9 @@ func _update_hand_sway(_delta: float) -> void:
 ##     case — in real life you only take debris that is within your pickable
 ##     range, and the E key collects those even without precise aiming).
 func interaction_caption() -> String:
+	var machines := get_node_or_null("RobotDirector")
+	if machines != null and machines.call("finishable") != null:
+		return "FINISH"
 	if is_instance_valid(get_node("HuntingCargo").held):return "PLACE / LOAD"
 	if get_node("OceanSalvage").aimed_cache()!=null:return "RECOVER CARGO"
 	if get_node("TreasureHunt").aimed_bottle()!=null:return "OPEN BOTTLE"
@@ -2756,6 +2798,10 @@ func interaction_caption() -> String:
 		return "EQUIP" if active_item == "Diving Tank" else "HEAL"
 	if active_item == "Bow":
 		return "SHOOT"
+	if active_item in preload("res://scripts/weapon_visual.gd").GUNS:
+		return str(get_node("Firearms").call("caption"))
+	if active_item == "Exo Suit":
+		return "TAKE OFF" if get_node("ExoSuit").worn else "SUIT UP"
 	if _is_sand_surface_hit():
 		if PlantDB.crop_for_item(active_item)!="":return "PLANT"
 		return "GATHER SOIL" if aim_point.y>1.0 else "GATHER SAND"
@@ -2792,6 +2838,9 @@ func interaction_caption() -> String:
 
 
 func can_interact_now() -> bool:
+	var machines := get_node_or_null("RobotDirector")
+	if machines != null and machines.call("finishable") != null:
+		return true
 	if is_instance_valid(get_node("HuntingCargo").held):return true
 	if get_node("OceanSalvage").aimed_cache()!=null:return true
 	if get_node("TreasureHunt").aimed_bottle()!=null:return not get_node("TreasureHunt").busy()
@@ -2822,8 +2871,10 @@ func can_interact_now() -> bool:
 		return true
 	if active_item in ["Coconut", "Banana", "Fish", "Cooked Fish", "Roast Bird", "Baked Potato", "Potato", "Carrot", "Tomato", "Onion", "Water"] and Inventory.has(active_item, 1):
 		return true
-	if active_item == "Bow":
+	if active_item == "Bow" or active_item == "Exo Suit":
 		return true
+	if active_item in preload("res://scripts/weapon_visual.gd").GUNS:
+		return not is_swimming
 	if active_item == "Life Vest" and Inventory.has("Life Vest", 1) and not life_vest_equipped:
 		return true
 	if active_item == "Fishing Rod" and _valid_fishing_cast() and _fishing_time_remaining <= 0.0:

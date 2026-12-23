@@ -140,6 +140,34 @@ const float E2_F = 0.026;
 const float E1_S = 0.06;
 const float E2_S = 0.10;
 
+// Things that hit the water (surface_impacts.gd): each entry is one ring that
+// spreads at the real group speed for its wavelength.
+uniform int impact_count = 0;
+uniform vec4 impact_a[8];   // x, z, age, wave height
+uniform vec4 impact_b[8];   // wavelength, crest speed, body radius, life
+
+// xy = surface slope, z = churned foam at the point of entry
+vec3 impact_rings(vec2 at) {
+	vec3 total = vec3(0.0);
+	for (int i = 0; i < impact_count; i++) {
+		vec2 off = at - impact_a[i].xy;
+		float d = length(off);
+		float age = impact_a[i].z;
+		float len = impact_b[i].x;
+		float front = impact_b[i].z + impact_b[i].y * 0.5 * age;
+		if (d > front + len * 3.0) { continue; }
+		float k = 6.2831853 / len;
+		// Energy spreads round a growing circle, so height falls with sqrt(radius).
+		float high = impact_a[i].w * sqrt(impact_b[i].z / max(d, impact_b[i].z));
+		float packet = (d - front) / (len * (0.9 + age * 0.35));
+		float env = exp(-packet * packet);
+		total.xy += off / max(d, 0.02) * (-high * k * sin(k * (d - impact_b[i].y * age))) * env;
+		float patch_size = impact_b[i].z * (1.6 + age * 0.9);
+		total.z += exp(-d * d / (patch_size * patch_size)) * exp(-age * 1.5);
+	}
+	return total;
+}
+
 varying vec2 v_warp;  // meander offset, shared by the fragment fine-detail layers
 
 float water_hash(vec2 p) {
@@ -293,6 +321,12 @@ void fragment() {
 	}
 	// Realism pass 3: livelier near-field chop so the surface never reads as a
 	// glossy plane; still fades with pixel footprint and distance.
+	vec3 impact = vec3(0.0);
+	if (impact_count > 0) {
+		impact = impact_rings(world_pos.xz);
+		impact.xy *= 1.0 - smoothstep(60.0, 110.0, dist);
+		n = normalize(vec3(n.x - impact.x, n.y, n.z - impact.y));
+	}
 	n = normalize(vec3(n.x - ripple_slope.x*mix(0.16,1.25,fine)*detail_lod,
 		n.y, n.z - ripple_slope.y*mix(0.16,1.25,fine)*detail_lod));
 	ndv = max(dot(n, tocam), 0.0);
@@ -475,6 +509,10 @@ void fragment() {
 	vec3 foam_col = mix(water_foam_color * 0.9, vec3(0.30, 0.40, 0.52), night_factor);
 	foam_col = mix(foam_col, water_foam_color * 0.5, twilight_factor * 0.6);
 	light_add += cap * foam_col * 0.12 * (1.0 - night_factor * 0.45);
+
+	// Churned white water where something has just gone in.
+	light_add += foam_col * smoothstep(0.30, 0.95, impact.z * (0.45 + ripple.x * 0.9)) * 0.55;
+	base *= 1.0 + clamp((impact.x + impact.y) * 0.8, -0.35, 0.45);
 
 	// ---- Subsurface light through thin wave crests (realism pass 2026-12) ----
 	// When the sun sits behind a rising crest, light crossing the thin water

@@ -1,0 +1,39 @@
+extends RefCounted
+## Sectioned guide shown by the HELP button. Food, water and health numbers are
+## read from food_rules.gd, so the guide can never disagree with the game.
+const FOOD := preload("res://scripts/food_rules.gd")
+const PAGES := ["FOOD","WATER","HEALTH","POWER","FIGHTING","CONTROLS"]
+const GOOD := "#8fe3b0"
+const BAD := "#ff8a70"
+
+static func _row(item: String) -> String:
+	var values: Array = FOOD.effects(item)
+	var out := "[cell][b]%s[/b]   [/cell]"%item
+	for value in values: out += "[cell][color=%s]%s[/color]   [/cell]"%[GOOD if int(value)>0 else BAD if int(value)<0 else "#7f8c8c","%+d"%int(value) if int(value)!=0 else "·"]
+	return out
+
+static func _table(items: Array) -> String:
+	var text := "[table=4][cell][color=#d8b878]ITEM[/color]   [/cell][cell][color=#d8b878]FOOD[/color]   [/cell][cell][color=#d8b878]WATER[/color]   [/cell][cell][color=#d8b878]HEALTH[/color][/cell]"
+	for item in items: text += _row(item)
+	return text+"[/table]"
+
+static func _best(raw: bool) -> Array:
+	var items: Array = []
+	if raw:
+		for item in FOOD.RAW:
+			if not FOOD.is_drink(item): items.append(item)
+	else: items = FOOD.RECIPES.keys()
+	items.sort_custom(func(a: String,b: String) -> bool: return _score(a)>_score(b))
+	return items
+static func _score(item: String) -> int:
+	var values: Array = FOOD.effects(item)
+	return int(values[0])+int(values[1])+int(values[2])*3
+
+static func page(title: String, controls: String) -> String:
+	match title:
+		"FOOD": return "[b]COOKED FOOD GIVES HEALTH[/b]\nCook at a Campfire or Cooking Setup. Best meals first.\n\n"+_table(_best(false))+"\n\n[b]RAW FOOD[/b]\nRed health numbers hurt you. Cook those first.\n\n"+_table(_best(true))
+		"WATER": return "[b]NEVER DRINK THE SEA[/b]\nBoil it at a fire, or use a Water Purifier or Rain Collector.\n\n"+_table(["Clean Water Can","Boiled Water Tumbler","Water","Ocean Water Tumbler","Dirty Water Can"])+"\n\nSwimming uses food and water twice as fast. Running uses 1.6 times as much."
+		"HEALTH": return "[b]HOW HEALTH WORKS[/b]\n• Food and Water both above 80: health slowly returns by itself.\n• Food or Water at 0: health slowly falls.\n• Bandage: +25 health. Medkit: a full treatment, stand still.\n• Cooked meals give up to +15 health each.\n• Under water, watch OXYGEN. At 0 you lose health quickly.\n• Finishing a stunned machine gives +20 health.\n\n[b]IF YOU ARE IN TROUBLE[/b]\n1. Get away and break its line of sight.\n2. Bandage.\n3. Eat something cooked, then drink."
+		"POWER": return "[b]CAMP POWER[/b]\nWind Generator + Wire runs lamps, the Electric Purifier and the Rescue Radio.\n\n[b]POWER CELLS[/b]\nTaken from machines, or crafted from Robot Scrap and a Battery. One cell reloads the Arc Cannon. Three build a Suit Core.\n\n[b]EXO SUIT[/b]\nSelect it and tap SUIT UP.\n• Takes 65% of a hit out of its battery.\n• Hold JUMP in the air to fly.\n• BLAST throws nearby machines back and wipes out their shots (35% power).\n• The battery refills after 2.5 seconds without use."
+		"FIGHTING": return "[b]READ THE MACHINE[/b]\nThe eye flares and whines before every shot. Move sideways as it fires: the bolts can be dodged.\n\n[b]SKIMMER[/b] · flying scout. Aim for the eye. A strong hit stops its shot.\n[b]STALKER[/b] · four legs. Circle it, use rocks as cover. At low health it is stunned: get close and tap FINISH.\n[b]WARDEN[/b] · boss. Shoot the red core in its chest. A red ring means a ground slam: jump or back away. Twice it calls for help.\n\n[b]WEAPONS[/b]\nSalvage Pistol: accurate. Scrap Rifle: fast. Arc Cannon: heavy, hits an area.\nHold FIRE to shoot, AIM to steady, RELOAD before a fight. Weak-point hits do double damage."
+	return controls

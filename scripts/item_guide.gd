@@ -9,6 +9,14 @@ const NAMES := {"Rope Gun":"Rope Launcher", "Torch":"Fire Torch", "Diving Tank":
 	"ElectricPurifier":"Electric Purifier", "RescueRadio":"Rescue Radio", "SeedDryingTray":"Seed Drying Tray",
 	"BoatWorkshop":"Boat Workshop", "StorageBox":"Storage Box", "CookingSetup":"Cooking Setup", "FishingNet":"Fishing Net"}
 const PURPOSES := {
+	"Salvage Pistol":"Your first gun, built from scout parts. Accurate, 12 rounds. Uses Ammo Clips.",
+	"Scrap Rifle":"Automatic, 30 rounds. Short bursts stay accurate. Uses Ammo Clips.",
+	"Arc Cannon":"Heavy energy weapon that also hits machines near the target. Uses Power Cells.",
+	"Ammo Clip":"One full magazine for the Salvage Pistol or Scrap Rifle.",
+	"Power Cell":"Glowing machine battery. Loads the Arc Cannon and builds the Suit Core.",
+	"Robot Scrap":"Armour and circuits from destroyed machines. Builds guns, power cells and the Exo Suit.",
+	"Suit Core":"The heart of the Exo Suit.",
+	"Exo Suit":"Armour that absorbs hits, flies while JUMP is held, and fires a BLAST.",
 	"Banana":"Ripe yellow banana. Eat directly, cook, or plant in a Tree Pot or island soil.",
 	"Green Banana":"Unripe green banana. Cook at a bonfire or Cooking Setup before eating.",
 	"Partly Ripe Banana":"Turning yellow. Eat directly or wait for fully yellow fruit on the plant.",
@@ -57,7 +65,7 @@ static func category(item: String) -> String:
 	if item in ["PlanterPot","PlanterBox","TreePot","SeedDryingTray"]:return "Garden"
 	if FOOD.edible(item) or item in ["Can","Tumbler","Cooking Foil","Bandage","Medkit","Life Vest","Diving Tank"]:return "Survival"
 	if Inventory.RECIPES.has(item) or item in ["Sail Kit","Motor Kit","Rowboat Kit","Paddle","Anchor"]:return "Camp & travel"
-	if item in ["Axe","Pickaxe","Shovel","Spear","Bow","Arrow","Fishing Rod","Torch","Burning Torch","Solar Torch","Binoculars","Walkie Talkie","Rope Gun","Repair Kit"]:return "Tools"
+	if item in ["Axe","Pickaxe","Shovel","Spear","Bow","Arrow","Fishing Rod","Torch","Burning Torch","Solar Torch","Binoculars","Walkie Talkie","Salvage Pistol","Scrap Rifle","Arc Cannon","Ammo Clip","Exo Suit","Rope Gun","Repair Kit"]:return "Tools"
 	if PlantDB.crop_for_item(item)!="" or item.contains("Seed"):return "Garden"
 	return "Materials"
 
@@ -78,6 +86,8 @@ static func nutrition(item: String) -> String:
 static func quick_action(item: String) -> String:
 	if item in ["Rope","Rope Gun"]:return "On your raft: hold CAST, aim, release · RETURN recalls"
 	if item=="Spear":return "Tap to stab · Hold, aim, release to throw"
+	if item in ["Salvage Pistol","Scrap Rifle","Arc Cannon"]:return "Hold FIRE to shoot · AIM to steady · RELOAD (R)"
+	if item=="Exo Suit":return "Tap to wear · Hold JUMP to fly · BLAST (G)"
 	if item=="Bow":return "Hold to draw · Aim and release to shoot"
 	if item=="Fishing Rod":return "Aim down at water · FISH · Tap TAKE FISH after reeling"
 	if item=="Axe":return "Aim at a tree · Use to chop"

@@ -169,6 +169,7 @@ func _inventory_changed() -> void:
 func gameplay_input_blocked() -> bool:
 	var actor:=_get_player()
 	if actor!=null and actor.has_node("SurvivalServices") and actor.get_node("SurvivalServices").is_modal():return true
+	if actor!=null and actor.has_node("Cinematics") and (actor.get_node("Cinematics").busy() or actor.get_node("Cinematics").choosing()):return true
 	return _trip_skipping() or GameSettings.is_open or _map_open or _craft_open or _bag_open or _paused or _death_open
 
 func _trip_skipping() -> bool:
@@ -756,6 +757,8 @@ func _build_cache_key() -> String:
 		key+="|trip"+str(vessel.call("has_active_course"))+str(int(vessel.call("get_course_distance")))+str(_trip_skipping())
 	if _map_open:key+="|heading"+str(snappedf(p.global_rotation.y,.01))+"|position"+str(p.global_position.snapped(Vector3.ONE))
 	var salvage:=p.get_node_or_null("OceanSalvage")
+	var sea:=p.get_node_or_null("SeaTasks")
+	if sea!=null:key+="|sea"+sea.line()
 	if salvage!=null:key+="|cargo"+salvage.objective()+salvage.journal_caption()
 	if progress!=null and (progress.oxygen<=25 or (progress.diving_tank and progress.air_tank_seconds<=30)):key+="|airblink"+str(floori(float(Time.get_ticks_msec())/400.0))
 	key += "|valid" + str(p.get("build_valid") == true)
@@ -1621,6 +1624,13 @@ func _draw_mission() -> void:
 	if show_air:rect.size.y+=24
 	if show_wet:rect.size.y+=22
 	var width:=rect.size.x
+	var sea:=player.get_node_or_null("SeaTasks")
+	if sea!=null and not str(sea.line()).is_empty():
+		var card:=Rect2(rect.position+Vector2(0,rect.size.y+6),Vector2(width,44))
+		_draw_rounded(card,9,Color(0.03,0.10,0.115,0.66))
+		draw_circle(card.position+Vector2(15,15),4,UI_SURFACE.CYAN)
+		_draw_text(sea.line(),card.position+Vector2(27,20),13,Color(.84,.94,.94))
+		_draw_text(sea.reward_line(),card.position+Vector2(27,37),11,UI_SURFACE.EMERALD)
 	_draw_rounded(rect, 9, Color(0.03,0.10,0.115,0.80))
 	_draw_text("%s" % progress.CHAPTERS[progress.level-1][0], rect.position+Vector2(12,20),14,Color(0.86,0.77,0.57))
 	var font := ThemeDB.fallback_font
