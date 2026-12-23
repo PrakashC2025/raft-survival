@@ -38,6 +38,11 @@ project/assembly_name="RaftSurvival"
 
 enabled=PackedStringArray("res://addons/sky_3d/plugin.cfg")
 
+[game]
+
+testing/unlimited=true
+testing/unlock_all=true
+
 [gui]
 
 theme/default_font_multichannel_signed_distance_field=true

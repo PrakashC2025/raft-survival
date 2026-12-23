@@ -40,6 +40,28 @@ var loaded_meta: Dictionary = {}
 ## cannot respawn the same resource pile every time the world is reloaded.
 var collected_island_pickups: Dictionary = {}
 
+## Testing defaults, both switched in one place: project.godot, section [game].
+##   testing/unlimited   supplies never run out and need not be carried
+##   testing/unlock_all  every weapon, suit, machine and recipe is open at once
+## Set both to false before the release build.
+const SUPPLIES := ["Wood","Rope","Plastic","Barrel","Stone","Metal","Soil","Sand","Clay","Sponge","Screw","Wire","Motor","Battery",
+	"Robot Scrap","Power Cell","Suit Core","Ammo Clip","Arrow","Harpoon","Cooking Foil","Glass","Concrete"]
+## Used up one at a time in play, but only while at least one is carried.
+const REFILLED := ["Bandage","Medkit","Repair Kit","Battery","Torch"]
+const PLENTY := 9999
+var unlimited := bool(ProjectSettings.get_setting("game/testing/unlimited",false))
+var unlock_all := bool(ProjectSettings.get_setting("game/testing/unlock_all",false))
+var testing_gear := 0
+const TESTING_GEAR_REVISION := 1
+const TESTING_GEAR := {"Axe":1,"Pickaxe":1,"Spear":1,"Salvage Pistol":1,"Scrap Rifle":1,"Arc Cannon":1,"Exo Suit":1,"Power Sword":1,"Harpoon Gun":1,"Net Gun":1,
+	"Shovel":1,"Bow":1,"Fishing Rod":1,"Diving Tank":1,"Medkit":3,"Bandage":5,"Boiled Water Tumbler":1,"Cooked Fish":5}
+
+## True for a supply that never runs out in the current testing set-up.
+func endless(item: String) -> bool: return unlimited and canonical_item(item) in SUPPLIES
+func _kept(item: String) -> bool:
+	return unlimited and (item in SUPPLIES or item in REFILLED or (FOODS.edible(item) and not item.contains("Can") and not item.contains("Tumbler")))
+const FOODS := preload("res://scripts/food_rules.gd")
+
 # Test/debug toggle. When true, crafting never consumes resources (handy for
 # trying out the building system). Flip it with the debug key in Player.
 var infinite: bool = false
@@ -114,6 +136,7 @@ const ITEM_RECIPES := {
 	"Ammo Clip": {"Metal":2},
 	"Scrap Rifle": {"Metal":12,"Robot Scrap":6,"Screw":4},
 	"Power Cell": {"Robot Scrap":3,"Battery":1},
+	"Power Sword": {"Metal":10,"Robot Scrap":8,"Power Cell":1},
 	"Arc Cannon": {"Robot Scrap":14,"Power Cell":2,"Wire":4},
 	"Suit Core": {"Power Cell":3,"Robot Scrap":4},
 	"Exo Suit": {"Suit Core":1,"Metal":20,"Robot Scrap":12,"Wire":4},
@@ -140,6 +163,12 @@ func _ensure_slots() -> void:
 func grant_testing_resources() -> void:
 	if not TESTING_RESOURCES_ENABLED:
 		return
+	if unlock_all and testing_gear<TESTING_GEAR_REVISION:
+		# Every weapon and tool once per save, as far as the bag has room.
+		testing_gear = TESTING_GEAR_REVISION
+		for item in TESTING_GEAR:
+			if total(item)<1 and can_store(item,TESTING_GEAR[item]): add(item,TESTING_GEAR[item])
+	if unlimited: return     # supplies need no bag space at all
 	# Separate migration flag grants soil to existing saves without refilling wood etc.
 	if testing_soil_revision < TESTING_SOIL_REVISION:
 		var soil_needed := maxi(0,TESTING_RESOURCE_AMOUNT-total("Soil"))
@@ -200,6 +229,12 @@ func notify_pickup(item: String, amount: int) -> void:
 	pickup_received.emit(canonical_item(item), amount)
 
 func total(item: String) -> int:
+	item = canonical_item(item)
+	if endless(item): return PLENTY
+	return carried(item)
+
+## What is really in the bag, without the endless testing supply.
+func carried(item: String) -> int:
 	item = canonical_item(item)
 	var t := 0
 	for i in range(slots.size()):
@@ -317,6 +352,9 @@ func _fill_empty_stacks(item: String, amount: int, from: int, to: int) -> int:
 ## Remove `amount` of an item, consuming bag stacks before hotbar stacks.
 func remove(item: String, amount: int) -> void:
 	item = canonical_item(item)
+	if _kept(item) and total(item)>=amount:
+		changed.emit()
+		return
 	_ensure_slots()
 	var remaining: int = amount
 	for i in range(SLOT_COUNT - 1, -1, -1):
@@ -482,6 +520,7 @@ func _simulate_fill_empty(simulated: Array, item_name: String, amount: int,
 
 func _simulate_remove(simulated: Array, item_name: String, amount: int) -> int:
 	item_name = canonical_item(item_name)
+	if _kept(item_name) and total(item_name)>=amount: return 0
 	var remaining := maxi(0, amount)
 	for i in range(simulated.size() - 1, -1, -1):
 		if remaining <= 0:
@@ -513,6 +552,7 @@ func craft_item(item_name: String, quantity: int=1) -> bool:
 	return true
 
 func recipe_unlocked(recipe: String) -> bool:
+	if unlock_all: return true
 	if recipe in ["WindGenerator","ElectricLamp"] and has(recipe,1):return true
 	var progress := get_tree().get_first_node_in_group("survival_progression")
 	return progress == null or bool(progress.call("unlocked", recipe))
@@ -584,6 +624,7 @@ func save_game(extra: Dictionary = {}, slot: String = "main") -> bool:
 	var data := {
 		"version": SAVE_VERSION,
 		"testing_resources_granted": testing_resources_granted,
+		"testing_gear": testing_gear,
 		"testing_soil_granted": testing_soil_granted,
 		"testing_soil_revision": testing_soil_revision,
 		"slots": slot_data,
@@ -618,6 +659,7 @@ func load_game(slot: String = "main") -> Dictionary:
 	loaded_meta = {}
 	collected_island_pickups.clear()
 	testing_resources_granted = bool(data.get("testing_resources_granted", false))
+	testing_gear = int(data.get("testing_gear",0)) if data.get("testing_gear",0) is float or data.get("testing_gear",0) is int else 0
 	testing_soil_granted = bool(data.get("testing_soil_granted", false))
 	testing_soil_revision = int(data.get("testing_soil_revision",0))
 	var saved_pickups: Variant = data.get("collected_island_pickups", [])
@@ -651,6 +693,7 @@ func load_game(slot: String = "main") -> Dictionary:
 func new_game_reset(clear_save_files: bool = true) -> void:
 	_ensure_slots()
 	testing_resources_granted = false
+	testing_gear = 0
 	testing_soil_granted = false
 	testing_soil_revision = 0
 	for i in range(slots.size()):

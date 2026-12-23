@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)][string]$GodotPath,
-    [string[]]$Tests = @('rope_smoke.gd', 'testing_resources_smoke.gd', 'mobile_smoke.gd', 'foundation_smoke.gd', 'environment_smoke.gd', 'island_marker_smoke.gd', 'menu_loading_smoke.gd', 'survival_loop_smoke.gd', 'advanced_survival_smoke.gd', 'cinematic_raft_smoke.gd', 'world_visual_smoke.gd', 'visual_build_overhaul_smoke.gd', 'island_visual_smoke.gd', 'raft_treasure_smoke.gd', 'torch_fire_smoke.gd', 'story_missions_smoke.gd', 'low_memory_smoke.gd', 'kit_foliage_smoke.gd', 'actions_feel_smoke.gd', 'horizon_ranges_smoke.gd', 'island_cliffs_smoke.gd', 'walk_feel_smoke.gd', 'kelp_forest_smoke.gd', 'underwater_audio_smoke.gd', 'wire_only_power_smoke.gd', 'grass_meadows_smoke.gd', 'props_realism_smoke.gd', 'tools_actions_smoke.gd', 'fit_cargo_hanging_smoke.gd', 'held_items_realism_smoke.gd', 'fish_grass_smoke.gd', 'fishing_eating_sound_smoke.gd', 'arm_grip_smoke.gd', 'robot_combat_smoke.gd', 'temple_isle_smoke.gd', 'tree_climb_smoke.gd', 'titan_smoke.gd', 'titan_arrival_smoke.gd', 'robot_guard_smoke.gd'),
+    [string[]]$Tests = @('rope_smoke.gd', 'testing_resources_smoke.gd', 'testing_unlimited_smoke.gd', 'mobile_smoke.gd', 'foundation_smoke.gd', 'environment_smoke.gd', 'island_marker_smoke.gd', 'menu_loading_smoke.gd', 'survival_loop_smoke.gd', 'advanced_survival_smoke.gd', 'cinematic_raft_smoke.gd', 'world_visual_smoke.gd', 'visual_build_overhaul_smoke.gd', 'island_visual_smoke.gd', 'raft_treasure_smoke.gd', 'torch_fire_smoke.gd', 'story_missions_smoke.gd', 'low_memory_smoke.gd', 'kit_foliage_smoke.gd', 'actions_feel_smoke.gd', 'horizon_ranges_smoke.gd', 'island_cliffs_smoke.gd', 'walk_feel_smoke.gd', 'kelp_forest_smoke.gd', 'underwater_audio_smoke.gd', 'wire_only_power_smoke.gd', 'grass_meadows_smoke.gd', 'props_realism_smoke.gd', 'tools_actions_smoke.gd', 'fit_cargo_hanging_smoke.gd', 'held_items_realism_smoke.gd', 'fish_grass_smoke.gd', 'fishing_eating_sound_smoke.gd', 'arm_grip_smoke.gd', 'robot_combat_smoke.gd', 'temple_isle_smoke.gd', 'tree_climb_smoke.gd', 'titan_smoke.gd', 'titan_arrival_smoke.gd', 'robot_guard_smoke.gd'),
     [string[]]$GodotUserArgs = @(),
     [string[]]$GodotEngineArgs = @(),
     [switch]$StrictWarnings
@@ -17,6 +17,8 @@ foreach ($folder in @('.godot', 'addons', 'audio', 'video', 'models', '3d models
     }
 }
 $config = '[application]' + [Environment]::NewLine + 'config/use_custom_user_dir=true' + [Environment]::NewLine + 'config/custom_user_dir_name="OceanSurvivalSourceMobileTests-' + (Split-Path $sourceRoot -Leaf) + '"'
+# Tests run under the release rules: supplies are spent and recipes unlock.
+$config += [Environment]::NewLine + '[game]' + [Environment]::NewLine + 'testing/unlimited=false' + [Environment]::NewLine + 'testing/unlock_all=false'
 if ($StrictWarnings) {
     # Promote Godot 4.7's normally enabled first-party warnings only in this
     # isolated project. Keep the owner's settings and addon directory rules.
