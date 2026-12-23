@@ -9,6 +9,7 @@ var _dry_sun_energy := 1.0
 var _dry_moon_energy := 0.3
 static var _occluders: Dictionary = {}
 const EVENING_PANORAMA: Texture2D = preload("res://textures/sky/golden_evening_v1.png")
+const MOON := preload("res://scripts/moon_calendar.gd")
 const NIGHT_CLOUDS: Texture2D = preload("res://textures/sky/moonlit_clouds_v1.png")
 const MORNING_PANORAMA: Texture2D = preload("res://textures/sky/peach_morning_v1.png")
 const AFTERNOON_PANORAMA: Texture2D = preload("res://textures/sky/blue_afternoon_v1.png")
@@ -87,6 +88,13 @@ func _update_night_moon() -> void:
 	dome.set("moon_altitude", acos(elevation))
 	var material: ShaderMaterial = dome.get("sky_material")
 	material.set_shader_parameter("night_moon_visibility", 1.0 - smoothstep(-0.16, -0.025, sun.y))
+	var date := MOON.date_of(_clock)
+	MOON.phase_now = MOON.phase(date,hour)
+	var across := MOON.crossing(date,hour)
+	MOON.eclipse = MOON.depth(across)
+	material.set_shader_parameter("moon_phase",MOON.phase_now)
+	material.set_shader_parameter("eclipse_across",across)
+	material.set_shader_parameter("eclipse_depth",MOON.eclipse)
 
 static func particles(amount: int, extent: Vector3, color: Color, size: Vector2, emissive: bool) -> GPUParticles3D:
 	var emitter := GPUParticles3D.new()
@@ -223,9 +231,9 @@ func _process(delta: float) -> void:
 		env.fog_light_color = Color("192b44") if night else (Color("a88672") if dawn or dusk else Color("91b9ca"))
 	# Match the celestial light continuously, including restored calendar dates.
 	# Hour thresholds caused a visible brightness jump before sunrise/sunset.
-	env.ambient_light_energy = lerpf(0.52,0.62,daylight) * lerpf(1.0,0.64,storm)
-	_sky.set("sun_energy",_dry_sun_energy * lerpf(1.0,0.22,storm))
-	_sky.set("moon_energy",_dry_moon_energy * lerpf(1.0,0.55,storm))
+	env.ambient_light_energy = lerpf(0.52,0.62,daylight) * lerpf(1.0,0.64,storm) * lerpf(1.0,.36,MOON.eclipse)
+	_sky.set("sun_energy",_dry_sun_energy * lerpf(1.0,0.22,storm) * lerpf(1.0,.045,MOON.eclipse*MOON.eclipse))
+	_sky.set("moon_energy",_dry_moon_energy * lerpf(1.0,0.55,storm) * lerpf(.42,1.12,MOON.lit(MOON.phase_now)))
 	var fill := _sky.get_node_or_null("FillLight") as DirectionalLight3D
 	if fill != null:
 		# Broad sky bounce: diffuse only, so sunlight still owns water/wood glints.

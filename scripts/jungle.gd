@@ -11,6 +11,8 @@ const CLEAR := 22.5                 # the temple court and its wall
 var island: Node3D
 static var _tuft: ArrayMesh
 static var _fern: ArrayMesh
+var _soft: Array = []
+var _walker: Node3D
 
 func _path(point: Vector2) -> bool: return absf(point.x-sin(point.y*.12)*2.2)<2.1 and point.y>15.0
 
@@ -18,22 +20,22 @@ func build() -> void:
 	name = "Jungle";island = get_parent() as Node3D
 	var rng := RandomNumberGenerator.new();rng.seed = 771177
 	var spots: Array[Vector2] = [];var hangs := []
-	for attempt in 900:
-		if spots.size()>=52: break
-		var a := rng.randf()*TAU;var r := sqrt(rng.randf())*45.0
+	for attempt in 1600:
+		if spots.size()>=84: break
+		var a := rng.randf()*TAU;var r := sqrt(rng.randf())*48.0
 		var point := Vector2(cos(a),sin(a))*r
 		if maxf(absf(point.x),absf(point.y))<CLEAR or _path(point): continue
 		var ground := float(island.call("surface_height",point))
 		if ground<1.35: continue
 		var close := false
 		for other in spots:
-			if other.distance_squared_to(point)<17.0: close = true;break
+			if other.distance_squared_to(point)<12.5: close = true;break
 		if close: continue
 		var index := spots.size();spots.append(point)
 		var kind: String = ["Banyan","Mango","Kapok","Bamboo","Kapok","Mango","Bamboo"][index%7]
 		if kind=="Banyan":
 			for other in spots.slice(0,index):
-				if other.distance_squared_to(point)<36.0: kind = "Kapok";break
+				if other.distance_squared_to(point)<42.0: kind = "Kapok";break
 		var tree := RESOURCE.new();tree.name = "JungleTree%d"%index;tree.resource_id = "TempleIsle:tree%d"%index
 		tree.required_tool = "Axe";tree.rewards = {"Wood":8 if kind=="Banyan" else 6};tree.tree_height = HEIGHTS[kind]
 		tree.set_meta("lens",kind);tree.position = Vector3(point.x,ground,point.y)
@@ -69,21 +71,23 @@ func build() -> void:
 
 func _carpet(rng: RandomNumberGenerator) -> void:
 	# Grass and ferns in 11 m blocks; each block switches itself off far away.
-	var grass := ShaderMaterial.new();grass.shader = preload("res://shaders/grass_wind.gdshader")
-	grass.set_shader_parameter("grass_color",Color(.17,.31,.07));grass.set_shader_parameter("tip_color",Color(.44,.58,.18));grass.set_shader_parameter("wind_strength",.10)
-	var fern := grass.duplicate() as ShaderMaterial;fern.set_shader_parameter("grass_color",Color(.07,.20,.04));fern.set_shader_parameter("tip_color",Color(.24,.44,.11));fern.set_shader_parameter("wind_strength",.06)
+	var grass := ShaderMaterial.new();grass.shader = preload("res://shaders/undergrowth.gdshader")
+	var fern := grass.duplicate() as ShaderMaterial
+	fern.set_shader_parameter("frond",true);fern.set_shader_parameter("spray",preload("res://textures/foliage/frond.png"));fern.set_shader_parameter("bend",.06)
+	fern.set_shader_parameter("low_color",Color(.19,.38,.12));fern.set_shader_parameter("tip_color",Color(.50,.68,.26))
+	_soft = [grass,fern]
 	for bx in range(-4,5):
 		for bz in range(-4,5):
 			var middle := Vector2(bx,bz)*11.0
 			if middle.length()>52.0: continue
 			var rows := [[],[]]
-			for blade in 150:
+			for blade in 230:
 				var point := middle+Vector2(rng.randf_range(-5.5,5.5),rng.randf_range(-5.5,5.5))
 				var ground := float(island.call("surface_height",point))
 				if ground<1.55 or _path(point) or maxf(absf(point.x),absf(point.y))<CLEAR-2.5: continue
-				var what := 1 if blade%7==0 else 0
+				var what := 1 if blade%5==0 else 0
 				if sin(point.x*.31+1.0)*cos(point.y*.27)<-.45 and what==0: continue     # bare patches
-				rows[what].append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(.7,1.4)),Vector3(point.x,ground-.02,point.y)-Vector3(middle.x,0,middle.y)))
+				rows[what].append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(.65,1.45)),Vector3(point.x,ground-.02,point.y)-Vector3(middle.x,0,middle.y)))
 			for what in 2:
 				if rows[what].is_empty(): continue
 				var batch := MultiMesh.new();batch.transform_format = MultiMesh.TRANSFORM_3D;batch.use_custom_data = true
@@ -97,20 +101,22 @@ func _carpet(rng: RandomNumberGenerator) -> void:
 
 ## A tuft of curved blades; COLOR.r is how far up the blade a point is.
 static func tuft_mesh() -> ArrayMesh:
-	if _tuft==null: _tuft = _blades(11,.46,.013,.17,55)
+	if _tuft==null: _tuft = _blades(16,.52,.0085,.20,55)
 	return _tuft
 static func fern_mesh() -> ArrayMesh:
 	if _fern!=null: return _fern
+	# Eleven arching fronds, each a bent strip carrying a drawn frond.
 	var st := SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for frond in 9:
-		var a := TAU*frond/9.0+sin(frond*5.0)*.2;var out := Vector3(cos(a),0,sin(a));var side := Vector3(-out.z,0,out.x);var reach := .50+.12*sin(frond*3.0)
-		var mid := func(t: float) -> Vector3: return out*reach*t+Vector3.UP*(sin(t*2.35)*.52)
-		for step in 9:
-			var t := .12+.88*step/9.0;var at: Vector3 = mid.call(t);var next: Vector3 = mid.call(t+.07)
-			for s in [-1.0,1.0]:
-				var tip: Vector3 = at+side*s*sin(t*PI*.92+.18)*.15+out*.05+Vector3.DOWN*.02
-				for p in [[at,t],[tip,t],[next,t]]:
-					st.set_color(Color(p[1],p[1],p[1]));st.set_normal((Vector3.UP+out*.3).normalized());st.set_uv(Vector2(.5,t));st.add_vertex(p[0])
+	for frond in 11:
+		var a := TAU*frond/11.0+sin(frond*5.0)*.25;var out := Vector3(cos(a),0,sin(a));var side := Vector3(-out.z,0,out.x)
+		var reach := .62+.16*sin(frond*3.0);var lift := .50+.20*cos(frond*4.0)
+		var mid := func(t: float) -> Vector3: return out*reach*t+Vector3.UP*sin(t*2.25)*lift
+		for step in 5:
+			var t0 := step/5.0;var t1 := (step+1)/5.0
+			for corner in [[t0,-1.0],[t0,1.0],[t1,1.0],[t0,-1.0],[t1,1.0],[t1,-1.0]]:
+				var t: float = corner[0];var s: float = corner[1]
+				st.set_color(Color(t,t,t));st.set_normal((Vector3.UP+out*(t-.3)).normalized());st.set_uv(Vector2(s*.5+.5,1.0-t))
+				st.add_vertex(mid.call(t)+side*s*.27+Vector3.DOWN*absf(s)*.05)
 	_fern = st.commit();return _fern
 static func _blades(count: int, tall: float, wide: float, lean: float, seed_value: int) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new();rng.seed = seed_value
@@ -125,3 +131,9 @@ static func _blades(count: int, tall: float, wide: float, lean: float, seed_valu
 			for p in [[p0-w0,t0],[p0+w0,t0],[p1+w1,t1],[p0-w0,t0],[p1+w1,t1],[p1-w1,t1]]:
 				st.set_color(Color(p[1],p[1],p[1]));st.set_normal((Vector3.UP*.8+out*.4).normalized());st.set_uv(Vector2(.5,p[1]));st.add_vertex(p[0])
 	return st.commit()
+
+func _process(_delta: float) -> void:
+	# Grass bends away from whoever walks through it.
+	if not is_instance_valid(_walker): _walker = get_tree().get_first_node_in_group("player") as Node3D
+	if _walker==null: return
+	for material in _soft: material.set_shader_parameter("feet",_walker.global_position-Vector3.UP*.9)

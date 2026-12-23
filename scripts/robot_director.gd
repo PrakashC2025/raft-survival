@@ -196,6 +196,7 @@ func _run_raids(delta: float) -> void:
 	if player.is_swimming or not robots().is_empty(): return
 	next_raid = maxf(0.0,next_raid-delta)
 	if next_raid>0.0: return
+	if _moonless(): next_raid = 60.0;return
 	next_raid = randf_range(300.0,460.0)
 	raid(3 if _reached("THE TRUTH") else 2 if _reached("REEF HUNTER") else 1)
 
@@ -464,3 +465,11 @@ func restore_state(data: Variant) -> void:
 	next_raid = maxf(40.0,_number(data.get("next_raid"),RAID_FIRST,0,900))
 	kills = int(_number(data.get("kills"),0,0,1000000))
 	raids = int(_number(data.get("raids"),0,0,1000000))
+
+## On a night without a moon the scouts have no light to search by.
+func _moonless() -> bool:
+	var moon := preload("res://scripts/moon_calendar.gd")
+	var sky := get_tree().current_scene.get_node_or_null("Sky3D") if get_tree().current_scene!=null else null
+	if sky==null: return false
+	var hour := float(sky.get("current_time"))
+	return (hour>20.0 or hour<4.5) and moon.lit(moon.phase_now)<.10

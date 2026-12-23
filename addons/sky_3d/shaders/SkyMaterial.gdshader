@@ -66,6 +66,11 @@ uniform bool moon_texture_flip_v;
 uniform float moon_size = 0.07;
 // Project night presentation is driven by the existing celestial clock.
 uniform float night_moon_visibility = 1.0;
+// 0 new moon, 0.5 full moon. Lit side, earthshine, halo and stars all follow.
+uniform float moon_phase = 0.5;
+// Solar eclipse: how far the dark disc is across the sun (-1..1) and how deep.
+uniform float eclipse_across = 9.0;
+uniform float eclipse_depth = 0.0;
 
 group_uniforms moon_mie;
 uniform vec4 atm_moon_mie_tint: source_color = vec4(0.137, 0.184, 0.292, 1.0);
@@ -470,16 +475,20 @@ vec3 render_sky(vec3 world_pos, vec3 clouds_pos, vec3 sun_pos, vec3 moon_pos, fl
 	if (calm_night_enabled) {
 		// The requested bright full moon retains crater detail and soft limbs.
 		float limb = sqrt(max(0.0, 1.0 - pow(clamp(moon_edge / moon_size, 0.0, 1.0), 2.0)));
-		moon_ndotl = mix(moon_ndotl, 0.45 + limb * 0.55, night_moon_visibility);
+		vec3 across = normalize(cross(vec3(0.0, 1.0, 0.0), moon_pos));
+		vec3 lamp = normalize(moon_pos * cos(moon_phase * TAU) + across * sin(moon_phase * TAU));
+		float day_side = smoothstep(-0.05, 0.16, dot(moon_normal, lamp));
+		moon_ndotl = mix(moon_ndotl, day_side * (0.45 + limb * 0.55) + 0.022 * limb, night_moon_visibility);
 	}
 	vec3 moon_tex = sample_moon_texture(moon_normal);
 	vec3 moon_output = moon_mask * moon_ndotl * exp2(1.0) * moon_tex * moon_color.rgb;
 	moon_output *= moon_intensity;
+	float moon_lit = 0.5 - 0.5 * cos(moon_phase * TAU);
 	// Soft luminous halo around the moon so it reads as a bright, attractive
 	// disc against the night sky (added uniformly by the project for feel).
 	float moon_ang = max(0.0, 1.0 - dot(moon_pos, world_pos));
 	float halo = exp2(-moon_ang / max(moon_size * moon_size * 3.0, 1e-4));
-	moon_output += moon_color.rgb * (moon_intensity * moon_glow_intensity) * halo * 0.1 * (1.0 - moon_mask);
+	moon_output += moon_color.rgb * (moon_intensity * moon_glow_intensity) * halo * 0.1 * (1.0 - moon_mask) * moon_lit * moon_lit;
 	moon_output *= night_moon_visibility;
 	// Thin the sky clouds around the moon, keeping its surface readable on
 	// all profiles without a second pass, fog or extra particle effects.
@@ -511,6 +520,12 @@ vec3 render_sky(vec3 world_pos, vec3 clouds_pos, vec3 sun_pos, vec3 moon_pos, fl
 		vec3 navy = mix(vec3(0.014, 0.024, 0.045), vec3(0.004, 0.009, 0.021), smoothstep(0.0, 0.85, world_pos.y));
 		col = mix(col, navy, calm_night);
 		deep_space = sparse_night_stars(deep_space_uv, p_time) * calm_night * moonMask;
+		// Without moonlight the fainter stars come out too.
+		float dark_night = 1.0 - moon_lit;
+		if (dark_night > 0.05) {
+			deep_space += sparse_night_stars(deep_space_uv * vec2(2.0, 2.0) + 0.37, p_time) * calm_night * moonMask * dark_night * 0.70;
+			deep_space += sparse_night_stars(deep_space_uv * vec2(3.0, 3.0) + 0.11, p_time) * calm_night * moonMask * dark_night * 0.38;
+		}
 	} else {
 		// Preserve the addon's original star presentation for other users.
 		vec3 background = textureLod(starmap_texture, deep_space_uv, 0.0).rgb * starmap_color.rgb;
@@ -725,6 +740,28 @@ void sky() {
 		}
 	}
 
+	if (eclipse_depth > 0.0005) {
+		// The sky falls to deep blue with an orange ring round the horizon.
+		float night_side = eclipse_depth * eclipse_depth;
+		vec3 dusk = mix(vec3(0.34, 0.15, 0.055), vec3(0.012, 0.024, 0.058), smoothstep(0.0, 0.32, EYEDIR.y));
+		col.rgb = mix(col.rgb, dusk + sparse_night_stars(vec2(atan(EYEDIR.z, EYEDIR.x) * INV_TAU + 0.5, acos(clamp(EYEDIR.y, -1.0, 1.0)) * INV_PI), TIME) * smoothstep(0.05, 0.4, EYEDIR.y), night_side * 0.94);
+		vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), sun_pos));
+		vec3 disc_at = normalize(sun_pos + side * eclipse_across * 0.092);
+		float from_sun = length(cross(EYEDIR, sun_pos));
+		float front = step(0.0, dot(EYEDIR, sun_pos));
+		float sun_shape = (1.0 - smoothstep(0.0445, 0.0460, from_sun)) * front;
+		float moon_shape = (1.0 - smoothstep(0.0462, 0.0474, length(cross(EYEDIR, disc_at)))) * front;
+		// Corona: long uneven streamers, seen only when the disc is covered.
+		vec3 up = cross(sun_pos, side);
+		float turn = atan(dot(EYEDIR, up), dot(EYEDIR, side));
+		float streamer = 0.62 + 0.22 * sin(turn * 3.0 + 0.7) + 0.12 * sin(turn * 7.0 + 2.1) + 0.08 * sin(turn * 17.0);
+		float corona = exp(-max(0.0, from_sun - 0.045) * 17.0 / streamer) * front;
+		float total = smoothstep(0.86, 1.0, eclipse_depth);
+		col.rgb += vec3(0.80, 0.88, 1.0) * corona * corona * total * 0.95;
+		col.rgb += vec3(1.0, 0.93, 0.76) * sun_shape * 2.2;
+		col.rgb = mix(col.rgb, vec3(0.004, 0.006, 0.012), moon_shape * smoothstep(0.0, 0.05, eclipse_depth));
+		col.rgb += vec3(1.0, 0.45, 0.30) * exp(-abs(from_sun - 0.0468) * 1500.0) * front * total * 0.55;
+	}
 	COLOR = rain_cloud_sky(EYEDIR,col.rgb);
 	}
 }

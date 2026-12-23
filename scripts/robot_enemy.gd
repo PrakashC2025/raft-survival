@@ -4,6 +4,7 @@ extends CharacterBody3D
 ## flares and whines before a shot, and bolts are slow enough to side-step.
 ## Weapons hit through take_projectile_damage()/take_damage() like animals do.
 signal destroyed(robot: Node3D)
+const MOON := preload("res://scripts/moon_calendar.gd")
 const VISUAL := preload("res://scripts/robot_visual.gd")
 const CONTACT := preload("res://scripts/contact_audio.gd")
 const SPECS := {
@@ -118,7 +119,7 @@ func take_hit(amount: float, at: Vector3, _source: Node = null) -> bool:
 	if dying or amount<=0.0 or not is_finite(amount): return false
 	var critical := at.distance_to(core_point())<=float(CRIT_REACH[species]) and at!=chest()
 	var where := "core" if critical else zone(at)
-	amount *= float(ZONES[where])
+	amount *= float(ZONES[where])*(1.0+.4*MOON.eclipse)   # sunlight is their power
 	if where=="leg":
 		# Enough hits on the legs and a walker limps for the rest of the fight.
 		_leg_harm = minf(1.0,_leg_harm+amount/(max_health*.12))
@@ -198,7 +199,7 @@ func _attack(delta: float) -> void:
 				if _shots>=int(spec().burst):
 					state = "move";_clock = 0.0
 					var rest: Array = spec().rest
-					_rest = randf_range(rest[0],rest[1])
+					_rest = randf_range(rest[0],rest[1])*(1.0+.6*MOON.eclipse)
 		_:
 			if _clock>=_rest and Stats.health>0.0 and global_position.distance_to(player.global_position)<32.0:
 				if _sees_player():
@@ -244,7 +245,7 @@ func _fly(delta: float) -> void:
 		goal = player.global_position+Vector3(cos(_orbit)*radius,3.6+sin(_age*.9)*.9,sin(_orbit)*radius)
 		goal.y = maxf(goal.y,_sea(goal)+2.4)
 	var to := goal-global_position
-	var cruise := float(spec().speed)*(2.2 if to.length()>20.0 else 1.0)
+	var cruise := float(spec().speed)*(1.0-.45*MOON.eclipse)*(2.2 if to.length()>20.0 else 1.0)
 	velocity = velocity.lerp(to.limit_length(1.0)*minf(cruise,to.length()*1.6),1.0-exp(-2.6*delta))
 	# Keep apart from other scouts.
 	for other in get_tree().get_nodes_in_group("robot"):
@@ -277,7 +278,7 @@ func _walk_to(goal: Vector3, delta: float, stop: float) -> float:
 	to.y = 0
 	var speed := 0.0
 	if to.length()>stop and state in ["move","approach"]:
-		var next := global_position+to.normalized()*float(spec().speed)*(1.0-.45*_leg_harm)*delta
+		var next := global_position+to.normalized()*float(spec().speed)*(1.0-.45*MOON.eclipse)*(1.0-.45*_leg_harm)*delta
 		var ground := _ground(next)
 		var sea := _sea(next)
 		var chest_at := chest()

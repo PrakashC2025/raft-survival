@@ -225,7 +225,9 @@ func advance_recovery(delta: float) -> void:
 	next_arrival = randf_range(300.0,480.0)
 	for item in REWARDS[kind]:Inventory.notify_pickup(item,int(REWARDS[kind][item]))
 	player.call("_hud_toast","CARGO RECOVERED · LOG %d/4 · %s"%[catalog.size(),NOTES[kind]],6.0)
+	var first_chart: bool = not player.get_node("SurvivalProgression").has_chart()
 	player.get_node("SurvivalProgression").record("salvage_cache")
+	if first_chart:player.get_node("CanvasLayer/SurvivalHUD").reveal_chart()
 	player.call("_queue_save")
 
 func journal_caption() -> String:

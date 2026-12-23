@@ -233,6 +233,7 @@ func _run() -> void:
 	player.set("aim_collider", null)
 	controls.set("_mode", "init")
 	controls.call("_sync_mode")
+	player.get_node("SurvivalProgression").events["chart"]=1 # the chart has been found
 	hud.call("toggle_map")
 	check(hud.get("_map_open") and paused, "Map opens and pauses")
 	hud.call("_close_map")

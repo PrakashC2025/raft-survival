@@ -168,7 +168,7 @@ func _spawn_prop(chapter: String, current: Dictionary) -> void:
 	prop.name = "StoryProp"
 	prop.collision_layer = 2
 	prop.collision_mask = 0
-	prop.add_to_group("story_prop")
+	prop.add_to_group("story_prop");prop.add_to_group("story_glint")
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(1.4,1.6 if current.prop=="beacon" else 1.0,1.4)
@@ -286,7 +286,7 @@ func use_prop() -> bool:
 		for item in reward:Inventory.notify_pickup(item,int(reward[item]))
 	progress.record(str(current.event))
 	player.call("_hud_toast",str(current.get("text","")),8.0)
-	prop.collision_layer = 0
+	prop.collision_layer = 0;prop.remove_from_group("story_glint")
 	refresh()
 	player.call("_queue_save")
 	return true

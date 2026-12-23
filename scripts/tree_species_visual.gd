@@ -54,6 +54,8 @@ static func _bark_material(species: String) -> ShaderMaterial:
 		return _materials[key]
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/tree_bark.gdshader")
+	m.set_shader_parameter("bark_tone",preload("res://textures/foliage/bark_tone.png"))
+	m.set_shader_parameter("bark_normal",preload("res://textures/foliage/bark_normal.png"))
 	match species:
 		"Mango":
 			m.set_shader_parameter("bark_color", Color(0.36, 0.29, 0.22))
@@ -67,8 +69,8 @@ static func _bark_material(species: String) -> ShaderMaterial:
 			m.set_shader_parameter("bark_dark", Color(0.21, 0.18, 0.14))
 			m.set_shader_parameter("furrows", 9.0)
 		"Kapok":
-			m.set_shader_parameter("bark_color", Color(0.55, 0.55, 0.48))
-			m.set_shader_parameter("bark_dark", Color(0.33, 0.33, 0.28))
+			m.set_shader_parameter("bark_color", Color(0.40, 0.385, 0.33))
+			m.set_shader_parameter("bark_dark", Color(0.20, 0.19, 0.16))
 			m.set_shader_parameter("furrows", 7.0)
 		"Bamboo":
 			m.set_shader_parameter("bark_color", Color(0.46, 0.58, 0.22))
@@ -130,6 +132,10 @@ static func _leaf_material(species: String) -> ShaderMaterial:
 			m.set_shader_parameter("leaf_width", 0.045)
 			m.set_shader_parameter("leaf_length", 0.55)
 			m.set_shader_parameter("leaves_per_card", 8)
+	var art: String = {"Mango":"long","Arali":"long","Banyan":"broad","Broad":"broad","Kapok":"palm"}.get(species,"")
+	if art!="":
+		m.set_shader_parameter("has_spray",true)
+		m.set_shader_parameter("spray",load("res://textures/foliage/spray_%s.png"%art))
 	m.set_shader_parameter("tree_height",{"Kapok":7.0,"Mango":4.5,"Bamboo":3.4,"Banyan":8.0}.get(species,60.0 if species=="Root" else 6.0))
 	_materials[key] = m
 	return m
@@ -153,7 +159,7 @@ static func _generate(species: String, variant: int, sapling: bool) -> Dictionar
 			fruit_center = _banyan(bark, leaves, rng)
 		_:
 			fruit_center = _bamboo(bark, leaves, rng, sapling)
-	bark.generate_normals()
+	bark.generate_normals();bark.generate_tangents()
 	return {"bark": bark.commit(), "leaves": leaves.commit(), "fruit_center": fruit_center}
 
 
@@ -173,8 +179,8 @@ static func _mango(bark: SurfaceTool, leaves: SurfaceTool, rng: RandomNumberGene
 		var mid := fork + dir * 0.75 + Vector3.UP * 0.85
 		var tip := fork + dir * rng.randf_range(1.45, 1.8) + Vector3.UP * rng.randf_range(1.55, 1.95)
 		_tube(bark, [fork, mid, tip], [0.13, 0.08, 0.035], 7, Color(0.95, 0.95, 0.95))
-		_leaf_ball(leaves, tip + Vector3.UP * 0.25, Vector3(1.05, 0.75, 1.05), 26, 0.85, rng, Color(1, 1, 1, 0.8))
-	_leaf_ball(leaves, crown + Vector3.UP * 0.2, Vector3(1.6, 0.9, 1.6), 34, 0.9, rng, Color(1, 1, 1, 0.6))
+		_leaf_ball(leaves, tip + Vector3.UP * 0.25, Vector3(1.05, 0.75, 1.05), 38, 0.85, rng, Color(1, 1, 1, 0.8))
+	_leaf_ball(leaves, crown + Vector3.UP * 0.2, Vector3(1.6, 0.9, 1.6), 52, 0.9, rng, Color(1, 1, 1, 0.6))
 	return Vector3(0, 2.55, 0)
 
 
@@ -192,7 +198,7 @@ static func _kapok(bark: SurfaceTool, leaves: SurfaceTool, rng: RandomNumberGene
 	for i in 5:
 		var a := TAU * float(i) / 5.0 + rng.randf_range(-0.2, 0.2)
 		var out := Vector3(cos(a), 0, sin(a))
-		_tube(bark, [Vector3(0, 1.1, 0) + out * 0.12, out * 0.55 + Vector3.UP * 0.35, out * 0.95 + Vector3.DOWN * 0.05], [0.10, 0.09, 0.05], 5, Color(0.92, 0.92, 0.9))
+		_tube(bark, [Vector3(0, 2.1, 0) + out * 0.16, out * 0.34 + Vector3.UP * 0.95, out * 0.62 + Vector3.UP * 0.28, out * 1.25 + Vector3.DOWN * 0.14], [0.10, 0.15, 0.15, 0.09], 7, Color(0.92, 0.92, 0.9))
 	var tiers := [height * 0.62, height * 0.78, height * 0.92]
 	for tier in tiers.size():
 		var y: float = tiers[tier]
@@ -203,7 +209,7 @@ static func _kapok(bark: SurfaceTool, leaves: SurfaceTool, rng: RandomNumberGene
 			var dir := Vector3(cos(a), 0, sin(a))
 			var tip := Vector3(0, y, 0) + dir * reach + Vector3.UP * rng.randf_range(0.2, 0.5)
 			_tube(bark, [Vector3(0, y, 0), Vector3(0, y + 0.1, 0) + dir * reach * 0.5, tip], [0.08, 0.05, 0.02], 6, Color.WHITE)
-			_leaf_ball(leaves, tip + Vector3.UP * 0.15, Vector3(reach * 0.55, 0.32, reach * 0.55), 14, 0.7, rng, Color(1, 1, 1, 0.85))
+			_leaf_ball(leaves, tip + Vector3.UP * 0.15, Vector3(reach * 0.62, 0.42, reach * 0.62), 30, 0.95, rng, Color(1, 1, 1, 0.85))
 	return Vector3(0, height * 0.64, 0)
 
 
@@ -224,8 +230,8 @@ static func _banyan(bark: SurfaceTool, leaves: SurfaceTool, rng: RandomNumberGen
 		_tube(bark, [start, mid, tip], [0.21, 0.14, 0.05], 8, Color.WHITE)
 		var top := mid + Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(1.6, 2.4), rng.randf_range(-0.6, 0.6))
 		_tube(bark, [mid, top], [0.09, 0.03], 6, Color.WHITE)
-		_leaf_ball(leaves, tip, Vector3(1.5, 0.75, 1.5), 32, 0.95, rng, Color(1, 1, 1, 0.8))
-		_leaf_ball(leaves, top, Vector3(1.6, 0.8, 1.6), 30, 0.95, rng, Color(1, 1, 1, 0.7))
+		_leaf_ball(leaves, tip, Vector3(1.5, 0.75, 1.5), 48, 1.0, rng, Color(1, 1, 1, 0.8))
+		_leaf_ball(leaves, top, Vector3(1.6, 0.8, 1.6), 46, 1.0, rng, Color(1, 1, 1, 0.7))
 		# Roots let down from the limb: some reached the soil and became props.
 		for root in 3:
 			var t := 0.45 + root * 0.22

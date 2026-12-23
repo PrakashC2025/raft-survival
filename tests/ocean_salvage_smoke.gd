@@ -94,6 +94,7 @@ func run() -> void:
 	var hold := StaticBody3D.new();var collision := CollisionShape3D.new();var block := BoxShape3D.new();block.size = Vector3(4,4,4);collision.shape = block;hold.add_child(collision);hold.position = cache.global_position;current_scene.add_child(hold);await frames()
 	check(not salvage.water_clear(cache.global_position),"A solid hull or beach footprint blocks cargo drift")
 	hold.queue_free();await frames()
+	player.get_node("SurvivalProgression").events["chart"]=1 # the chart has been found
 	hud.toggle_map();await frames()
 	check(hud._map_markers.any(func(marker):return marker.node==cache),"MAP includes the actual supply cache")
 	check(hud._map_log_rect.has_area() and not hud._map_log_rect.intersects(hud._map_close_rect),"Recovery log and map close retain distinct touch targets")

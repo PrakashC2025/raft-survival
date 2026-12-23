@@ -61,7 +61,7 @@ static func fruit_mesh(what: String) -> ArrayMesh:
 	# A short stalk.
 	for k in 4:
 		var a := Vector3(cos(TAU*k/4),0,sin(TAU*k/4))*.003;var b := Vector3(cos(TAU*(k+1)/4),0,sin(TAU*(k+1)/4))*.003
-		var low := Vector3.UP*size.y*.94;var high := low+Vector3.UP*.035
+		var low := Vector3.UP*size.y*.94;var high := low+Vector3.UP*.16
 		for p in [a+low,b+high,b+low,a+low,a+high,b+high]:
 			st.set_normal(a.normalized());st.set_color(Color(.25,.20,.09));st.set_uv(Vector2.ZERO);st.add_vertex(p)
 	_meshes[what] = st.commit();return _meshes[what]
@@ -93,8 +93,8 @@ func _ready() -> void:
 	var batch := MultiMesh.new();batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.mesh = fruit_mesh(kind);batch.instance_count = data.count
 	for index in int(data.count):
-		var a := index*2.4+rng.randf()*.5;var y := rng.randf_range(.75,1.65)
-		var out := sqrt(maxf(.05,1.0-pow((y-1.25)/.72,2.0)))*rng.randf_range(.80,.92)
+		var a := index*2.4+rng.randf()*.5;var y := rng.randf_range(1.0,1.62)
+		var out := sqrt(maxf(.05,1.0-pow((y-1.25)/.72,2.0)))*rng.randf_range(.74,.84)
 		batch.set_instance_transform(index,Transform3D(Basis(Vector3.UP,a).rotated(Vector3.RIGHT,rng.randf_range(-.25,.25)).scaled(Vector3.ONE*rng.randf_range(.85,1.15)),Vector3(cos(a)*out,y,sin(a)*out)))
 	_fruit = MultiMeshInstance3D.new();_fruit.name = "Fruit";_fruit.multimesh = batch;_fruit.material_override = skin()
 	_fruit.visibility_range_end = 45.0;add_child(_fruit)
@@ -110,7 +110,7 @@ func _bush() -> Node3D:
 			TREES._tube(bark,[Vector3(0,-.08,0),out*.18+Vector3.UP*.55,out*rng.randf_range(.45,.62)+Vector3.UP*rng.randf_range(1.2,1.6)],[.055,.036,.012],6,Color.WHITE)
 			TREES._leaf_ball(leaves,out*.45+Vector3.UP*1.3,Vector3(.42,.42,.42),15,.46,rng,Color(1,1,1,.7))
 		TREES._leaf_ball(leaves,Vector3(0,1.45,0),Vector3(.62,.42,.62),18,.48,rng,Color(1,1,1,.7))
-		bark.generate_normals()
+		bark.generate_normals();bark.generate_tangents()
 		_bushes[kind] = [bark.commit(),leaves.commit()]
 	var root := Node3D.new();root.name = "Bush"
 	for part in 2:

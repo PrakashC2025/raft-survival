@@ -36,15 +36,17 @@ func _run() -> void:
 	player.get_node("RopeSystem").set_physics_process(false)
 	var volcano:=current_scene.get_node("VolcanoIsle") as Node3D
 	var winter:=current_scene.get_node("WinterIsle") as Node3D
+	var temple:=current_scene.get_node("TempleIsle") as Node3D
 	for unused in 1800:
 		await frames(1)
-		if volcano.prepared and winter.prepared and current_scene.get_node("SpringIsle").prepared and current_scene.get_node("UnderwaterWorld").prepared and player.restoration_complete:break
+		if volcano.prepared and winter.prepared and current_scene.get_node("SpringIsle").prepared and current_scene.get_node("UnderwaterWorld").prepared and temple.prepared and player.restoration_complete:break
 	player.set_process(false);player.set_physics_process(false)
 	player.get_node("RainSystem").call("stop_rain")
 	var action:=player.get_node("SurvivalAction");action.set_process(false)
 	check(volcano.prepared and winter.prepared,"Both biomes finish their bounded setup")
+	check(temple.prepared,"Temple Isle finishes its bounded setup")
 	if not volcano.prepared or not winter.prepared:quit(1);return
-	check(get_nodes_in_group("island").size()==7,"Existing four islands plus three additive destinations")
+	check(get_nodes_in_group("island").size()==8,"Existing four islands plus four additive destinations")
 	check(volcano.position==Vector3(-1500,0,900) and winter.position==Vector3(1100,0,-1300),"New biomes retain stable remote coordinates")
 	check(volcano.get_meta("arrival_radius")==52.0,"Large islands use a safe sailing arrival radius")
 	for island in [volcano,winter]:
@@ -60,12 +62,16 @@ func _run() -> void:
 	check(volcano.get_node("CraterLava").material_override.shader.resource_path.ends_with("volcanic_lava.gdshader"),"Crater uses animated emissive lava")
 	check(volcano.call("is_lava",Vector3(0,15,0)) and not volcano.call("is_lava",Vector3(20,3,0)),"Lava damages only its actual pool/channel")
 	check(winter.get_node("Spruce6/ResourceVisual/SnowyNeedles").mesh==winter.get_node("Spruce7/ResourceVisual/SnowyNeedles").mesh,"Snowy trees share one wind animated mesh")
-	check(get_nodes_in_group("biome_resource").size()==44,"Finite resources and winter trees have a fixed population")
+	var meadow:=current_scene.get_node("SpringIsle")
+	var fixed:=get_nodes_in_group("biome_resource").filter(func(node:Node):return volcano.is_ancestor_of(node) or winter.is_ancestor_of(node) or meadow.is_ancestor_of(node))
+	check(fixed.size()==44,"Finite resources and winter trees have a fixed population")
+	var jungle:=get_nodes_in_group("biome_resource").filter(func(node:Node):return temple.is_ancestor_of(node))
+	check(jungle.size()>=40 and jungle.size()<=84 and get_nodes_in_group("biome_resource").size()==fixed.size()+jungle.size(),"Temple Isle adds a bounded jungle and nothing else adds resources")
 	var ocean:=current_scene.get_node("Ocean")
-	check(ocean._shore_zones.size()==7 and ocean._shore_zones[4].z==44 and ocean._shore_zones[5].z==44,"Both new coasts feed their own compact water masks")
+	check(ocean._shore_zones.size()==8 and ocean._shore_zones[4].z==44 and ocean._shore_zones[5].z==44 and ocean._shore_zones[7].z==60,"Both new coasts and the wider Temple Isle feed their own water masks")
 	var hud:=player.get_node("CanvasLayer/SurvivalHUD")
 	hud._map_open=true;hud.call("_compute_layout")
-	check(hud._map_markers.size()==10,"Map lists every island and diving destination")
+	check(hud._map_markers.size()==11,"Map lists every island and diving destination")
 	var all_fit:=true
 	for marker in hud._map_markers:all_fit=all_fit and Vector2(marker.pos).distance_to(hud._map_center)<float(hud._map_plot_radius)
 	check(all_fit,"Distant islands remain visible and selectable inside the chart")

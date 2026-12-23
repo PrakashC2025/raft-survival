@@ -2,6 +2,8 @@ extends RefCounted
 ## Shared player-facing names and practical instructions; inventory IDs stay unchanged.
 const FOOD := preload("res://scripts/food_rules.gd")
 const HINTS := preload("res://scripts/equipment_hints.gd")
+## Temple Isle fruit: the bag never says which ones are poisonous (no health numbers).
+const WILD := preload("res://scripts/wild_fruits.gd")
 const NAMES := {"Rope Gun":"Rope Launcher", "Torch":"Fire Torch", "Diving Tank":"Air Tank",
 	"PlanterPot":"Plant Pot", "PlanterBox":"Plant Bed", "TreePot":"Tree Pot", "RainCollector":"Rain Collector",
 	"SandFilter":"Sand Filter", "HalfWall":"Half Wall", "CargoCrate":"Cargo Crate", "WallTorch":"Wall Torch",
@@ -54,6 +56,12 @@ const PURPOSES := {
 	"StorageBox":"Keep spare supplies in a box. Aim at the placed box to open it.",
 	"FishingNet":"Place at a clear raft edge. Return later to collect fish.",
 	"SeedDryingTray":"Dry wet fruit seeds for two minutes. Keep the tray sheltered from rain.",
+	"Guava":"Round green-yellow fruit from the Temple Isle forest. Birds have pecked it. It smells sweet.",
+	"Custard Apple":"Knobbly green fruit from the Temple Isle forest. Soft, knobbly and sweet. Ants love it.",
+	"Jamun":"Small dark purple fruit from the Temple Isle forest. The ground is purple. Birds feast on it.",
+	"Etti Fruit":"Round orange fruit from the Temple Isle forest. Bright and pretty, yet no bird has touched it. Bitter smell.",
+	"Arali Pod":"Green pod from the Temple Isle forest. White milky sap. No insects on it.",
+	"Oomathai Pod":"Green thorny pod from the Temple Isle forest. Covered in thorns. The leaves smell foul.",
 	"PlanterPot":"Place on a deck or roof, fill with soil, then plant a root crop.",
 	"PlanterBox":"Place a garden bed, fill with soil, then plant and water crops.",
 	"TreePot":"Place a large pot for a fruit tree on your deck or roof."}
@@ -75,6 +83,7 @@ static func purpose(item: String) -> String:
 	return HINTS.for_item(item)
 
 static func nutrition(item: String) -> String:
+	if WILD.KINDS.has(item):return ""
 	var effects:=FOOD.effects(item)
 	if effects.is_empty():return ""
 	var parts:=PackedStringArray()
@@ -94,6 +103,7 @@ static func quick_action(item: String) -> String:
 	if item=="Pickaxe":return "Aim at rock or metal · Use to mine"
 	if item=="Shovel":return "Aim at soil or sand · Use to dig"
 	if item in ["Can","Tumbler"]:return "Aim at ocean water to fill · Boil at a fire"
+	if WILD.KINDS.has(item):return "Not sure it is safe · Look for signs or ask Nova"
 	if FOOD.edible(item):
 		var effects:=FOOD.effects(item)
 		if int(effects[2])<0:return "Cook or boil first · Using this now costs health"

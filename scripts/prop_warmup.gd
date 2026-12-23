@@ -28,8 +28,9 @@ static func warm() -> void:
 	for item in weapons.ITEMS:
 		var weapon: Node = weapons.call("create", item)
 		weapon.free()
-	for part in ["chest","hips","helmet","upper_arm","forearm","thigh","shin","boot","gauntlet"]:
-		weapons.call("suit_part", part)
+	var armoury: GDScript = load("res://scripts/armoury.gd")
+	for asset in ["suit","gauntlet"]:
+		if armoury.call("has",asset): armoury.call("material",asset)
 	# The realistic fish mesh and the held food, drink and medkit shapes.
 	(load("res://scripts/fish_visual.gd") as GDScript).call("mesh")
 	var items: GDScript = load("res://scripts/survival_item_visual.gd")

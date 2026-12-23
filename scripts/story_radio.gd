@@ -80,3 +80,33 @@ const CARE := {
 	"health":[["NOVA","Your heartbeat is wrong. Bandage, then rest. I only just found you."]],
 	"night":[["NOVA","Ninety-five percent of the world is under us. And still, the stars came back tonight."]],
 }
+
+## What the sky means, with Nova and before Nova.
+const SKY_NOVA := {
+	"eclipse":[["NOVA","The moon is crossing the sun. Every machine out there drinks sunlight. For a few minutes they are slow and soft."],["YOU","Then we stop hiding."]],
+	"full":[["NOVA","Full moon. The tide pulls, the small fish rise, and the big ones follow. Cast your line."]],
+	"new":[["NOVA","No moon tonight. Their scouts search by moonlight, so nobody is looking for us. Look up. I count nine thousand."]]}
+const SKY_ALONE := {
+	"eclipse":[["YOU","The sun... something is eating the sun. And that humming in the sky, it's fading."]],
+	"full":[["YOU","What a moon. I can see fish turning under the raft, bright as coins."]],
+	"new":[["YOU","No moon at all. I have never seen so many stars. Nothing could find me in this dark."]]}
+
+## Other people on the air. Each is heard once, when the walkie-talkie or radio
+## answers, and only after the story has got that far: [chapter, who, words].
+const AIR := [
+	[1,"STATIC","...kssh... three of us on a church roof... kssh... still singing at night..."],
+	[3,"FISHERMAN","Anyone? I tied my boat to a lamp post. A lamp post! There is a whole street under me."],
+	[6,"A CHILD","Grandfather says count the stars until someone answers. I am at nine hundred and twelve."],
+	[9,"NURSE","Hill hospital, forty people, one goat. If you have rope and clean water, you have friends here."],
+	[12,"FISHERMAN","It's me again. I found the child who counts stars. We're rowing to the hill."],
+	[16,"AEON","This frequency is untidy. Please stop hoping on it."],
+	[19,"NURSE","We saw your fire from here! Forty-two people cheered. The goat was not impressed."],
+	[22,"A CHILD","Is it true you have a robot that is nice? Can it count higher than me?"],
+	[25,"NURSE","We are building boats. Tell us where to meet you."]]
+
+static func next_voice(progress: Node) -> Array:
+	for index in AIR.size():
+		if int(progress.level)>=int(AIR[index][0]) and not progress.events.has("air:%d"%index):
+			progress.events["air:%d"%index] = 1
+			return AIR[index]
+	return []

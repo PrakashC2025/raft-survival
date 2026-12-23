@@ -299,6 +299,7 @@ func _ready() -> void:
 	var suit:=preload("res://scripts/exo_suit.gd").new();suit.name="ExoSuit";add_child(suit)
 	var guns:=preload("res://scripts/firearms.gd").new();guns.name="Firearms";add_child(guns)
 	var combat_hud:=preload("res://scripts/combat_hud.gd").new();combat_hud.name="CombatHUD";$CanvasLayer.add_child(combat_hud);$CanvasLayer.move_child(combat_hud,0)
+	var lens:=preload("res://scripts/nova_lens.gd").new();lens.name="NovaLens";$CanvasLayer.add_child(lens);$CanvasLayer.move_child(lens,0)
 	var director:=preload("res://scripts/robot_director.gd").new();director.name="RobotDirector";add_child(director)
 	var cinema:=preload("res://scripts/cinematics.gd").new();cinema.name="Cinematics";add_child(cinema)
 	var sea_tasks:=preload("res://scripts/sea_tasks.gd").new();sea_tasks.name="SeaTasks";add_child(sea_tasks)
@@ -929,6 +930,11 @@ func _look_pitch_limit() -> float:
 # ============================================================
 # CENTRAL AIM SYSTEM
 # ============================================================
+## An unlit temple lamp within reach, so a torch in the hand lights it.
+func _aimed_lamp() -> Node3D:
+	if not aim_valid or not is_instance_valid(aim_collider) or aim_distance>PICKUP_RANGE: return null
+	return aim_collider if aim_collider.is_in_group("temple_lamp") and not aim_collider.get("burning") else null
+
 func _update_aim() -> void:
 	var space_state := get_world_3d().direct_space_state
 	var ray_origin := camera.global_position
@@ -1229,6 +1235,8 @@ func _handle_pickup() -> void:
 	if active_item in ["Pickaxe","Shovel","Paddle","Anchor"] and not (active_item=="Shovel" and aim_collider is PlantInstance):
 		get_node("SurvivalTools").call("use")
 		return
+	if _aimed_lamp()!=null and active_item in ["Torch","Burning Torch"]:
+		_aimed_lamp().call("interact_survival",self);return
 	# SHOOT is dedicated to the selected bow; CLIMB has its own touch button.
 	if active_item in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Exo Suit","Bandage", "Diving Tank", "Torch","Burning Torch","Medkit","Can","Tumbler","Solar Torch","Binoculars","Walkie Talkie","WindGenerator","ElectricLamp","Wire"] and (active_item!="ElectricLamp" or _held_led_target()==null):
 		_handle_selected_item_use()
@@ -2796,6 +2804,7 @@ func interaction_caption() -> String:
 	if active_item in ["Solar Torch","ElectricLamp"]:return "LIGHT OFF" if get_node("PortableElectronics").enabled[active_item] else "LIGHT ON"
 	if active_item=="Walkie Talkie":return "SEND SIGNAL" if get_node("PortableElectronics").enabled[active_item] else "POWER ON"
 	if active_item in ["Torch","Burning Torch"]:
+		if _aimed_lamp()!=null:return str(_aimed_lamp().call("interaction_caption"))
 		return get_node("SurvivalProgression").held_torch_caption()
 	if active_item in ["Diving Tank", "Bandage"]:
 		return "EQUIP" if active_item == "Diving Tank" else "HEAL"

@@ -13,6 +13,8 @@ static var meshes: Array[Mesh] = []
 var records: Array[Dictionary] = []
 var batches: Array[MultiMeshInstance3D] = []
 var targets: Array[StaticBody3D] = []
+const FIBRE := 4               # TallGrass
+var clearing := false
 var prepared := false
 var radius := 15.0
 var _tick := 0.0
@@ -211,7 +213,7 @@ func _sync(index: int) -> void:
 	target.position = entry.at
 	target.scale = Vector3.ONE * maxf(visible_size,0.001)
 	# Shrubs are selectable but do not stop walking. Only visible trunks are solid.
-	target.collision_layer = (3 if int(entry.kind)<2 else 2) if growth>0.0 and not original_visible else 0
+	target.collision_layer = (3 if int(entry.kind)<2 else 2) if growth>0.0 and not original_visible and pullable(index) else 0
 	_mask_dirty = true
 
 func _process(delta: float) -> void:
@@ -227,6 +229,7 @@ func _process(delta: float) -> void:
 	if _tick < 1.0: return
 	var elapsed := _tick
 	_tick = 0.0
+	_watch_shovel()
 	advance(elapsed)
 
 func _can_use(actor: Node3D) -> bool:
@@ -235,13 +238,27 @@ func _can_use(actor: Node3D) -> bool:
 	var hud := actor.get_node_or_null("CanvasLayer/SurvivalHUD")
 	return hud == null or not hud.call("gameplay_input_blocked")
 
+## Only long grass gives fibre and can be picked by hand. Everything else is
+## scenery until a shovel is in hand to clear a bed for crops.
+func pullable(index: int) -> bool:
+	var kind := int(records[index].kind)
+	return kind<2 or kind==FIBRE or clearing
+
+func _watch_shovel() -> void:
+	var actor := get_tree().get_first_node_in_group("player")
+	var now: bool = actor!=null and actor.get("active_item")=="Shovel"
+	if now==clearing: return
+	clearing = now
+	for index in targets.size(): _sync(index)
+
 func caption(index: int) -> String:
 	var entry := records[index]
 	if int(entry.kind) < 2: return "CHOP %d/4" % (5-int(entry.health))
+	if clearing and int(entry.kind)!=FIBRE: return "CLEAR PLANT"
 	return "GATHER PLANT"
 
 func collect(index: int, actor: Node3D,animate: bool=true) -> bool:
-	if index < 0 or index >= records.size() or not _can_use(actor) or _cooldown > 0.0: return false
+	if index < 0 or index >= records.size() or not pullable(index) or not _can_use(actor) or _cooldown > 0.0: return false
 	var aimed: Variant = actor.get("aim_collider")
 	if not is_instance_valid(aimed) or aimed.get_script()!=TARGET or aimed.garden!=self \
 			or aimed.plant_index!=index or float(records[index].growth) <= 0.0: return false

@@ -470,6 +470,52 @@ static func item_icon(c: CanvasItem, item: String, center: Vector2, r: float) ->
 			c.draw_circle(Vector2(r * 0.22, r * 0.2), r * 0.2, Color(0.72, 0.42, 0.10))
 			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			_line(c, center + Vector2(0, -r * 0.5), center + Vector2(r * 0.25, -r * 0.72), r * 0.07, Color(0.3, 0.42, 0.15))
+		"Guava":
+			_circle(c, center + Vector2(0, r * 0.08), r * 0.52, Color(0.58, 0.70, 0.22))
+			_circle(c, center + Vector2(-r * 0.16, -r * 0.08), r * 0.24, Color(0.80, 0.76, 0.34))
+			# The dried flower crown at the bottom of a guava.
+			for x in [-0.12, 0.0, 0.12]:
+				_line(c, center + Vector2(x * 0.6, 0.56) * r, center + Vector2(x, 0.74) * r, r * 0.07, Color(0.33, 0.25, 0.10))
+			_line(c, center + Vector2(0, -r * 0.42), center + Vector2(r * 0.12, -r * 0.72), r * 0.09, Color(0.30, 0.42, 0.15))
+		"Custard Apple":
+			# A cluster of rounded knobs makes the outline bumpy.
+			_circle(c, center + Vector2(0, r * 0.06), r * 0.44, Color(0.45, 0.56, 0.30))
+			for i in 8:
+				_circle(c, center + Vector2(cos(i * TAU / 8.0), sin(i * TAU / 8.0)) * r * 0.42 + Vector2(0, r * 0.06), r * 0.18, Color(0.45, 0.56, 0.30))
+			for offset in [Vector2(-.22,-.16),Vector2(.18,-.20),Vector2(0,.08),Vector2(-.26,.24),Vector2(.27,.20),Vector2(.02,.36)]:
+				_circle(c, center + offset * r, r * 0.11, Color(0.66, 0.70, 0.46))
+			_line(c, center + Vector2(0, -r * 0.44), center + Vector2(0, -r * 0.72), r * 0.1, Color(0.30, 0.24, 0.10))
+		"Jamun":
+			# A small bunch of long dark berries.
+			for offset in [Vector2(-.30,.10),Vector2(.30,.14),Vector2(0,.40)]:
+				_line(c, center + Vector2(0, -r * 0.62), center + offset * r, r * 0.06, Color(0.30, 0.34, 0.14))
+				c.draw_set_transform(center + offset * r, -offset.x, Vector2(0.72, 1.0))
+				c.draw_circle(Vector2.ZERO, r * 0.33, Color(0.22, 0.05, 0.28))
+				c.draw_circle(Vector2(-r * 0.10, -r * 0.12), r * 0.08, Color(0.62, 0.42, 0.68))
+				c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		"Etti Fruit":
+			# A smooth, glossy orange ball with a star-shaped cap.
+			_circle(c, center + Vector2(0, r * 0.06), r * 0.54, Color(0.93, 0.44, 0.05))
+			_circle(c, center + Vector2(-r * 0.20, -r * 0.14), r * 0.12, Color(1.0, 0.86, 0.55))
+			for i in 5:
+				var tip := Vector2(cos(i * TAU / 5.0) * 0.28, -0.46 + sin(i * TAU / 5.0) * 0.13) * r
+				_line(c, center + Vector2(0, -r * 0.48), center + tip, r * 0.09, Color(0.24, 0.36, 0.10))
+		"Arali Pod":
+			# A pair of long narrow pods with a drop of white sap.
+			for side in [-1.0, 1.0]:
+				c.draw_polyline(PackedVector2Array([center + Vector2(0, -0.64) * r, center + Vector2(side * 0.28, -0.20) * r,
+					center + Vector2(side * 0.40, 0.28) * r, center + Vector2(side * 0.34, 0.70) * r]), Color(0.30, 0.48, 0.14), r * 0.17, true)
+			_circle(c, center + Vector2(0, -r * 0.64), r * 0.10, Color(0.26, 0.42, 0.12))
+			_circle(c, center + Vector2(r * 0.04, -r * 0.36), r * 0.09, Color(0.95, 0.96, 0.90))
+		"Oomathai Pod":
+			# A green ball bristling with spikes.
+			for i in 12:
+				var out := Vector2(cos(i * TAU / 12.0), sin(i * TAU / 12.0))
+				c.draw_colored_polygon(PackedVector2Array([center + out.rotated(-0.24) * r * 0.42,
+					center + out * r * 0.76, center + out.rotated(0.24) * r * 0.42]), Color(0.60, 0.62, 0.30))
+			_circle(c, center, r * 0.46, Color(0.30, 0.44, 0.16))
+			for offset in [Vector2(-.18,-.14),Vector2(.19,-.08),Vector2(-.04,.20)]:
+				_circle(c, center + offset * r, r * 0.07, Color(0.60, 0.62, 0.30))
 		"Kapok":
 			for i in 5:
 				var p := center + Vector2(cos(i * 1.26), sin(i * 1.26)) * r * 0.22

@@ -2,6 +2,9 @@ shader_type spatial;
 // Temple Isle ground: wet beach, dry rippled sand, then forest soil with leaf
 // litter and short turf. The court of the temple stays pure drifted sand.
 uniform sampler2D sand_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D litter_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D litter_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D turf_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sand_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 at;
 varying vec3 facing;
@@ -16,25 +19,27 @@ void fragment() {
 	// Two scales of the photo turned against each other hide the tiling.
 	vec3 near = texture(sand_albedo, p * 0.42).rgb;
 	vec3 wide = texture(sand_albedo, mat2(vec2(0.80, 0.60), vec2(-0.60, 0.80)) * p * 0.13).rgb;
-	vec3 sand = near * (0.55 + wide * 0.75);
+	vec3 sand = near * (0.42 + wide * 0.62) * vec3(1.0, 0.93, 0.82);
 	float court = max(abs(p.x), abs(p.y));
 	float edge = noise(p * 0.45) * 1.1 + noise(p * 1.7) * 0.45;
 	float forest = smoothstep(1.55, 2.25, at.y + edge * 0.55 - 0.45) * smoothstep(19.5, 23.5, court + edge * 1.8);
 	float path = 1.0 - smoothstep(1.0, 2.5, abs(p.x - sin(p.y * 0.12) * 2.2) + edge * 0.5);
 	forest *= 1.0 - path * step(15.0, p.y) * 0.80;
-	float litter = noise(p * 5.0) * 0.6 + noise(p * 17.0) * 0.4;
-	vec3 soil = mix(vec3(0.085, 0.058, 0.032), vec3(0.22, 0.145, 0.075), litter);
-	vec3 turf = mix(vec3(0.055, 0.115, 0.022), vec3(0.155, 0.235, 0.055), noise(p * 11.0) * 0.6 + litter * 0.4);
-	vec3 ground = mix(soil, turf, smoothstep(0.35, 0.68, noise(p * 0.8) * 0.65 + noise(p * 3.1) * 0.35));
+	vec2 turned = mat2(vec2(0.80, 0.60), vec2(-0.60, 0.80)) * p;
+	float big = noise(p * 0.21 + 3.0);
+	vec3 soil = texture(litter_albedo, p * 0.46).rgb * (0.62 + 0.75 * big);
+	vec3 turf = texture(turf_albedo, turned * 0.52).rgb * (0.70 + 0.75 * noise(p * 0.37 + 9.0));
+	float grown = smoothstep(0.40, 0.62, noise(p * 0.55) * 0.62 + noise(p * 2.3) * 0.26 + noise(p * 9.0) * 0.12);
+	vec3 ground = mix(soil, turf, grown);
 	ALBEDO = mix(sand, ground, forest);
 	float wet = 1.0 - smoothstep(0.10, 0.95, at.y + (edge - 0.7) * 0.25);
 	ALBEDO *= mix(1.0, 0.46, wet);
 	// Wind ripples on open dry sand.
 	float open = (1.0 - forest) * (1.0 - wet);
 	float line = sin(dot(p, vec2(9.0, 5.5)) + noise(p * 0.9) * 7.0);
-	vec3 bump = texture(sand_normal, p * 0.42).rgb;
+	vec3 bump = mix(texture(sand_normal, p * 0.42).rgb, mix(texture(litter_normal, p * 0.46).rgb, vec3(0.5, 0.5, 1.0), grown * 0.7), forest);
 	bump.xy += vec2(0.85, 0.52) * line * 0.055 * open;
-	NORMAL_MAP = bump; NORMAL_MAP_DEPTH = mix(1.0, 0.5, forest);
+	NORMAL_MAP = bump; NORMAL_MAP_DEPTH = 1.0;
 	ROUGHNESS = mix(0.95, 0.30, wet);
 	SPECULAR = mix(0.25, 0.5, wet);
 }

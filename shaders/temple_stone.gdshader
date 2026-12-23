@@ -26,8 +26,10 @@ void fragment() {
 	vec3 p = at * 0.42;
 	vec3 rock = texture(rock_albedo, p.zy).rgb * w.x + texture(rock_albedo, p.xz).rgb * w.y + texture(rock_albedo, p.xy).rgb * w.z;
 	float tone = dot(rock, vec3(0.30, 0.55, 0.15));
+	vec3 fine = at * 1.9;
+	float detail = dot(texture(rock_albedo, fine.zy).rgb * w.x + texture(rock_albedo, fine.xz).rgb * w.y + texture(rock_albedo, fine.xy).rgb * w.z, vec3(0.34));
 	float big = noise(at.xz * 0.35 + at.y * 0.5);
-	vec3 granite = mix(vec3(0.36, 0.255, 0.165), vec3(0.50, 0.385, 0.265), big) * (0.45 + tone * 1.55);
+	vec3 granite = mix(vec3(0.190, 0.145, 0.100), vec3(0.310, 0.245, 0.170), big) * (0.25 + tone * 1.0 + detail * 0.85);
 	// Rain has run down the vertical faces for centuries.
 	float along = facing.x * at.z - facing.z * at.x + at.x * 0.3;
 	float streak = noise(vec2(along * 3.1, at.y * 0.22)) * noise(vec2(along * 9.0, at.y * 0.5));
@@ -36,8 +38,8 @@ void fragment() {
 	granite = mix(granite, vec3(0.46, 0.44, 0.28), lichen * 0.45);
 	float ao = mix(1.0, COLOR.r, baked_ao);
 	float moss = smoothstep(0.45, 0.75, noise(at.xz * 1.1 + at.y) + (1.0 - ao) * 0.55) * (1.0 - smoothstep(4.0, 14.0, at.y - ground));
-	granite = mix(granite, vec3(0.085, 0.125, 0.035) * (0.6 + tone), moss * 0.62);
-	vec3 sand = texture(sand_albedo, at.xz * 0.33).rgb;
+	granite = mix(granite, vec3(0.060, 0.085, 0.026) * (0.5 + tone + detail), moss * 0.55);
+	vec3 sand = texture(sand_albedo, at.xz * 0.33).rgb * vec3(0.70, 0.64, 0.56);
 	float ledge = smoothstep(0.55, 0.90, facing.y) * (0.35 + 0.65 * smoothstep(0.35, 0.65, noise(at.xz * 1.9)));
 	ledge *= 1.0 - smoothstep(5.0, 15.0, at.y - ground) * 0.75;
 	float drift = 1.0 - smoothstep(0.05, 0.75, at.y - ground - noise(at.xz * 1.3) * 0.65 - noise(at.xz * 6.0) * 0.12);

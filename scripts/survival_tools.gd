@@ -50,6 +50,7 @@ func caption() -> String:
 		var raft := get_tree().get_first_node_in_group("raft")
 		return "RAISE ANCHOR" if raft!=null and raft.anchored else "DROP ANCHOR"
 	if item=="Shovel":
+		if _buried()!=null:return _buried().call("interaction_caption")
 		var hunt := player.get_node_or_null("TreasureHunt")
 		if hunt!=null and hunt.call("near_spot",player.aim_point):return "DIG FOR TREASURE"
 		return "DIG SOIL" if player.aim_point.y>1 else "DIG SAND"
@@ -65,11 +66,16 @@ func can_use() -> bool:
 			var raft := _raft()
 			return raft!=null and not raft.anchored and player.get_node("SurvivalProgression").stamina>=6
 		"Anchor":return _raft()!=null
-		"Shovel":return _shovel_hit()
+		"Shovel":return _buried()!=null or _shovel_hit()
 		"Pickaxe","Axe":
 			var deposit := target()
 			return deposit!=null and deposit.required_tool==player.active_item and deposit.health>0
 	return false
+
+## Something standing in the sand that a shovel can clear.
+func _buried() -> Node3D:
+	var found := target()
+	return found if found!=null and str(found.get("required_tool"))=="Shovel" else null
 
 func _shovel_hit() -> bool:
 	return (player.call("_is_sand_surface_hit") and not player.is_swimming) or (player.aim_valid and is_instance_valid(player.aim_collider) and player.aim_collider.is_in_group("seabed") and player.aim_distance<=3.5)
@@ -104,7 +110,7 @@ func advance(delta: float) -> void:
 	var valid := true
 	if pending.item in ["Paddle","Anchor"]:valid=is_instance_valid(pending.raft) and _raft()==pending.raft
 	elif pending.item=="Shovel":
-		valid=is_instance_valid(pending.ground) and player.aim_collider==pending.ground and _shovel_hit() \
+		valid=is_instance_valid(pending.ground) and player.aim_collider==pending.ground and (_buried()!=null or _shovel_hit()) \
 			and player.aim_point.distance_squared_to(pending.at)<1.0
 	else:valid=is_instance_valid(pending.target) and target()==pending.target
 	if not valid:cancel();return
@@ -115,7 +121,8 @@ func advance(delta: float) -> void:
 		"Shovel":
 			var hunt := player.get_node_or_null("TreasureHunt")
 			var item := "Soil" if Vector3(pending.at).y>1 else "Sand"
-			if hunt!=null and hunt.call("dig_at",Vector3(pending.at)):pass
+			if _buried()!=null:_buried().call("tool_hit",player,"Shovel")
+			elif hunt!=null and hunt.call("dig_at",Vector3(pending.at)):pass
 			elif Inventory.try_exchange({},{item:3}):
 				Inventory.notify_pickup(item,3);player.call("_hud_toast",item.to_upper()+" +3")
 			else:player.call("_hud_toast","BAG FULL")

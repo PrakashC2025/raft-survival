@@ -314,7 +314,17 @@ func _draw_radio(unit: float) -> void:
 	box.border_color = Color(tint,.55*shown)
 	box.border_width_left = int(4*unit)
 	box.corner_detail = 6
+	var lens := get_node_or_null("../NovaLens")
+	var old_set: bool = lens!=null and not lens.has_nova()
+	if old_set:
+		# Until Nova joins there is only a battered handset: paint, screws, static.
+		box.bg_color = Color(.105,.088,.060,.93*shown);box.border_color = Color(.42,.33,.20,shown);box.set_border_width_all(int(2*unit));box.set_corner_radius_all(int(6*unit))
 	draw_style_box(box,rect)
+	if old_set:
+		for corner in [Vector2(8,8),Vector2(wide/unit-8,8),Vector2(8,tall/unit-8),Vector2(wide/unit-8,tall/unit-8)]: draw_circle(rect.position+corner*unit,2.2*unit,Color(.55,.46,.32,shown))
+		var needle := PackedVector2Array()
+		for step in 27: needle.append(rect.position+Vector2(wide-(96-step*3)*unit,17*unit+sin(step*1.9+_pulse*31.0)*(5.0 if _line_age*46.0<line.text.length() else 1.0)*unit*sin(step*.12)))
+		draw_polyline(needle,Color(1.0,.66,.24,.8*shown),1.4*unit,true)
 	_portrait(rect.position+Vector2(42,tall/unit*.5)*unit,25*unit,str(line.who),tint,shown)
 	_text(line.who,rect.position+Vector2(80,21)*unit,int(12*unit),Color(tint,shown))
 	var letters := mini(line.text.length(),int(_line_age*46.0))

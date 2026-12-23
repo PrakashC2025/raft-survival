@@ -210,6 +210,9 @@ func _process(delta: float) -> void:
 		_reply=maxf(0,_reply-delta)
 		if _reply==0.0 and working("Walkie Talkie"):
 			_sound("radio_receive")
+			var air:Array=preload("res://scripts/story_radio.gd").next_voice(player.get_node("SurvivalProgression"))
+			var talk:=player.get_node_or_null("CanvasLayer/CombatHUD")
+			if not air.is_empty() and talk!=null:talk.say(air[1],air[2])
 			var nearest: Node3D
 			var distance_value:=INF
 			for island in get_tree().get_nodes_in_group("island"):

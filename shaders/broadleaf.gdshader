@@ -3,7 +3,7 @@ shader_type spatial;
 // Each card holds a small twig of leaves drawn in the shader, so a canopy of a
 // few hundred cards reads as thousands of individual leaves without textures.
 // COLOR.rgb tints each card, COLOR.a is how freely it moves in the wind.
-render_mode cull_disabled, diffuse_burley;
+render_mode cull_disabled, diffuse_lambert_wrap;
 #include "res://shaders/wind.gdshaderinc"
 
 uniform vec3 leaf_color : source_color = vec3(0.13, 0.30, 0.09);
@@ -14,6 +14,10 @@ uniform int leaves_per_card = 6;
 uniform float gloss = 0.45;
 uniform float wind_strength = 0.06;
 uniform float tree_height = 6.0;
+// A drawn spray of some thirty leaves (tools/generate_foliage_textures.py).
+// Without one the shader draws its own simple leaves (bamboo).
+uniform bool has_spray = false;
+uniform sampler2D spray : filter_linear_mipmap_anisotropic, repeat_disable;
 varying vec4 card_color;
 
 void vertex() {
@@ -47,6 +51,25 @@ float leaf(vec2 p, vec2 base, float ang, float len, float wid, out float along) 
 }
 
 void fragment() {
+	if (has_spray) {
+		vec4 leafs = texture(spray, UV);
+		// Mipmaps thin the leaves out; give the lost cover back with distance.
+		float lod = max(0.0, textureQueryLod(spray, UV).x);
+		if (leafs.a * (1.0 + lod * 0.32) < 0.5) {
+			discard;
+		}
+		float old = fract(card_color.r * 7.3);
+		vec3 leaf = mix(leaf_color, leaf_young_color, leafs.g * 0.55 + leafs.r * 0.22 + old * 0.14) * card_color.rgb;
+		leaf = mix(leaf * (0.42 + leafs.r * 0.95), vec3(0.17, 0.12, 0.07), leafs.b);
+		ALBEDO = leaf;
+		// Crown normals already face outward; a back side must not turn dark.
+		NORMAL = normalize(mix(NORMAL * (FRONT_FACING ? 1.0 : -1.0), vec3(0.0, 0.0, 1.0), 0.18));
+		// The underside is lit by sky and ground around it, never by nothing.
+		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.42));
+		ROUGHNESS = mix(0.62, 0.48, gloss) + leafs.b * 0.3;
+		SPECULAR = 0.22;
+		BACKLIGHT = leaf * vec3(1.0, 1.25, 0.45) * (1.0 - leafs.b);
+	} else {
 	vec2 p = vec2(UV.x, 1.0 - UV.y);
 	float cover = 0.0;
 	float vein = 0.0;
@@ -89,4 +112,5 @@ void fragment() {
 	ROUGHNESS = 1.0 - gloss;
 	SPECULAR = 0.35 + gloss * 0.3;
 	BACKLIGHT = base_col * vec3(0.55, 0.75, 0.30);
+	}
 }

@@ -64,6 +64,9 @@ func _prepare() -> void:
 	material.set_shader_parameter("spring",biome=="spring")
 	if biome=="temple":
 		material=ShaderMaterial.new();material.shader=preload("res://shaders/jungle_ground.gdshader")
+		material.set_shader_parameter("litter_albedo",preload("res://textures/foliage/forest_floor.jpg"))
+		material.set_shader_parameter("litter_normal",preload("res://textures/foliage/forest_floor_normal.jpg"))
+		material.set_shader_parameter("turf_albedo",preload("res://textures/foliage/turf.jpg"))
 		material.set_shader_parameter("sand_albedo",preload("res://textures/island/sand_diff.jpg"))
 		material.set_shader_parameter("sand_normal",preload("res://textures/island/sand_nor_gl.jpg"))
 	material.set_shader_parameter("rock_albedo",preload("res://textures/island/rock_diff.jpg"))

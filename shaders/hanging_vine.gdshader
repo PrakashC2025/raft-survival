@@ -3,8 +3,8 @@ shader_type spatial;
 // from the branch (0) to the tip (1); INSTANCE_CUSTOM.x is a private phase.
 render_mode cull_disabled, diffuse_burley;
 #include "res://shaders/wind.gdshaderinc"
-uniform vec3 stem_color : source_color = vec3(0.21, 0.17, 0.09);
-uniform vec3 leaf_color : source_color = vec3(0.10, 0.25, 0.06);
+uniform vec3 stem_color : source_color = vec3(0.38, 0.31, 0.19);
+uniform vec3 leaf_color : source_color = vec3(0.22, 0.44, 0.13);
 varying float leafy;
 varying float tone;
 

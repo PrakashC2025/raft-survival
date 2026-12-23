@@ -181,6 +181,11 @@ func reached(chapter: String) -> bool:
 		if CHAPTERS[index][0]==chapter: return level>index
 	return false
 
+## The sea chart is found, not given: it is rolled up in the first drifting
+## cargo. Saves already past that point keep theirs.
+func has_chart() -> bool:
+	return int(events.get("chart",0))>0 or int(events.get("salvage_cache",0))>0 or int(events.get("explore_island",0))>0 or reached("THE DROWNED ISLANDS")
+
 func unlocked(recipe: String) -> bool:
 	return level >= int(UNLOCKS.get(recipe, 1))
 

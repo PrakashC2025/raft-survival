@@ -13,7 +13,12 @@ const TASKS := [
 	{"id":"cargo","event":"salvage_cache","need":1,"text":"Recover drifting cargo","reward":{"Battery":1,"Wire":2},"level":5},
 	{"id":"scouts","event":"robot:Skimmer","need":2,"text":"Shoot down Skimmers","reward":{"Ammo Clip":3,"Power Cell":1},"after":"craft:Salvage Pistol"},
 	{"id":"raid","event":"raft_patched","need":1,"text":"Repair a shark bite on the raft","reward":{"Wood":12,"Rope":4},"level":6},
+	# Jobs the sky hands out. They come first while their moment lasts.
+	{"id":"eclipse","event":"robot:Skimmer","need":2,"text":"ECLIPSE: machines are weak, shoot them","reward":{"Power Cell":2,"Ammo Clip":2},"after":"craft:Salvage Pistol","when":"eclipse"},
+	{"id":"fullmoon","event":"catch_fish","need":3,"text":"FULL MOON: fish are rising, catch some","reward":{"Medkit":1,"Clean Water Can":1},"after":"craft:Fishing Rod","when":"full"},
+	{"id":"newmoon","event":"collect_debris","need":8,"text":"DARK NIGHT: gather salvage unseen","reward":{"Battery":1,"Metal":6},"level":4,"when":"new"},
 ]
+const MOON := preload("res://scripts/moon_calendar.gd")
 var player: CharacterBody3D
 var current := -1
 var base := 0
@@ -23,6 +28,7 @@ var _restored := false
 var _tick := 0.0
 var _care: Dictionary = {}
 var _dive := 0.0
+var _sky_done := ""
 
 func _ready() -> void:
 	player = get_parent() as CharacterBody3D
@@ -49,6 +55,7 @@ func reward_line() -> String:
 
 func available(index: int) -> bool:
 	var entry: Dictionary = TASKS[index]
+	if entry.has("when") and not sky_moment(str(entry.when)): return false
 	var progress := _progress()
 	if int(progress.level)<int(entry.get("level",1)): return false
 	if entry.has("after") and int(progress.events.get(entry.after,0))<1: return false
@@ -79,12 +86,40 @@ func _process(delta: float) -> void:
 		rest -= step
 		if rest<=0.0: _next()
 	elif done()>=int(task().need): _pay()
+	elif task().has("when") and not sky_moment(str(task().when)): current = -1;rest = 20.0
+	if current<0 or not task().has("when"):
+		for index in TASKS.size():
+			if TASKS[index].has("when") and _sky_done!=str(TASKS[index].when)+str(_day()) and available(index): _begin_sky(index);break
+
+func _clock() -> Node:
+	var sky := get_tree().current_scene.get_node_or_null("Sky3D") if get_tree().current_scene!=null else null
+	return sky.get_node_or_null("TimeOfDay") if sky!=null else null
+func _day() -> int: return MOON.date_of(_clock()) if _clock()!=null else 0
+func sky_moment(when: String) -> bool:
+	if _clock()==null: return false
+	var hour := float(_clock().get("current_time"))
+	var night := hour>19.5 or hour<4.5
+	match when:
+		"eclipse": return absf(MOON.crossing(_day(),hour))<1.6
+		"full": return night and MOON.lit(MOON.phase(_day(),hour))>.90
+		"new": return night and MOON.lit(MOON.phase(_day(),hour))<.10
+	return false
+
+func _begin_sky(index: int) -> void:
+	var when := str(TASKS[index].when)
+	_sky_done = when+str(_day());current = index
+	base = int(_progress().events.get(TASKS[index].event,0))
+	var overlay := player.get_node("CanvasLayer/CombatHUD")
+	var radio := preload("res://scripts/story_radio.gd")
+	for entry in (radio.SKY_NOVA if _progress().reached("THE DROWNED ISLANDS") else radio.SKY_ALONE)[when]: overlay.say(entry[0],entry[1])
+	if when=="eclipse": player.get_node("RobotDirector").raid(2,2.0)
+	player.call("_queue_save")
 
 func _next() -> void:
 	# Go round the list from the last job, so the same one never repeats at once.
 	for offset in TASKS.size():
 		var index := (finished+offset)%TASKS.size()
-		if available(index):
+		if available(index) and not TASKS[index].has("when"):
 			current = index
 			base = int(_progress().events.get(TASKS[index].event,0))
 			player.call("_queue_save")
@@ -101,7 +136,7 @@ func _pay() -> void:
 		return
 	for item in reward: Inventory.notify_pickup(item,int(reward[item]))
 	player.call("_hud_toast","SEA TASK DONE · "+reward_line().to_upper(),3.5)
-	finished = current+1
+	if not task().has("when"): finished = current+1
 	current = -1
 	rest = randf_range(35.0,60.0)
 	player.call("_queue_save")

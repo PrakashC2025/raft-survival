@@ -95,6 +95,8 @@ func use_item(item: String) -> bool:
 		if not Inventory.try_exchange({item:1},return_can):return false
 		var values:=RULES.effects(item)
 		Stats.eat(float(values[0]));Stats.drink(float(values[1]));Stats.change_health(float(values[2]))
+		var lens := player.get_node_or_null("CanvasLayer/NovaLens")
+		if lens!=null and preload("res://scripts/wild_fruits.gd").KINDS.has(item):lens.learn(item)
 		var drinking:=RULES.is_drink(item)
 		var journal:=player.get_node("SurvivalProgression")
 		if drinking and int(values[2])>=0:journal.call("record","drink_safe")

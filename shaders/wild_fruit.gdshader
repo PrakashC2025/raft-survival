@@ -8,9 +8,8 @@ void vertex() { at = VERTEX; }
 void fragment() {
 	float pore = hash(floor(at * 900.0));
 	float blotch = sin(at.x * 160.0) * sin(at.y * 130.0) * sin(at.z * 150.0);
-	ALBEDO = COLOR.rgb * (0.90 + 0.12 * step(0.90, pore) + 0.10 * blotch);
-	ROUGHNESS = 0.34 + 0.12 * pore;
-	SPECULAR = 0.5;
-	BACKLIGHT = COLOR.rgb * 0.22;
-	RIM = 0.25; RIM_TINT = 0.6;
+	vec3 skin = pow(COLOR.rgb, vec3(2.2));       // painted in sRGB
+	ALBEDO = skin * (0.86 + 0.14 * step(0.90, pore) + 0.12 * blotch);
+	ROUGHNESS = 0.38 + 0.12 * pore;
+	SPECULAR = 0.45;
 }

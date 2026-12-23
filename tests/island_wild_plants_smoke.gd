@@ -61,9 +61,14 @@ func _run() -> void:
 			var leaf := mesh.surface_get_material(0) as BaseMaterial3D
 			check(leaf!=null and leaf.albedo_texture!=null and leaf.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR,"Kit variant %d has textured cutout leaves"%kind)
 	check(garden.meshes[0].surface_get_material(0)==garden.meshes[4].surface_get_material(0),"Kit shares one leaf atlas across trees and small plants")
+	var scenery: int=garden.records.find_custom(func(entry):return int(entry.kind)>=2 and int(entry.kind)!=garden.FIBRE)
+	check(scenery>=0 and garden.targets[scenery].collision_layer==0 and not garden.pullable(scenery),"Ordinary plants are scenery and cannot be pulled by hand")
+	garden.clearing=true
+	for index in garden.targets.size():garden._sync(index)
+	check(garden.targets[scenery].collision_layer==2,"A shovel in hand lets the player clear plants for a crop bed")
 	var small := 10
 	aim(small)
-	check(player.interaction_caption()=="GATHER PLANT" and player.can_interact_now(),"Use button offers gathering on a small wild plant")
+	check(player.interaction_caption() in ["GATHER PLANT","CLEAR PLANT"] and player.can_interact_now(),"Use button offers gathering on a small wild plant")
 	check(not player._is_sand_surface_hit(),"A wild plant target cannot accidentally gather soil or spend a seed")
 	check(garden.targets[small].collision_layer==2,"Small plants remain walkable pickup targets")
 	var rope_before: int=inventory.call("total","Rope")

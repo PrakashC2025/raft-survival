@@ -63,7 +63,7 @@ func run() -> void:
 	player.cam_mode = 0;player.call("_apply_camera_mode")
 	player.global_position += Vector3.UP*14.0   # clear air: nothing between gun and target
 	# ---- story data and migration
-	check(progress.CHAPTERS.size()==22 and progress.CHAPTERS[5][0]=="OCEAN SURVIVOR" and progress.CHAPTERS[6][0]=="EYES IN THE SKY","The machine chapters follow the first SOS")
+	check(progress.CHAPTERS.size()==25 and progress.CHAPTERS[5][0]=="OCEAN SURVIVOR" and progress.CHAPTERS[6][0]=="EYES IN THE SKY","The machine chapters follow the first SOS")
 	var state: Dictionary = progress.save_state()
 	progress.restore_state({"level":7,"events":{}})
 	check(progress.CHAPTERS[progress.level-1][0]=="THE DROWNED ISLANDS","An old save on chapter 7 stays on THE DROWNED ISLANDS")
@@ -133,7 +133,16 @@ func run() -> void:
 	var walker := await target("Stalker",9.0)
 	var health: float = walker.health
 	check(walker.take_hit(10.0,walker.optic(),player) and is_equal_approx(walker.health,health-20.0),"The optic takes double damage")
-	walker.take_hit(walker.health-20.0,walker.chest()+Vector3(0,-.4,.3),player)
+	health = walker.health
+	walker.take_hit(10.0,walker.chest()+Vector3(0,0,.3),player)
+	check(walker.zone(walker.chest()+Vector3(0,0,.3))=="body" and is_equal_approx(walker.health,health-10.0),"A body hit does normal damage")
+	health = walker.health
+	walker.take_hit(10.0,walker.chest()+Vector3(0,.5,.3),player)
+	check(walker.zone(walker.chest()+Vector3(0,.5,.3))=="head" and is_equal_approx(walker.health,health-15.0),"A head hit does half as much again")
+	health = walker.health;var limp: float = walker._leg_harm
+	walker.take_hit(10.0,walker.chest()+Vector3(0,-.4,.3),player)
+	check(walker.zone(walker.chest()+Vector3(0,-.4,.3))=="leg" and is_equal_approx(walker.health,health-6.0) and walker._leg_harm>limp,"A leg hit does the least and makes the walker limp")
+	walker.take_hit(walker.health-20.0,walker.chest()+Vector3(0,0,.3),player)
 	check(walker.stunned>0.0 and not walker.dying,"A weakened Stalker is stunned instead of dying")
 	check(director.finishable()==null,"FINISH needs the survivor to be close")
 	walker.global_position = player.global_position-player.global_basis.z*2.4
@@ -167,7 +176,7 @@ func run() -> void:
 	await clear()
 	player.cam_mode = 1;player.call("_apply_camera_mode");await ticks(6)
 	check(suit.covered(),"Third person shows the full-body suit over the survivor")
-	check(suit._body.skin!=null and suit._body.get_parent() is Skeleton3D,"The suit bends with the survivor's own skeleton")
+	check(suit._body!=null and suit._body.skin!=null and suit._body.get_parent() is Skeleton3D,"The suit bends with the survivor's own skeleton")
 	# ---- every gun
 	for item in ["Scrap Rifle","Arc Cannon"]:
 		inv.add(item,1);await equip(item)

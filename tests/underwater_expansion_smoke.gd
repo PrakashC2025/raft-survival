@@ -65,9 +65,9 @@ func _run() -> void:
 	check("Torch" in hud.CRAFT_ORDER and "Diving Tank" in hud.CRAFT_ORDER and "Bonfire" not in hud.CRAFT_ORDER and inv.RECIPES.has("Bonfire"),"Torch and air tank stay in portable Craft; bonfire stays in Build")
 	check(inv.ITEM_RECIPES["Diving Tank"]=={"Plastic":8,"Rope":3,"Metal":2},"Air tank uses salvaged plastic, lashings and fittings")
 	check(progress.call("unlocked","Diving Tank"),"Diving equipment is available from the first level")
-	check(get_nodes_in_group("island").size()==7 and get_nodes_in_group("dive_site").size()==3,"Seven islands and three diving destinations exist")
+	check(get_nodes_in_group("island").size()==8 and get_nodes_in_group("dive_site").size()==3,"Eight islands and three diving destinations exist")
 	hud._map_open=true;hud.call("_compute_layout")
-	check(hud._map_markers.size()==10,"Map includes spring, winter, volcano and submerged sites")
+	check(hud._map_markers.size()==11,"Map includes spring, winter, volcano, temple and submerged sites")
 	var original_rotation:Vector3=player.rotation;player.rotation.y=0
 	var north:=hud.call("map_player_arrow") as PackedVector2Array
 	player.rotation.y=-PI/2

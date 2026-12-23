@@ -236,6 +236,20 @@ func _respawn_from_death() -> void:
 		player.call("respawn_from_death")
 
 
+func has_chart() -> bool:
+	var actor := _get_player()
+	return actor==null or not actor.has_node("SurvivalProgression") or actor.get_node("SurvivalProgression").has_chart()
+
+## The moment the chart is found: a line, then the chart itself.
+func reveal_chart() -> void:
+	var actor := _get_player()
+	var overlay := get_node_or_null("../CombatHUD")
+	if overlay!=null: overlay.say("YOU","A sea chart, sealed in wax! Someone drew every island that is left. Now I know where to go.")
+	_compute_layout();queue_redraw()
+	if actor==null or DisplayServer.get_name()=="headless": return
+	await get_tree().create_timer(3.5,false).timeout
+	if is_inside_tree() and not _map_open and not gameplay_input_blocked() and not actor.get_node("RobotDirector").fighting(): toggle_map()
+
 func toggle_map() -> void:
 	if is_instance_valid(_craft_menu):_close_crafting()
 	if _death_open:
@@ -244,6 +258,10 @@ func toggle_map() -> void:
 		_close_map()
 		return
 	if _paused:
+		return
+	if not has_chart():
+		var owner := _get_player()
+		if owner!=null: owner.call("_hud_toast","NO SEA CHART YET · LOOK FOR ONE IN DRIFTING CARGO",3.0)
 		return
 	_map_open = true
 	GameSettings.release_gameplay_input()
@@ -535,6 +553,7 @@ func _compute_layout() -> void:
 		var shortcut_y := 228.0 * shortcut_scale
 		_hud_map_rect = Rect2(shortcut_x, shortcut_y, shortcut_side, shortcut_side)
 		_hud_craft_rect = Rect2(shortcut_x, _hud_map_rect.end.y + shortcut_gap, shortcut_side, shortcut_side)
+		if not has_chart(): _hud_map_rect = Rect2()
 		# The permanent gun is the first quick slot, left of the hotbar.
 		_rope_slot_rect = Rect2(x0, y0, _slot, _slot)
 	else:
@@ -1392,7 +1411,7 @@ func _draw_map_button() -> void:
 	var rect := _map_button_rect
 	_draw_ocean_tab(rect, Color(0.10, 0.25, 0.27))
 	Icons.sea_chart(self, Vector2(rect.position.x + rect.size.y * 0.76, rect.get_center().y), rect.size.y * 0.36)
-	_draw_tab_caption(rect, "MAP", "ISLAND CHART")
+	_draw_tab_caption(rect, "MAP", "ISLAND CHART" if has_chart() else "NOT FOUND YET")
 
 
 func _draw_craft_button() -> void:

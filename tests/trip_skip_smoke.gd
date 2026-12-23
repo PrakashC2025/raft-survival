@@ -112,6 +112,7 @@ func run() -> void:
 	check(player.request_course_to(current_scene.get_node("WinterIsle")),"An island-to-island rowboat course is available")
 	var direction: Vector3=current_scene.get_node("WinterIsle").global_position-boat.global_position;direction.y=0;direction=direction.normalized()
 	boat.rotation.y=atan2(-direction.x,-direction.z);boat.velocity=direction*boat.SPEED
+	player.get_node("SurvivalProgression").events["chart"]=1 # the chart has been found
 	await frames(8);hud.toggle_map();await frames();hud.call("_compute_layout")
 	check(hud._map_cancel_course_rect.has_area() and not hud._map_course_rect.intersects(hud._map_cancel_course_rect),"MAP separates Skip Trip from Cancel for both vessels")
 	await shot("map-controls")

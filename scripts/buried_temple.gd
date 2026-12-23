@@ -26,6 +26,8 @@ class Lamp extends StaticBody3D:
 	var burning := false
 	var required_tool: String: get = _tool
 	func _tool() -> String: return cover
+	var health: int: get = _health
+	func _health() -> int: return left if not cover.is_empty() else 0
 	func interaction_caption() -> String:
 		if burning: return "LAMP IS BURNING"
 		return {"Axe":"CUT THE CREEPERS","Shovel":"DIG OUT THE LAMP"}.get(cover,"LIGHT THE LAMP")
@@ -58,6 +60,8 @@ class Gate extends StaticBody3D:
 	var temple: Node3D
 	var required_tool := "Axe"
 	var left := 5
+	var health: int: get = _health
+	func _health() -> int: return left
 	var roots: Array[Node3D] = []
 	func interaction_caption() -> String: return "CUT THE ROOTS %d/5"%(5-left)
 	func tool_hit(actor: Node3D, item: String) -> bool:
@@ -109,10 +113,14 @@ func build() -> void:
 		var scene := (load("res://models/temple/buried_temple%s.glb"%("_far" if far==1 else "")) as PackedScene).instantiate()
 		var source := scene.find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
 		var mesh := MeshInstance3D.new();mesh.name = "TowerFar" if far==1 else "TowerNear"
-		mesh.mesh = source.mesh;mesh.material_override = stone();scene.free()
+		var source_mesh := source.mesh;mesh.mesh = source_mesh;mesh.material_override = stone();scene.free()
 		if far==1: mesh.visibility_range_begin = 75.0
 		else: mesh.visibility_range_end = 75.0
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tower.add_child(mesh)
+		if far==1:
+			# The light copy throws the shadow for both, at a third of the cost.
+			var shade := MeshInstance3D.new();shade.name = "TowerShadow";shade.mesh = source_mesh;shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY;tower.add_child(shade)
 		await get_tree().process_frame
 		if not is_inside_tree(): return
 	_solids(tower)
@@ -163,7 +171,7 @@ func _walls() -> void:
 			var tall := 2.9+rng.randf_range(-.25,.35)
 			for course in 5:
 				if course==4 and rng.randf()<.35: break
-				block.size = Vector3(WALL*2.0/16.0-.03,.72,1.05-course*.05)
+				block.size = Vector3(WALL*2.0/16.0-.05-rng.randf()*.05,.675,1.05-course*.05-rng.randf()*.07)
 				var lean := turn*Basis(Vector3.FORWARD,rng.randf_range(-.02,.02))
 				st.append_from(block,0,Transform3D(lean,place+Vector3(0,ground-.55+course*.72,0)))
 			var shape := CollisionShape3D.new();var box := BoxShape3D.new();box.size = Vector3(WALL*2.0/16.0,tall+1.6,1.0);shape.shape = box
@@ -186,7 +194,7 @@ func _walls() -> void:
 		var tube := SurfaceTool.new();tube.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var from := rng.randf_range(-1.6,1.6);var to := rng.randf_range(-1.6,1.6);var z := rng.randf_range(-.3,.3)
 		bark._tube(tube,[Vector3(from,3.1,z),Vector3(lerpf(from,to,.4)+rng.randf_range(-.4,.4),2.0,z+rng.randf_range(-.2,.2)),Vector3(lerpf(from,to,.7)+rng.randf_range(-.4,.4),.9,z+rng.randf_range(-.2,.2)),Vector3(to,-.2,z)],[.05,.08,.10,.13],7,Color.WHITE*rng.randf_range(.8,1.05))
-		tube.generate_normals()
+		tube.generate_normals();tube.generate_tangents()
 		var root := MeshInstance3D.new();root.mesh = tube.commit();root.material_override = bark._bark_material("Root");gate.add_child(root);gate.roots.append(root)
 
 func plain_stone() -> ShaderMaterial:
@@ -195,7 +203,7 @@ func plain_stone() -> ShaderMaterial:
 func _lamp(index: int) -> void:
 	var at: Vector2 = LAMPS[index]
 	var lamp := Lamp.new();lamp.name = "Lamp%d"%index;lamp.temple = self;lamp.index = index
-	lamp.position = Vector3(at.x,floor_at(at),at.y);lamp.set_meta("lens","Temple Lamp");lamp.add_to_group("story_glint")
+	lamp.position = Vector3(at.x,floor_at(at),at.y);lamp.set_meta("lens","Temple Lamp");lamp.add_to_group("temple_lamp");lamp.add_to_group("story_glint")
 	var shape := CollisionShape3D.new();var pole := CylinderShape3D.new();pole.radius = .42;pole.height = 1.7;shape.shape = pole;shape.position.y = .75;lamp.add_child(shape)
 	# Post, lotus and bowl turned as one piece.
 	var st := SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES);st.set_smooth_group(-1)
