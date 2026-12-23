@@ -143,4 +143,5 @@ func _draw() -> void:
 func _modal_open() -> bool:
 	if _hud == null or not is_instance_valid(_hud):
 		_hud = get_tree().get_first_node_in_group("survival_hud") as Control
+	if not get_tree().get_nodes_in_group("titan").is_empty(): return true      # nothing to steer to in a fight
 	return GameSettings.is_open or (_hud != null and _hud.has_method("gameplay_input_blocked") and bool(_hud.call("gameplay_input_blocked")))

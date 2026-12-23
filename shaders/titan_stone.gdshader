@@ -31,9 +31,10 @@ void fragment() {
 	vec3 world_n = normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * max(0.15, 1.0 - dot(t.xy, t.xy) * 0.5));
 	float light = dot(base, vec3(0.333));
 	float laid = smoothstep(0.02, 0.22, dot(world_n, normalize(up_view)) - (1.0 - cover_amount) + (light - 0.18) * 0.5 + g.x * 0.5) * (1.0 - orm.b) * smoothstep(0.25, 0.7, orm.r);
-	float lamp = texture(glow_map, UV).r;
+	float lamp = smoothstep(0.10, 0.95, texture(glow_map, UV).r);
+	lamp *= mix(0.35, 1.0, smoothstep(0.35, 0.60, texture(grain, UV * 1.7).r));   // some cracks have gone cold
 	laid *= 1.0 - smoothstep(0.05, 0.3, lamp);
-	ALBEDO = mix(base * stone, cover * (0.86 + g.y * 0.5), laid);
+	ALBEDO = mix(base * stone * 1.55, cover * (0.86 + g.y * 0.5), laid);
 	AO = mix(0.30, 1.0, orm.r);
 	AO_LIGHT_AFFECT = 0.45;
 	ROUGHNESS = mix(orm.g, cover_rough, laid);
@@ -41,5 +42,5 @@ void fragment() {
 	NORMAL_MAP = n;
 	NORMAL_MAP_DEPTH = mix(1.25, 0.6, laid);
 	// Hot in the middle of a crack, deep colour at its lips.
-	EMISSION = (fire * lamp + vec3(1.0, 0.75, 0.45) * lamp * lamp * lamp * 0.55) * glow_energy * heat + vec3(1.0, 0.7, 0.4) * hit_flash * 0.35;
+	EMISSION = (fire * lamp + vec3(1.0, 0.75, 0.45) * lamp * lamp * lamp * 0.55) * glow_energy * heat + vec3(1.0, 0.7, 0.4) * hit_flash * 0.07;
 }

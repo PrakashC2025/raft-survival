@@ -179,6 +179,7 @@ func play(action: String, seconds: float, at: Vector3, food_item: String="") -> 
 		var raft:=get_tree().get_first_node_in_group("raft")
 		_anchor_raising=raft!=null and raft.get("anchored")==true
 	_label.text=LABELS[action];_bar.value=0;_panel.show()
+	if not get_tree().get_nodes_in_group("titan").is_empty():_panel.hide()   # the giant's own bar is enough
 	_clear_tools()
 	_cues_played=0;_cue_times.clear();_cue_sounds.clear();_cue_sound=""
 	match action:

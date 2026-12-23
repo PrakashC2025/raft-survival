@@ -199,7 +199,7 @@ func _process(delta: float) -> void:
 	if is_instance_valid(_lava_light):_lava_light.visible=local.length_squared()<80.0*80.0
 	var hud := _player.get_node_or_null("CanvasLayer/SurvivalHUD")
 	var blocked:bool = GameSettings.is_open or Stats.health<=0 or (hud!=null and hud.call("gameplay_input_blocked"))
-	if _status!=null:_status.visible=near and not blocked
+	if _status!=null:_status.visible=near and not blocked and get_tree().get_nodes_in_group("titan").is_empty()
 	if not near or blocked:
 		if biome=="winter" and not blocked:winter_exposure=maxf(0,winter_exposure-step*3)
 		return

@@ -290,7 +290,7 @@ func _frame_ride(delta: float) -> void:
 		player.rotation.y = lerp_angle(player.rotation.y,atan2(-up.x,-up.z),rate)
 		player.cam_pivot.rotation.x = lerpf(player.cam_pivot.rotation.x,-.80,rate)
 	_last_yaw = player.rotation.y;_last_pitch = player.cam_pivot.rotation.x
-	_pull = lerpf(_pull,3.0,1.0-exp(-3.0*delta))
+	_pull = lerpf(_pull,.8,1.0-exp(-3.0*delta))
 	player.spring_arm.spring_length = float(player.call("camera_distance"))+_pull
 
 # ---------------------------------------------------------------- subtitles

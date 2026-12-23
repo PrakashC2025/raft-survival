@@ -254,6 +254,9 @@ func _titan_ground(island: Node3D) -> Vector3:
 	var reach := float(island.get_meta("arrival_radius",20.0))*.58
 	var best := Vector3.INF;var top := -INF
 	var known := {}
+	var trees: Array[Vector3] = []
+	for tree in get_tree().get_nodes_in_group("biome_resource"):
+		if tree is Node3D and island.is_ancestor_of(tree): trees.append(tree.global_position)
 	for ring in 7:
 		var count := 1 if ring==0 else 4+ring*2
 		for step in count:
@@ -265,6 +268,8 @@ func _titan_ground(island: Node3D) -> Vector3:
 				var turn := index*TAU/6.0+(.5 if index>5 else 0.0)
 				var near := _open_ground(island,at+Vector3(cos(turn),0,sin(turn))*(4.0 if index<6 else 8.0),known)
 				worth += 1.0-minf(absf(near.y-at.y),4.0)*.40 if near.is_finite() else -1.0
+			for tree in trees:
+				if Vector2(tree.x-at.x,tree.z-at.z).length()<8.5: worth -= .9            # room to swing an arm
 			worth -= maxf(0.0,at.y-island.global_position.y-7.0)*.25     # not on a peak
 			var far := Vector2(at.x-player.global_position.x,at.z-player.global_position.z).length()
 			worth -= 4.0 if far<7.0 else maxf(0.0,far-14.0)*.12           # in sight of the survivor

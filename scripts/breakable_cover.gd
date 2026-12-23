@@ -56,17 +56,11 @@ func _ready() -> void:
 	if _shapes.is_empty():
 		for index in 4: _shapes.append(_block_mesh(11+index*7))
 		_material = StandardMaterial3D.new()
-		_material.albedo_color = Color(.52,.50,.46)
+		_material.albedo_color = Color(.66,.76,.90)
 		_material.roughness = .95
-		var grain := NoiseTexture2D.new()
-		grain.width = 256;grain.height = 256;grain.seamless = true
-		grain.noise = FastNoiseLite.new()
-		(grain.noise as FastNoiseLite).frequency = .035
-		(grain.noise as FastNoiseLite).fractal_octaves = 5
-		var ramp := Gradient.new()
-		ramp.set_color(0,Color(.42,.40,.37));ramp.set_color(1,Color(1,1,1))
-		grain.color_ramp = ramp
-		_material.albedo_texture = grain
+		_material.albedo_texture = preload("res://textures/island/rock_diff.jpg")
+		_material.normal_enabled = true;_material.normal_texture = preload("res://textures/island/rock_nor_gl.jpg")
+		_material.normal_scale = 1.3
 		_material.uv1_triplanar = true
 		_material.uv1_scale = Vector3.ONE*.9
 	if pillar:

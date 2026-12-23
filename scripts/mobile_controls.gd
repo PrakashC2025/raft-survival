@@ -910,7 +910,8 @@ func _draw_icon_glyph(b: Button, center: Vector2, r: float, col: Color) -> void:
 			draw_circle(center,r*.24,col)
 			for ring in 2:draw_arc(center,r*(.50+ring*.30),0,TAU,28,Color(col,.9-ring*.4),maxf(w*.45,1.5),true)
 		"shoot":
-			Icons.item_icon(self, "Bow", center, r * 1.35)
+			var armed := str(_player.get("active_item")) if is_instance_valid(_player) else "Bow"
+			Icons.item_icon(self, armed if armed in ["Spear","Salvage Pistol","Scrap Rifle","Arc Cannon"] else "Bow", center, r * 1.35)
 		"jump":
 			Icons.jump(self, center, r, w*0.65, col)
 		"door":
