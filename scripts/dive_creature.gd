@@ -1,5 +1,6 @@
 extends CharacterBody3D
 const TERRAIN := preload("res://scripts/underwater_terrain.gd")
+const DATA := preload("res://scripts/animal_data.gd")
 var species := "Fish"
 var creature_id := ""
 var health := 20.0
@@ -16,7 +17,14 @@ var _legs: Array[Node] = []
 var _tail: Node3D
 var _desired_velocity:=Vector3.ZERO
 var _leg_rest: Array[Vector3]=[]
-func maximum_health() -> float:return 40.0 if species=="Grouper" else (20.0 if species=="Fish" else 30.0)
+var _size:=1.0
+var _phase:=0.0
+var _beat:=0.0
+var _pause:=0.0
+var _next_pause:=4.0
+var _knock:=Vector3.ZERO
+var _rng:=RandomNumberGenerator.new()
+func maximum_health() -> float:return DATA.health(species)
 
 func _ready() -> void:
 	add_to_group("huntable_animal");add_to_group("dive_creature")
@@ -35,6 +43,17 @@ func _ready() -> void:
 	for part in _model.find_children("*","MeshInstance3D",true,false):
 		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;part.visibility_range_end=110
 	_player=get_tree().get_first_node_in_group("player") as Node3D
+	# No two alike: size, beat and pauses differ.
+	_rng.seed=hash(creature_id) if not creature_id.is_empty() else randi()
+	_size=_rng.randf_range(.88,1.14);_model.scale*=_size
+	_phase=_rng.randf()*TAU;_time=_rng.randf()*20.0;_beat=_phase;_next_pause=_rng.randf_range(2.0,9.0)
+
+## A suit power hit: one kills an ordinary creature, a big one takes two.
+func take_power(amount: float,from: Vector3) -> void:
+	if amount<=0 or respawn>0:return
+	var push:=global_position-from
+	_knock=(push.normalized() if push.length_squared()>.001 else Vector3.BACK)*4.0
+	take_projectile_damage(DATA.power_damage(species,amount),get_tree().get_first_node_in_group("player"))
 
 func _physics_process(delta: float) -> void:
 	_time+=delta;_alarm=maxf(0,_alarm-delta)
@@ -43,31 +62,57 @@ func _physics_process(delta: float) -> void:
 		if respawn<=0:health=maximum_health();visible=true;collision_layer=2;global_position=home
 		return
 	if _player==null or global_position.distance_squared_to(_player.global_position)>10000:return
-	if _tail!=null:_tail.rotation.y=sin(_time*(5+velocity.length()*3))*.19
+	var pace:=velocity.length()
+	# The beat follows the speed, so a fleeing fish really works its tail.
+	_beat=fposmod(_beat+delta*(4.0+pace*5.0),TAU*64.0)
+	if _tail!=null:_tail.rotation.y=sin(_beat)*(.14+minf(pace,2.0)*.05)
+	var walker:=species in ["Crab","Octopus"]
+	var moving:=clampf(pace/.25,0.0,1.0)
 	for index in _legs.size():
-		if species in ["Ray","Turtle"]:(_legs[index] as Node3D).rotation.z=sin(_time*2.2)*.28*(-1 if index%2==0 else 1)
+		var leg:=_legs[index] as Node3D
+		if species in ["Ray","Turtle"]:leg.rotation.z=sin(_beat*.45)*.28*(-1 if index%2==0 else 1)
 		elif species=="Octopus":
-			var leg:=_legs[index] as Node3D;var phase:=_time*1.7-index*.8
+			var phase:=_time*1.7-index*.8
 			leg.rotation=_leg_rest[index]+Vector3(sin(phase)*.11,sin(phase*.8)*.09,cos(phase)*.045)
-		else:(_legs[index] as Node3D).rotation.x=sin(_time*6+index*PI)*.28
-	if species=="Octopus":_model.scale.y=1.2*(1+sin(_time*1.8)*.018)
+		else:leg.rotation.x=sin(_beat*1.6+index*PI)*.28*moving
+	if species=="Octopus":_model.scale.y=1.2*_size*(1+sin(_time*1.8+_phase)*.03)
 	_tick+=delta
 	if _tick>=.1:
 		_steer();_tick=0
 	# Steering stays bounded at 10 Hz, while real collision/motion runs every physics frame.
-	velocity=velocity.lerp(_desired_velocity,1-exp(-delta*3))
+	# Speed builds up and the course bends at a limited rate: nothing snaps round.
+	var wanted:=_desired_velocity.length()
+	var speed:=move_toward(pace,wanted,delta*(3.0 if _alarm>0 else .9))
+	var course:=velocity/pace if pace>.001 else (_desired_velocity/wanted if wanted>.001 else -global_basis.z)
+	if wanted>.001:
+		var aim:=_desired_velocity/wanted
+		var angle:=course.angle_to(aim)
+		if angle>.001:
+			var axis:=course.cross(aim)
+			axis=axis.normalized() if axis.length_squared()>.000001 else Vector3.UP
+			course=course.rotated(axis,minf(angle,delta*(3.5 if _alarm>0 else 1.8)))
+	velocity=course*speed+_knock
 	move_and_slide()
-	if species not in ["Crab","Octopus"]:global_position.y=minf(global_position.y,TERRAIN.MARINE_CEILING)
-	if velocity.length_squared()>.01:
-		rotation.y=lerp_angle(rotation.y,atan2(-velocity.x,-velocity.z),1-exp(-delta*3))
-		if species in ["Fish","Grouper"]:_model.rotation.x=lerp_angle(_model.rotation.x,asin(clampf(velocity.normalized().y,-.7,.7)),1-exp(-delta*2))
+	velocity-=_knock
+	_knock=_knock.move_toward(Vector3.ZERO,delta*12.0)
+	if not walker:global_position.y=minf(global_position.y,TERRAIN.MARINE_CEILING)
+	if pace>.08:
+		var before:=rotation.y
+		rotation.y=lerp_angle(rotation.y,DATA.heading_of(velocity),1-exp(-delta*4))
+		if not walker:
+			var ease:=1-exp(-delta*3)
+			# Lean into the turn and nose up or down with the climb.
+			_model.rotation.z=lerpf(_model.rotation.z,clampf(angle_difference(before,rotation.y)/maxf(delta,.001)*speed*.25,-.45,.45),ease)
+			if species in ["Fish","Grouper","Ray","Turtle"]:_model.rotation.x=lerp_angle(_model.rotation.x,asin(clampf(velocity.normalized().y,-.7,.7)),ease)
 
 func _steer() -> void:
 	var target:=home+Vector3(sin(_time*.18+home.x)*4.5,sin(_time*.37)*.9 if species!="Crab" else 0.0,cos(_time*.16+home.z)*4.5)
 	if species=="Fish":
 		var phase:=float(get_parent().get("_swim_time"))*.12
 		target=school_centre+Vector3(sin(phase)*9,sin(phase*.7)*.6,cos(phase)*9)+Basis(Vector3.UP,phase-PI/2)*school_offset
+	var titan:=DATA.titan_near(get_tree(),global_position)
 	if _alarm>0:target=home+(_player.global_position.direction_to(global_position))*6
+	if titan!=null:target=global_position+titan.global_position.direction_to(global_position)*8
 	if species in ["Crab","Octopus"]:
 		var world:=get_parent()
 		target.y=float(world.call("surface_height",Vector2(target.x,target.z)))+.22
@@ -76,7 +121,13 @@ func _steer() -> void:
 		target.y=minf(target.y,TERRAIN.MARINE_CEILING)
 	var direction:=global_position.direction_to(target)
 	var speed:=.32 if species=="Octopus" else (1.1 if species!="Crab" else .4)
-	_desired_velocity=direction*speed*(1.65 if _alarm>0 else 1.0)
+	# Now and then it stops to feed or hang in the current.
+	_next_pause-=.1
+	if _next_pause<=0:
+		_pause=_rng.randf_range(.8,3.5 if species in ["Crab","Octopus"] else 1.6);_next_pause=_rng.randf_range(4.0,12.0)
+	_pause=maxf(0,_pause-.1)
+	if _pause>0 and _alarm<=0 and titan==null:speed*=0.0 if species in ["Crab","Octopus"] else .25
+	_desired_velocity=direction*speed*(1.65 if _alarm>0 or titan!=null else 1.0)
 
 func take_damage(amount: float, actor: Node=null) -> void:
 	if amount<=0 or respawn>0:return
