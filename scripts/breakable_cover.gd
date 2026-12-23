@@ -7,6 +7,8 @@ const COLUMNS := 4
 const ROWS := 3
 const BLOCK := Vector3(.62,.56,.44)
 var player: CharacterBody3D
+var required_tool := "Pickaxe"   # survival_tools.gd swings it; an axe or a spear does nothing
+var health: int: get = blocks_left
 var pillar := false            # a broken temple column instead of a wall
 var _blocks: Array[Dictionary] = []
 var _loose: Array[Dictionary] = []
@@ -87,6 +89,16 @@ func _add(mesh: Mesh, at: Vector3, turn: Vector3, room: Vector3, row: int, colum
 	_blocks.append({"node":node,"shape":shape,"row":row,"column":column,"left":strength,"home":at})
 
 func blocks_left() -> int: return _blocks.size()
+func interaction_caption() -> String: return "BREAK WALL" if is_instance_valid(player) and player.get("active_item")==required_tool else "NEEDS PICKAXE"
+
+## A pickaxe takes out about a block a swing, and each block is a stone.
+func tool_hit(actor: Node3D, item: String) -> bool:
+	if item!=required_tool or _blocks.is_empty() or actor.global_position.distance_to(global_position)>5.0: return false
+	var at: Vector3 = actor.aim_point if actor.get("aim_valid") else to_global(_blocks[-1].home)
+	var broken := shatter(at,48.0,actor.global_position+Vector3.UP,.25,2.2)
+	actor.call("play_world_sfx",CONTACT.pick("stone"),-4.0,at)
+	if broken>0 and Inventory.can_store_rewards({"Stone":broken}) and Inventory.try_exchange({},{"Stone":broken}): Inventory.notify_pickup("Stone",broken)
+	return true
 
 ## Damage at a world point. `force` is how hard the pieces are thrown.
 func shatter(at: Vector3, damage: float, from: Vector3, radius: float = .55, force: float = 3.0) -> int:

@@ -12,6 +12,16 @@ var health: int:
 		var record:Dictionary=garden.records[plant_index]
 		return int(record.health) if float(record.growth)>0 else 0
 
+## What a titan needs to know to pull the tree up (titan_boss.gd).
+var growth: float:
+	get: return float(garden.records[plant_index].growth) if health>0 else 0.0
+var visual: Node:
+	get: return garden if is_instance_valid(garden) else null
+var tree_height: float:
+	get: return garden.tall(plant_index)
+var leaf_tint := Color(.22,.40,.14)
+func uproot() -> Node3D: return garden.uproot(plant_index)
+
 func interact_survival(actor: Node3D) -> void:
 	if required_tool=="Axe" and actor.get("active_item")=="Axe":
 		actor.get_node("SurvivalTools").call("use");return

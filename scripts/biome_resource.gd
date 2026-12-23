@@ -89,6 +89,15 @@ func _lie_down() -> void:
 	clear.tween_property(visual,"position:y",-.6,1.2)
 	clear.tween_callback(func() -> void: if health<=0:hide())
 
+## Pulled out by a titan: hands over a copy of the tree and grows again later.
+func uproot() -> Node3D:
+	var copy := visual.duplicate(0) as Node3D
+	for name_of in ["TreeFruit"]:
+		var hung := copy.find_child(name_of,true,false)
+		if hung!=null: hung.get_parent().remove_child(hung);hung.free()
+	health=0;regrow_wait=360;growth=0;collision_layer=0;hide()
+	return copy
+
 func crown_point() -> Vector3:return global_position+Vector3.UP*tree_height*.8
 
 func shake_tree(damage: float, from: Vector3) -> bool:

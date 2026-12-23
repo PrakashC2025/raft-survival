@@ -23,6 +23,13 @@ const BOSS_SHOTS := [
 const TITAN_SHOTS := [
 	{"on":"robot","from":Vector3(6.5,1.2,-19.0),"to":Vector3(3.4,.9,-14.5),"look":5.2,"time":3.0},
 	{"on":"robot","from":Vector3(-6.5,9.5,-9.5),"to":Vector3(-3.0,8.6,-7.0),"look":7.2,"time":2.6}]
+const RISEN := {"on":"robot","from":Vector3(5.0,1.0,-17.0),"to":Vector3(-3.0,1.4,-13.5),"look":5.0,"time":2.6}
+## "home" is the spot it arrives at; "track" keeps the arriving thing in view.
+const ARRIVAL_SHOTS := {
+	"crate":[{"on":"arrival","from":Vector3(-15,-5,-30),"to":Vector3(-11,-7,-24),"look":0.0,"time":1.7},{"on":"home","from":Vector3(8,1.5,-19),"to":Vector3(5,1.5,-17),"look":1.5,"track":true,"time":3.4},RISEN],
+	"sky":[{"on":"home","from":Vector3(-7,1.4,-19),"to":Vector3(-6,1.4,-18),"look":1.5,"track":true,"time":2.5},RISEN],
+	"ground":[{"on":"home","from":Vector3(5,1.3,-16),"to":Vector3(3,2.2,-15),"look":2.8,"time":4.2},RISEN],
+	"sea":[{"on":"home","from":Vector3(4,2.6,-9),"to":Vector3(6,2.2,-12),"look":2.5,"track":true,"time":4.6},RISEN]}
 const SCOUT_SHOT := [{"on":"robot","from":Vector3(1.6,-.5,-3.2),"to":Vector3(.8,-.2,-2.2),"look":0.0,"time":2.2}]
 var player: CharacterBody3D
 var allow := true            # turned off for headless tests unless they ask
@@ -181,6 +188,11 @@ func _find(kind: String, subject: Node3D) -> Node3D:
 		"prop":
 			var prop: Variant = player.get_node("StoryMissions").get("prop")
 			return prop as Node3D if is_instance_valid(prop) else player
+	if kind in ["arrival","home"]:
+		var way: Variant = subject.get("arrival") if is_instance_valid(subject) else null
+		if not is_instance_valid(way): return subject if is_instance_valid(subject) else null
+		var seen: Node3D = way.focus if kind=="arrival" else way.home
+		return seen if is_instance_valid(seen) else subject
 	if kind=="temple": return get_tree().get_first_node_in_group("buried_temple") as Node3D
 	return subject if is_instance_valid(subject) else null
 
@@ -190,6 +202,9 @@ func _place(t: float) -> void:
 	if target==null: _finish();return
 	var turn := Basis(Vector3.UP,target.global_rotation.y)
 	var look := target.global_position+Vector3.UP*float(shot.look)
+	if shot.has("track"):
+		var moving := _find("arrival",_subject)
+		if moving!=null: look = moving.global_position+Vector3.UP*float(shot.look)
 	var at := target.global_position+turn*(shot.from as Vector3).lerp(shot.to,smoothstep(0,1,t))
 	var sea := get_tree().get_first_node_in_group("ocean")
 	if sea!=null: at.y = maxf(at.y,float(sea.call("get_height",at))+.45)

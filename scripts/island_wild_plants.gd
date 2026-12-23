@@ -293,6 +293,31 @@ func collect(index: int, actor: Node3D,animate: bool=true) -> bool:
 	actor.call("_queue_save")
 	return true
 
+## Height of a tree in metres, from what is really drawn.
+func tall(index: int) -> float:
+	var entry := records[index];var original := _original_tree(entry)
+	if original==null or int(entry.cycle)>0: return (meshes[int(entry.kind)] as Mesh).get_aabb().end.y*float(entry.size)
+	var top := 1.0
+	for part in original.find_children("*","MeshInstance3D",true,false):
+		var box: AABB = part.global_transform*(part as MeshInstance3D).get_aabb()
+		top = maxf(top,box.end.y-original.global_position.y)
+	return top
+
+## Pulled out by a titan: a copy to throw, and the clearing grows over as after an axe.
+func uproot(index: int) -> Node3D:
+	var entry := records[index];var original := _original_tree(entry)
+	var holder := Node3D.new();var copy: Node3D
+	if original!=null and int(entry.cycle)==0:
+		var turn := original.global_basis
+		copy = original.duplicate(0);copy.basis = turn
+		for body in copy.find_children("*","CollisionObject3D",true,false): body.get_parent().remove_child(body);body.free()
+	else:
+		copy = MeshInstance3D.new();(copy as MeshInstance3D).mesh = meshes[int(entry.kind)];copy.scale = Vector3.ONE*float(entry.size)
+	copy.position = Vector3.ZERO;copy.visible = true;holder.add_child(copy)
+	entry.growth = 0.0;entry.wait = _delay(entry);entry.cycle = int(entry.cycle)+1;entry.health = 4
+	_sync(index);_refresh_clearings()
+	return holder
+
 func _delay(entry: Dictionary) -> float:
 	return 360.0 if int(entry.kind)<2 else 180.0
 

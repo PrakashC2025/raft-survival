@@ -62,15 +62,20 @@ var _light: OmniLight3D
 var _buck_wait := 7.0
 var _buck := 0.0
 var _swat := 6.0
+var arrival: Node3D           # titan_arrival.gd, while it is still on its way
+var _tree: Node3D             # the tree it means to pull up
 static var _spike_mesh: Mesh
 
 static func create(kind: String) -> Node3D:
 	var made: Node3D = load("res://scripts/titan_boss.gd").new();made.species = kind;return made
 
 func spec() -> Dictionary: return KINDS[species]
+func arrive() -> void:
+	arrival = preload("res://scripts/titan_arrival.gd").new();arrival.begin(self,str(spec().arrive))
+func arriving() -> bool: return is_instance_valid(arrival) and not arrival.done
 func is_titan() -> bool: return true
 func stone_bodies() -> Array[RID]: return _rids
-func charging() -> bool: return act in ["slam","sweep","charge","line"] and _t<.9
+func charging() -> bool: return act in ["slam","sweep","charge","line","tree"] and _t<.9
 func leave() -> void: pass
 func rider() -> Node: return player.get_node("TitanRider")
 
@@ -261,11 +266,12 @@ func _start(next: String) -> void:
 	match next:
 		"slam": _say("OVERHEAD SLAM","JUMP AS IT LANDS",1.2)
 		"sweep": _say("SWEEP","STEP BACK OR JUMP",1.1)
+		"tree": _say("IT WANTS THAT TREE","GET BEHIND A WALL",1.8)
 		"throw": _say("STONE THROW","LEAVE THE CIRCLE",1.3)
 		"burst": _say("THE GROUND BREAKS","KEEP MOVING",1.4)
 		"line": _say("FISSURE","STEP ASIDE",1.2)
 		"charge": _say("IT WILL CHARGE","MAKE IT HIT A WALL",1.4)
-	if next in ["slam","throw","charge","line","burst","sweep"]:
+	if next in ["slam","throw","tree","charge","line","burst","sweep"]:
 		player.call("play_world_sfx",CONTACT.pick("robot_charge"),-1.0,head_at())
 
 func head_at() -> Vector3: return visual.head.global_position
@@ -275,6 +281,10 @@ func _choose() -> void:
 	var list: Array = ["slam","sweep"] if far<6.2*size else (spec().moves as Array).duplicate()
 	if far>=6.2*size and list.size()==1: list.append("slam")
 	list.erase(_last)
+	if list.has("tree"):
+		_tree = _find_tree()
+		if _tree==null: list.erase("tree")
+	if list.is_empty(): list.append("slam")
 	_last = list[randi()%list.size()]
 	_start(_last)
 
@@ -329,6 +339,7 @@ func _advance(way: Vector3, speed: float, delta: float) -> bool:
 	var y := _ground(next)
 	if y==-INF or y<director.effects.surfaces.height(next)-.5 or absf(y-global_position.y)>1.6 or Vector2(next.x-home.x,next.z-home.z).length()>roam: velocity = Vector3.ZERO;return false
 	velocity = way*speed
+	if act=="walk": _smash_cover(next+way*1.2*size,.9*size)      # a wall in its way is no wall
 	global_position = Vector3(next.x,lerpf(global_position.y,y,1.0-exp(-7.0*delta)),next.z)
 	return true
 
@@ -358,6 +369,9 @@ func _fight(delta: float) -> void:
 	var rate := 5.0
 	match act:
 		"wake":
+			if arriving():
+				pose = arrival.step(delta);_t = minf(_t,.1) if arriving() else _t
+				_pose = pose;visual.pose(pose);return
 			rate = 1.5
 			if _t<.8: pose = VISUAL.kneel()
 			if _done==0 and _t>.8: _done = 1;director.shake(.8);director.effects.dust(global_position,3.0);player.call("play_world_sfx",CONTACT.pick("explosion"),-4.0,global_position)
@@ -400,6 +414,26 @@ func _fight(delta: float) -> void:
 				pose.hands[1] = Vector3(.6,4.4,-3.4);pose.back = Vector3(-.5,.5,0);rate = 16.0
 				if _done==1: _done = 2;_hurl()
 			if _t>2.7: _calm(1.3)
+		"tree":
+			# Walks to the tree, pulls it up by the roots, lifts it and hurls it.
+			if _done==0:
+				if not _tree_stands(_tree): _calm(.4);return
+				var to := Vector3(_tree.global_position.x-global_position.x,0,_tree.global_position.z-global_position.z)
+				_face(_tree.global_position,2.4*pace,delta)
+				if to.length()>3.3*size and _advance(to.normalized(),3.4*size*pace,delta): _step(pose,3.4*size*pace,delta)
+				elif to.length()>4.6*size: _start("throw");return
+				else: _done = 1;_t = 0.0;player.call("play_world_sfx",CONTACT.pick("robot_charge"),0.0,head_at())
+				if _t>5.0: _start("throw");return
+			elif _done==1:
+				pose.hands = [Vector3(-.7,1.5,-3.0),Vector3(.8,1.9,-3.0)];pose.back = Vector3(-.7,0,0);pose.hip.y = 3.0;rate = 6.0
+				if _t>.55 and int(_t*8.0)!=int((_t-delta)*8.0): director.effects.dust(_tree.global_position,1.0);director.shake(.2)
+				if _t>1.05: _done = 2;_t = 0.0;_uproot(_tree)
+			elif _done==2:
+				_face(body,2.6,delta);pose.hands = [Vector3(-.9,6.9,.2),Vector3(1.7,7.1,.5)];pose.back = Vector3(.12,-.25,0)
+				if _t>1.25/pace: _done = 3;_t = 0.0;_hurl()
+			else:
+				pose.hands = [Vector3(-.6,3.4,-3.2),Vector3(.9,4.2,-3.5)];pose.back = Vector3(-.55,.3,0);rate = 16.0
+				if _t>1.1: _calm(1.6)
 		"burst":
 			if _t<.9: pose.hands = [Vector3(-1.8,6.8,-.4),Vector3(1.8,6.8,-.4)]
 			else: pose.hands = [Vector3(-1.6,.8,-2.6),Vector3(1.6,.8,-2.6)];pose.hip = Vector3(0,2.6,.2);pose.back = Vector3(-.8,0,0);rate = 13.0
@@ -555,6 +589,32 @@ func _lift_rock() -> void:
 	add_child(rock);_rocks.append({"node":rock,"held":true,"velocity":Vector3.ZERO,"spin":Vector3(randf(),randf(),randf())*5.0,"at":Vector3.ZERO,"left":9.0})
 	director.effects.dust(visual.arms[1][2].global_position,1.6*size)
 
+func _tree_stands(tree: Node3D) -> bool:
+	return is_instance_valid(tree) and tree.get("required_tool")=="Axe" and int(tree.health)>0 and float(tree.growth)>=1.0 and is_instance_valid(tree.visual)
+
+## The nearest full-grown tree it can walk to, not one the survivor leans on.
+func _find_tree() -> Node3D:
+	var best: Node3D = null;var near := 17.0
+	for tree in get_tree().get_nodes_in_group("biome_resource")+get_tree().get_nodes_in_group("wild_plant"):
+		if not tree is Node3D or not _tree_stands(tree) or Vector2(tree.global_position.x-home.x,tree.global_position.z-home.z).length()>roam+3.0*size: continue
+		var far: float = tree.global_position.distance_to(global_position)
+		if far<near and tree.global_position.distance_to(player.global_position)>2.5: near = far;best = tree
+	return best
+
+func _uproot(tree: Node3D) -> void:
+	if not _tree_stands(tree): _calm(.4);return
+	var at := tree.global_position;var tall := clampf(float(tree.tree_height),3.0,9.0)
+	var ratio := tall/maxf(1.0,float(tree.tree_height))
+	var node := Node3D.new();node.top_level = true;add_child(node)
+	var wood: Node3D = tree.uproot();node.add_child(wood)
+	wood.scale = Vector3.ONE*ratio;wood.position = Vector3.DOWN*tall*.38;wood.rotation = Vector3.ZERO
+	# A ball of earth comes up with the roots.
+	var soil := MeshInstance3D.new();soil.mesh = VISUAL.mesh("Boulder");soil.material_override = _shard() if spec().burst=="root" else visual.material
+	soil.scale = Vector3.ONE*.85;soil.position = wood.position;node.add_child(soil)
+	_rocks.append({"node":node,"held":true,"tree":true,"tall":tall,"tint":tree.leaf_tint,"velocity":Vector3.ZERO,"spin":Vector3(-4.6,0,0),"at":Vector3.ZERO,"left":9.0})
+	director.effects.dust(at,2.4*size);director.effects.surfaces.leaves(at+Vector3.UP*tall*.6,24,tree.leaf_tint,2.0);_crumble(at+Vector3.UP*.3,4,.18);director.shake(.6)
+	player.call("play_world_sfx",CONTACT.pick("wood"),3.0,at)
+
 func _hurl() -> void:
 	for rock in _rocks:
 		if not rock.held: continue
@@ -563,7 +623,7 @@ func _hurl() -> void:
 		var goal := player.global_position+player.velocity*Vector3(1,0,1)*time*.45;goal.y = _ground(goal) if _ground(goal)>-INF else player.global_position.y-.9
 		rock.held = false;rock.at = goal;rock.left = time
 		rock.velocity = (goal-from)/time+Vector3.UP*4.9*time
-		director.effects.ring(goal+Vector3.UP*.12,2.7,.7,time,Color(1,.35,.1,1))
+		director.effects.ring(goal+Vector3.UP*.12,3.8 if rock.has("tree") else 2.7,.7,time,Color(1,.35,.1,1))
 		player.call("play_world_sfx",CONTACT.pick_action("swing"),4.0,from)
 
 func _fly_rocks(delta: float) -> void:
@@ -571,18 +631,50 @@ func _fly_rocks(delta: float) -> void:
 		var rock := _rocks[index];var node := rock.node as Node3D
 		if rock.held:
 			node.global_position = visual.arms[1][2].to_global(Vector3(0,-.95,-.25))
-			if act!="throw" or dying: rock.held = false;rock.left = .5;rock.at = node.global_position
+			if rock.has("tree"): node.global_basis = global_basis*Basis(Vector3.FORWARD,PI*.5*clampf(_t*1.6,0.0,1.0))
+			if act not in ["throw","tree"] or dying: rock.held = false;rock.left = .5;rock.at = node.global_position
 			continue
 		rock.left -= delta;rock.velocity += Vector3.DOWN*9.8*delta
-		node.global_position += rock.velocity*delta;node.rotation += rock.spin*delta
-		if rock.left>0.0: continue
+		var was := node.global_position
+		node.global_position += rock.velocity*delta
+		if rock.has("tree"): node.global_basis = Basis(global_basis.x.normalized(),float(rock.spin.x)*delta)*node.global_basis
+		else: node.rotation += rock.spin*delta
+		# A wall in the way takes the blow, and breaks for it.
+		var skip := _rids.duplicate();skip.append(player.get_rid())
+		var ahead := PhysicsRayQueryParameters3D.create(was,node.global_position+(rock.velocity as Vector3).normalized()*.7,1,skip)
+		var wall := get_world_3d().direct_space_state.intersect_ray(ahead)
+		if not wall.is_empty() and ((wall.collider as Node).is_in_group("biome_resource") or (wall.collider as Node).is_in_group("wild_plant") or str((wall.collider as Node).name).begins_with("Tree_")): wall = {}   # leaves let it through
+		if rock.left>0.0 and wall.is_empty(): continue
+		if not wall.is_empty(): node.global_position = Vector3(wall.position)
 		var at := node.global_position
-		node.queue_free();_rocks.remove_at(index)
+		_rocks.remove_at(index)
+		if rock.has("tree"): _tree_lands(rock,at);continue
+		node.queue_free();_smash_cover(at,1.0)
 		director.explosion(at,1.1);director.effects.dust(at,2.2);_crumble(at,5,.26)
 		var far := player.global_position.distance_to(at)
 		if far<3.0 and not dying:
 			var ray := PhysicsRayQueryParameters3D.create(at+Vector3.UP*.6,player.global_position,1,_rids+[player.get_rid()])
 			if far<1.3 or get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): _hit_player(16.0*(1.0-far/4.5),(player.global_position-at).normalized()*5.0+Vector3.UP*3.0)
+
+## The trunk comes down flat: a longer reach than a stone, but only wood.
+func _tree_lands(rock: Dictionary, at: Vector3) -> void:
+	var node := rock.node as Node3D
+	director.effects.dust(at,2.8);director.effects.surfaces.leaves(at+Vector3.UP*.8,30,rock.tint,2.4);director.effects.surfaces.wood(at,Vector3.UP,2600.0)
+	player.call("play_world_sfx",CONTACT.pick_action("body_impact"),4.0,at);player.call("play_world_sfx",CONTACT.pick("wood"),4.0,at)
+	director.shake(clampf(7.0/maxf(5.0,at.distance_to(player.global_position)),0,.9))
+	var broke := _smash_cover(at,2.4)
+	if broke>0: _say("THE WALL IS GONE","FIND ANOTHER",1.6)
+	var far := player.global_position.distance_to(at)
+	if far<3.8 and not dying:
+		var ray := PhysicsRayQueryParameters3D.create(at+Vector3.UP*.8,player.global_position,1,_rids+[player.get_rid()])
+		if far<1.3 or get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): _hit_player(18.0*(1.0-far/6.0),(player.global_position-at).normalized()*6.0+Vector3.UP*3.0)
+	var ground := _ground(at);var along := node.global_basis.y;along.y = 0
+	if along.length()<.1: along = global_basis.x
+	along = along.normalized()
+	var lie := Basis(along.cross(Vector3.UP).normalized(),along,Vector3.UP).orthonormalized()
+	var rest := create_tween()
+	rest.tween_property(node,"global_transform",Transform3D(lie,Vector3(at.x,(ground if ground>-INF else at.y)+.35,at.z)),.22).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	rest.tween_interval(5.0);rest.tween_property(node,"global_position:y",at.y-3.0,1.6);rest.tween_callback(node.queue_free)
 
 # ------------------------------------------------------------------ pieces
 func _crumble(at: Vector3, count: int, big: float) -> void:

@@ -238,6 +238,7 @@ func wake_titan(kind: String, island: Node3D) -> Node3D:
 	made.global_position = at
 	made.look_at(Vector3(player.global_position.x,at.y,player.global_position.z),Vector3.UP)
 	_build_arena(island,at,10.5)
+	made.arrive()
 	# The fight begins under a low golden sun, or under the stars if it is night.
 	# Hours only ever move forward, inside the same day.
 	var sky := get_tree().current_scene.get_node_or_null("Sky3D")
@@ -245,7 +246,7 @@ func wake_titan(kind: String, island: Node3D) -> Node3D:
 	var dust: GPUParticles3D = preload("res://scripts/ocean_atmosphere.gd").particles(36,Vector3(13,3.5,13),Color(1.0,.80,.50,.34),Vector2(.045,.045),false)
 	dust.name = "FightDust";dust.position.y = 3.0;made.add_child(dust);dust.emitting = true
 	player.call("play_world_sfx",CONTACT.pick("alarm"),-6.0)
-	if cinema()!=null: cinema().play("titan",cinema().TITAN_SHOTS,made)
+	if cinema()!=null: cinema().play("titan",cinema().ARRIVAL_SHOTS.get(made.arrival.kind,cinema().TITAN_SHOTS),made)
 	return made
 
 ## The most open, dry and level ground of the island, not right on top of

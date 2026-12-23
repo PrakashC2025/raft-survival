@@ -107,6 +107,7 @@ func run() -> void:
 	foe.set_physics_process(true);stats.enabled = false;stats.reset()
 	# ---- knees
 	foe._start("walk");foe._rest = 99.0
+	foe.knees.assign([foe.knee_full,foe.knee_full])      # Nova may have been shooting by now
 	check(not foe.strike("torso",500.0,foe.global_position) and foe.knees[0]==foe.knee_full,"Bare stone shrugs a bullet off")
 	check(not foe.strike("seal0",500.0,foe.global_position) and foe.seals[0]==foe._seal_full,"The seals cannot be reached from below")
 	stand(foe.global_position-foe.global_basis.z*8.0);await ticks(6)
