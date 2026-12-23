@@ -99,9 +99,16 @@ func predator_probe() -> void:
 	var floor_body:=StaticBody3D.new();floor_body.position=Vector3(240,1,-80);var shape:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(30,.3,30);shape.shape=box;floor_body.add_child(shape);current_scene.add_child(floor_body)
 	var boar: CharacterBody3D=load("res://scripts/survival_animal.gd").new();boar.species="Boar";current_scene.add_child(boar);boar.position=Vector3(240,1.2,-80);boar.home=boar.position;boar.set_physics_process(false)
 	player.global_position=boar.global_position+Vector3(0,.9,5);player.is_swimming=false;root.get_node("Stats").health=100
-	await frames();boar.call("_physics_process",.16)
+	# It stares, then turns round at a limited rate before it charges.
+	await frames()
+	for step in 40:
+		boar.call("_physics_process",.16);await frames(1)
+		if boar.velocity.dot(player.global_position-boar.global_position)>1.0:break
 	check(boar.alarm==0 and boar.velocity.dot(player.global_position-boar.global_position)>0,"An unwounded boar actively charges a nearby island visitor even in rain")
-	player.global_position=boar.global_position+Vector3(0,.9,.5);boar.call("_physics_process",.16)
+	player.global_position=boar.global_position+Vector3(0,.9,.5)
+	for step in 40:
+		boar.call("_physics_process",.16);await frames(1)
+		if root.get_node("Stats").health<100:break
 	check(root.get_node("Stats").health==90,"A close boar attack damages health once")
 	boar.call("_physics_process",.16);check(root.get_node("Stats").health==90,"Boar bite cooldown prevents damage every frame")
 	check(boar._animation!=null and boar._animation.has_animation("Walk") and boar._animation.get_animation("Walk").loop_mode==Animation.LOOP_LINEAR,"The full boar has a looping skeletal walk")
