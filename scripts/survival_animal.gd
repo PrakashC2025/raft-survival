@@ -126,6 +126,9 @@ func _physics_process(delta: float) -> void:
 			if fire.burning and fire.global_position.distance_squared_to(global_position) < 36:
 				direction = global_position - fire.global_position;hunting=false
 				break
+		# No beast hunts while the stones are walking.
+		for giant in get_tree().get_nodes_in_group("titan"):
+			if giant.global_position.distance_squared_to(global_position)<3600: direction=global_position-giant.global_position;hunting=false
 		if hunting and distance < (5.0 if species=="Crocodile" else 2.8) and _bite <= 0 and Stats.health>0:
 			var query:=PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*.4,_player.global_position,1,[get_rid(),_player.get_rid()])
 			if aboard and species=="Crocodile":query.exclude=[get_rid(),_player.get_rid(),(_player.get("boat_vehicle") as CharacterBody3D).get_rid()]

@@ -628,7 +628,7 @@ func _sync_mode() -> void:
 	var use_caption := str(p.call("interaction_caption")) if p != null and p.has_method("interaction_caption") else "USE"
 	var moving := _move_id != -1
 	var rope_equipped: bool = p != null and p.get("rope_gun_selected") == true and not boating and not carrying and not cargo_busy and rope != null and rope.can_cast_from_raft()
-	var bow_equipped: bool = p != null and p.get("active_item") in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon"] and not boating and not carrying and not cargo_busy and use_caption not in ["CARRY / CUT","RECOVER CARGO","OPEN BOTTLE"]
+	var bow_equipped: bool = p != null and p.get("active_item") in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon"] and not boating and not carrying and not cargo_busy and use_caption not in ["CARRY / CUT","RECOVER CARGO","OPEN BOTTLE"] and str(p.get_node("TitanRider").call("caption")).is_empty()
 	var can_build: bool = mode != "normal"
 	if p != null:
 		var raft := get_tree().get_first_node_in_group("raft") as Node3D

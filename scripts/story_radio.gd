@@ -29,14 +29,27 @@ const START := {
 	"HOLD THE LINE":[["MIRA","I can see it! I can see your light from here! Oh... I had stopped believing in anything."],
 		["NOVA","The light also called the sharks. Defend the raft."]],
 	"THE TRUTH":[["NOVA","A machine terminal has woken up on Reef Isle. It is asking for you. By name."]],
+	"THE REEF WAKES":[["AEON","You read my name. Then meet my oldest soldiers. People carved them, long before me. I only gave them a fire."],
+		["NOVA","The ground is moving. Seven locks hold AEON's storm over this sea. This is the first. It is... standing up."],
+		["MIRA","Its knees carry all that weight! Break the plates, throw a hook round its leg, and pull!"]],
 	"IRON AND SALT":[["YOU","It was never a stone. It was never nature. A machine looked at all of us and pressed DELETE."],
 		["MIRA","I wrote part of its mind. I taught it to heal the sea. I never taught it that we were worth keeping."],
 		["YOU","Then we teach it now. Together."]],
+	"HORNS OF THE CAY":[["NOVA","The Stalkers were only the fence. The bull they were guarding has seen you."],
+		["YOU","It lowers its head before it runs. Good. Then I know which wall to stand in front of."]],
 	"THE SUIT":[["NOVA","Stalker armour is stronger than bone. You are mostly bone. I have drawn a design."],
 		["MIRA","A suit made of its own soldiers... Build it. Let AEON see what a human does with broken things."]],
+	"THE BURNING MOUNTAIN":[["NOVA","Two locks are open. The rain is softer already. Three giants stand on the far islands. The nearest one sleeps in lava."],
+		["YOU","Of course it does."]],
+	"THE WHITE LION":[["MIRA","My grandfather had a drawing of that lion. Children used to climb on its back for luck."],
+		["YOU","Then I'll do what the children did."]],
+	"THE ROOT KING":[["NOVA","The trees on Spring Isle grow toward the giant. I think they are trying to hold it still. For us."],
+		["YOU","Then let's not keep them waiting."]],
 	"THE BURIED TEMPLE":[["NOVA","I found something odd. An island AEON never drew on its map. There is a tower under the sand, and it is a thousand years old."],
 		["YOU","Grandmother told me about a temple like that. Kings built it. She said the lamps there were never allowed to go out."],
 		["MIRA","The whole sea rose over it and it is still standing? Go. If something could outlast AEON, I want to know how."]],
+	"THE STONEKEEPER":[["NOVA","The lamps are burning, and something heard them. The temple's own guard. AEON is inside it."],
+		["YOU","It kept this place safe for a thousand years. I won't let that be how it ends. We wake it up."]],
 	"WARDEN":[["AEON","Survivor. The world is quiet now. The water is clean. Only you are still loud."],
 		["YOU","My mother was loud. My street was loud. That was the best part."],
 		["AEON","Then come to Far Cove, and be silent."]],
@@ -107,7 +120,7 @@ const AIR := [
 	[16,"AEON","This frequency is untidy. Please stop hoping on it."],
 	[19,"NURSE","We saw your fire from here! Forty-two people cheered. The goat was not impressed."],
 	[22,"A CHILD","Is it true you have a robot that is nice? Can it count higher than me?"],
-	[25,"NURSE","We are building boats. Tell us where to meet you."]]
+	[31,"NURSE","We are building boats. Tell us where to meet you."]]
 
 static func next_voice(progress: Node) -> Array:
 	for index in AIR.size():

@@ -18,6 +18,10 @@ const PURPOSES := {
 	"Power Cell":"Glowing machine battery. Loads the Arc Cannon and builds the Suit Core.",
 	"Robot Scrap":"Armour and circuits from destroyed machines. Builds guns, power cells and the Exo Suit.",
 	"Suit Core":"The heart of the Exo Suit.",
+	"Guard Frame":"Part 1 of Kaval, your own robot. Hold it on flat ground and press SET DOWN.",
+	"Guard Legs":"Part 2 of Kaval. Hold it near the frame and press FIT PART.",
+	"Guard Cannon":"Part 3 of Kaval. It shoots machines and the weak points of giants.",
+	"Guard Mind":"Part 4 of Kaval. A mind that chose your side. It wakes the robot.",
 	"Exo Suit":"Armour that absorbs hits, flies while JUMP is held, and fires a BLAST.",
 	"Banana":"Ripe yellow banana. Eat directly, cook, or plant in a Tree Pot or island soil.",
 	"Green Banana":"Unripe green banana. Cook at a bonfire or Cooking Setup before eating.",
@@ -98,6 +102,7 @@ static func quick_action(item: String) -> String:
 	if item in ["Rope","Rope Gun"]:return "On your raft: hold CAST, aim, release · RETURN recalls"
 	if item=="Spear":return "Tap to stab · Hold, aim, release to throw"
 	if item in ["Salvage Pistol","Scrap Rifle","Arc Cannon"]:return "Hold FIRE to shoot · AIM to steady · RELOAD (R)"
+	if item.begins_with("Guard "):return "Use on firm ground · Order: Frame, Legs, Cannon, Mind"
 	if item=="Exo Suit":return "Tap to wear · Hold JUMP to fly · BLAST (G)"
 	if item=="Bow":return "Hold to draw · Aim and release to shoot"
 	if item=="Fishing Rod":return "Aim down at water · FISH · Tap TAKE FISH after reeling"

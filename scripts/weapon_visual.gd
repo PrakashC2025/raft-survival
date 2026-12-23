@@ -5,7 +5,7 @@ extends RefCounted
 const ARMOURY := preload("res://scripts/armoury.gd")
 const KIT := preload("res://scripts/machine_kit.gd")
 const GUNS := ["Salvage Pistol","Scrap Rifle","Arc Cannon"]
-const ITEMS := ["Salvage Pistol","Scrap Rifle","Arc Cannon","Ammo Clip","Power Cell","Robot Scrap","Suit Core","Exo Suit"]
+const ITEMS := ["Salvage Pistol","Scrap Rifle","Arc Cannon","Ammo Clip","Power Cell","Robot Scrap","Suit Core","Exo Suit","Guard Frame","Guard Legs","Guard Cannon","Guard Mind"]
 const BLACK := Color(.028,.03,.033)
 const GUNMETAL := Color(.10,.11,.12)
 const STEEL := Color(.30,.32,.34)
@@ -39,7 +39,28 @@ static func create(item: String) -> Node3D:
 		"Robot Scrap": KIT.node(root,_scrap(),Vector3.ZERO,"Frame")
 		"Suit Core": KIT.node(root,_core(),Vector3.ZERO,"Frame")
 		"Exo Suit": ARMOURY.node(root,"suit","ExoSuit",Vector3(0,-1.35,0),"Frame").rotation.y = PI
+		"Guard Frame","Guard Legs","Guard Cannon": _guard(root,item)
+		"Guard Mind": KIT.node(root,_mind(),Vector3.ZERO,"Frame")
 	return root
+
+## The same baked parts Kaval is built from, small enough to carry.
+static func _guard(root: Node3D, item: String) -> void:
+	var paint := ARMOURY.machine_material("stalker")
+	var list: Array = {"Guard Frame":[["Hull",Vector3.ZERO]],"Guard Cannon":[["Turret",Vector3.ZERO]],"Guard Legs":[["Thigh",Vector3(-.16,0,.2)],["Knee",Vector3(-.16,.26,-.32)],["Thigh",Vector3(.16,0,.2)],["Knee",Vector3(.16,.26,-.32)]]}[item]
+	var holder := Node3D.new();holder.name = "Frame";holder.scale = Vector3.ONE*(.30 if item!="Guard Cannon" else .42);root.add_child(holder)
+	for entry in list:
+		var made := ARMOURY.node(holder,"stalker",entry[0],entry[1],entry[0]);made.material_override = paint
+		made.set_instance_shader_parameter("tint",Color(.05,.62,1.0,1.0))
+
+static func _mind() -> ArrayMesh:
+	var done := KIT.cached("mind")
+	if done != null: return done
+	var k := KIT.new()
+	k.ball(.055,Vector3.ZERO,CYAN,0,true,Vector3.ONE,16)
+	for turn in [Vector3.ZERO,Vector3(PI*.5,0,0),Vector3(0,0,PI*.5)]: k.ring(.072,.010,Vector3.ZERO,STEEL,.85,turn,24)
+	k.box(Vector3(.09,.022,.09),Vector3(0,-.078,0),BLACK,.5,Vector3.ZERO,.006)
+	for side in [-1.0,1.0]: k.rod(Vector3(side*.035,-.07,0),Vector3(side*.066,.02,0),.006,BRASS,.9)
+	return k.finish("mind")
 
 static func _muzzle(root: Node3D, at: Vector3) -> void:
 	var marker := Node3D.new()

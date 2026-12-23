@@ -117,6 +117,10 @@ const ITEM_RECIPES := {
 	"Arc Cannon": {"Robot Scrap":14,"Power Cell":2,"Wire":4},
 	"Suit Core": {"Power Cell":3,"Robot Scrap":4},
 	"Exo Suit": {"Suit Core":1,"Metal":20,"Robot Scrap":12,"Wire":4},
+	"Guard Frame": {"Metal":10,"Robot Scrap":6},
+	"Guard Legs": {"Metal":6,"Robot Scrap":5,"Motor":1},
+	"Guard Cannon": {"Robot Scrap":6,"Power Cell":1,"Wire":2},
+	"Guard Mind": {"Power Cell":1,"Battery":2,"Wire":2},
 }
 
 

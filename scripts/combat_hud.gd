@@ -8,7 +8,7 @@ const CONTACT := preload("res://scripts/contact_audio.gd")
 const CYAN := Color(.36,.88,1.0)
 const WARM := Color(1.0,.80,.40)
 const HOT := Color(1.0,.27,.16)
-const VOICES := {"NOVA":CYAN,"MIRA":Color(1.0,.76,.42),"AEON":HOT,"YOU":Color(.85,.90,.88)}
+const VOICES := {"NOVA":CYAN,"KAVAL":Color(.45,.72,1.0),"MIRA":Color(1.0,.76,.42),"AEON":HOT,"YOU":Color(.85,.90,.88)}
 var player: CharacterBody3D
 var _marker := 0.0
 var _marker_kill := false
@@ -27,6 +27,25 @@ var _boss_shown := 0.0
 var _boss_trail := 1.0
 var _pulse := 0.0
 var _was_live := false
+var _card := ""                 # big serif title of a boss act
+var _card_sub := ""
+var _card_left := 0.0
+var _hint := ""
+var _hint_sub := ""
+var _hint_left := 0.0
+static var _serif: FontVariation
+const GOLD := Color(.86,.70,.40)
+
+## Spaced capitals for titles, from the phone's own serif.
+static func serif() -> Font:
+	if _serif==null:
+		var base := SystemFont.new();base.font_names = PackedStringArray(["Noto Serif","DejaVu Serif","Liberation Serif","Georgia","serif"]);base.font_weight = 500
+		_serif = FontVariation.new();_serif.base_font = base;_serif.spacing_glyph = 4
+	return _serif
+
+func card(title: String, sub: String = "", seconds: float = 3.4) -> void:
+	_card = title;_card_sub = "";_card_left = seconds
+	_hint = title;_hint_sub = sub;_hint_left = seconds+9.0
 var _suit_shown := 0.0
 
 func _ready() -> void:
@@ -75,6 +94,7 @@ func _process(delta: float) -> void:
 	_pulse += delta
 	_marker = maxf(0.0,_marker-delta*3.6)
 	_banner_left = maxf(0.0,_banner_left-delta)
+	if not player.get_node("Cinematics").busy(): _card_left = maxf(0.0,_card_left-delta);_hint_left = maxf(0.0,_hint_left-delta)
 	for list in [_numbers]:
 		for index in range(list.size()-1,-1,-1):
 			list[index].age += delta
@@ -95,7 +115,7 @@ func _process(delta: float) -> void:
 	_suit_shown = move_toward(_suit_shown,1.0 if suit!=null and suit.active() else 0.0,delta*2.2)
 	var guns := player.get_node_or_null("Firearms")
 	var director := player.get_node_or_null("RobotDirector")
-	var live: bool = _marker>0 or _banner_left>0 or not _numbers.is_empty() or not _hurts.is_empty() or not _feed.is_empty() or not _lines.is_empty() \
+	var live: bool = _marker>0 or _banner_left>0 or _hint_left>0 or not _numbers.is_empty() or not _hurts.is_empty() or not _feed.is_empty() or not _lines.is_empty() \
 		or _suit_shown>0 or (guns!=null and not guns.gun().is_empty()) or (director!=null and not director.robots().is_empty())
 	if live or _was_live: queue_redraw()
 	_was_live = live
@@ -119,7 +139,8 @@ func _draw() -> void:
 	_draw_gun(centre,unit)
 	_draw_marker(centre,unit)
 	_draw_numbers(unit)
-	_draw_banner(unit)
+	if _card_left<=0.0: _draw_banner(unit)
+	_draw_card(unit)
 	_draw_feed(unit)
 	_draw_radio(unit)
 
@@ -190,7 +211,8 @@ func _draw_robots(centre: Vector2, unit: float) -> void:
 	var camera := player.camera as Camera3D
 	var boss: Node3D = null
 	for robot in director.robots():
-		if robot.species=="Warden": boss = robot
+		if robot.species=="Warden" or robot.has_method("is_titan"): boss = robot
+		if robot.has_method("is_titan"): continue
 		var at: Vector3 = robot.chest()+Vector3.UP*(.62 if robot.species=="Skimmer" else .95)
 		var spot := camera.unproject_position(at)
 		var behind := camera.is_position_behind(at)
@@ -218,6 +240,8 @@ func _draw_robots(centre: Vector2, unit: float) -> void:
 	_boss_shown = move_toward(_boss_shown,1.0 if boss!=null else 0.0,.05)
 	# The weak point: a closing bracket on the core while a walker is in view.
 	for robot in director.robots():
+		if robot.has_method("is_titan"):
+			_draw_weak(robot,camera,unit);continue
 		if robot.species=="Skimmer" or robot.global_position.distance_to(player.global_position)>30.0 or camera.is_position_behind(robot.core_point()): continue
 		var core := camera.unproject_position(robot.core_point())
 		var reach := clampf(230.0/maxf(3.0,robot.global_position.distance_to(player.global_position)),9.0,34.0)*unit*(1.0+.10*sin(_pulse*5.0))
@@ -227,10 +251,79 @@ func _draw_robots(centre: Vector2, unit: float) -> void:
 		_boss_trail = maxf(value,_boss_trail-.0035)
 		var wide := minf(size.x*.36,460*unit)
 		var rect := Rect2(size.x*.5-wide*.5,46*unit,wide,9*unit)
-		_text("THE WARDEN",Vector2(size.x*.5,38*unit),int(17*unit),Color(1,.86,.8),.5)
-		_bar(rect,value,HOT,_boss_trail)
-		for cut in 3: draw_line(rect.position+Vector2(wide*(cut+1)/4.0,0),rect.position+Vector2(wide*(cut+1)/4.0,rect.size.y),Color(0,0,0,.6),2)
+		var giant: bool = boss.has_method("is_titan")
+		var parts: Array = boss.bar() if giant else [clampf(value*4.0,0,1),clampf(value*4.0-1.0,0,1),clampf(value*4.0-2.0,0,1),clampf(value*4.0-3.0,0,1)]
+		var molten: bool = not giant or boss.phase=="core"
+		_boss_bar(rect.position.y,wide,str(boss.spec().name) if giant else "THE WARDEN",parts,Color(1.0,.42,.10) if molten else GOLD,
+			str(boss.PHASES[boss.phase][0]) if giant else "RED CORE",boss.state_text() if giant else "",unit)
 	else: _boss_trail = 1.0
+
+## A thin segmented bar under the name; what must be broken stands on the
+## left, how it stands on the right.
+func _boss_bar(y: float, wide: float, title: String, parts: Array, tint: Color, left: String, right: String, unit: float) -> void:
+	var font := serif()
+	var shown := _boss_shown
+	var px := int(19*unit)
+	var span := font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	var x := size.x*.5-wide*.5
+	draw_string_outline(font,Vector2(size.x*.5-span*.5,y-9*unit),title,HORIZONTAL_ALIGNMENT_LEFT,-1,px,int(4*unit),Color(0,0,0,.55*shown))
+	draw_string(font,Vector2(size.x*.5-span*.5,y-9*unit),title,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(.96,.90,.78,shown))
+	var gap := 4.0*unit
+	var each := (wide-gap*(parts.size()-1))/parts.size()
+	var low := 5.0*unit
+	for index in parts.size():
+		var box := Rect2(x+index*(each+gap),y,each,low)
+		draw_rect(box.grow(1.2*unit),Color(0,0,0,.60*shown))
+		draw_rect(box,Color(.30,.27,.22,.65*shown))
+		var full := each*clampf(float(parts[index]),0,1)
+		draw_rect(Rect2(box.position,Vector2(full,low)),Color(tint,shown))
+		draw_rect(Rect2(box.position,Vector2(full,low*.38)),Color(1,1,1,.22*shown))
+	for side in [-1.0,1.0]:
+		var tip := Vector2(size.x*.5+side*(wide*.5+11*unit),y+low*.5);var d := 4.5*unit
+		draw_colored_polygon(PackedVector2Array([tip+Vector2(-d,0),tip+Vector2(0,-d),tip+Vector2(d,0),tip+Vector2(0,d)]),Color(GOLD,shown))
+	_text(left,Vector2(x,y+20*unit),int(12*unit),Color(GOLD,shown))
+	_text(right,Vector2(x+wide,y+20*unit),int(12*unit),Color(1,.62,.32,shown) if right.ends_with("OPEN") else Color(.90,.88,.82,.9*shown),1.0)
+
+## Round marks on what can be broken now, as if drawn on the stone.
+func _draw_weak(beast: Node3D, camera: Camera3D, unit: float) -> void:
+	if beast.act=="wake": return
+	for at in beast.weak_points():
+		if camera.is_position_behind(at): continue
+		var far: float = maxf(2.0,at.distance_to(camera.global_position))
+		var reach := clampf(330.0/far,13.0,54.0)*unit
+		var spot := camera.unproject_position(at)
+		draw_arc(spot,reach,0,TAU,48,Color(1,.93,.78,.85),1.8*unit,true)
+		draw_arc(spot,reach*(1.16+.05*sin(_pulse*4.0)),_pulse*.8,_pulse*.8+1.5,16,Color(GOLD,.95),2.6*unit,true)
+		draw_arc(spot,reach*(1.16+.05*sin(_pulse*4.0)),_pulse*.8+PI,_pulse*.8+PI+1.5,16,Color(GOLD,.95),2.6*unit,true)
+		draw_circle(spot,2.2*unit,Color(1,.93,.78,.9))
+
+func _draw_card(unit: float) -> void:
+	var font := serif()
+	if _card_left>0.0:
+		var t := 3.4-_card_left
+		var shown := smoothstep(0,.6,t)*smoothstep(0,.7,_card_left)
+		var px := int(46*unit)
+		var span := font.get_string_size(_card,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+		if span>size.x*.8: px = int(px*size.x*.8/span);span = size.x*.8
+		var at := Vector2(size.x*.5-span*.5,size.y*.33)
+		draw_string_outline(font,at,_card,HORIZONTAL_ALIGNMENT_LEFT,-1,px,int(8*unit),Color(0,0,0,.45*shown))
+		draw_string(font,at,_card,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(.98,.92,.80,shown))
+		var y := at.y+20*unit
+		var arm := span*.42*shown
+		for side in [-1.0,1.0]: draw_line(Vector2(size.x*.5+side*14*unit,y),Vector2(size.x*.5+side*(14*unit+arm),y),Color(GOLD,.8*shown),1.6*unit,true)
+		var d := 6.0*unit
+		draw_colored_polygon(PackedVector2Array([Vector2(size.x*.5-d,y),Vector2(size.x*.5,y-d),Vector2(size.x*.5+d,y),Vector2(size.x*.5,y+d)]),Color(GOLD,shown))
+	if _hint_left<=0.0 or _card_left>0.0 or _hint_sub.is_empty(): return
+	var fade := smoothstep(0,.5,_hint_left)*smoothstep(9.0,8.5,_hint_left)
+	var wide := 292.0*unit
+	var body := ThemeDB.fallback_font
+	var small := int(14*unit)
+	var high := body.get_multiline_string_size(_hint_sub,HORIZONTAL_ALIGNMENT_LEFT,wide-28*unit,small).y+48*unit
+	var place := Rect2(18*unit,size.y*.30,wide,high)
+	draw_rect(place,Color(.03,.028,.025,.62*fade))
+	draw_line(place.position,place.position+Vector2(0,high),Color(GOLD,.9*fade),2.4*unit)
+	draw_string(font,place.position+Vector2(14,23)*unit,_hint,HORIZONTAL_ALIGNMENT_LEFT,-1,int(15*unit),Color(GOLD,fade))
+	draw_multiline_string(body,place.position+Vector2(14,44)*unit,_hint_sub,HORIZONTAL_ALIGNMENT_LEFT,wide-28*unit,small,-1,Color(.93,.91,.86,fade))
 
 func _draw_hurts(centre: Vector2, unit: float) -> void:
 	for entry in _hurts:

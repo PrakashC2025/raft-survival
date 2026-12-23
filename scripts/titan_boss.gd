@@ -1,0 +1,642 @@
+extends Node3D
+## A stone titan and the fight against it, in three acts:
+##  1 KNEE ARMOUR   break the plates on both knees, then hook a leg and pull
+##  2 SHOULDER SEALS climb its back (titan_rider.gd) and break the two seals
+##  3 BURNING CORE  hook the hatch open and strike the core before it shuts
+## Every blow it deals is shown first: a raised arm, a ring on the ground, a
+## line of dust. Each island's titan has its own moves (titan_kinds.gd).
+signal destroyed(titan: Node3D)
+const KINDS := preload("res://scripts/titan_kinds.gd").KINDS
+const VISUAL := preload("res://scripts/titan_visual.gd")
+const PART := preload("res://scripts/titan_part.gd")
+const CONTACT := preload("res://scripts/contact_audio.gd")
+const HATCH_TIME := 7.5
+const HOOK_REACH := 17.0
+const PHASES := {"armour":["KNEE ARMOUR","Break both knee plates. Then hook a leg and pull it down."],
+	"seals":["SHOULDER SEALS","It is on its knees. Climb its back and break both seals."],
+	"core":["BURNING CORE","Hook the hatch open, then strike the core before it shuts."]}
+var species := "Reefback"
+var player: CharacterBody3D
+var director: Node
+var home := Vector3.ZERO
+var roam := 17.0
+var stunned := 0.0            # machines use this for FINISH; a titan never does
+var dying := false
+var velocity := Vector3.ZERO
+var phase := "armour"
+var act := "wake"
+var visual: Node3D
+var size := 1.0
+var health := 1.0             # share of the current act's bar, for the HUD
+var max_health := 1.0
+var knees: Array[float] = [1.0,1.0]
+var knee_full := 1.0
+var seals: Array[int] = [3,3]
+var core_left := 3.0
+var hatch := 0.0              # seconds the lid stays open
+var _core_full := 3.0
+var _seal_full := 3
+var _open := 0.0
+var _t := 0.0
+var _age := 0.0
+var _rest := 1.6
+var _last := ""
+var _pose := {}
+var _gait := 0.0
+var _foot := 0
+var _flash := 0.0
+var _heat := 1.0
+var _aim := Vector3.ZERO
+var _done := 0
+var _side := 1.0
+var _bodies: Dictionary = {}
+var _rids: Array[RID] = []
+var _stones: Array[Node] = []
+var _rocks: Array[Dictionary] = []
+var _marks: Array[Dictionary] = []
+var _spikes: Array[Dictionary] = []
+var _rubble: Array[Dictionary] = []
+var _rope: MeshInstance3D
+var _rope_to: Node3D
+var _light: OmniLight3D
+var _buck_wait := 7.0
+var _buck := 0.0
+var _swat := 6.0
+static var _spike_mesh: Mesh
+
+static func create(kind: String) -> Node3D:
+	var made: Node3D = load("res://scripts/titan_boss.gd").new();made.species = kind;return made
+
+func spec() -> Dictionary: return KINDS[species]
+func is_titan() -> bool: return true
+func charging() -> bool: return act in ["slam","sweep","charge","line"] and _t<.9
+func leave() -> void: pass
+func rider() -> Node: return player.get_node("TitanRider")
+
+func _ready() -> void:
+	name = "Titan"+species
+	add_to_group("robot");add_to_group("titan")
+	size = float(spec().size)
+	knee_full = float(spec().knee);knees = [knee_full,knee_full]
+	_seal_full = int(spec().seal);seals = [_seal_full,_seal_full]
+	_core_full = float(spec().core);core_left = _core_full
+	visual = VISUAL.new();visual.scale = Vector3.ONE*size;add_child(visual)
+	visual.build(spec())
+	_pose = VISUAL.kneel();visual.pose(_pose)
+	for index in 2:
+		_body("knee%d"%index,visual.knees[index],Vector3(0,0,-.45),Vector3(.95,1.15,.55),2)
+		_body("seal%d"%index,visual.seals[index],Vector3(0,.02,0),Vector3(1.05,.40,1.05),2)
+		_body("shin",visual.legs[index][1],Vector3(0,-.95,0),Vector3(.95,1.9,.95),3)
+		_body("thigh",visual.legs[index][0],Vector3(0,-.9,0),Vector3(1.0,1.6,1.0),2)
+		_body("foot",visual.legs[index][2],Vector3(0,-.20,-.25),Vector3(1.0,.42,1.5),3)
+		_body("arm",visual.arms[index][1],Vector3(0,-.9,0),Vector3(1.0,2.0,1.0),2)
+	_body("torso",visual.torso,Vector3(0,1.5,.0),Vector3(3.0,2.9,1.5),2)
+	_body("head",visual.head,Vector3(0,.5,-.1),Vector3(1.0,1.1,1.1),2)
+	_body("core",visual.core,Vector3.ZERO,Vector3(1.1,1.1,1.0),0)
+	_light = OmniLight3D.new();_light.light_color = spec().fire;_light.omni_range = 7.0*size;_light.light_energy = 1.4;_light.shadow_enabled = false
+	visual.torso.add_child(_light);_light.position = Vector3(0,1.3,-1.6)
+	_rope = MeshInstance3D.new();_rope.top_level = true;_rope.visible = false
+	var cord := CylinderMesh.new();cord.top_radius = .022;cord.bottom_radius = .022;cord.height = 1.0;cord.radial_segments = 6;cord.rings = 1
+	_rope.mesh = cord
+	var fibre := StandardMaterial3D.new();fibre.albedo_color = Color(.50,.38,.22);fibre.roughness = .95;_rope.material_override = fibre
+	add_child(_rope)
+
+func _body(part: String, bone: Node3D, at: Vector3, box: Vector3, layer: int) -> void:
+	var made := PART.new();made.name = "Hit_"+part;made.titan = self;made.part = part;made.species = species;made.sync_to_physics = false
+	made.collision_layer = layer;made.collision_mask = 0
+	var shape := CollisionShape3D.new();var cube := BoxShape3D.new();cube.size = box;shape.shape = cube;shape.position = at
+	made.add_child(shape);bone.add_child(made);made.position = Vector3.ZERO
+	if part.begins_with("knee") or part.begins_with("seal") or part=="core": made.add_to_group("huntable_animal")
+	_bodies[part] = made;_stones.append(made);_rids.append(made.get_rid())
+
+# ------------------------------------------------------------ what to aim at
+func knee_point(index: int) -> Vector3: return (visual.knees[index] as Node3D).to_global(Vector3(0,.02,-.62))
+func seal_point(index: int) -> Vector3: return visual.seals[index].to_global(Vector3(0,.12,0))
+func core_point() -> Vector3: return visual.core.global_position
+func knees_broken() -> bool: return knees[0]<=0.0 and knees[1]<=0.0
+func seals_broken() -> bool: return seals[0]<=0 and seals[1]<=0
+
+func weak_points() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	match phase:
+		"armour":
+			for index in 2:
+				if knees[index]>0.0: out.append(knee_point(index))
+			if out.is_empty(): out.append(visual.legs[0][2].global_position);out.append(visual.legs[1][2].global_position)
+		"seals":
+			for index in 2:
+				if seals[index]>0: out.append(seal_point(index))
+		"core": out.append(core_point() if hatch>0.0 else visual.lid.to_global(Vector3(0,-.85,.3)))
+	return out
+
+## Guns, Nova and the lens aim here: the nearest weak point still standing.
+func chest() -> Vector3:
+	var best: Vector3 = visual.torso.to_global(Vector3(0,1.5,0));var near := INF
+	for at in weak_points():
+		var far := at.distance_squared_to(player.global_position)
+		if far<near: near = far;best = at
+	return best
+
+func bar() -> Array:
+	match phase:
+		"armour": return [clampf(knees[0]/knee_full,0,1),clampf(knees[1]/knee_full,0,1)]
+		"seals": return [float(seals[0])/_seal_full,float(seals[1])/_seal_full]
+	var out: Array = []
+	for index in int(_core_full): out.append(clampf(core_left-index,0,1))
+	return out
+
+func state_text() -> String:
+	match phase:
+		"armour": return "HOOK THE LEG" if knees_broken() else "STAGGERED" if act=="reel" else ""
+		"seals": return "ON ITS BACK" if rider().active else "CLIMB ITS BACK"
+	return "HATCH OPEN" if hatch>0.0 else "HATCH CLOSED"
+
+# -------------------------------------------------------------------- damage
+func take_hit(amount: float, at: Vector3, source: Node = null) -> bool:
+	var best := "";var near := INF
+	for index in 2:
+		if phase=="armour" and knees[index]>0.0 and at.distance_to(knee_point(index))<near: near = at.distance_to(knee_point(index));best = "knee%d"%index
+	if phase=="core" and hatch>0.0: best = "core"
+	return strike(best,amount,at,source)
+func take_projectile_damage(amount: float, source: Node = null) -> void: take_hit(amount,chest(),source)
+func take_damage(amount: float, source: Node = null) -> void: take_hit(amount,chest(),source)
+
+## True when the blow landed on something that matters.
+func strike(part: String, amount: float, at: Vector3, _source: Node = null) -> bool:
+	if dying or act=="wake" or amount<=0.0: return false
+	if part.begins_with("knee") and phase=="armour":
+		var index := int(part.right(1))
+		if knees[index]<=0.0: return false
+		var worth := amount*(2.0 if act=="reel" else 1.0)
+		knees[index] -= worth;_flash = 1.0
+		_report(worth,act=="reel",at)
+		if knees[index]<=0.0: _break_knee(index)
+		return true
+	if part.begins_with("seal") and phase=="seals" and rider().active:
+		return false              # only a hand on its back can break a seal: seal_blow()
+	if part=="core" and phase=="core" and hatch>0.0:
+		_core_blow(amount/140.0,at);return true
+	director.player.call("play_world_sfx",CONTACT.pick("stone"),-9.0,at)
+	return false
+
+func _report(amount: float, critical: bool, at: Vector3) -> void:
+	health = 1.0
+	director.noise()
+	director.player.call("play_world_sfx",CONTACT.pick("critical" if critical else "stone"),-6.0,at)
+	if director.hud()!=null: director.hud().hit(self,amount,critical,false)
+
+func _break_knee(index: int) -> void:
+	var plate := visual.knees[index] as MeshInstance3D
+	var at := knee_point(index)
+	plate.visible = false;(_bodies["knee%d"%index] as CollisionObject3D).collision_layer = 0
+	_crumble(at,6,.34)
+	director.explosion(at,.7);director.shake(.6);director.slow(.35,.5)
+	_say("PLATE BROKEN","ONE KNEE LEFT" if not knees_broken() else "HOOK A LEG AND PULL",2.2)
+	if act not in ["reel"]: _start("reel")
+
+## The survivor's hook flies to the nearer leg and the rope pulls it over.
+func can_hook() -> bool:
+	return phase=="armour" and knees_broken() and act not in ["hooked","wake"] and not dying and player.global_position.distance_to(global_position)<HOOK_REACH
+func hook_leg() -> void:
+	if not can_hook(): return
+	var near := 0 if visual.legs[0][2].global_position.distance_to(player.global_position)<visual.legs[1][2].global_position.distance_to(player.global_position) else 1
+	_rope_to = visual.legs[near][2];_rope.visible = true
+	player.call("play_action","throw_spear",.7,_rope_to.global_position)
+	player.call("play_world_sfx",CONTACT.pick_action("line_whiz"),-2.0)
+	_start("hooked")
+
+func seal_blow(index: int) -> void:
+	if phase!="seals" or seals[index]<=0: return
+	seals[index] -= 1;_flash = 1.0
+	var at := seal_point(index)
+	director.effects.sparks(at,Vector3.UP,16,spec().fire);director.effects.dust(at,.7);director.shake(.35)
+	_report(100.0/_seal_full,seals[index]==0,at)
+	if seals[index]>0: return
+	visual.seals[index].visible = false
+	_crumble(at,6,.30);director.explosion(at,.6);director.slow(.35,.6);_buck_wait = minf(_buck_wait,2.4)
+	if seals_broken(): _enter("core")
+	else: _say("SEAL BROKEN","ONE LEFT",1.8)
+
+func can_open() -> bool: return phase=="core" and hatch<=0.0 and not dying
+func open_hatch() -> void:
+	if not can_open(): return
+	hatch = HATCH_TIME;_rope_to = visual.lid;_rope.visible = true
+	player.call("play_world_sfx",CONTACT.pick_action("line_whiz"),-3.0)
+	player.call("play_world_sfx",CONTACT.pick_action("door_open"),0.0,visual.lid.global_position)
+	director.effects.dust(visual.lid.global_position,1.0);director.shake(.3)
+	(_bodies.core as CollisionObject3D).collision_layer = 2
+
+func core_strike() -> void:
+	if phase=="core" and hatch>0.0: _core_blow(1.0,core_point())
+func _core_blow(worth: float, at: Vector3) -> void:
+	core_left -= worth;_flash = 1.0
+	_report(worth*100.0,true,at)
+	director.effects.sparks(at,visual.torso.global_basis.z.normalized(),12,spec().fire)
+	if worth>=.9:
+		director.effects.ring(at,.3,3.2*size,.4,Color(spec().fire,.8));director.effects.flare_light(at,spec().fire,4.0,.3);director.shake(.6);director.slow(.3,.45)
+	if core_left<=.01: _die()
+
+# ----------------------------------------------------------------- the acts
+func _say(title: String, sub: String, seconds: float = 2.2) -> void:
+	if director.hud()!=null: director.hud().warn(title,sub,seconds)
+func _card(next: String) -> void:
+	if director.hud()!=null: director.hud().card(PHASES[next][0],PHASES[next][1])
+
+func _enter(next: String) -> void:
+	phase = next;_t = 0.0
+	_card(next)
+	if next=="seals": player.call("_hud_toast","CLIMB: stand by its side and press USE",4.0)
+
+func _start(next: String) -> void:
+	act = next;_t = 0.0;_done = 0
+	_aim = player.global_position
+	_side = -1.0 if to_local(player.global_position).x<0.0 else 1.0
+	match next:
+		"slam": _say("OVERHEAD SLAM","JUMP AS IT LANDS",1.2)
+		"sweep": _say("SWEEP","STEP BACK OR JUMP",1.1)
+		"throw": _say("STONE THROW","LEAVE THE CIRCLE",1.3)
+		"burst": _say("THE GROUND BREAKS","KEEP MOVING",1.4)
+		"line": _say("FISSURE","STEP ASIDE",1.2)
+		"charge": _say("IT WILL CHARGE","MAKE IT HIT A WALL",1.4)
+	if next in ["slam","throw","charge","line","burst","sweep"]:
+		player.call("play_world_sfx",CONTACT.pick("robot_charge"),-1.0,head_at())
+
+func head_at() -> Vector3: return visual.head.global_position
+
+func _choose() -> void:
+	var far := Vector2(player.global_position.x-global_position.x,player.global_position.z-global_position.z).length()
+	var list: Array = ["slam","sweep"] if far<6.2*size else (spec().moves as Array).duplicate()
+	if far>=6.2*size and list.size()==1: list.append("slam")
+	list.erase(_last)
+	_last = list[randi()%list.size()]
+	_start(_last)
+
+func _physics_process(delta: float) -> void:
+	delta = minf(delta,.1)
+	_age += delta;_t += delta
+	_flash = maxf(0.0,_flash-delta*4.0)
+	if not is_instance_valid(player) or not is_instance_valid(director): queue_free();return
+	_fly_rocks(delta);_grow_spikes(delta);_run_marks(delta)
+	if dying: _collapse(delta);return
+	if director.scene_playing() and act!="wake": _apply(VISUAL.stand() if phase=="armour" else VISUAL.kneel(),3.0,delta);return
+	if phase=="armour": _fight(delta)
+	else: _kneeling(delta)
+	_glow(delta);_draw_rope()
+
+func _glow(delta: float) -> void:
+	var goal := 1.0+.25*sin(_age*2.3)+(1.6 if charging() else 0.0)+(.8 if phase=="core" else 0.0)
+	_heat = lerpf(_heat,goal,1.0-exp(-4.0*delta))
+	_light.light_energy = .9*_heat
+	for part in visual.parts:
+		part.set_instance_shader_parameter("hit_flash",_flash);part.set_instance_shader_parameter("heat",_heat)
+	hatch = maxf(0.0,hatch-delta)
+	var open := 1.0 if hatch>0.0 else 0.0
+	var before := _open
+	_open = move_toward(_open,open,delta*(2.6 if open>0.0 else 4.5))
+	visual.lid.rotation.x = -2.05*smoothstep(0,1,_open)
+	if before>0.0 and _open==0.0:
+		player.call("play_world_sfx",CONTACT.pick("stone"),2.0,visual.lid.global_position);director.shake(.5)
+		(_bodies.core as CollisionObject3D).collision_layer = 0;_buck_wait = minf(_buck_wait,1.6)
+
+func _apply(goal: Dictionary, rate: float, delta: float) -> void:
+	_pose = VISUAL.blend(_pose,goal,1.0-exp(-rate*delta));visual.pose(_pose)
+
+func _ground(at: Vector3) -> float:
+	var skip := _rids.duplicate();skip.append(player.get_rid())
+	for unused in 4:
+		var ray := PhysicsRayQueryParameters3D.create(at+Vector3.UP*7.0,at+Vector3.DOWN*9.0,1,skip)
+		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+		if hit.is_empty(): return -INF
+		var node := hit.collider as Node
+		if Vector3(hit.normal).y>.55 and not node.is_in_group("breakable_cover") and not node.is_in_group("wild_plant"): return Vector3(hit.position).y
+		skip.append(hit.rid)
+	return -INF
+
+func _face(at: Vector3, rate: float, delta: float) -> void:
+	var to := at-global_position
+	if Vector2(to.x,to.z).length()>.3: rotation.y = rotate_toward(rotation.y,atan2(-to.x,-to.z),rate*delta)
+
+## Moves over the island; false when the sea, a cliff or its own ground's edge stops it.
+func _advance(way: Vector3, speed: float, delta: float) -> bool:
+	var next := global_position+way*speed*delta
+	var y := _ground(next)
+	if y==-INF or y<director.effects.surfaces.height(next)-.5 or absf(y-global_position.y)>1.6 or Vector2(next.x-home.x,next.z-home.z).length()>roam: velocity = Vector3.ZERO;return false
+	velocity = way*speed
+	global_position = Vector3(next.x,lerpf(global_position.y,y,1.0-exp(-7.0*delta)),next.z)
+	return true
+
+func _step(pose: Dictionary, speed: float, delta: float) -> void:
+	if speed<=0.0: return
+	var stride := 2.6*size
+	_gait += speed*delta/stride
+	var foot := int(_gait)%2
+	if foot!=_foot:
+		_foot = foot
+		var at: Vector3 = visual.legs[foot][2].global_position+Vector3.DOWN*.3*size
+		director.effects.dust(at,1.1*size);player.call("play_world_sfx",CONTACT.pick("stone"),1.0,at)
+		director.shake(clampf(3.2*size/maxf(3.0,at.distance_to(player.global_position)),0,.45))
+	for index in 2:
+		var p := fposmod(_gait+index,2.0)
+		# Half the time a foot carries the body backwards, half it swings ahead.
+		var z := lerpf(-1.05,1.05,p) if p<1.0 else lerpf(1.05,-1.05,smoothstep(0,1,p-1.0))
+		pose.feet[index] = Vector3(pose.feet[index].x,sin((p-1.0)*PI)*.75 if p>1.0 else 0.0,z)
+	pose.hip += Vector3(sin(_gait*PI)*.14,absf(sin(_gait*PI))*.10-.10,0)
+	pose.hands[0] += Vector3(0,0,sin(_gait*PI)*.75);pose.hands[1] -= Vector3(0,0,sin(_gait*PI)*.75)
+
+func _fight(delta: float) -> void:
+	var pose := VISUAL.stand()
+	var body := player.global_position
+	var far := Vector2(body.x-global_position.x,body.z-global_position.z).length()
+	var pace := float(spec().pace)
+	var rate := 5.0
+	match act:
+		"wake":
+			rate = 1.5
+			if _t<.8: pose = VISUAL.kneel()
+			if _done==0 and _t>.8: _done = 1;director.shake(.8);director.effects.dust(global_position,3.0);player.call("play_world_sfx",CONTACT.pick("explosion"),-4.0,global_position)
+			if _t>3.4: _card("armour");_start("walk");_rest = 1.2
+		"walk":
+			_rest -= delta*pace
+			var way := Vector3(body.x-global_position.x,0,body.z-global_position.z).normalized()
+			_face(body,.9*pace,delta)
+			if far>4.6*size and _advance(way,1.75*size*pace,delta): _step(pose,1.75*size*pace,delta)
+			elif Vector2(global_position.x-home.x,global_position.z-home.z).length()>roam-1.0: _advance((home-global_position).normalized(),1.2,delta)
+			pose.hip.y += .05*sin(_age*1.6);pose.look = Vector3(.22,clampf(angle_difference(rotation.y,atan2(-way.x,-way.z)),-.6,.6),0)
+			if _rest<=0.0 and Stats.health>0.0 and far<34.0: _choose()
+		"slam":
+			if _t<1.15/pace: _face(body,1.4,delta);pose.hands = [Vector3(-.75,7.6,-.7),Vector3(.75,7.6,-.7)];pose.back = Vector3(.12,0,0);_aim = global_position-global_basis.z*3.9*size;rate = 4.5
+			else:
+				rate = 17.0
+				pose.hands = [Vector3(-.75,.85,-3.8),Vector3(.75,.85,-3.8)];pose.back = Vector3(-.75,0,0);pose.hip = Vector3(0,3.1,.2);pose.look = Vector3(.5,0,0)
+				if _done==0 and _t>1.15/pace+.18: _done = 1;_shockwave(_aim,5.6*size,17.0)
+			if _t>1.15/pace+1.35: _calm(1.7)
+		"sweep":
+			var arm := 0 if _side<0 else 1
+			if _t<.85/pace:
+				_face(body,1.2,delta);pose.hands[arm] = Vector3(_side*4.0,3.4,1.1);pose.back = Vector3(-.35,-_side*.75,0);rate = 5.0
+			else:
+				var u := clampf((_t-.85/pace)/.42,0,1);rate = 20.0
+				var turn := lerpf(1.25,-1.15,u)*_side
+				pose.hands[arm] = Vector3(sin(turn)*4.3,1.15,-cos(turn)*4.3);pose.back = Vector3(-.75,turn*-.55,0);pose.hip.y = 3.3
+				if _done==0 and u>.45:
+					_done = 1;director.effects.dust(global_position-global_basis.z*3.6*size,2.0*size);player.call("play_world_sfx",CONTACT.pick_action("swing"),4.0,global_position)
+					var local := to_local(body)
+					if far<5.6*size and local.z<1.0 and player.is_on_floor(): _hit_player(15.0,(body-global_position).normalized()*7.0+Vector3.UP*3.5)
+					_smash_cover(global_position-global_basis.z*3.2*size,3.4*size)
+			if _t>.85/pace+1.1: _calm(1.4)
+		"throw":
+			if _t<.75: _face(body,1.4,delta);pose.hands[1] = Vector3(1.9,.8,-2.0);pose.back = Vector3(-.8,-.2,0);pose.hip.y = 3.0;rate = 6.0
+			elif _t<1.55/pace+.25:
+				_face(body,1.4,delta);pose.hands[1] = Vector3(1.7,6.9,1.0);pose.back = Vector3(.1,-.5,0)
+				if _done==0: _done = 1;_lift_rock()
+			else:
+				pose.hands[1] = Vector3(.6,4.4,-3.4);pose.back = Vector3(-.5,.5,0);rate = 16.0
+				if _done==1: _done = 2;_hurl()
+			if _t>2.7: _calm(1.3)
+		"burst":
+			if _t<.9: pose.hands = [Vector3(-1.8,6.8,-.4),Vector3(1.8,6.8,-.4)]
+			else: pose.hands = [Vector3(-1.6,.8,-2.6),Vector3(1.6,.8,-2.6)];pose.hip = Vector3(0,2.6,.2);pose.back = Vector3(-.8,0,0);rate = 13.0
+			if _t>1.1+_done*.70 and _done<4:
+				_done += 1
+				_mark(body+player.velocity*Vector3(1,0,1)*.35,1.75,.85,"spike",13.0)
+				if _done==1: director.shake(.6);director.effects.dust(global_position-global_basis.z*2.6*size,1.8*size)
+			if _t>4.3: _calm(1.6)
+		"line":
+			if _t<1.0: _face(body,1.6,delta);pose.hands = [Vector3(-1.6,3.0,-1.0),Vector3(1.1,7.4,.2)];_aim = body
+			else:
+				pose.hands = [Vector3(-1.6,3.0,-1.0),Vector3(.5,.8,-3.8)];pose.back = Vector3(-.8,.3,0);pose.hip.y = 3.1;rate = 16.0
+				if _done==0:
+					_done = 1;director.shake(.7)
+					var way := Vector3(_aim.x-global_position.x,0,_aim.z-global_position.z).normalized()
+					for lane in ([0.0] if size<1.0 else [-.30,0.0,.30]):
+						for step in 8: _mark(global_position+way.rotated(Vector3.UP,lane)*(3.8*size+step*2.0),1.15,.50+step*.13,"spike",14.0)
+			if _t>3.0: _calm(1.5)
+		"charge":
+			if _t<1.15: _face(body,2.2,delta);pose.back = Vector3(-.85,0,0);pose.look = Vector3(.1,0,0);pose.hip = Vector3(0,3.2,.8);pose.hands = [Vector3(-1.7,1.9,-1.9),Vector3(1.7,1.9,-1.9)];_aim = body
+			else:
+				pose.back = Vector3(-.85,0,0);pose.look = Vector3(-.15,0,0);pose.hip = Vector3(0,3.3,-.2);pose.hands = [Vector3(-2.0,2.4,-1.2),Vector3(2.0,2.4,-1.2)];rate = 12.0
+				var way := -global_basis.z
+				_step(pose,7.6*pace,delta)
+				var moved := _advance(way,7.6*pace,delta)
+				var nose := global_position+way*2.0*size
+				if _done==0 and Vector2(body.x-nose.x,body.z-nose.z).length()<2.0*size and absf(body.y-global_position.y)<3.0: _done = 1;_hit_player(18.0,way*9.0+Vector3.UP*4.0)
+				if _smash_cover(nose+Vector3.UP,2.0*size)>0: _start("reel");_say("IT HIT THE WALL","STRIKE THE KNEES · DOUBLE DAMAGE",2.4);director.shake(1.0);return
+				if not moved or _t>3.2: _calm(1.6)
+		"reel":
+			pose.hip = Vector3(sin(_t*5.0)*.25,3.2,.3);pose.lean = Vector3(-.2,0,sin(_t*5.0)*.10);pose.back = Vector3(-.65,0,0);pose.look = Vector3(-.3,sin(_t*7.0)*.3,0)
+			pose.hands = [Vector3(-1.9,1.6,-1.8),Vector3(1.9,1.6,-1.8)];rate = 7.0
+			if _t>(3.4 if not knees_broken() else 2.4): _calm(1.4)
+		"hooked":
+			if _t<.75: pose.hip = Vector3(.5,3.8,.3);pose.lean = Vector3(0,0,.16);pose.hands = [Vector3(-3.4,4.6,-.6),Vector3(3.4,5.0,-.6)]
+			else:
+				pose = VISUAL.kneel();rate = 7.0
+				if _done==0 and _t>1.15:
+					_done = 1;_rope.visible = false;director.shake(1.0);director.slow(.3,.9)
+					for side in [-1.0,1.0]: director.effects.dust(to_global(Vector3(side*1.9,.3,-2.4)*size),3.0*size)
+					director.effects.ring(global_position+Vector3.UP*.2,1.0,8.0*size,.7,Color(.8,.7,.55,.6))
+					player.call("play_world_sfx",CONTACT.pick("explosion"),1.0,global_position)
+				if _t>1.9: _swat = 9.0;_enter("seals");act = "kneel"
+	_apply(pose,rate,delta)
+
+func _calm(rest: float) -> void:
+	_start("walk");_rest = rest*randf_range(.85,1.25)/float(spec().pace)
+
+# ------------------------------------------------------- down on its knees
+func bucking() -> bool: return _buck>0.0
+func buck_warning() -> bool: return _buck_wait<1.3 and _buck<=0.0
+func _kneeling(delta: float) -> void:
+	var pose := VISUAL.kneel()
+	pose.hip.y += .06*sin(_age*1.7);pose.back.x += .025*sin(_age*1.7+.6)
+	var rate := 6.0
+	if rider().active:
+		_swat = 7.0
+		if _buck>0.0:
+			_buck -= delta;rate = 13.0
+			pose.lean += Vector3(sin(_age*13.0)*.05,0,sin(_age*9.0)*.17);pose.hip.y += absf(sin(_age*9.0))*.35;pose.look.y = sin(_age*9.0)*.5
+			director.shake(.35)
+		else:
+			_buck_wait -= delta
+			if _buck_wait<=0.0:
+				_buck = 1.5;_buck_wait = randf_range(7.0,9.5);player.call("play_world_sfx",CONTACT.pick("robot_charge"),2.0,head_at());rider().bucked()
+	else:
+		_buck = 0.0;_buck_wait = maxf(_buck_wait,5.0)
+		_swat -= delta
+		# Left alone, it beats the ground around it until someone climbs.
+		if _swat<1.0: pose.hands[1] = Vector3(1.9,3.6,-2.8);rate = 5.0
+		if _swat<=0.0 and Stats.health>0.0:
+			_swat = 6.5;_mark(player.global_position,1.7,.9,"spike",11.0);director.shake(.4)
+	_apply(pose,rate,delta)
+
+# ------------------------------------------------------------ blows it deals
+func _hit_player(damage: float, push: Vector3) -> void:
+	if director.scene_playing(): return
+	director.hurt_player(global_position,damage*float(spec().harm),"body")
+	player.velocity = push;director.shake(.8)
+
+func _shockwave(at: Vector3, radius: float, damage: float) -> void:
+	at.y = _ground(at) if _ground(at)>-INF else global_position.y
+	director.effects.ring(at+Vector3.UP*.2,.8,radius,.42,Color(1,.62,.32,.9))
+	director.effects.dust(at,2.8*size);director.effects.sparks(at,Vector3.UP,18,spec().fire);_crumble(at+Vector3.UP*.3,4,.22)
+	player.call("play_world_sfx",CONTACT.pick("explosion"),0.0,at);director.shake(1.0)
+	_smash_cover(at,radius*.8)
+	var far := player.global_position.distance_to(at)
+	if player.is_on_floor() and far<radius: _hit_player(damage*(1.0-.45*far/radius),(player.global_position-at).normalized()*5.0+Vector3.UP*3.0)
+
+func _smash_cover(at: Vector3, reach: float) -> int:
+	var broken := 0
+	for wall in get_tree().get_nodes_in_group("breakable_cover"):
+		if wall.global_position.distance_to(at)<reach+.6: broken += wall.shatter(wall.global_position+Vector3.UP*.7,90.0,global_position+Vector3.UP,1.5,6.0)
+	return broken
+
+## A circle on the ground, then what it promised.
+func _mark(at: Vector3, radius: float, wait: float, kind: String, damage: float) -> void:
+	var y := _ground(at)
+	if y==-INF: return
+	var spot := Vector3(at.x,y,at.z)
+	director.effects.ring(spot+Vector3.UP*.12,radius*1.05,radius*.35,wait,Color(spec().fire,1.0))
+	_marks.append({"at":spot,"radius":radius,"wait":wait,"kind":kind,"damage":damage})
+
+func _run_marks(delta: float) -> void:
+	for index in range(_marks.size()-1,-1,-1):
+		var entry := _marks[index];entry.wait -= delta
+		if entry.wait>0.0: continue
+		_marks.remove_at(index)
+		var at: Vector3 = entry.at
+		_erupt(at,entry.radius)
+		var flat := Vector2(player.global_position.x-at.x,player.global_position.z-at.z).length()
+		if not dying and flat<entry.radius and absf(player.global_position.y-at.y)<2.6 and not rider().active: _hit_player(entry.damage,Vector3.UP*5.5+(player.global_position-at).normalized()*2.5)
+
+func _erupt(at: Vector3, radius: float) -> void:
+	var fx: Node = director.effects
+	player.call("play_world_sfx",CONTACT.pick("stone") if spec().burst!="water" else CONTACT.pick_action("entry"),0.0,at)
+	director.shake(clampf(3.0/maxf(3.0,at.distance_to(player.global_position)),0,.5))
+	match str(spec().burst):
+		"water": fx.surfaces.splash(at,Vector3.DOWN*12.0,radius*.55,false,5.0);fx.dust(at,radius*.8);return
+		"fire": fx.explosion(at,radius*.75)
+		"sand": fx.surfaces.sand(at,Vector3.UP,2600.0);fx.dust(at,radius)
+		_: fx.dust(at,radius)
+	if _spike_mesh==null:
+		var cone := CylinderMesh.new();cone.top_radius = .02;cone.bottom_radius = .5;cone.height = 2.2;cone.radial_segments = 6;cone.rings = 2;_spike_mesh = cone
+	if _spikes.size()>40: return
+	for index in 3:
+		var node := MeshInstance3D.new();node.mesh = _spike_mesh;node.top_level = true
+		node.material_override = _shard();add_child(node)
+		var lean := Vector3(randf_range(-.35,.35),randf()*TAU,randf_range(-.35,.35))
+		node.global_position = at+Vector3(cos(index*2.1),0,sin(index*2.1))*radius*.36;node.rotation = lean
+		node.scale = Vector3.ONE*radius*randf_range(.45,.72)
+		_spikes.append({"node":node,"age":0.0,"y":at.y})
+
+func _shard() -> Material:
+	var made := StandardMaterial3D.new()
+	match str(spec().burst):
+		"ice": made.albedo_color = Color(.62,.82,.95);made.roughness = .12;made.metallic_specular = .8;made.emission_enabled = true;made.emission = Color(.08,.22,.34)
+		"root": made.albedo_color = Color(.20,.13,.07);made.roughness = .95
+		"fire": made.albedo_color = Color(.10,.08,.07);made.roughness = .8;made.emission_enabled = true;made.emission = Color(.9,.16,.02);made.emission_energy_multiplier = .8
+		_: made.albedo_color = (spec().stone as Color)*Color(.46,.43,.39);made.roughness = .92
+	return made
+
+func _grow_spikes(delta: float) -> void:
+	for index in range(_spikes.size()-1,-1,-1):
+		var entry := _spikes[index];var node := entry.node as Node3D
+		entry.age += delta
+		var out := smoothstep(0.0,.10,entry.age)*(1.0-smoothstep(1.0,1.7,entry.age))
+		node.global_position.y = entry.y-1.5*node.scale.y+2.3*node.scale.y*out
+		if entry.age>1.75: node.queue_free();_spikes.remove_at(index)
+
+func _lift_rock() -> void:
+	var rock := MeshInstance3D.new();rock.mesh = VISUAL.mesh("Boulder");rock.material_override = visual.material;rock.top_level = true;rock.scale = Vector3.ONE*size*1.25
+	add_child(rock);_rocks.append({"node":rock,"held":true,"velocity":Vector3.ZERO,"spin":Vector3(randf(),randf(),randf())*5.0,"at":Vector3.ZERO,"left":9.0})
+	director.effects.dust(visual.arms[1][2].global_position,1.6*size)
+
+func _hurl() -> void:
+	for rock in _rocks:
+		if not rock.held: continue
+		var from: Vector3 = rock.node.global_position
+		var time := clampf(from.distance_to(player.global_position)/15.0,.85,1.7)
+		var goal := player.global_position+player.velocity*Vector3(1,0,1)*time*.45;goal.y = _ground(goal) if _ground(goal)>-INF else player.global_position.y-.9
+		rock.held = false;rock.at = goal;rock.left = time
+		rock.velocity = (goal-from)/time+Vector3.UP*4.9*time
+		director.effects.ring(goal+Vector3.UP*.12,2.7,.7,time,Color(1,.35,.1,1))
+		player.call("play_world_sfx",CONTACT.pick_action("swing"),4.0,from)
+
+func _fly_rocks(delta: float) -> void:
+	for index in range(_rocks.size()-1,-1,-1):
+		var rock := _rocks[index];var node := rock.node as Node3D
+		if rock.held:
+			node.global_position = visual.arms[1][2].to_global(Vector3(0,-.95,-.25))
+			if act!="throw" or dying: rock.held = false;rock.left = .5;rock.at = node.global_position
+			continue
+		rock.left -= delta;rock.velocity += Vector3.DOWN*9.8*delta
+		node.global_position += rock.velocity*delta;node.rotation += rock.spin*delta
+		if rock.left>0.0: continue
+		var at := node.global_position
+		node.queue_free();_rocks.remove_at(index)
+		director.explosion(at,1.1);director.effects.dust(at,2.2);_crumble(at,5,.26)
+		var far := player.global_position.distance_to(at)
+		if far<3.0 and not dying:
+			var ray := PhysicsRayQueryParameters3D.create(at+Vector3.UP*.6,player.global_position,1,_rids+[player.get_rid()])
+			if far<1.3 or get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): _hit_player(16.0*(1.0-far/4.5),(player.global_position-at).normalized()*5.0+Vector3.UP*3.0)
+
+# ------------------------------------------------------------------ pieces
+func _crumble(at: Vector3, count: int, big: float) -> void:
+	for index in count:
+		if _rubble.size()>34: return
+		var node := MeshInstance3D.new();node.mesh = VISUAL.mesh("Boulder");node.material_override = visual.material;node.top_level = true;add_child(node)
+		node.global_position = at+Vector3(randf_range(-.4,.4),randf_range(-.2,.4),randf_range(-.4,.4))*size;node.scale = Vector3.ONE*big*size*randf_range(.5,1.2);node.rotation = Vector3(randf(),randf(),randf())*TAU
+		_rubble.append({"node":node,"velocity":Vector3(randf_range(-3,3),randf_range(1.5,5),randf_range(-3,3)),"spin":Vector3(randf_range(-6,6),randf_range(-6,6),0),"floor":-INF,"age":0.0})
+
+func _process(delta: float) -> void:
+	for index in range(_rubble.size()-1,-1,-1):
+		var piece := _rubble[index];var node := piece.node as Node3D
+		piece.age += delta
+		if piece.age>(9.0 if dying else 4.5): node.queue_free();_rubble.remove_at(index);continue
+		if piece.has("rest"): continue
+		if piece.floor==-INF: piece.floor = _ground(node.global_position) if _ground(node.global_position)>-INF else node.global_position.y-3.0
+		piece.velocity += Vector3.DOWN*9.8*delta
+		node.global_position += piece.velocity*delta;node.rotation += piece.spin*delta
+		var low: float = float(piece.floor)+float(piece.get("lift",.35))*node.scale.y
+		if node.global_position.y<low:
+			node.global_position.y = low
+			if absf(piece.velocity.y)<1.4: piece["rest"] = true
+			else: piece.velocity = Vector3(piece.velocity.x*.5,-piece.velocity.y*.26,piece.velocity.z*.5);piece.spin *= .4
+
+func _draw_rope() -> void:
+	if not _rope.visible: return
+	if not is_instance_valid(_rope_to) or (_rope_to==visual.lid and hatch<=0.0): _rope.visible = false;return
+	var from := player.global_position+Vector3.UP*.35-player.global_basis.z*.3
+	var to := _rope_to.to_global(Vector3(0,-.85,.3)) if _rope_to==visual.lid else _rope_to.global_position
+	var line := to-from
+	if line.length()<.05: return
+	# The hook takes a moment to cross the gap.
+	if phase=="armour": line *= clampf(_t/.35,.05,1.0)
+	var y := line.normalized();var x := y.cross(Vector3.UP if absf(y.y)<.95 else Vector3.RIGHT).normalized()
+	_rope.global_transform = Transform3D(Basis(x,y*line.length(),x.cross(y)),from+line*.5)
+
+# --------------------------------------------------------------- its end
+func _die() -> void:
+	if dying: return
+	dying = true;_t = 0.0;_done = 0;_rope.visible = false
+	remove_from_group("huntable_animal")
+	for body in _stones: (body as CollisionObject3D).collision_layer = 0;(body as Node).remove_from_group("huntable_animal")
+	director.slow(.22,1.6);director.shake(1.0)
+	for index in 3: director.effects.ring(core_point(),.4+index*.3,(6.0+index*3.0)*size,.8+index*.25,Color(spec().fire,.9))
+	rider().leap_clear()
+	director.titan_down(self)
+	destroyed.emit(self)
+
+## The fire goes out, the joints let go, and it is only stone again.
+func _collapse(delta: float) -> void:
+	_heat = move_toward(_heat,0.0,delta*.9);_light.light_energy = _heat
+	for part in visual.parts:
+		if is_instance_valid(part): part.set_instance_shader_parameter("heat",_heat);part.set_instance_shader_parameter("hit_flash",0.0)
+	if _t<1.1: 
+		var pose := VISUAL.kneel();pose.look = Vector3(.9,0,0);pose.hip.y -= .5*_t;_apply(pose,2.5,delta);return
+	if _done==0:
+		_done = 1;director.effects.dust(global_position,4.0*size);director.shake(.9);player.call("play_world_sfx",CONTACT.pick("explosion"),0.0,global_position)
+		for part in visual.parts:
+			var place: Transform3D = part.global_transform
+			if not part.is_visible_in_tree(): continue
+			part.reparent(self);part.top_level = true;part.global_transform = place
+			var box: AABB = part.get_aabb();var out: Vector3 = place*box.get_center()-global_position;out.y = 0
+			_rubble.append({"node":part,"velocity":out.normalized()*randf_range(.4,1.8)+Vector3.UP*randf_range(0,1.6),"spin":Vector3(randf_range(-1,1),randf_range(-.6,.6),randf_range(-1,1)),"floor":-INF,"age":-6.0,"lift":clampf(minf(box.size.x,box.size.z)*.35,.1,.7)})
+	if _t>14.0: queue_free()

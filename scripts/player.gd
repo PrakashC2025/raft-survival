@@ -230,6 +230,7 @@ var aim_valid: bool = false
 var is_swimming: bool = false
 var was_swimming: bool = false
 var _climber: Node = null
+var _rider: Node = null            # on the back of a titan (titan_rider.gd)
 
 # HUD
 var _hud_label: Label = null
@@ -281,6 +282,7 @@ func _ready() -> void:
 	_equipment.name = "SurvivalEquipment"
 	add_child(_equipment)
 	_climber=preload("res://scripts/tree_climber.gd").new();add_child(_climber)
+	_rider=preload("res://scripts/titan_rider.gd").new();add_child(_rider)
 	var boat_building:=preload("res://scripts/boat_building.gd").new();boat_building.name="BoatBuilding";add_child(boat_building)
 	var tools := preload("res://scripts/survival_tools.gd").new()
 	tools.name="SurvivalTools"
@@ -303,6 +305,7 @@ func _ready() -> void:
 	var combat_hud:=preload("res://scripts/combat_hud.gd").new();combat_hud.name="CombatHUD";$CanvasLayer.add_child(combat_hud);$CanvasLayer.move_child(combat_hud,0)
 	var lens:=preload("res://scripts/nova_lens.gd").new();lens.name="NovaLens";$CanvasLayer.add_child(lens);$CanvasLayer.move_child(lens,0)
 	var director:=preload("res://scripts/robot_director.gd").new();director.name="RobotDirector";add_child(director)
+	add_child(preload("res://scripts/robot_workshop.gd").new())
 	var cinema:=preload("res://scripts/cinematics.gd").new();cinema.name="Cinematics";add_child(cinema)
 	var sea_tasks:=preload("res://scripts/sea_tasks.gd").new();sea_tasks.name="SeaTasks";add_child(sea_tasks)
 	rope_system.player = self
@@ -967,6 +970,12 @@ func _physics_process(delta: float) -> void:
 	_update_aim()
 	if is_instance_valid(boat_vehicle):
 		boat_vehicle.call("sync_driver");_gait_speed=0;_update_survivor_animation(false);return
+	if _rider.active:
+		_rider.advance(delta)
+		is_swimming=false;_gait_speed=_rider.speed
+		_advance_gait(delta,_rider.speed,false,true)
+		if not _rider.active: move_and_slide();_climber.watch(delta)
+		_update_survivor_animation(false);_hand_time+=delta;_update_hand_sway(delta);return
 	if _climber.active:
 		_climber.advance(delta)
 		if not _climber.active:
@@ -1230,6 +1239,7 @@ func _handle_pickup() -> void:
 		return
 	if is_instance_valid(get_node("HuntingCargo").held):get_node("HuntingCargo").place();return
 	if get_node("RobotDirector").finish():return
+	if not _rider.caption().is_empty() or _rider.active:_rider.use();return
 	if _climber.active or not _climber.in_reach().is_empty():_climber.use();return
 	var salvage_target:=get_node("OceanSalvage").aimed_cache() as StaticBody3D
 	if salvage_target!=null:get_node("OceanSalvage").start_recovery(salvage_target);return
@@ -1243,6 +1253,7 @@ func _handle_pickup() -> void:
 		_equipment.cancel_draw();get_node("HuntingCargo").open(aim_collider);return
 	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE and (aim_collider.is_in_group("interactable_boat") or aim_collider.is_in_group("boat_workshop")):
 		_equipment.cancel_draw();aim_collider.call("interact_survival",self);return
+	if active_item.begins_with("Guard "):get_node("RobotWorkshop").install(active_item);return
 	if active_item=="Fishing Rod" and _fishing_catch:
 		_handle_selected_item_use()
 		return
@@ -2101,6 +2112,7 @@ func _write_save(slot: String) -> bool:
 	meta["exo_suit"] = get_node("ExoSuit").call("save_state")
 	meta["sea_tasks"] = get_node("SeaTasks").call("save_state")
 	meta["robots"] = get_node("RobotDirector").call("save_state")
+	meta["guard"] = get_node("RobotWorkshop").call("save_state")
 	var supply:=get_tree().current_scene.get_node_or_null("DebrisSpawner")
 	if supply!=null:meta["garden_supply"]=supply.call("save_garden_supply")
 	meta["wildlife"] = get_node("IslandWildlife").call("save_state")
@@ -2788,6 +2800,7 @@ func interaction_caption() -> String:
 	var machines := get_node_or_null("RobotDirector")
 	if machines != null and machines.call("finishable") != null:
 		return "FINISH"
+	if not _rider.caption().is_empty():return _rider.caption()
 	if is_instance_valid(get_node("HuntingCargo").held):return "PLACE / LOAD"
 	if _climber.active or not _climber.in_reach().is_empty():return _climber.caption()
 	if get_node("OceanSalvage").aimed_cache()!=null:return "RECOVER CARGO"
@@ -2830,6 +2843,7 @@ func interaction_caption() -> String:
 		return "SHOOT"
 	if active_item in preload("res://scripts/weapon_visual.gd").GUNS:
 		return str(get_node("Firearms").call("caption"))
+	if active_item.begins_with("Guard "):return get_node("RobotWorkshop").caption(active_item)
 	if active_item == "Exo Suit":
 		return "TAKE OFF" if get_node("ExoSuit").worn else "SUIT UP"
 	if _is_sand_surface_hit():
@@ -2872,6 +2886,7 @@ func can_interact_now() -> bool:
 	var machines := get_node_or_null("RobotDirector")
 	if machines != null and machines.call("finishable") != null:
 		return true
+	if not _rider.caption().is_empty():return true
 	if is_instance_valid(get_node("HuntingCargo").held):return true
 	if _climber.active:return _climber.caption()!=""
 	if not _climber.in_reach().is_empty() or _climber.can_throw():return true
@@ -2904,6 +2919,7 @@ func can_interact_now() -> bool:
 		return true
 	if active_item in ["Coconut", "Banana", "Fish", "Cooked Fish", "Roast Bird", "Baked Potato", "Potato", "Carrot", "Tomato", "Onion", "Water"] and Inventory.has(active_item, 1):
 		return true
+	if active_item.begins_with("Guard "):return Inventory.has(active_item,1)
 	if active_item == "Bow" or active_item == "Exo Suit":
 		return true
 	if active_item in preload("res://scripts/weapon_visual.gd").GUNS:

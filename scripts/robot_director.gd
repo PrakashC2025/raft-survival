@@ -123,7 +123,7 @@ func _process(delta: float) -> void:
 	if _blocked(): return
 	for robot in robots():
 		if robot.species=="Skimmer" and robot._age>170.0: robot.leave()
-		elif robot.species!="Skimmer" and robot.global_position.distance_to(player.global_position)>95.0: robot.queue_free()
+		elif robot.species!="Skimmer" and not (robot.has_method("is_titan") and player.get_node("TitanRider").active) and robot.global_position.distance_to(player.global_position)>95.0: robot.queue_free()
 	_run_story(step)
 	_run_raids(step)
 
@@ -146,6 +146,7 @@ func _run_story(delta: float) -> void:
 		if _story_wait<=0.0 and robots().is_empty() and not player.is_swimming:
 			raid(2);_story_wait = 6.0
 		return
+	if current.has("titan"): _run_titan(str(current.titan),story,delta);return
 	if kind.is_empty(): return
 	if current.has("requires") and not Inventory.has(str(current.requires),1): return
 	_story_wait -= delta
@@ -191,8 +192,93 @@ func _run_story(delta: float) -> void:
 		player.call("play_world_sfx",CONTACT.pick("alarm"),-5.0)
 		if hud()!=null: hud().warn("THE WARDEN","AIM FOR THE RED CORE IN ITS CHEST")
 
+# ------------------------------------------------------------ stone titans
+const TITAN := preload("res://scripts/titan_boss.gd")
+func titan() -> Node3D:
+	for found in get_tree().get_nodes_in_group("titan"):
+		if not found.dying and not found.is_queued_for_deletion(): return found
+	return null
+
+func titan_lacks() -> PackedStringArray:
+	var out: PackedStringArray = []
+	if not ["Spear","Bow","Axe","Salvage Pistol","Scrap Rifle","Arc Cannon"].any(func(item: String) -> bool: return Inventory.has(item,1)): out.append("BRING A WEAPON")
+	if not Inventory.has("Rope",1): out.append("BRING A ROPE FOR THE HOOK")
+	if Stats.health<55.0: out.append("HEAL FIRST")
+	return out
+
+## The island's guardian wakes when the survivor is there and could win.
+func _run_titan(kind: String, story: Node, delta: float) -> void:
+	_story_wait -= delta
+	if _story_wait>0.0 or titan()!=null: return
+	var island := story.call("target_island") as Node3D
+	if island==null or player.is_swimming or player.global_position.distance_to(island.global_position)>float(island.get_meta("arrival_radius",50.0))+8.0: _story_wait = 1.0;return
+	if island.get("prepared")==false: _story_wait = 1.0;return
+	var lacks := titan_lacks()
+	if not lacks.is_empty():
+		_story_wait = 14.0
+		if hud()!=null: hud().say("NOVA","Something big is asleep here. Not yet. "+", ".join(lacks).to_lower().capitalize()+".")
+		return
+	var progress := player.get_node("SurvivalProgression")
+	var supply := {"Medkit":1,"Bandage":2,"Ammo Clip":3}
+	if not progress.events.has("supply:"+kind) and Inventory.can_store_rewards(supply):
+		progress.events["supply:"+kind] = 1
+		Inventory.try_exchange({},supply)
+		for item in supply: Inventory.notify_pickup(item,supply[item])
+	player.call("checkpoint","BEFORE "+str(TITAN.KINDS[kind].name))
+	wake_titan(kind,island)
+	_story_wait = 12.0
+
+func wake_titan(kind: String, island: Node3D) -> Node3D:
+	var at := _titan_ground(island)
+	if not at.is_finite(): return null
+	for robot in robots(): robot.leave()
+	var made: Node3D = TITAN.create(kind)
+	made.player = player;made.director = self;made.home = at
+	get_tree().current_scene.add_child(made)
+	made.global_position = at
+	made.look_at(Vector3(player.global_position.x,at.y,player.global_position.z),Vector3.UP)
+	_build_arena(island,at,10.5)
+	player.call("play_world_sfx",CONTACT.pick("alarm"),-6.0)
+	if cinema()!=null: cinema().play("titan",cinema().TITAN_SHOTS,made)
+	return made
+
+## The most open and level ground of the island, not right on top of anyone.
+func _titan_ground(island: Node3D) -> Vector3:
+	var hunt := player.get_node("TreasureHunt")
+	var best := Vector3.INF;var top := -INF
+	for seed_value in hunt.SPOTS.size():
+		var at: Vector3 = hunt.call("find_spot",island,seed_value)
+		if not at.is_finite(): continue
+		var worth := 0.0
+		for index in 12:
+			var angle := index*TAU/6.0
+			var spot := at+Vector3(cos(angle),0,sin(angle))*(4.5 if index<6 else 9.0)
+			var hit := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(spot+Vector3.UP*11.0,spot+Vector3.DOWN*11.0,1,[player.get_rid()]))
+			if hit.is_empty() or Vector3(hit.normal).y<.8 or effects.surfaces.height(spot)>Vector3(hit.position).y-.2: worth -= 1.0
+			else: worth += 1.0-absf(Vector3(hit.position).y-at.y)*.45
+		if at.distance_to(player.global_position)<8.0: worth -= 4.0
+		if worth>top: top = worth;best = at
+	return best
+
+func titan_down(fallen: Node3D) -> void:
+	kills += 1
+	_give(fallen.spec().loot)
+	if hud()!=null: hud().downed(str(fallen.spec().name),fallen.spec().loot);hud().card(str(fallen.spec().name)+" FALLS","The fire goes out. It is only stone again.")
+	drop_health(fallen.core_point(),55.0,8)
+	next_raid = maxf(next_raid,150.0)
+	player.get_node("SurvivalProgression").call("record","titan:"+fallen.species)
+	player.call("_queue_save")
+
+func _give(loot: Dictionary) -> void:
+	for item in loot:
+		var amount := int(loot[item])
+		if Inventory.can_store_rewards({item:amount}):
+			Inventory.try_exchange({},{item:amount})
+			Inventory.notify_pickup(item,amount)
+		else: player.call("_spawn_item_pickup",item,amount,player.global_position+Vector3(0,.6,0)-player.global_basis.z)
+
 func _run_raids(delta: float) -> void:
-	if not _reached("THE DROWNED ISLANDS") or not _story().get("robot","").is_empty(): return
+	if not _reached("THE DROWNED ISLANDS") or not str(_story().get("robot","")).is_empty(): return
 	if player.is_swimming or not robots().is_empty(): return
 	next_raid = maxf(0.0,next_raid-delta)
 	if next_raid>0.0: return
@@ -289,11 +375,11 @@ func boss_lacks() -> PackedStringArray:
 	return out
 
 ## Broken walls round the arena, between open ground and the boss.
-func _build_arena(island: Node3D, middle: Vector3) -> void:
+func _build_arena(island: Node3D, middle: Vector3, reach: float = 7.0) -> void:
 	for old in get_tree().get_nodes_in_group("breakable_cover"): old.queue_free()
 	for index in 5:
 		var angle := index*TAU/5.0+.35
-		var at := middle+Vector3(cos(angle),0,sin(angle))*(7.0+1.2*(index%2))
+		var at := middle+Vector3(cos(angle),0,sin(angle))*(reach+1.2*(index%2))
 		var hit := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*9.0,at+Vector3.DOWN*9.0,1,[player.get_rid()]))
 		if hit.is_empty() or Vector3(hit.normal).y<.80 or effects.surfaces.height(at)>Vector3(hit.position).y-.2: continue
 		if player.call("_find_island_ancestor",hit.collider)!=island: continue
@@ -390,12 +476,7 @@ func robot_down(robot: Node3D) -> void:
 	var loot: Dictionary = robot.spec().loot.duplicate()
 	if robot.species=="Skimmer" and randf()<.30: loot["Power Cell"] = 1
 	if kills%3==0: loot["Bandage"] = 1
-	for item in loot:
-		var amount := int(loot[item])
-		if Inventory.can_store_rewards({item:amount}):
-			Inventory.try_exchange({},{item:amount})
-			Inventory.notify_pickup(item,amount)
-		else: player.call("_spawn_item_pickup",item,amount,player.global_position+Vector3(0,.6,0)-player.global_basis.z)
+	_give(loot)
 	if hud()!=null: hud().downed(robot.species.to_upper(),loot)
 	explosion(robot.chest(),.8)
 	var life: Array = {"Skimmer":[8.0,2],"Stalker":[20.0,4],"Warden":[60.0,8]}[robot.species]

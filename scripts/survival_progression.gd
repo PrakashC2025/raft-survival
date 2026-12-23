@@ -2,7 +2,8 @@ extends Node3D
 ## Activity-based chapters. Materials granted for testing never advance missions.
 const UNLOCKS := {"WaterPurifier": 2, "WindGenerator": 3, "ElectricLamp": 3,
 	"ElectricPurifier": 4, "RescueRadio": 5,
-	"Salvage Pistol": 8, "Ammo Clip": 8, "Power Cell": 9, "Scrap Rifle": 18, "Suit Core": 20, "Exo Suit": 20, "Arc Cannon": 20}
+	"Salvage Pistol": 8, "Ammo Clip": 8, "Power Cell": 9, "Scrap Rifle": 18, "Suit Core": 22, "Exo Suit": 22, "Arc Cannon": 22,
+	"Guard Frame": 20, "Guard Legs": 20, "Guard Cannon": 20, "Guard Mind": 20}
 ## Chapter order of saves written before chapters were saved by name.
 const OLD_ORDER := ["MAKE CAMP","SAFE WATER","HARNESS THE WIND","POWERED CAMP","SEND A SIGNAL","OCEAN SURVIVOR","THE DROWNED ISLANDS",
 	"REEF HUNTER","SHIPWRIGHT","VOICES ON THE RADIO","BOAR COUNTRY","THE RADIO PART","JAWS OF FAR COVE","THE LIGHTHOUSE","HOLD THE LINE","THE TRUTH"]
@@ -25,9 +26,15 @@ const CHAPTERS := [
 	["THE LIGHTHOUSE", "Carry a burning torch to the beacon at Far Cove and light it.", {"story:beacon": 1}],
 	["HOLD THE LINE", "The beacon drew the sharks. Defend your raft and drive off a shark raid.", {"story:raid": 1}],
 	["THE TRUTH", "A machine terminal on Reef Isle is calling you by name. Go and read it.", {"story:terminal": 1}],
+	["THE REEF WAKES", "The terminal woke something under Reef Isle. Break its knees, pull it down with a rope, climb its back and put out the core.", {"titan:Reefback": 1}],
 	["IRON AND SALT", "Craft a Scrap Rifle and destroy the Stalkers guarding Driftwood Cay.", {"craft:Scrap Rifle": 1, "robot:Stalker": 2}],
+	["HORNS OF THE CAY", "Drifthorn charges at anything that moves on Driftwood Cay. Make it hit a wall, then bring it down.", {"titan:Drifthorn": 1}],
 	["THE SUIT", "Build a Suit Core from power cells, then the Exo Suit.", {"craft:Exo Suit": 1}],
+	["THE BURNING MOUNTAIN", "Three more giants hold the storm over the far islands. Start with the fire: Volcano Isle.", {"titan:Cindermaw": 1}],
+	["THE WHITE LION", "A stone lion walks the snow of Winter Isle. Climb it and break its seals.", {"titan:Frostmane": 1}],
+	["THE ROOT KING", "On Spring Isle the forest itself has been given a fire for a heart. Free it.", {"titan:Rootking": 1}],
 	["THE BURIED TEMPLE", "Nova sees old stone under the sand of Temple Isle, where AEON has no map. Cut through the gate and light the four lamps.", {"story:temple_light": 1}],
+	["THE STONEKEEPER", "The lamps woke the temple's own guardian, and AEON is inside it. Set it free.", {"titan:Stonekeeper": 1}],
 	["WARDEN", "AEON's Warden holds Far Cove. Wear the suit, load your rifle, and break the red core in its chest.", {"robot:Warden": 1}],
 	["TWO MINDS", "AEON can be reached now. Carry a Power Cell to the terminal on Reef Isle and decide its fate.", {"story:uplink": 1}],
 	["THE LAST TIDE", "AEON sends everything it has left. Destroy six machines while Nova works.", {"story:last_tide": 6}],
@@ -212,12 +219,13 @@ func objective() -> String:
 			"story:croc": description = "Defeat the Far Cove crocodile"
 			"story:beacon": description = "Light the lighthouse beacon"
 			"story:terminal": description = "Read the machine terminal"
+			"titan:Reefback","titan:Drifthorn","titan:Cindermaw","titan:Frostmane","titan:Rootking","titan:Stonekeeper": description = "Bring down "+str(event).trim_prefix("titan:")
 			"robot:Skimmer": description = "Shoot down Skimmers"
 			"robot:Stalker": description = "Destroy Stalkers"
 			"robot:Warden": description = "Defeat the Warden"
 			"story:raid": description = "Drive off a shark raid"
 		var story := player.get_node_or_null("StoryMissions")
-		var where := str(story.call("objective_hint")) if story != null and (str(event).begins_with("story:") or str(event) in ["robot:Stalker","robot:Warden"]) else ""
+		var where := str(story.call("objective_hint")) if story != null and (str(event).begins_with("story:") or str(event).begins_with("titan:") or str(event) in ["robot:Stalker","robot:Warden"]) else ""
 		return "%s · %d/%d%s" % [description, have, int(needs[event]), "" if where.is_empty() else " · "+where]
 	var salvage:=player.get_node_or_null("OceanSalvage")
 	return str(salvage.objective()) if level==CHAPTERS.size() and salvage!=null else str(CHAPTERS[level - 1][1])

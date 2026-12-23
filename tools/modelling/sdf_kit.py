@@ -36,6 +36,10 @@ MATERIALS = {
     "olive":    ((.085, .095, .045), .1, .60, (.20, .19, .17), .8, .7, "paint", 0),
     "glass":    ((.010, .020, .035), .0, .05, (.02, .03, .05), .0, .0, "clean", 0),
     "red_glow": ((1.0, .045, .015), .0, .30, (1.0, .045, .015), .0, .0, "clean", 1),
+    "rock":     ((.235, .225, .210), .0, .86, (.42, .405, .375), .0, .8, "rock", 0),
+    "rockdark": ((.105, .098, .092), .0, .90, (.25, .235, .215), .0, .7, "rock", 0),
+    "bronze":   ((.26, .150, .050), 1.0, .40, (.72, .50, .22), 1.0, .7, "brushed", 0),
+    "lava":     ((1.0, .24, .035), .0, .60, (1.0, .24, .035), .0, .0, "clean", 1),
     "cyan_glow":((.10, .62, 1.0), .0, .30, (.10, .62, 1.0), .0, .0, "clean", 1),
 }
 
@@ -351,6 +355,27 @@ def _node_material(name):
     elif grain in ("paint", "carpaint"):
         colour = mix(ramp(tone, .32, .70), tuple(c * .82 for c in base), tuple(min(1, c * 1.10) for c in base))
         if grain == "carpaint": height = mathn("MULTIPLY", fine, .06)
+    lava = None
+    if grain == "rock":
+        # Weathered stone: blotches, pits, strata, and cracks that glow where
+        # the heat of the core reaches them.
+        blot = noise(1.1, 8, .66); pits = noise(16, 6, .75); strata = noise(2.2, 5, .6, (.5, .5, 4.5), .6)
+        colour = mix(ramp(blot, .34, .68), tuple(c * .55 for c in base), tuple(min(1, c * 1.45) for c in base))
+        colour = mix(mathn("MULTIPLY", ramp(strata, .50, .66), .45), colour, (base[0] * 1.25, base[1] * 1.08, base[2] * .82))
+        colour = mix(mathn("MULTIPLY", ramp(pits, .50, .34), .55), colour, tuple(c * .30 for c in base))
+        def cracks(scale, width, seed):
+            v = N("ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE"); v.inputs["Scale"].default_value = scale
+            add = N("ShaderNodeVectorMath", operation="ADD"); L.new(coord.outputs["Object"], add.inputs[0])
+            warp = N("ShaderNodeTexNoise"); warp.inputs["Scale"].default_value = scale * 2.4; warp.inputs["Detail"].default_value = 5; L.new(coord.outputs["Object"], warp.inputs["Vector"])
+            scaled = N("ShaderNodeVectorMath", operation="SCALE"); L.new(warp.outputs["Color"], scaled.inputs[0]); scaled.inputs["Scale"].default_value = .55 / scale
+            L.new(scaled.outputs[0], add.inputs[1]); shift = N("ShaderNodeVectorMath", operation="ADD"); L.new(add.outputs[0], shift.inputs[0]); shift.inputs[1].default_value = (seed, seed * 1.7, 0)
+            L.new(shift.outputs[0], v.inputs["Vector"]); return ramp(v.outputs[0], width, width * .25)
+        wide = cracks(.62, .030, 3.1); thin = cracks(1.9, .030, 9.4)
+        gate = ramp(noise(.42, 3, .5), .50, .58)
+        split = mathn("MAXIMUM", wide, mathn("MULTIPLY", thin, .7))
+        colour = mix(mathn("MULTIPLY", split, .85), colour, (.020, .016, .014))
+        lava = mathn("MULTIPLY", mathn("MAXIMUM", wide, mathn("MULTIPLY", thin, ramp(noise(.9, 2), .56, .62))), gate)
+        height = mathn("SUBTRACT", mathn("ADD", mathn("MULTIPLY", pits, .5), mathn("MULTIPLY", noise(5, 7, .7), .9), False), mathn("MULTIPLY", split, 1.1), False)
     # Grime gathers in seams and corners, streaks lightly on open faces.
     crevice = ramp(ao.outputs["AO"], .92, .42)
     grime_amount = 0.0 if glow or grain == "clean" else mathn("MAXIMUM", mathn("MULTIPLY", crevice, .80), mathn("MULTIPLY", ramp(noise(11 / size, 8, .72), .54, .80), .15 if grain == "carpaint" else .34))
@@ -367,7 +392,7 @@ def _node_material(name):
     ro = mathn("ADD", mathn("ADD", scalar(rough, max(.22, rough - .10), worn_mask), smudge), rough_extra)
     ro = scalar(ro, .88, grime_amount)
     if grain in ("paint", "carpaint"): height = mathn("SUBTRACT", height, mathn("MULTIPLY", worn_mask, .9), False)
-    bump = N("ShaderNodeBump"); bump.inputs["Strength"].default_value = .0 if grain == "clean" else .35; bump.inputs["Distance"].default_value = .0006 * size ** .5
+    bump = N("ShaderNodeBump"); bump.inputs["Strength"].default_value = .0 if grain == "clean" else .8 if grain == "rock" else .35; bump.inputs["Distance"].default_value = .05 if grain == "rock" else .0006 * size ** .5
     L.new(height, bump.inputs["Height"])
     out = N("ShaderNodeOutputMaterial"); emit = N("ShaderNodeEmission")
     bsdf = N("ShaderNodeBsdfDiffuse"); L.new(bump.outputs[0], bsdf.inputs["Normal"])
@@ -377,6 +402,7 @@ def _node_material(name):
         if isinstance(v, (int, float)): orm.inputs[i].default_value = v
         else: L.new(v, orm.inputs[i])
     glowing = N("ShaderNodeRGB"); glowing.outputs[0].default_value = (*(base if glow else (0, 0, 0)), 1)
+    if lava is not None: glowing = N("ShaderNodeVectorMath", operation="SCALE"); glowing.inputs[0].default_value = MATERIALS["lava"][0]; L.new(lava, glowing.inputs["Scale"])
     rgb = N("ShaderNodeRGB")
     if isinstance(colour, tuple): rgb.outputs[0].default_value = (*colour, 1); colour = rgb.outputs[0]
     def use(which):
@@ -438,7 +464,10 @@ def build(asset, pieces, out_dir, size=2048, scale=1.0, glow=False, high_png=Non
         highs.append(high); lows[piece.name] = low
         print(asset, piece.name, "high", len(faces), "low", len(low.data.polygons), flush=True)
     # One shared atlas.
-    if os.environ.get("SHAPE"): return lows
+    for low in lows.values(): low.data.validate()
+    if os.environ.get("SHAPE"):
+        for high in highs: bpy.data.objects.remove(high)
+        return lows
     bpy.ops.object.select_all(action="DESELECT")
     for low in lows.values():
         low.select_set(True); bpy.context.view_layer.objects.active = low

@@ -20,6 +20,9 @@ const SCENES := {
 const BOSS_SHOTS := [
 	{"on":"robot","from":Vector3(1.9,.45,-4.0),"to":Vector3(1.1,.75,-3.4),"look":1.0,"time":2.0},
 	{"on":"robot","from":Vector3(-3.4,3.2,-5.2),"to":Vector3(-1.2,2.6,-3.6),"look":2.65,"time":2.6}]
+const TITAN_SHOTS := [
+	{"on":"robot","from":Vector3(4.5,1.3,-13.0),"to":Vector3(2.6,1.0,-10.5),"look":3.6,"time":3.0},
+	{"on":"robot","from":Vector3(-6.5,9.5,-9.5),"to":Vector3(-3.0,8.6,-7.0),"look":7.2,"time":2.6}]
 const SCOUT_SHOT := [{"on":"robot","from":Vector3(1.6,-.5,-3.2),"to":Vector3(.8,-.2,-2.2),"look":0.0,"time":2.2}]
 var player: CharacterBody3D
 var allow := true            # turned off for headless tests unless they ask
@@ -251,17 +254,23 @@ func _frame_fight(delta: float) -> void:
 	# Any turn this node did not make itself is the player looking around.
 	if absf(angle_difference(_last_yaw,yaw))>.0006 or absf(pitch-_last_pitch)>.0006: _hands_off = 0.0
 	else: _hands_off += delta
+	var riding: bool = player.get_node("TitanRider").active
+	if riding and GameSettings.fight_camera: _frame_ride(delta);return
 	var enemy := foe() if GameSettings.fight_camera and _free_to_start() else null
 	var third: bool = int(player.cam_mode)!=0
 	var goal := 0.0
 	if enemy!=null:
 		var far := enemy.global_position.distance_to(player.global_position)
-		if third: goal = clampf((14.0-far)*.22,0.0,2.2) if enemy.species=="Warden" else clampf((9.0-far)*.16,0.0,1.1)
+		var giant: bool = enemy.has_method("is_titan")
+		if giant: goal = clampf((22.0-far)*.30,0.0,3.4) if third else 0.0
+		elif third: goal = clampf((14.0-far)*.22,0.0,2.2) if enemy.species=="Warden" else clampf((9.0-far)*.16,0.0,1.1)
 		if _hands_off>.9 and not player.get_node("SurvivalEquipment").aiming:
 			var to: Vector3 = (enemy.core_point() if enemy.species=="Warden" else enemy.chest())-player.cam_pivot.global_position
 			var rate := 1.0-exp(-1.9*smoothstep(.9,1.6,_hands_off)*delta)
 			player.rotation.y = lerp_angle(yaw,atan2(-to.x,-to.z),rate)
 			var tilt := atan2(to.y,Vector2(to.x,to.z).length())*(.55 if third else .9)-(.08 if third else 0.0)
+			# A low camera that keeps the giant's head in the picture.
+			if giant and third: tilt = clampf(atan2(enemy.head_at().y-player.cam_pivot.global_position.y,maxf(2.0,far))*.42,0.0,.42)
 			player.cam_pivot.rotation.x = lerpf(pitch,clampf(tilt,-.40,.75),rate)
 	_last_yaw = player.rotation.y
 	_last_pitch = player.cam_pivot.rotation.x
@@ -269,6 +278,19 @@ func _frame_fight(delta: float) -> void:
 	_pull = lerpf(_pull,goal,1.0-exp(-3.0*delta))
 	if _pull<.01 and goal==0.0: _pull = 0.0
 	if third and _pull!=before: player.spring_arm.spring_length = float(player.call("camera_distance"))+_pull
+
+## On a titan's back: from high above, looking along the spine to the goal.
+func _frame_ride(delta: float) -> void:
+	var beast: Node3D = player.get_node("TitanRider").titan
+	if not is_instance_valid(beast): return
+	if _hands_off>.6:
+		var rate := 1.0-exp(-2.4*delta)
+		var up: Vector3 = beast.visual.torso.global_basis.y
+		player.rotation.y = lerp_angle(player.rotation.y,atan2(-up.x,-up.z),rate)
+		player.cam_pivot.rotation.x = lerpf(player.cam_pivot.rotation.x,-.80,rate)
+	_last_yaw = player.rotation.y;_last_pitch = player.cam_pivot.rotation.x
+	_pull = lerpf(_pull,3.0,1.0-exp(-3.0*delta))
+	player.spring_arm.spring_length = float(player.call("camera_distance"))+_pull
 
 # ---------------------------------------------------------------- subtitles
 func _draw_screen() -> void:

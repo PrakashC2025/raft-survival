@@ -27,7 +27,7 @@ func sample(actor: CharacterBody3D,sprinting: bool,delta: float) -> Dictionary:
 	if actor.get_node("TreeClimber").active:
 		_airborne=false;_jumping=false;_landing_age=-1.0
 		return {"clip":"Idle","phase":-1.0,"speed":.6}
-	var grounded:=actor.is_on_floor()
+	var grounded: bool=actor.is_on_floor() or bool(actor.get_node("TitanRider").active)
 	var swimming: bool=actor.get("is_swimming")
 	var speed: float=actor.get("_gait_speed")
 	if swimming:
