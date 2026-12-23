@@ -63,6 +63,7 @@ var _buck_wait := 7.0
 var _buck := 0.0
 var _swat := 6.0
 var arrival: Node3D           # titan_arrival.gd, while it is still on its way
+var _spike_skin: Material
 var _tree: Node3D             # the tree it means to pull up
 static var _spike_mesh: Mesh
 
@@ -557,7 +558,7 @@ func _erupt(at: Vector3, radius: float) -> void:
 		"sand": fx.surfaces.sand(at,Vector3.UP,2600.0);fx.dust(at,radius)
 		_: fx.dust(at,radius)
 	if _spike_mesh==null:
-		var cone := CylinderMesh.new();cone.top_radius = .02;cone.bottom_radius = .5;cone.height = 2.2;cone.radial_segments = 6;cone.rings = 2;_spike_mesh = cone
+		var cone := CylinderMesh.new();cone.top_radius = .02;cone.bottom_radius = .5;cone.height = 2.2;cone.radial_segments = 9;cone.rings = 7;_spike_mesh = cone
 	if _spikes.size()>40: return
 	for index in 3:
 		var node := MeshInstance3D.new();node.mesh = _spike_mesh;node.top_level = true
@@ -568,12 +569,12 @@ func _erupt(at: Vector3, radius: float) -> void:
 		_spikes.append({"node":node,"age":0.0,"y":at.y})
 
 func _shard() -> Material:
-	var made := StandardMaterial3D.new()
-	match str(spec().burst):
-		"ice": made.albedo_color = Color(.62,.82,.95);made.roughness = .12;made.metallic_specular = .8;made.emission_enabled = true;made.emission = Color(.08,.22,.34)
-		"root": made.albedo_color = Color(.20,.13,.07);made.roughness = .95
-		"fire": made.albedo_color = Color(.10,.08,.07);made.roughness = .8;made.emission_enabled = true;made.emission = Color(.9,.16,.02);made.emission_energy_multiplier = .8
-		_: made.albedo_color = (spec().stone as Color)*Color(.46,.43,.39);made.roughness = .92
+	if _spike_skin!=null: return _spike_skin
+	var made := ShaderMaterial.new();made.shader = preload("res://shaders/titan_spike.gdshader")
+	made.set_shader_parameter("stone_map",preload("res://textures/island/rock_diff.jpg"))
+	var look: Array = {"ice":[Color(.80,.93,1.0),Color(.03,.10,.16),.14],"root":[Color(.42,.29,.16),Color.BLACK,.95],"fire":[Color(.34,.30,.29),Color(1.0,.27,.04),.85]}.get(str(spec().burst),[spec().stone,Color.BLACK,.92])
+	made.set_shader_parameter("tint",look[0]);made.set_shader_parameter("glow",look[1]);made.set_shader_parameter("rough",look[2])
+	_spike_skin = made
 	return made
 
 func _grow_spikes(delta: float) -> void:

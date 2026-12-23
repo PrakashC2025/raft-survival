@@ -69,6 +69,8 @@ func run() -> void:
 			"statue": check(from.distance_to(beast.home)<.1,"It was standing there all along")
 		check(await until(func() -> bool: return beast.act!="wake",300),"%s begins to fight"%kind)
 		if kinds[kind].moves.has("tree"): await trees(beast)
+	var shoal: Node3D = root.find_child("OpenOceanFish",true,false)
+	check(shoal!=null and shoal.global_position.y<=-2.5,"Diving fish stay under water while the survivor is on land")
 	check(ways.size()==5,"Five different ways to arrive %s"%[ways.keys()])
 	await walls(beast)
 	print("%d checks, %d failures"%[checks,failures]);quit(1 if failures>0 else 0)

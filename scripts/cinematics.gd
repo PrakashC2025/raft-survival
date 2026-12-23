@@ -26,7 +26,7 @@ const TITAN_SHOTS := [
 const RISEN := {"on":"robot","from":Vector3(5.0,1.0,-17.0),"to":Vector3(-3.0,1.4,-13.5),"look":5.0,"time":2.6}
 ## "home" is the spot it arrives at; "track" keeps the arriving thing in view.
 const ARRIVAL_SHOTS := {
-	"crate":[{"on":"arrival","from":Vector3(-15,-5,-30),"to":Vector3(-11,-7,-24),"look":0.0,"time":1.7},{"on":"home","from":Vector3(8,1.5,-19),"to":Vector3(5,1.5,-17),"look":1.5,"track":true,"time":3.4},RISEN],
+	"crate":[{"on":"arrival","from":Vector3(-34,-9,-40),"to":Vector3(-24,-11,-34),"look":0.0,"time":1.7},{"on":"home","from":Vector3(8,1.5,-19),"to":Vector3(5,1.5,-17),"look":1.5,"track":true,"time":3.4},RISEN],
 	"sky":[{"on":"home","from":Vector3(-7,1.4,-19),"to":Vector3(-6,1.4,-18),"look":1.5,"track":true,"time":2.5},RISEN],
 	"ground":[{"on":"home","from":Vector3(5,1.3,-16),"to":Vector3(3,2.2,-15),"look":2.8,"time":4.2},RISEN],
 	"sea":[{"on":"home","from":Vector3(4,2.6,-9),"to":Vector3(6,2.2,-12),"look":2.5,"track":true,"time":4.6},RISEN]}
@@ -40,6 +40,8 @@ var _shot := 0
 var _t := 0.0
 var _subject: Node3D
 var _camera: Camera3D
+var _angle := Vector2(1,0)
+var _angle_for := -1
 var _screen: Control
 var _bars := 0.0
 var _slow_left := 0.0
@@ -151,7 +153,7 @@ func _begin() -> void:
 	GameSettings.release_gameplay_input()
 	_show_player(true)
 	_camera.global_transform = player.camera.global_transform
-	_camera.current = true
+	_camera.current = true;_angle_for = -1
 	_screen.visible = true
 	player.get_node("CanvasLayer").visible = false
 	for controls in get_tree().get_nodes_in_group("mobile_controls"):
@@ -175,7 +177,7 @@ func _finish() -> void:
 
 ## First person hides the body; a story shot needs to see it.
 func _show_player(on: bool) -> void:
-	if on: player.get_node("Body").visible = true
+	if on: player.get_node("Body").visible = true;player.call("_set_viewmodel_visible",false)
 	else: player.call("_apply_camera_mode")
 
 func _find(kind: String, subject: Node3D) -> Node3D:
@@ -196,6 +198,25 @@ func _find(kind: String, subject: Node3D) -> Node3D:
 	if kind=="temple": return get_tree().get_first_node_in_group("buried_temple") as Node3D
 	return subject if is_instance_valid(subject) else null
 
+## A titan's islands have hills and trees: each shot is taken from the side, or
+## the height, that shows it. x mirrors the shot, y lifts it.
+func _clear_angle(shot: Dictionary, target: Node3D, turn: Basis) -> Vector2:
+	var look := target.global_position+Vector3.UP*maxf(3.0,float(shot.look))
+	var skip: Array[RID] = [player.get_rid()];skip.append_array(_subject.stone_bodies())
+	var best := Vector2(1,0);var least := INF
+	for lift in [0.0,3.0,6.0]:
+		for side in [1.0,-1.0]:
+			var cost: float = lift*.25+(.1 if side<0.0 else 0.0)
+			for from: Vector3 in [shot.from,shot.to]:
+				var at: Vector3 = target.global_position+turn*Vector3(from.x*side,from.y+lift,from.z)
+				if not player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(look,at,1,skip)).is_empty(): cost += 4.0
+				for tree in get_tree().get_nodes_in_group("biome_resource"):
+					if not tree is Node3D or not tree.visible: continue
+					var crown: Vector3 = (tree as Node3D).global_position+Vector3.UP*2.5
+					if crown.distance_to(Geometry3D.get_closest_point_to_segment(crown,look,at))<2.4: cost += 1.0
+			if cost<least: least = cost;best = Vector2(side,lift)
+	return best
+
 func _place(t: float) -> void:
 	var shot: Dictionary = _shots[_shot]
 	var target := _find(shot.on,_subject)
@@ -205,7 +226,11 @@ func _place(t: float) -> void:
 	if shot.has("track"):
 		var moving := _find("arrival",_subject)
 		if moving!=null: look = moving.global_position+Vector3.UP*float(shot.look)
-	var at := target.global_position+turn*(shot.from as Vector3).lerp(shot.to,smoothstep(0,1,t))
+	var spot := (shot.from as Vector3).lerp(shot.to,smoothstep(0,1,t))
+	if is_instance_valid(_subject) and _subject.has_method("is_titan") and shot.on!="arrival":
+		if _angle_for!=_shot: _angle_for = _shot;_angle = _clear_angle(shot,target,turn)
+		spot = Vector3(spot.x*_angle.x,spot.y+_angle.y,spot.z)
+	var at := target.global_position+turn*spot
 	var sea := get_tree().get_first_node_in_group("ocean")
 	if sea!=null: at.y = maxf(at.y,float(sea.call("get_height",at))+.45)
 	# Never look through a wall, a hill or the deck.

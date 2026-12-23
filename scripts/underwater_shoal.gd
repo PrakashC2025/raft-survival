@@ -38,8 +38,12 @@ func _process(delta:float) -> void:
 		var forward: Vector3=-camera.global_basis.z if camera!=null else Vector3.FORWARD
 		forward.y=0;forward=forward.normalized()
 		var nearby:=_player.global_position+forward*10.0
-		nearby.y=clampf(_player.global_position.y-1.5,TERRAIN.surface_height(Vector2(nearby.x,nearby.z))+3.0,-2.5)
-		global_position=global_position.move_toward(nearby,delta*1.4)
+		var bed:=TERRAIN.surface_height(Vector2(nearby.x,nearby.z))+3.0
+		# Shallows and islands have no room for a school: it waits in deep water.
+		if bed<-2.5:
+			nearby.y=clampf(_player.global_position.y-1.5,bed,-2.5)
+			global_position=global_position.move_toward(nearby,delta*1.4)
+		global_position.y=minf(global_position.y,-2.5)
 	visible=is_instance_valid(_player) and _player.global_position.distance_squared_to(global_position)<12100
 	if not visible:return
 	if _light_tick>=1.0:

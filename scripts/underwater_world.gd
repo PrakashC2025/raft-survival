@@ -179,7 +179,7 @@ func _process(delta: float) -> void:
 	var swimming:bool=_player.is_swimming and _player.cam_mode==0 and _player.get_node("SurvivalAction").kind.is_empty() and not _player.build_mode and Stats.health>0 and not GameSettings.is_open and not (hud!=null and hud.call("gameplay_input_blocked"))
 	var cargo:=_player.get_node_or_null("HuntingCargo")
 	var carrying: bool=cargo!=null and is_instance_valid(cargo.held)
-	_hands.visible=swimming and not carrying
+	_hands.visible=swimming and not carrying and _player.camera.current   # not in a story shot
 	if swimming:
 		for index in 2:
 			var hand:=_hands.get_child(index) as Node3D;var phase:=_swim_time*3.8+index*PI

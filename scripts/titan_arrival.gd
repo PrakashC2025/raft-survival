@@ -27,6 +27,7 @@ var _crate: Node3D
 var _sides: Array[Node3D] = []
 var _roof: Node3D
 var _trail: CPUParticles3D
+var _smoke: CPUParticles3D
 static var _plane_mesh: ArrayMesh
 static var _skins: Dictionary = {}
 
@@ -42,7 +43,7 @@ func begin(owner_titan: Node3D, how: String) -> void:
 		if not _start.is_finite(): kind = "ground"
 	titan._say(WORDS[kind][0],WORDS[kind][1],3.2)
 	match kind:
-		"sea": titan.global_position = _start
+		"sea": titan.global_position = _start+Vector3.DOWN*3.4*titan.size
 		"crate": titan.visual.visible = false;_make_plane();_warn_circle(5.0*titan.size,RELEASE+FALL)
 		"ground": titan.global_position.y = titan.home.y-8.2*titan.size
 		"sky": _make_trail();_warn_circle(5.0*titan.size,2.0);_sky(0.0)
@@ -90,7 +91,7 @@ func step(delta: float) -> Dictionary:
 			var u := clampf(t/2.0,0.0,1.0)
 			_sky(u)
 			if u>=1.0:
-				titan.visual.rotation = Vector3.ZERO;_trail.emitting = false
+				titan.visual.rotation = Vector3.ZERO;_trail.emitting = false;_smoke.emitting = false
 				fx.explosion(titan.home+Vector3.UP*.5,2.2);_land(1.9);_finish(0.0)
 			return VISUAL.kneel()
 	# The statue: cold stone, then the fire climbs into the cracks.
@@ -137,7 +138,9 @@ func _wade(delta: float) -> Dictionary:
 	var at := _start.lerp(titan.home,u)
 	var surfaces: Node = titan.director.effects.surfaces
 	var sea: float = surfaces.height(at);var bed: float = titan._ground(at)
-	at.y = lerpf(titan.global_position.y,maxf(bed,sea-4.4*titan.size),1.0-exp(-6.0*delta))
+	# Only the horns show at first; the rest rises as it walks.
+	var floor_at: float = maxf(bed,sea-4.4*titan.size)-3.4*titan.size*(1.0-smoothstep(0.0,.5,u))
+	at.y = lerpf(titan.global_position.y,floor_at,1.0-exp(-6.0*delta))
 	titan.global_position = at
 	titan._face(titan.home+(titan.home-_start).normalized()*4.0 if u<.85 else titan.player.global_position,3.0,delta)
 	titan._step(pose,maxf(1.2,_start.distance_to(titan.home)/seconds),delta)
@@ -153,17 +156,27 @@ func _sky(u: float) -> void:
 	var from := global_basis*Vector3(26,66,34)
 	titan.global_position = titan.home+from*(1.0-u)
 	titan.visual.rotation = Vector3(-1.0,.6,.3)*TAU*(1.0-u)
-	if _trail!=null: _trail.global_position = titan.global_position+Vector3.UP*2.0
+	for plume in [_trail,_smoke]:
+		if plume!=null: plume.global_position = titan.global_position+Vector3.UP*3.0*titan.size
 
+## Two soft layers: fire that burns out behind it, and the smoke that stays.
 func _make_trail() -> void:
-	_trail = CPUParticles3D.new();_trail.local_coords = false;_trail.amount = 60;_trail.lifetime = .9
-	var ball := SphereMesh.new();ball.radius = .8;ball.height = 1.6;ball.radial_segments = 8;ball.rings = 4
-	ball.material = titan.director.effects.glow(Color(1.0,.42,.10,.55));_trail.mesh = ball
-	_trail.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE;_trail.emission_sphere_radius = 1.3*titan.size
-	_trail.gravity = Vector3.UP*2.0;_trail.initial_velocity_max = 1.5;_trail.scale_amount_min = .5;_trail.scale_amount_max = 1.3
-	var fade := Curve.new();fade.add_point(Vector2(0,1));fade.add_point(Vector2(1,0));_trail.scale_amount_curve = fade
-	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_trail)
+	_trail = _plume(80,.75,2.6,[Color(1.0,.84,.50,.55),Color(1.0,.44,.10,.45),Color(.8,.13,.03,0.0)])
+	_smoke = _plume(70,2.4,3.0,[Color(.62,.55,.50,0.0),Color(.55,.51,.50,.42),Color(.66,.65,.67,0.0)])
+	(_trail.mesh.surface_get_material(0) as Material).render_priority = 1      # fire in front of its own smoke
+
+func _plume(count: int, life: float, wide: float, tints: Array) -> CPUParticles3D:
+	var made := CPUParticles3D.new();made.local_coords = false;made.amount = count;made.lifetime = life
+	var soft := GradientTexture2D.new();soft.width = 64;soft.height = 64;soft.fill = GradientTexture2D.FILL_RADIAL;soft.fill_from = Vector2(.5,.5);soft.fill_to = Vector2(1.0,.5)
+	soft.gradient = Gradient.new();soft.gradient.set_color(0,Color.WHITE);soft.gradient.set_color(1,Color(1,1,1,0))
+	var skin := StandardMaterial3D.new();skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED;skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	skin.vertex_color_use_as_albedo = true;skin.albedo_texture = soft;skin.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	var card := QuadMesh.new();card.size = Vector2.ONE*wide*2.0*titan.size;card.material = skin;made.mesh = card
+	made.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE;made.emission_sphere_radius = 1.2*titan.size
+	made.gravity = Vector3.UP*1.2;made.initial_velocity_max = 1.4;made.scale_amount_min = .7;made.scale_amount_max = 1.25
+	var ramp := Gradient.new();ramp.set_color(0,tints[0]);ramp.set_color(1,tints[2]);ramp.add_point(.3,tints[1]);made.color_ramp = ramp
+	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(made);return made
 
 # -------------------------------------------------------- plane and box
 func _plane_x(at: float) -> float: return (at-RELEASE)*PLANE_SPEED-20.0
@@ -178,6 +191,13 @@ static func _skin(tint: Color, metal: float) -> StandardMaterial3D:
 		made.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_skins[key] = made
 	return _skins[key]
+
+## Clean grey paint over riveted plates for the plane.
+static func _painted() -> StandardMaterial3D:
+	var made := _skin(Color(.36,.39,.44),.35)
+	made.albedo_texture = null;made.roughness = .42
+	made.normal_enabled = true;made.normal_texture = preload("res://textures/salvage/rust_nor_gl.jpg");made.normal_scale = .5
+	return made
 
 static func _lamp(tint: Color) -> StandardMaterial3D:
 	var made := StandardMaterial3D.new();made.albedo_color = Color.BLACK;made.emission_enabled = true;made.emission = tint;made.emission_energy_multiplier = 4.0
@@ -225,7 +245,7 @@ static func plane_mesh() -> ArrayMesh:
 func _make_plane() -> void:
 	_plane = Node3D.new();_plane.name = "CargoPlane";add_child(_plane)
 	_plane.position = Vector3(_plane_x(0.0),PLANE_HEIGHT,0);_plane.rotation.y = -PI*.5       # its nose along +X
-	var hull := MeshInstance3D.new();hull.mesh = plane_mesh();hull.material_override = _skin(Color(.42,.45,.50),.55);_plane.add_child(hull)
+	var hull := MeshInstance3D.new();hull.mesh = plane_mesh();hull.material_override = _painted();_plane.add_child(hull)
 	var bulb := SphereMesh.new();bulb.radius = .28;bulb.height = .56;bulb.radial_segments = 8;bulb.rings = 4
 	for lamp in [[Vector3(-20,1.6,1.4),Color(1,.08,.04)],[Vector3(20,1.6,1.4),Color(.1,1,.25)],[Vector3(0,-2.8,-4),Color(1,.12,.05)],[Vector3(0,8.8,16),Color(1,.12,.05)]]:
 		var light := MeshInstance3D.new();light.mesh = bulb;light.material_override = _lamp(lamp[1]);light.position = lamp[0];_plane.add_child(light)
@@ -248,6 +268,7 @@ func _make_crate() -> void:
 		for index in 5: _box(hinge,Vector3(.24,tall,.22),Vector3(lerpf(-.5,.5,index/4.0)*(span-.24),tall*.5,.12),rib)
 		for height in [.12,.94]: _box(hinge,Vector3(span,.30,.26),Vector3(0,tall*height,.12),rib)
 		_box(hinge,Vector3(span*.92,.42,.05),Vector3(0,tall*.55,.24),paint)
+	_box(_crate,Vector3(wide,.16,deep),Vector3(0,.04,.4*s),rib)
 	_roof = Node3D.new();_crate.add_child(_roof);_roof.position = Vector3(0,tall,.4*s)
 	_box(_roof,Vector3(wide+.2,.18,deep+.2),Vector3.ZERO,steel)
 	for index in 4: _box(_roof,Vector3(wide,.24,.26),Vector3(0,.16,lerpf(-.42,.42,index/3.0)*deep),rib)
