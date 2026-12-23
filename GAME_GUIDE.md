@@ -88,7 +88,7 @@ The sections dated 2026-12-23 were written from the source. These systems were c
 - **Riding** (`titan_rider.gd`, player child `TitanRider`): the stick walks over the back using the height grid in `titan_back.gd` (made with the model). HOLD ON survives bucking; otherwise the survivor is thrown clear. While riding, the view is third person and USE replaces the fire button.
 - **Body** (`titan_visual.gd`, `shaders/titan_stone.gdshader`, `tools/modelling/titan.py`): rigid stone parts, two-bone IK for arms and legs, one shared 2K texture set. Snow, moss, sand or ash and the fire colour are added by the shader.
 - **Screen:** during a titan fight the mission panel and the held-item card are hidden. So are the island distance marker, the biome line and the action bar.
-- **Arena:** the search for the ground also prefers spots with no tree within 8.5 m. Nine ruins stand around a titan: broken walls and fluted columns (`breakable_cover.gd` `pillar`), all of which shatter block by block.
+- **Arena:** the search for the ground also prefers spots with no tree within 8.5 m and no wall within 6.5 m. Nine ruins stand around a titan: broken walls and fluted columns (`breakable_cover.gd` `pillar`), all of which shatter block by block.
 - **Mood** (`ocean_atmosphere.gd` `fight_mood`): deeper shade, more contrast and richer colour while a titan is awake. Everyday contrast is 1.10 and saturation 1.04. No fog or extra pass is used on phones.
 - **Saved:** only `titan:<kind>` and `supply:<kind>` in progression `events`. A fight in progress is not saved; the titan sleeps again after loading or dying. Test: `tests/titan_smoke.gd`.
 
