@@ -470,6 +470,20 @@ static func item_icon(c: CanvasItem, item: String, center: Vector2, r: float) ->
 			c.draw_circle(Vector2(r * 0.22, r * 0.2), r * 0.2, Color(0.72, 0.42, 0.10))
 			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			_line(c, center + Vector2(0, -r * 0.5), center + Vector2(r * 0.25, -r * 0.72), r * 0.07, Color(0.3, 0.42, 0.15))
+		"Apple":
+			_circle(c, center + Vector2(-r * 0.17, r * 0.08), r * 0.42, Color(0.74, 0.12, 0.09))
+			_circle(c, center + Vector2(r * 0.17, r * 0.08), r * 0.42, Color(0.66, 0.09, 0.08))
+			_circle(c, center + Vector2(-r * 0.24, -r * 0.06), r * 0.13, Color(0.95, 0.62, 0.42))
+			_line(c, center + Vector2(0, -r * 0.28), center + Vector2(r * 0.08, -r * 0.66), r * 0.08, Color(0.32, 0.22, 0.12))
+			c.draw_colored_polygon(PackedVector2Array([center + Vector2(.06, -.48) * r, center + Vector2(.30, -.70) * r, center + Vector2(.54, -.60) * r, center + Vector2(.32, -.44) * r]), Color(0.30, 0.52, 0.16))
+		"Jackfruit":
+			c.draw_set_transform(center + Vector2(0, r * 0.06), 0.25, Vector2(0.78, 1.0))
+			c.draw_circle(Vector2.ZERO, r * 0.62, Color(0.44, 0.49, 0.17))
+			for i in 19:
+				var spot := Vector2(cos(i * 2.4), sin(i * 2.4)) * r * 0.56 * sqrt((i + 0.5) / 19.0)
+				c.draw_circle(spot, r * 0.065, Color(0.66, 0.64, 0.30))
+			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_line(c, center + Vector2(r * 0.12, -r * 0.52), center + Vector2(r * 0.20, -r * 0.78), r * 0.11, Color(0.32, 0.24, 0.12))
 		"Guava":
 			_circle(c, center + Vector2(0, r * 0.08), r * 0.52, Color(0.58, 0.70, 0.22))
 			_circle(c, center + Vector2(-r * 0.16, -r * 0.08), r * 0.24, Color(0.80, 0.76, 0.34))

@@ -48,7 +48,10 @@ class Lamp extends StaticBody3D:
 		return true
 	func interact_survival(actor: Node3D) -> void:
 		if burning: return
-		if not cover.is_empty(): actor.call("_hud_toast","EQUIP "+cover.to_upper());return
+		if not cover.is_empty():
+			if actor.get("active_item")==cover: actor.get_node("SurvivalTools").call("use")
+			else: actor.call("_hud_toast","EQUIP "+cover.to_upper())
+			return
 		if not actor.get_node("SurvivalProgression").is_held_lit(): actor.call("_hud_toast","HOLD A BURNING TORCH TO LIGHT THE LAMP",3.0);return
 		actor.call("play_action","pick",.8,global_position+Vector3.UP*1.2)
 		light();temple.note("temple:lamp%d"%index);temple.lamp_lit()

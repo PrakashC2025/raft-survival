@@ -10,6 +10,8 @@ var _cooldown := 0.0
 var regrow_wait := 360.0
 var growth := 1.0
 var _fall: Node
+var fruit := ""                 # what hangs on it (see fruit_crown.gd)
+var climb := {}                 # radius, fork and top in metres, if it can be climbed
 var _wounds := 0.0
 var tree_height := 4.6          # metres, for the fall
 var leaf_tint := Color(.20,.36,.14)
@@ -27,6 +29,9 @@ func _ready() -> void:
 			if visual!=null:visual.scale=Vector3.ONE*growth
 			collision_layer=0
 	set_process(false)
+
+func climb_shape() -> Dictionary:return climb if health>0 and growth>=1 else {}
+func _crown() -> Node3D:return visual.find_child("TreeFruit",true,false) as Node3D if is_instance_valid(visual) else null
 
 func interaction_caption() -> String:
 	return ("CHOP TREE" if required_tool=="Axe" else "MINE DEPOSIT")+" %d/4"%(4-health)
@@ -69,6 +74,7 @@ func topple(away: Vector3) -> void:
 	_fall.connect("finished",_lie_down)
 
 func _landed(speed: float, at: Vector3) -> void:
+	if _crown()!=null:_crown().spill()
 	var player := get_tree().get_first_node_in_group("player")
 	if player==null:return
 	player.call("play_world_sfx",CONTACT_AUDIO.pick_action("body_impact"),clampf(-10.0+speed*.9,-8.0,3.0),at)

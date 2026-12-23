@@ -196,7 +196,7 @@ func _run_raids(delta: float) -> void:
 	if player.is_swimming or not robots().is_empty(): return
 	next_raid = maxf(0.0,next_raid-delta)
 	if next_raid>0.0: return
-	if _moonless(): next_raid = 60.0;return
+	if _moonless() or _hidden(): next_raid = 60.0;return
 	next_raid = randf_range(300.0,460.0)
 	raid(3 if _reached("THE TRUTH") else 2 if _reached("REEF HUNTER") else 1)
 
@@ -473,3 +473,8 @@ func _moonless() -> bool:
 	if sky==null: return false
 	var hour := float(sky.get("current_time"))
 	return (hour>20.0 or hour<4.5) and moon.lit(moon.phase_now)<.10
+## Inside the Lantern Grove there is nothing for them to pick up.
+func _hidden() -> bool:
+	for grove in get_tree().get_nodes_in_group("lantern_grove"):
+		if grove.inside(player.global_position): return true
+	return false

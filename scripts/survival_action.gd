@@ -73,7 +73,7 @@ const LABELS := {"cast":"CASTING LINE", "reel":"REELING IN", "chop":"CHOPPING TI
 	"harvest":"PULLING ROOTS", "pick":"PICKING FRUIT", "grab":"COLLECTED",
 	"scoop":"GATHERING EARTH", "plant":"PLANTING SEED", "water":"WATERING SOIL",
 	"build":"ASSEMBLING", "craft":"CRAFTED", "eat":"EATING", "drink":"DRINKING",
-	"bandage":"BANDAGING", "strike":"SPEAR THRUST", "throw_spear":"THROWING SPEAR", "bow":"RELEASING ARROW", "door":"OPENING", "install":"FITTING EQUIPMENT",
+	"bandage":"BANDAGING", "strike":"SPEAR THRUST", "throw_spear":"THROWING SPEAR", "throw_stone":"THROWING STONE", "bow":"RELEASING ARROW", "door":"OPENING", "install":"FITTING EQUIPMENT",
 	"hook":"LAUNCHING HOOK", "fire":"TENDING FIRE", "fill":"FILLING CAN", "take_fish":"UNHOOKING FISH",
 	"battery":"REPLACING BATTERY", "radio":"RADIO TRANSMISSION", "look":"RAISING BINOCULARS",
 	"brake":"TURBINE BRAKE",
@@ -230,7 +230,7 @@ func play(action: String, seconds: float, at: Vector3, food_item: String="") -> 
 		"switch":_cue_times.assign([.66]);_cue_sound="switch"
 		"battery":_cue_times.assign([.18,.42,.60,.84]);_cue_sounds.assign(["battery","cloth","battery","switch"])
 		"radio":_cue_times.assign([.32,.68]);_cue_sound="radio_send"
-		"bow","throw_spear":_cue_times.assign([.55]);_cue_sound="swing"
+		"bow","throw_spear","throw_stone":_cue_times.assign([.55]);_cue_sound="swing"
 		"water":_cue_times.assign([.57]);_cue_sound="water"
 	if action=="eat" and food_item.begins_with("Wrapped "):
 		_cue_times.assign([.14]+EAT_CUES);_cue_sounds.assign(["unpack"]+EAT_SOUNDS)
@@ -892,6 +892,11 @@ func sample_pose() -> Dictionary:
 		"bandage":
 			right=Vector3(-0.06,0,-0.27);left=Vector3(-0.20,0.12,-0.32)
 			view_rot.z=sin(t*TAU*2)*0.22;view_pos.x=-0.16
+		"throw_stone":
+			# Over the shoulder, then the whole arm whips forward and down.
+			var back:=smoothstep(.0,.28,t)*(1.0-smoothstep(.30,.50,t));var fling:=smoothstep(.34,.56,t)*(1.0-smoothstep(.70,1.0,t))
+			right=Vector3(.30,.20,-.30)+Vector3(.05,.52,.42)*back+Vector3(-.12,.18,-.36)*fling;left=Vector3(-.24,.22,-.42)
+			torso=Vector3(.10*fling,-.35*back+.30*fling,0);view_pos=Vector3(.02,.16,.20)*back+Vector3(-.10,.04,-.34)*fling
 		"strike","bow","throw_spear":
 			# Draw the arm back first, then drive forward.
 			var thrust:=smoothstep(.22,.57,t)*(1-smoothstep(.62,.93,t))

@@ -229,6 +229,7 @@ var aim_valid: bool = false
 # State
 var is_swimming: bool = false
 var was_swimming: bool = false
+var _climber: Node = null
 
 # HUD
 var _hud_label: Label = null
@@ -279,6 +280,7 @@ func _ready() -> void:
 	_equipment = SURVIVAL_EQUIPMENT.new()
 	_equipment.name = "SurvivalEquipment"
 	add_child(_equipment)
+	_climber=preload("res://scripts/tree_climber.gd").new();add_child(_climber)
 	var boat_building:=preload("res://scripts/boat_building.gd").new();boat_building.name="BoatBuilding";add_child(boat_building)
 	var tools := preload("res://scripts/survival_tools.gd").new()
 	tools.name="SurvivalTools"
@@ -965,6 +967,14 @@ func _physics_process(delta: float) -> void:
 	_update_aim()
 	if is_instance_valid(boat_vehicle):
 		boat_vehicle.call("sync_driver");_gait_speed=0;_update_survivor_animation(false);return
+	if _climber.active:
+		_climber.advance(delta)
+		if not _climber.active:
+			# Off the tree: this step already belongs to the leap, not to walking.
+			move_and_slide();_climber.watch(delta);_update_survivor_animation(false);return
+		if _climber.active:
+			is_swimming=false;_gait_speed=0;_update_survivor_animation(false)
+			_hand_time+=delta;_update_hand_sway(delta);return
 	var oc := _get_ocean()
 	var water_y: float = 0.0
 	var has_ocean: bool = false
@@ -986,6 +996,7 @@ func _physics_process(delta: float) -> void:
 		_update_land(delta, direction, sprinting)
 		_try_step_up()
 	move_and_slide()
+	_climber.watch(delta)
 	if has_ocean: water_y = oc.get_height(global_position)
 	_update_swimming_state(water_y, has_ocean)
 	_update_movement_audio(delta,swimming_before,grounded_before)
@@ -1089,6 +1100,7 @@ func _stroke_reached() -> int:
 	return reached
 
 func movement_owns_hands() -> bool:
+	if _climber!=null and _climber.active:return true
 	var cargo:=get_node_or_null("HuntingCargo")
 	if cargo!=null and is_instance_valid(cargo.held):return true
 	if is_instance_valid(boat_vehicle):return not boat_consumption_active()
@@ -1111,13 +1123,14 @@ func _update_land(delta: float, direction: Vector3, sprinting: bool) -> void:
 	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
 	if get_node("SurvivalProgression").stamina < 10:
 		speed = WALK_SPEED * 0.8
+	speed *= _climber.leg_factor()
 	# Soft dry sand and wading water cost a little speed.
 	if is_on_floor(): speed *= float(GROUND_SPEED.get(_footstep_surface, 1.0))
 	# Feet take a moment to get going and to stop instead of snapping to speed.
 	var target := Vector2(direction.x, direction.z) * speed
 	var current := Vector2(velocity.x, velocity.z)
 	var rate := (GROUND_ACCEL if target.length() >= current.length() else GROUND_DECEL) if is_on_floor() else AIR_ACCEL
-	current = current.move_toward(target, rate * delta)
+	if not _climber.leaping or target.length_squared()>.1: current = current.move_toward(target, rate * delta)
 	velocity.x = current.x
 	velocity.z = current.y
 	velocity.y -= GRAVITY * delta
@@ -1217,6 +1230,7 @@ func _handle_pickup() -> void:
 		return
 	if is_instance_valid(get_node("HuntingCargo").held):get_node("HuntingCargo").place();return
 	if get_node("RobotDirector").finish():return
+	if _climber.active or not _climber.in_reach().is_empty():_climber.use();return
 	var salvage_target:=get_node("OceanSalvage").aimed_cache() as StaticBody3D
 	if salvage_target!=null:get_node("OceanSalvage").start_recovery(salvage_target);return
 	var bottle_target:=get_node("TreasureHunt").aimed_bottle() as StaticBody3D
@@ -1351,6 +1365,9 @@ func _handle_selected_item_use() -> void:
 	match active_item:
 		"Salvage Pistol","Scrap Rifle","Arc Cannon":
 			get_node("Firearms").call("pull_trigger")
+			return
+		"Stone":
+			_climber.throw_stone()
 			return
 		"Exo Suit":
 			get_node("ExoSuit").call("toggle")
@@ -2135,7 +2152,7 @@ func quick_save() -> bool:
 	return true
 
 
-## Written by itself after every chapter, story scene and boss: the "main"
+## Written by itself when a chapter advances and before the Warden: the "main"
 ## save that Continue opens. The quick-save slot stays the player's own.
 func checkpoint(label: String) -> bool:
 	if Stats.health<=0.0 or not _write_save("main"): return false
@@ -2772,6 +2789,7 @@ func interaction_caption() -> String:
 	if machines != null and machines.call("finishable") != null:
 		return "FINISH"
 	if is_instance_valid(get_node("HuntingCargo").held):return "PLACE / LOAD"
+	if _climber.active or not _climber.in_reach().is_empty():return _climber.caption()
 	if get_node("OceanSalvage").aimed_cache()!=null:return "RECOVER CARGO"
 	if get_node("TreasureHunt").aimed_bottle()!=null:return "OPEN BOTTLE"
 	if get_node("StoryMissions").aimed_prop()!=null:return get_node("StoryMissions").caption()
@@ -2840,6 +2858,7 @@ func interaction_caption() -> String:
 			return "COLLECT"
 	if active_item in ["Sail Kit","Motor Kit","Rowboat Kit"]:return "BUILD BOAT" if active_item=="Rowboat Kit" else "INSTALL"
 	if active_item == "Life Vest":return "EQUIP"
+	if _climber.can_throw():return "THROW STONE"
 	if active_item == "Spear":return get_node("SurvivalTools").call("caption") if get_node("SurvivalTools").target()!=null else "THROW SPEAR"
 	if FOOD_RULES.edible(active_item):return "DRINK" if FOOD_RULES.is_drink(active_item) else "EAT"
 	if active_item == "Water":
@@ -2854,6 +2873,8 @@ func can_interact_now() -> bool:
 	if machines != null and machines.call("finishable") != null:
 		return true
 	if is_instance_valid(get_node("HuntingCargo").held):return true
+	if _climber.active:return _climber.caption()!=""
+	if not _climber.in_reach().is_empty() or _climber.can_throw():return true
 	if get_node("OceanSalvage").aimed_cache()!=null:return true
 	if get_node("TreasureHunt").aimed_bottle()!=null:return not get_node("TreasureHunt").busy()
 	if get_node("StoryMissions").aimed_prop()!=null:return true

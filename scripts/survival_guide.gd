@@ -21,7 +21,8 @@ static func _best(raw: bool) -> Array:
 	var items: Array = []
 	if raw:
 		for item in FOOD.RAW:
-			if not FOOD.is_drink(item): items.append(item)
+			# Wild fruit keeps its secret here too: signs and Nova tell, not a table.
+			if not FOOD.is_drink(item) and not preload("res://scripts/wild_fruits.gd").KINDS.has(item): items.append(item)
 	else: items = FOOD.RECIPES.keys()
 	items.sort_custom(func(a: String,b: String) -> bool: return _score(a)>_score(b))
 	return items

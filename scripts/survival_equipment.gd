@@ -120,6 +120,7 @@ func _physics_process(delta: float) -> void:
 			query.collide_with_areas = true
 			query.hit_from_inside = true
 			var hit := player.get_world_3d().direct_space_state.intersect_ray(query)
+			preload("res://scripts/fruit_crown.gd").strike(get_tree(),node.global_position,end if hit.is_empty() else hit.position,velocity*.05,.05)
 			if not hit.is_empty():
 				var target: Node = hit["collider"]
 				if target.is_in_group("huntable_bird"):

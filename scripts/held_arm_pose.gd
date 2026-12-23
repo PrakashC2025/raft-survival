@@ -39,6 +39,17 @@ func _process_modification() -> void:
 						var bone:=rig.find_bone("%s%d.%s"%[finger,joint,side])
 						if bone>=0:_curl_finger(rig,bone,.8)
 			return
+	var climber:=player.get_node_or_null("TreeClimber")
+	if climber!=null and climber.active:
+		for side in ["R","L"]:
+			var sign_of:=1 if side=="R" else -1
+			_solve(rig,rig.find_bone("UpperLeg."+side),rig.find_bone("LowerLeg."+side),rig.find_bone("Foot."+side),climber.foot(sign_of),sign_of,climber.knee_hint(sign_of))
+			_solve(rig,rig.find_bone("UpperArm."+side),rig.find_bone("LowerArm."+side),rig.find_bone("Wrist."+side),climber.hand(sign_of),sign_of,climber.elbow_hint(sign_of))
+			for finger in ["Index","Middle","Ring","Pinky"]:
+				for joint in [2,3]:
+					var bone:=rig.find_bone("%s%d.%s"%[finger,joint,side])
+					if bone>=0:_curl_finger(rig,bone,.35)
+		return
 	var cargo:=player.get_node_or_null("HuntingCargo")
 	if cargo!=null and is_instance_valid(cargo.held):
 		_solve(rig,upper,lower,wrist,player.to_global(Vector3(.38,.10,-.65)),1)

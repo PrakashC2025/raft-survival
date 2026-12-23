@@ -93,7 +93,7 @@ func _physics_process(delta: float) -> void:
 	_quiet += delta
 	var on := active()
 	if worn and not on and bool(player.restoration_complete): worn = false
-	if on and not is_instance_valid(_body): _build()
+	if on and not is_instance_valid(_body) and ARMOURY.has("suit"): _build()
 	if on!=_dressed: _dress(on)
 	var was := jetting
 	jetting = false
@@ -117,6 +117,7 @@ func _build() -> void:
 	for candidate in player.get_node("Body").find_children("*","Skeleton3D",true,false):
 		if (candidate as Skeleton3D).find_bone("Chest")>=0: _rig = candidate;break
 	if _rig==null: return
+	_covered.clear()
 	for candidate in _rig.find_children("*","MeshInstance3D",true,false):
 		if (candidate as MeshInstance3D).skin!=null: _covered.append(candidate)
 	_body = ARMOURY.wear(_rig)

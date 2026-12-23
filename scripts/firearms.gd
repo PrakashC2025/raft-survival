@@ -225,6 +225,8 @@ func fire() -> bool:
 				# The arc earths itself at the surface.
 				surfaces.splash(wet.position,Vector3.DOWN*9.0,.30)
 				hit = {};end = wet.position
+	var sight := (player.camera as Camera3D).global_position
+	preload("res://scripts/fruit_crown.gd").strike(get_tree(),sight,end,(end-sight).normalized()*1.8,.045)
 	var tip := muzzle()
 	var barrel := tip.global_position if tip!=null else player.global_position+Vector3.UP*.4
 	var blue := item=="Arc Cannon"

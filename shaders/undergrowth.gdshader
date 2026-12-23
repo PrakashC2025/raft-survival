@@ -10,7 +10,9 @@ uniform vec3 low_color : source_color = vec3(0.17, 0.29, 0.08);
 uniform vec3 tip_color : source_color = vec3(0.52, 0.63, 0.24);
 uniform float bend = 0.10;
 uniform vec3 feet = vec3(0.0, -999.0, 0.0);
+uniform float glow = 0.0;
 varying float up_blade;
+varying float step_near;
 varying vec4 own;
 
 void vertex() {
@@ -25,6 +27,7 @@ void vertex() {
 	off += vec2(sin(TIME * 5.3 + own.z * 6.28), cos(TIME * 4.7 + own.x * 6.28)) * bend * 0.12 * strength;
 	vec2 away = root.xz - feet.xz;
 	float near = (1.0 - smoothstep(0.15, 0.85, length(away))) * step(abs(root.y - feet.y), 1.2);
+	step_near = 1.0 - smoothstep(0.3, 2.6, length(away));
 	off += normalize(away + vec2(0.001)) * near * 0.30;
 	vec3 world = vec3(off.x, -near * 0.16, off.y) * k;
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * world;
@@ -50,4 +53,9 @@ void fragment() {
 	ALBEDO = leaf * age * mix(0.45, 1.0, smoothstep(0.0, 0.45, up_blade));
 	ROUGHNESS = 0.72; SPECULAR = 0.18;
 	BACKLIGHT = leaf * vec3(0.7, 0.9, 0.35);
+	if (glow > 0.0) {
+		float breath = 0.55 + 0.45 * sin(TIME * 0.8 + own.y * 6.28);
+		EMISSION = mix(vec3(0.05, 0.75, 0.42), vec3(0.25, 0.65, 1.0), step(0.72, own.x)) * glow * night_glow
+			* up_blade * up_blade * (0.22 * breath + 1.3 * step_near);
+	}
 }

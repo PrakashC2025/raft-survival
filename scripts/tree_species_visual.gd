@@ -10,10 +10,38 @@ extends RefCounted
 ## "Canopy" marker that plant_instance.gd uses to hang fruit and pods.
 
 const SPECIES := ["Mango", "Kapok", "Bamboo"]
+## Trees grown from how the real ones stand (University of Florida, NParks and
+## Virginia Tech dendrology descriptions):
+##  Mango: stout trunk, dense round crown to near the ground, whorls of long
+##   drooping leaves, coppery new flushes, fruit on long hanging stalks.
+##  Apple: short twisted trunk, low wide open crown, rough scaly bark, fruit on spurs.
+##  Jackfruit: straight trunk, dense dome of glossy leaves, fruit on the trunk itself.
+##  Neem: tall, wide airy crown of feathery drooping leaves, furrowed bark.
+##  Lantern: the living-light tree of the story; pale twisted stems and long
+##   hanging cords that glow at night like foxfire.
+## fork/r: trunk height and radius. crown/size: middle and half-size of the crown.
+const GROWN := {
+	"Mango":{"fork":1.25,"r":.27,"limbs":5,"crown":Vector3(0,2.75,0),"size":Vector3(1.95,1.45,1.95),"tufts":46,"cards":11,"card":.52,"droop":.62,"flush":.16,"twist":.08,"fruit":"Mango","fruits":16,"low":-.62},
+	"Apple":{"fork":.95,"r":.17,"limbs":6,"crown":Vector3(0,2.55,0),"size":Vector3(2.05,1.15,2.05),"tufts":42,"cards":10,"card":.42,"droop":.18,"flush":.10,"twist":.24,"fruit":"Apple","fruits":26,"low":-.35},
+	"Jackfruit":{"fork":2.0,"r":.25,"limbs":6,"crown":Vector3(0,4.0,0),"size":Vector3(1.75,1.95,1.75),"tufts":46,"cards":11,"card":.50,"droop":.25,"flush":.05,"twist":.05,"fruit":"Jackfruit","fruits":7,"low":-.62},
+	"Neem":{"fork":2.2,"r":.26,"limbs":7,"crown":Vector3(0,5.0,0),"size":Vector3(2.8,1.75,2.8),"tufts":54,"cards":9,"card":.74,"droop":.55,"flush":.08,"twist":.12,"low":-.45},
+	"Lantern":{"fork":2.4,"r":.42,"limbs":8,"crown":Vector3(0,5.6,0),"size":Vector3(3.4,1.5,3.4),"tufts":46,"cards":5,"card":.70,"droop":.3,"flush":0.0,"twist":.42,"low":-.15,"strands":64},
+}
 const VARIANTS := 3
 
 static var _mesh_cache := {}
 static var _materials := {}
+
+
+## How a survivor can climb it: trunk radius, where it forks, and how high the
+## feet can go before the crown gets too thin. Bamboo is too smooth and thin.
+static func climb_shape(species: String, scale: float) -> Dictionary:
+	if GROWN.has(species):
+		var g: Dictionary = GROWN[species]
+		return {"radius":float(g.r)*.96*scale,"fork":float(g.fork)*scale,"top":float(g.crown.y)*scale-1.25}
+	if species=="Kapok": return {"radius":.27*scale,"fork":5.6*scale,"top":4.5*scale}
+	if species=="Banyan": return {"radius":.60*scale,"fork":4.2*scale,"top":3.1*scale}
+	return {}
 
 
 static func is_species(id: String) -> bool:
@@ -39,6 +67,9 @@ static func build(species: String, variant: int, sapling: bool) -> Node3D:
 	# Leaf cards are thin; their shadow adds cost on phones for little gain.
 	leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if sapling else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	root.add_child(leaves)
+	if data.has("strands"):
+		var cords := MeshInstance3D.new();cords.name = "Strands";cords.mesh = data["strands"];cords.material_override = _leaf_material("Strand")
+		cords.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;root.add_child(cords)
 	if not sapling:
 		var canopy := Node3D.new()
 		canopy.name = "Canopy"
@@ -61,6 +92,24 @@ static func _bark_material(species: String) -> ShaderMaterial:
 			m.set_shader_parameter("bark_color", Color(0.36, 0.29, 0.22))
 			m.set_shader_parameter("bark_dark", Color(0.16, 0.12, 0.09))
 			m.set_shader_parameter("furrows", 16.0)
+		"Apple":
+			m.set_shader_parameter("bark_color", Color(0.45, 0.41, 0.36))
+			m.set_shader_parameter("bark_dark", Color(0.20, 0.175, 0.15))
+			m.set_shader_parameter("furrows", 14.0)
+			m.set_shader_parameter("lichen_amount", 0.75)
+		"Jackfruit":
+			m.set_shader_parameter("bark_color", Color(0.43, 0.35, 0.28))
+			m.set_shader_parameter("bark_dark", Color(0.21, 0.15, 0.11))
+			m.set_shader_parameter("furrows", 7.0)
+		"Neem":
+			m.set_shader_parameter("bark_color", Color(0.42, 0.37, 0.31))
+			m.set_shader_parameter("bark_dark", Color(0.13, 0.10, 0.08))
+			m.set_shader_parameter("furrows", 22.0)
+		"Lantern":
+			m.set_shader_parameter("bark_color", Color(0.50, 0.50, 0.47))
+			m.set_shader_parameter("bark_dark", Color(0.19, 0.20, 0.20))
+			m.set_shader_parameter("furrows", 7.0)
+			m.set_shader_parameter("glow_color", Color(0.20, 0.95, 0.62))
 		"Root":
 			m.set_shader_parameter("bark_color", Color(0.40, 0.33, 0.24))
 			m.set_shader_parameter("tree_height", 60.0)
@@ -76,7 +125,7 @@ static func _bark_material(species: String) -> ShaderMaterial:
 			m.set_shader_parameter("bark_color", Color(0.46, 0.58, 0.22))
 			m.set_shader_parameter("ring_spacing", 0.42)
 			m.set_shader_parameter("gloss", 0.6)
-	m.set_shader_parameter("tree_height",{"Kapok":7.0,"Mango":4.5,"Bamboo":3.4,"Banyan":8.0}.get(species,60.0 if species=="Root" else 6.0))
+	m.set_shader_parameter("tree_height",{"Kapok":7.0,"Mango":4.5,"Bamboo":3.4,"Banyan":8.0,"Apple":3.8,"Jackfruit":6.0,"Neem":6.8,"Lantern":7.1,"Strand":7.1}.get(species,60.0 if species=="Root" else 6.0))
 	_materials[key] = m
 	return m
 
@@ -89,8 +138,9 @@ static func _leaf_material(species: String) -> ShaderMaterial:
 	m.shader = preload("res://shaders/broadleaf.gdshader")
 	match species:
 		"Mango":
-			m.set_shader_parameter("leaf_color", Color(0.07, 0.22, 0.06))
-			m.set_shader_parameter("leaf_young_color", Color(0.30, 0.42, 0.13))
+			m.set_shader_parameter("leaf_color", Color(0.10, 0.27, 0.075))
+			m.set_shader_parameter("leaf_young_color", Color(0.33, 0.47, 0.15))
+			m.set_shader_parameter("flush_color", Color(0.40, 0.21, 0.13))
 			m.set_shader_parameter("leaf_width", 0.085)
 			m.set_shader_parameter("leaf_length", 0.50)
 			m.set_shader_parameter("leaves_per_card", 7)
@@ -120,6 +170,36 @@ static func _leaf_material(species: String) -> ShaderMaterial:
 			m.set_shader_parameter("leaves_per_card", 7)
 			m.set_shader_parameter("gloss", 0.65)
 			m.set_shader_parameter("wind_strength", 0.05)
+		"Apple":
+			m.set_shader_parameter("leaf_color", Color(0.15, 0.31, 0.10))
+			m.set_shader_parameter("leaf_young_color", Color(0.42, 0.54, 0.22))
+			m.set_shader_parameter("flush_color", Color(0.52, 0.62, 0.28))
+			m.set_shader_parameter("gloss", 0.3)
+			m.set_shader_parameter("wind_strength", 0.05)
+		"Jackfruit":
+			m.set_shader_parameter("leaf_color", Color(0.07, 0.21, 0.05))
+			m.set_shader_parameter("leaf_young_color", Color(0.27, 0.43, 0.12))
+			m.set_shader_parameter("flush_color", Color(0.62, 0.58, 0.16))
+			m.set_shader_parameter("gloss", 0.8)
+			m.set_shader_parameter("wind_strength", 0.045)
+		"Neem":
+			m.set_shader_parameter("leaf_color", Color(0.14, 0.31, 0.09))
+			m.set_shader_parameter("leaf_young_color", Color(0.40, 0.54, 0.18))
+			m.set_shader_parameter("flush_color", Color(0.55, 0.38, 0.20))
+			m.set_shader_parameter("gloss", 0.4)
+			m.set_shader_parameter("wind_strength", 0.10)
+		"Lantern":
+			m.set_shader_parameter("leaf_color", Color(0.09, 0.27, 0.20))
+			m.set_shader_parameter("leaf_young_color", Color(0.30, 0.52, 0.40))
+			m.set_shader_parameter("glow_color", Color(0.10, 0.80, 0.58))
+			m.set_shader_parameter("glow_strength", 0.45)
+			m.set_shader_parameter("wind_strength", 0.06)
+		"Strand":
+			m.set_shader_parameter("leaf_color", Color(0.16, 0.38, 0.30))
+			m.set_shader_parameter("leaf_young_color", Color(0.42, 0.66, 0.52))
+			m.set_shader_parameter("glow_color", Color(0.36, 0.92, 1.0))
+			m.set_shader_parameter("glow_strength", 1.5)
+			m.set_shader_parameter("wind_strength", 0.20)
 		"Broad":
 			m.set_shader_parameter("leaf_color", Color(0.12, 0.28, 0.09))
 			m.set_shader_parameter("leaf_young_color", Color(0.34, 0.48, 0.18))
@@ -132,11 +212,11 @@ static func _leaf_material(species: String) -> ShaderMaterial:
 			m.set_shader_parameter("leaf_width", 0.045)
 			m.set_shader_parameter("leaf_length", 0.55)
 			m.set_shader_parameter("leaves_per_card", 8)
-	var art: String = {"Mango":"long","Arali":"long","Banyan":"broad","Broad":"broad","Kapok":"palm"}.get(species,"")
+	var art: String = {"Mango":"mango","Apple":"apple","Jackfruit":"jack","Neem":"neem","Lantern":"apple","Strand":"strand","Arali":"long","Banyan":"broad","Broad":"broad","Kapok":"palm"}.get(species,"")
 	if art!="":
 		m.set_shader_parameter("has_spray",true)
 		m.set_shader_parameter("spray",load("res://textures/foliage/spray_%s.png"%art))
-	m.set_shader_parameter("tree_height",{"Kapok":7.0,"Mango":4.5,"Bamboo":3.4,"Banyan":8.0}.get(species,60.0 if species=="Root" else 6.0))
+	m.set_shader_parameter("tree_height",{"Kapok":7.0,"Mango":4.5,"Bamboo":3.4,"Banyan":8.0,"Apple":3.8,"Jackfruit":6.0,"Neem":6.8,"Lantern":7.1,"Strand":7.1}.get(species,60.0 if species=="Root" else 6.0))
 	_materials[key] = m
 	return m
 
@@ -150,6 +230,13 @@ static func _generate(species: String, variant: int, sapling: bool) -> Dictionar
 	var leaves := SurfaceTool.new()
 	leaves.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var fruit_center := Vector3.ZERO
+	if GROWN.has(species) and not sapling:
+		var strands := SurfaceTool.new();strands.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var fruit := _grow(bark, leaves, strands, rng, GROWN[species])
+		bark.generate_normals();bark.generate_tangents()
+		var made := {"bark": bark.commit(), "leaves": leaves.commit(), "fruit_center": Vector3(GROWN[species].crown)+Vector3.DOWN*.25, "fruit":fruit}
+		if GROWN[species].has("strands"): made["strands"] = strands.commit()
+		return made
 	match species:
 		"Mango":
 			fruit_center = _mango(bark, leaves, rng, sapling)
@@ -161,6 +248,95 @@ static func _generate(species: String, variant: int, sapling: bool) -> Dictionar
 			fruit_center = _bamboo(bark, leaves, rng, sapling)
 	bark.generate_normals();bark.generate_tangents()
 	return {"bark": bark.commit(), "leaves": leaves.commit(), "fruit_center": fruit_center}
+
+
+## Where fruit hangs on a grown tree, as transforms in the tree's own space.
+static func fruit_spots(species: String, variant: int) -> Array:
+	return _mesh_cache.get("%s:%d:false" % [species, variant % VARIANTS],{}).get("fruit",[])
+
+
+## Trunk with a flared foot, limbs that curve up into the crown, a branch to
+## every tuft of leaves. Nothing floats: each tuft sits on the end of real wood.
+static func _grow(bark: SurfaceTool, leaves: SurfaceTool, strands: SurfaceTool, rng: RandomNumberGenerator, g: Dictionary) -> Array:
+	var fork: float = g.fork;var r: float = g.r;var twist: float = g.twist
+	var crown: Vector3 = g.crown;var size: Vector3 = g.size
+	var knee := Vector3(rng.randf_range(-1,1),0,rng.randf_range(-1,1)).normalized()*twist*.55
+	var trunk := [Vector3(0,-.18,0),Vector3(0,.12,0),knee*.5+Vector3.UP*fork*.35,knee+Vector3.UP*fork*.7,knee*.4+Vector3.UP*fork]
+	# The trunk runs on into the fork and closes there, so no cut end shows.
+	_limb(bark,trunk+[trunk[4]+Vector3.UP*r*.7,trunk[4]+Vector3.UP*r*1.25],[r*1.55,r*1.18,r*.94,r*.88,r*.92,r*.62,r*.05],12,Color.WHITE)
+	for foot in 5:
+		var a := TAU*foot/5.0+rng.randf_range(-.4,.4);var out := Vector3(cos(a),0,sin(a))
+		_limb(bark,[knee*.4+out*r*.45+Vector3.UP*fork*.42,out*r*.95+Vector3.UP*.20,out*r*rng.randf_range(2.2,3.2)+Vector3.DOWN*.12],[r*.32,r*.40,r*.13],7,Color(.96,.96,.95))
+	var top: Vector3 = trunk[4]
+	# Points spread evenly over the crown, each a tuft that needs a branch.
+	var tufts: Array[Vector3] = []
+	for index in int(g.tufts):
+		var y := lerpf(float(g.low),1.0,(index+.5)/float(g.tufts));var a := index*2.399963+rng.randf_range(-.25,.25)
+		var ring := sqrt(maxf(0,1.0-y*y))
+		tufts.append(crown+Vector3(cos(a)*ring,y,sin(a)*ring)*size*rng.randf_range(.74,1.0))
+	var limbs := []
+	for index in int(g.limbs):
+		var a := TAU*index/float(g.limbs)+rng.randf_range(-.3,.3);var out := Vector3(cos(a),0,sin(a))
+		var reach := rng.randf_range(.50,.70);var rise := rng.randf_range(-.10,.55)
+		if index==0: reach = .12;rise = .75                                  # the leader carries the trunk on
+		var end := crown+Vector3(out.x*size.x*reach,size.y*rise,out.z*size.z*reach)
+		var bend := Vector3(rng.randf_range(-1,1),rng.randf_range(-.4,.6),rng.randf_range(-1,1))*twist
+		var points := [top+Vector3.DOWN*rng.randf_range(.05,.25)*fork*.4,top.lerp(end,.34)+out*size.x*.09+bend*.6,top.lerp(end,.68)+Vector3.UP*.10-bend*.5,end]
+		_limb(bark,points,[r*.62,r*.42,r*.26,r*.13],8,Color(.97,.97,.97))
+		limbs.append(points)
+	var spots := []
+	for index in tufts.size():
+		var tuft := tufts[index]
+		var from := top;var near := 1e9;var heading := Vector3.UP
+		for limb in limbs:
+			for step in 7:
+				var t := (.30+step*.115)*3.0;var i := mini(2,int(t))
+				var at: Vector3 = (limb[i] as Vector3).lerp(limb[i+1],t-i)
+				var cost := at.distance_to(tuft)+maxf(0,at.y-tuft.y)*.8
+				if cost<near: near = cost;from = at;heading = ((limb[i+1] as Vector3)-limb[i]).normalized()
+		var length := from.distance_to(tuft);var out := (tuft-crown)/size;out = out.normalized()
+		var middle := from.lerp(tuft,.5)+heading*length*.14+Vector3(rng.randf_range(-1,1),rng.randf_range(-.3,1),rng.randf_range(-1,1))*length*(.05+twist*.18)
+		_tube(bark,[from,middle,tuft],[clampf(length*.035,.018,.05),clampf(length*.022,.012,.032),.007],5,Color(.93,.93,.92))
+		var bronze := rng.randf()<float(g.flush)
+		_tuft(leaves,tuft,out,int(g.cards),float(g.card),float(g.droop),bronze,rng)
+		_tuft(leaves,middle.lerp(tuft,.55),out,maxi(2,int(g.cards)/2),float(g.card)*.9,float(g.droop),false,rng)
+		if g.has("fruit") and g.fruit!="Jackfruit" and out.y<.72 and spots.size()<int(g.fruits):
+			for pair in (1 if g.fruit=="Mango" else 2):
+				# Mangoes hang free on long stalks; apples sit close to their spurs.
+				var hang := rng.randf_range(.30,.46) if g.fruit=="Mango" else .10
+				spots.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(.88,1.14)),(middle.lerp(tuft,.45) if index%2==0 else tuft)+Vector3(out.x,0,out.z)*rng.randf_range(.04,.20)+Vector3(rng.randf_range(-.1,.1),-hang,rng.randf_range(-.1,.1))))
+	if g.has("fruit") and g.fruit=="Jackfruit":
+		for index in int(g.fruits):
+			var a := index*2.4+rng.randf()*.6;var out := Vector3(cos(a),0,sin(a));var y := rng.randf_range(.75,fork+.25)
+			spots.append(Transform3D(Basis(Vector3.UP,a).rotated(out.cross(Vector3.UP).normalized(),-.18).scaled(Vector3.ONE*rng.randf_range(.75,1.12)),knee*.7+out*(r*.95+.15)+Vector3.UP*y))
+	for index in int(g.get("strands",0)):
+		# Cords hang from the outer tufts, longer toward the rim.
+		var tuft := tufts[index%tufts.size()]+Vector3(rng.randf_range(-.5,.5),-.05,rng.randf_range(-.5,.5))
+		var drop := minf(rng.randf_range(1.2,3.2),tuft.y-1.3);var wide := drop*.42
+		if drop<.6: continue
+		var a := rng.randf()*TAU
+		for cross in 2:
+			var right := Vector3(cos(a+cross*PI*.5),0,sin(a+cross*PI*.5))*wide*.5
+			var quad := [[tuft-right,Vector2(0,0),0.0],[tuft+right,Vector2(1,0),0.0],[tuft+right+Vector3.DOWN*drop,Vector2(1,1),1.0],[tuft-right+Vector3.DOWN*drop,Vector2(0,1),1.0]]
+			for corner in [0,1,2,0,2,3]:
+				strands.set_color(Color(rng.randf_range(.98,1.0),1,1,quad[corner][2]));strands.set_normal((Vector3(tuft.x,.6,tuft.z)).normalized());strands.set_uv(quad[corner][1]);strands.set_uv2(Vector2.ZERO);strands.add_vertex(quad[corner][0])
+	return spots
+
+
+## A tuft: sprays that point outward from the twig end and droop as the real
+## leaves do. UV2.x marks a flush of new leaves.
+static func _tuft(st: SurfaceTool, at: Vector3, out: Vector3, cards: int, size: float, droop: float, bronze: bool, rng: RandomNumberGenerator) -> void:
+	for index in cards:
+		var fresh := 1.0 if bronze and index%5<3 else 0.0
+		var way := Vector3(rng.randf_range(-1,1),rng.randf_range(-.5,1),rng.randf_range(-1,1)).normalized()
+		var axis := (out*.75+way*.9+Vector3.DOWN*droop*1.1+Vector3.UP*(1.0-droop)*.45).normalized()
+		var face := axis.cross(Vector3(rng.randf_range(-1,1),rng.randf_range(-.3,.3),rng.randf_range(-1,1))).normalized()
+		var s := size*rng.randf_range(.80,1.18);var base := at-axis*s*.30+way*size*.22
+		var shade := rng.randf_range(.80,1.0);var normal := (out*1.3+way*.5+Vector3.UP*.35).normalized()
+		st.set_normal(normal)
+		var quad := [[base-face*s*.5,Vector2(0,1)],[base+face*s*.5,Vector2(1,1)],[base+face*s*.5+axis*s,Vector2(1,0)],[base-face*s*.5+axis*s,Vector2(0,0)]]
+		for corner in [0,1,2,0,2,3]:
+			st.set_color(Color(shade,shade*rng.randf_range(.97,1.0),shade*.95,.35 if corner in [0,1] else .95));st.set_uv(quad[corner][1]);st.set_uv2(Vector2(fresh,0));st.add_vertex(quad[corner][0])
 
 
 static func _mango(bark: SurfaceTool, leaves: SurfaceTool, rng: RandomNumberGenerator, sapling: bool) -> Vector3:
@@ -265,10 +441,23 @@ static func _bamboo(bark: SurfaceTool, leaves: SurfaceTool, rng: RandomNumberGen
 
 
 # ------------------------------------------------------------------ helpers
+## Rounds a branch: extra rings on a smooth curve through the same points.
+static func _limb(st: SurfaceTool, pts: Array, radii: Array, sides: int, tint: Color, steps: int = 3) -> void:
+	var fine := [];var wide := []
+	for i in pts.size()-1:
+		var before: Vector3 = pts[maxi(0,i-1)];var after: Vector3 = pts[mini(pts.size()-1,i+2)]
+		for step in steps:
+			var t := float(step)/steps
+			fine.append((pts[i] as Vector3).cubic_interpolate(pts[i+1],before,after,t));wide.append(lerpf(radii[i],radii[i+1],smoothstep(0.0,1.0,t)))
+	fine.append(pts[-1]);wide.append(radii[-1])
+	_tube(st,fine,wide,sides,tint)
+
+
 static func _tube(st: SurfaceTool, pts: Array, radii: Array, sides: int, tint: Color) -> void:
 	# Bark tube through pts. Rings are joined into quads; UV.y is length in m.
 	var rings := []
 	var along := 0.0
+	var side := Vector3.RIGHT
 	for i in pts.size():
 		var p: Vector3 = pts[i]
 		if i > 0:
@@ -280,7 +469,9 @@ static func _tube(st: SurfaceTool, pts: Array, radii: Array, sides: int, tint: C
 			dir = (p - Vector3(pts[i - 1])).normalized()
 		else:
 			dir = (Vector3(pts[i + 1]) - Vector3(pts[i - 1])).normalized()
-		var side := dir.cross(Vector3.FORWARD if absf(dir.y) > 0.9 else Vector3.UP).normalized()
+		# Carry the ring's own direction along the tube: picking a new one at
+		# each bend would twist the bark into a flat, open strip.
+		side = dir.cross(Vector3.FORWARD if absf(dir.y) > 0.9 else Vector3.UP).normalized() if i == 0 else (side - dir * side.dot(dir)).normalized()
 		var up := side.cross(dir).normalized()
 		var ring := []
 		for s in sides + 1:
@@ -294,7 +485,7 @@ static func _tube(st: SurfaceTool, pts: Array, radii: Array, sides: int, tint: C
 			var b = rings[i][s + 1]
 			var c = rings[i + 1][s + 1]
 			var d = rings[i + 1][s]
-			for v in [a, d, c, a, c, b]:
+			for v in [a, c, d, a, b, c]:    # bark faces outward
 				st.set_uv(v[1])
 				st.add_vertex(v[0])
 

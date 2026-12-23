@@ -18,11 +18,19 @@ uniform float tree_height = 6.0;
 // Without one the shader draws its own simple leaves (bamboo).
 uniform bool has_spray = false;
 uniform sampler2D spray : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec3 flush_color : source_color = vec3(0.50, 0.24, 0.13);
+// Living light: how strongly the leaves shine once it is dark.
+uniform vec3 glow_color : source_color = vec3(0.0);
+uniform float glow_strength = 0.0;
 varying vec4 card_color;
+varying float flush;
+varying vec3 at_world;
 
 void vertex() {
 	card_color = COLOR;
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	flush = UV2.x;
+	at_world = wp;
 	float phase = dot(NODE_POSITION_WORLD.xz, vec2(0.31, 0.23));
 	float strength = clamp(length(world_wind) * 0.38, 0.25, 2.4);
 	float gust = wind_gust(wp.xz) * strength;
@@ -61,13 +69,20 @@ void fragment() {
 		float old = fract(card_color.r * 7.3);
 		vec3 leaf = mix(leaf_color, leaf_young_color, leafs.g * 0.55 + leafs.r * 0.22 + old * 0.14) * card_color.rgb;
 		leaf = mix(leaf * (0.42 + leafs.r * 0.95), vec3(0.17, 0.12, 0.07), leafs.b);
+		leaf = mix(leaf, flush_color * (0.45 + leafs.r * 0.85), flush * 0.62);
+		if (glow_strength > 0.0) {
+			// Light travels slowly outward along the cords and leaves.
+			float wave = 0.55 + 0.45 * sin(at_world.y * 2.6 + TIME * 0.9 + at_world.x * 0.7 + at_world.z * 0.5);
+			float bead = smoothstep(0.35, 0.95, leafs.g + leafs.r * 0.35);
+			EMISSION = glow_color * glow_strength * night_glow * wave * (0.10 + 0.90 * bead);
+		}
 		ALBEDO = leaf;
 		// Crown normals already face outward; a back side must not turn dark.
 		NORMAL = normalize(mix(NORMAL * (FRONT_FACING ? 1.0 : -1.0), vec3(0.0, 0.0, 1.0), 0.18));
 		// The underside is lit by sky and ground around it, never by nothing.
 		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.42));
 		ROUGHNESS = mix(0.62, 0.48, gloss) + leafs.b * 0.3;
-		SPECULAR = 0.22;
+		SPECULAR = 0.08;
 		BACKLIGHT = leaf * vec3(1.0, 1.25, 0.45) * (1.0 - leafs.b);
 	} else {
 	vec2 p = vec2(UV.x, 1.0 - UV.y);

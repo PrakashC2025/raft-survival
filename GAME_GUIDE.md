@@ -1,8 +1,98 @@
 # Ocean Survival — game, code, and maintenance guide
 
-Last updated: **2026-12-22**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
+Last updated: **2026-12-23**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
 
 ## Owner's requirements and current delivery
+
+The sections dated 2026-12-23 were written from the source. These systems were checked with headless tests and desktop renders only, not on a phone, and no APK was exported. The one result recorded here is `tests/tree_climb_smoke.gd` (32 checks pass, headless).
+
+### Tree climbing, falls and fruit (2026-12-23)
+
+- **Climbing** (`scripts/tree_climber.gd`): aim at a tree from close by and press CLIMB (C on desktop). One press is one 0.36 m step; holding up or down keeps moving, left/right goes round the trunk, JUMP leaps off. A step costs 2.4 stamina, hanging drains slowly, and stamina does not recover on the tree; with none left the survivor slides down. First person switches to third person for the climb. `held_arm_pose.gd` places hands and feet on the bark.
+- **What can be climbed:** `climb_shape()` on `biome_resource.gd` and `plant_instance.gd`: grown forest trees, banyan, kapok and coconut palm. Bamboo cannot. In `mobile_controls.gd` the CLIMB button sits in DIVE's place beside a tree.
+- **Falls** (`fall_harm()`): none up to 3 m, then `100 * ((drop-3)/6.5)^1.35`, so 9.5 m kills. Sand or grass x0.8, landing at speed x0.72, Exo Suit x0.15. A harmful landing causes a limp (walk speed x0.58) for `3 + harm*0.12` seconds.
+- **Ripening** (`scripts/fruit_crown.gd`): Mango, Apple and Jackfruit each run their own 2700 s clock: full size at 46%, ripe at 58%, falls at 100%.
+- **Getting fruit:** pick by hand (USE), SHAKE BRANCH high in the tree, throw a held Stone (`thrown_stone.gd`; it can be picked up again), shoot it (bullet, arrow or spear), or fell the tree. `plant_instance.gd` `strike_fruit()` does the same for planted fruit trees, not Banana.
+- **Fallen fruit** (`scripts/fallen_fruit.gd`) falls, rolls, floats in water, can be collected and rots after 420 s. Ripeness is not saved.
+- Test: `tests/tree_climb_smoke.gd`. It is not in the default list of `tools/verify_source.ps1`.
+
+### Real tree species, shared wind and the Lantern Grove (2026-12-23)
+
+- **Species** (`tree_species_visual.gd` `GROWN`): Mango, Apple, Jackfruit, Neem and Lantern, each with its own trunk, limbs, crown and fruit places. Banyan was added as a separate builder.
+- **Drawing:** `shaders/broadleaf.gdshader` uses leaf sprays in `textures/foliage/`, and `tree_bark.gdshader` uses bark textures; both are made by `tools/generate_foliage_textures.py`.
+- **Fix:** bark tubes were wound inside-out; their faces now point outward.
+- **Wind:** `shaders/wind.gdshaderinc` reads the global `world_wind`, set every frame by `rain_system.gd`.
+- **Felling** (`scripts/tree_fall.gd`): a cut tree falls as a hinged rod, away from the blow, and bounces where the crown meets the ground. Gunfire can also bring a tree down.
+- **Lantern Grove** (`scripts/lantern_grove.gd`): radius 13 m on Temple Isle, with glowing trees, mushrooms, grass and ferns. The global shader value `night_glow` (`project.godot`, set by `ocean_atmosphere.gd`) lights them at night and in an eclipse. At night, standing inside heals about 1.2 health a second. No small raid starts while the survivor is inside.
+- **Light:** daytime ambient energy rose from 0.62 to 1.05 with a brighter sky colour (`ocean_atmosphere.gd`), so shade is readable.
+
+### Temple Isle (2026-12-23)
+
+- **Island:** node `TempleIsle` in `scenes/main.tscn` at (-560, 0, 1380), `biome="temple"` in `biome_island.gd`, radius 60 m, ground shader `jungle_ground.gdshader`. It is built over several frames.
+- **Buried temple** (`scripts/buried_temple.gd`, `models/temple/`, made by `tools/modelling/temple.py`): a half-buried tower, a court wall and a root gate that takes five Axe hits.
+- **Four lamps:** one is under creepers (Axe), one under sand (Shovel). Lighting needs a held burning torch.
+- **The light:** after the fourth lamp `holy_light.gd` appears. It refills health, food, water and suit power, and sets `light_ward`: once per fight a deadly machine hit leaves the survivor at 45 health instead.
+- **Forest** (`scripts/jungle.gd`): up to 84 trees that can be chopped and regrow, `hanging_vines.gd` vines, and grass and ferns in distance-culled blocks.
+- **Wild fruit** (`scripts/wild_fruits.gd`, numbers in `food_rules.gd`): Guava, Custard Apple and Jamun are safe; Etti Fruit, Arali Pod and Oomathai Pod are poison. A bush gives 3 and ripens again after 300 s (not saved).
+- **Long grass:** in `island_wild_plants.gd` only trees and tall grass can be taken by hand; other plants can be cleared only with the Shovel selected.
+- Test: `tests/temple_isle_smoke.gd`.
+
+### Moon calendar, eclipse and sea tasks (2026-12-23)
+
+- **Calendar** (`scripts/moon_calendar.gd`): an 8-day month computed from the saved game date. Every second new moon gives a solar eclipse centred at 12.2 h, 1.05 hours each side.
+- **Sky:** `addons/sky_3d/shaders/SkyMaterial.gdshader` (a project edit to the addon) draws the phases, the eclipse and extra stars on dark nights. Moonlight follows the phase.
+- **Machines:** in an eclipse they take up to 40% more damage, move slower and rest longer between bursts. On a moonless night the small raids do not come.
+- **Sea tasks** (`scripts/sea_tasks.gd`): one small job at a time with an item reward, shown under the mission card. Eclipse, full-moon and new-moon jobs take over while their moment lasts; the eclipse job also sends two Skimmers.
+- After Nova joins, the same script has her speak when health, food or water is low, and once in a while late in the evening.
+
+### Nova lens, sea chart, radio voices and combat help (2026-12-23)
+
+- **Lens** (`scripts/nova_lens.gd`): aiming at a known subject shows field notes before Nova, or a scan card with an English and Tamil name and a verdict after. Eating a wild fruit, or scanning it with Nova, makes it known for good. The Tamil font is in `textures/ui/fonts/` with its licence.
+- **Marks:** gold diamonds show story things (group `story_glint`), and tall grass while Rope is under 5.
+- **Sea chart:** the MAP button is gated until the first drifting cargo is recovered (`has_chart()` in `survival_progression.gd`). Saves already past that point keep the map.
+- **Radio voices** (`story_radio.gd` `AIR`): each reply to the Walkie Talkie can play one new message, unlocked by level.
+- **HELP** now has pages (`scripts/survival_guide.gd`): Food, Water, Health, Power, Fighting, Controls.
+- **Item text** (`item_guide.gd`) hides wild-fruit health numbers. The HELP Food page still lists them.
+
+### Story chapters, endings and checkpoints (2026-12-23)
+
+- **Chapters** (`survival_progression.gd` `CHAPTERS`, now 25): adds EYES IN THE SKY, FIRST SHOT, THE TRUTH, IRON AND SALT, THE SUIT, THE BURIED TEMPLE, WARDEN, TWO MINDS, THE LAST TIDE, then LEGEND OF THE DROWNED SEA. Mission steps are in `story_missions.gd`.
+- **Radio story** (`scripts/story_radio.gd`): text only, said once per chapter.
+- **Unlocks by level:** Salvage Pistol and Ammo Clip 8, Power Cell 9, Scrap Rifle 18, Suit Core, Exo Suit and Arc Cannon 20. Recipes are in `inventory.gd`.
+- **Endings:** at the Reef Isle terminal, carrying a Power Cell, TWO MINDS asks TEACH IT or ERASE IT (`choose()`). THE LAST TIDE then needs six machines destroyed.
+- **Checkpoints** (`player.gd` `checkpoint()`): the `main` save that Continue opens is written after each chapter and before the Warden. The quick-save slot is not touched.
+- **Old saves:** they store only a level number, which `OLD_ORDER` maps to a chapter name. A save that had finished the old story continues at THE TRUTH.
+
+### Machines and bosses (2026-12-23)
+
+- **Director** (`scripts/robot_director.gd`): at most 4 machines at once. Story chapters ask for exact ones; after Nova joins, small raids come every 300 to 460 s (1 to 3 Skimmers).
+- **Kinds** (`robot_enemy.gd` `SPECS`): flying Skimmer (54 health), four-legged Stalker (210), Warden boss (1250). Each shot is warned first and can be side-stepped.
+- **Hit zones:** core x2, head x1.5, body x1, legs x0.6; leg damage slows walkers. Stalker and Warden are stunned once at 20% health, which offers FINISH.
+- **Warden:** ground slam, missiles below 70% health, and two calls for Skimmers. It waits until the survivor wears the suit, carries a loaded Rifle or Arc Cannon and has 55 health. Broken walls (`breakable_cover.gd`) give cover.
+- **Rewards:** Robot Scrap and Power Cells, plus green health sparks. Nova is a small drone that shoots for 5 damage.
+- **Effects:** `combat_effects.gd`, `surface_impacts.gd` (water and sand hits), `combat_hud.gd`; sounds in `audio/combat/` (`tools/generate_combat_audio.py`). Test: `tests/robot_combat_smoke.gd`.
+
+### Guns, Exo Suit and baked models (2026-12-23)
+
+- **Guns** (`scripts/firearms.gd`): Salvage Pistol (18 damage, 12 rounds), Scrap Rifle (19, 30, automatic), Arc Cannon (125, 5, splash). Hold USE or the left mouse button to fire, R or RELOAD to reload. Pistol and Rifle use Ammo Clips; the Cannon uses Power Cells.
+- **Exo Suit** (`scripts/exo_suit.gd`): takes 65% of a hit from its battery, flies while JUMP is held in the air (to about 16 m above sea level), and BLAST (G, costs 35) hits machines within 9 m.
+- **Baked models:** `tools/modelling/` (`guns.py`, `robots.py`, `suit.py`, `sdf_kit.py`; needs Python with `bpy`, numpy, scipy, scikit-image) writes to `models/armoury/`, loaded by `scripts/armoury.gd`.
+- **While a model is missing:** `has()` checks only the `.glb`. A missing gun or machine part is an empty mesh, so it is invisible but still works. A missing suit is not drawn and the survivor's own body stays visible; its protection and flight still work.
+- When this was written, `arc`, `suit`, `warden` and `terminal` had no files in `models/armoury/`.
+
+### Camera views and story shots (2026-12-23)
+
+- **Four views** (`player.gd` `_apply_camera_mode()`): first person, shoulder (2.3 m), adventure (4.8 m), wide (7.5 m). Settings > Controls > Camera chooses one.
+- **Fight camera & slow motion** (same page, on by default, `scripts/cinematics.gd`): near a walker the third-person camera pulls back and turns to it while the player is not looking around; finishers and kills slow time.
+- **Story shots:** short scenes with black bars and subtitles at some chapters and boss arrivals. A tap or key skips them. Machines cannot hurt the survivor while one plays. They are off in headless runs.
+
+### Saved data added (2026-12-23)
+
+- **Save meta** (`player.gd` `_write_save()`, read from `Inventory.loaded_meta`): `firearms` (`loaded`, `spare`), `exo_suit` (`worn`, `energy`), `sea_tasks` (`task`, `base`, `finished`, `rest`), `robots` (`next_raid`, `kills`, `raids`). Missing keys give defaults. `save_storage.gd` did not change.
+- **Progression** now stores `chapter` (the name) beside `level`.
+- **New `events` keys:** `told:*`, `known:*`, `air:*`, `temple:gate`, `temple:clear<n>`, `temple:lamp<n>`, `light_ward`, `grove:seen`, `boss_supply`, `story:*` (including `story:path_free`), `story_base:*` and task counters such as `robot:<kind>`, `collect_debris`, `dive_seconds`.
+- **Temple trees** save through the existing `biome_resources` and `biome_tree_growth`.
+- **Settings file** (`game_settings.gd`): `camera_view` (0 to 3) and `fight_camera`; an old `third_person=true` becomes view 1.
 
 ### Real first-person arm, raised cast wind-up, hands that hold (2026-12-22)
 

@@ -90,6 +90,7 @@ var _rope_equipped := false
 var _bow_equipped := false
 var _boating:=false
 var _can_build := false
+var _tree_climb := false    # at or on a tree
 var _can_climb := false     # swimming next to the raft — CLIMB button available
 
 # reference to the survival HUD overlay (bag/hotbar), lazy
@@ -563,6 +564,9 @@ func _on_climb_pressed() -> void:
 	var p := _get_player()
 	if p == null or not visible:
 		return
+	if _tree_climb:
+		p.get_node("TreeClimber").call("press")
+		return
 	if p.has_method("climb_out"):
 		p.call("climb_out")
 
@@ -617,6 +621,9 @@ func _sync_mode() -> void:
 	var can_climb := false
 	if mode == "normal" and swimming and p != null and p.has_method("can_climb_out"):
 		can_climb = bool(p.call("can_climb_out"))
+	# Beside a tree CLIMB sits left of USE; on it, each press is one step up.
+	var climber: Node = p.get_node_or_null("TreeClimber") if p != null else null
+	var tree_climb: bool = mode == "normal" and climber != null and not cargo_busy and (climber.active or climber.can_start())
 
 	var use_caption := str(p.call("interaction_caption")) if p != null and p.has_method("interaction_caption") else "USE"
 	var moving := _move_id != -1
@@ -631,7 +638,7 @@ func _sync_mode() -> void:
 	var can_reload: bool = p != null and bow_equipped and bool(p.get_node("Firearms").call("can_reload"))
 	var can_blast: bool = p != null and not boating and not carrying and bool(p.get_node("ExoSuit").call("active"))
 	if can_reload == _btn_reload.visible and can_blast == _btn_blast.visible and mode == _mode and rope_busy == _rope_busy and swimming == _swimming \
-			and can_edit == _can_edit and can_interact == _can_interact and can_climb == _can_climb \
+			and can_edit == _can_edit and can_interact == _can_interact and can_climb == _can_climb and tree_climb == _tree_climb \
 			and moving == _moving and rope_equipped == _rope_equipped and bow_equipped == _bow_equipped and can_build == _can_build and use_caption == _use_caption and boating==_boating:
 		return
 	_use_caption = use_caption
@@ -646,6 +653,7 @@ func _sync_mode() -> void:
 	_can_edit = can_edit
 	_can_interact = can_interact
 	_can_climb = can_climb
+	_tree_climb = tree_climb
 
 	var normal: bool = mode == "normal"
 	_btn_reload.visible = normal and can_reload
@@ -655,12 +663,14 @@ func _sync_mode() -> void:
 	_btn_run.visible = normal and moving and not boating
 	# The HAND button only appears when the center crosshair is actually over
 	# an interactable (debris / door / usable piece) — same logic as the E key.
-	_btn_use.visible = normal and can_interact and not can_climb and use_caption not in ["GROWING","READY",""]
+	_btn_use.visible = normal and can_interact and not (can_climb and not tree_climb) and use_caption not in ["GROWING","READY",""]
 	_btn_aim.visible = normal and bow_equipped
 	_btn_dive.visible = normal and swimming
 	# CLIMB appears ONLY while swimming right next to the raft/foundation
 	# (same test as the E key) — never on land, never in open water.
-	_btn_climb.visible = normal and can_climb
+	_btn_climb.visible = normal and (can_climb or tree_climb)
+	_btn_climb.position = _btn_dive.position if tree_climb else _btn_use.position
+	_btn_climb.size = _btn_dive.size if tree_climb else _btn_use.size
 	_btn_rope.visible = normal and rope_equipped and not rope_busy
 	_btn_recall.visible = normal and rope_can_recall
 	_btn_edit.visible = normal and can_edit
@@ -735,8 +745,8 @@ func _layout() -> void:
 	_btn_recall.size = Vector2.ONE * secondary
 	_btn_use.position = Vector2(inner_left, inner_bottom - big)
 	_btn_use.size = Vector2.ONE * big
-	_btn_climb.position = _btn_use.position
-	_btn_climb.size = _btn_use.size
+	_btn_climb.position = Vector2(inner_left - gap - utility, inner_bottom - utility) if _tree_climb else _btn_use.position
+	_btn_climb.size = Vector2.ONE * utility if _tree_climb else _btn_use.size
 	_btn_aim.position = Vector2(inner_left + (big - secondary) * 0.5, _btn_use.position.y - gap - secondary)
 	_btn_aim.size = Vector2.ONE * secondary
 	_btn_edit.position = Vector2(inner_left + (big - utility) * 0.5, _btn_aim.position.y - gap - utility)

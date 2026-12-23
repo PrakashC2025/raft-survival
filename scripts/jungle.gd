@@ -3,10 +3,15 @@ extends Node3D
 ## and bamboo, all of which can be cut or shot; vines in the crowns; bushes with
 ## good and bad fruit; ferns and long grass. Everything small is drawn in blocks
 ## that disappear with distance, so only what the player can see costs anything.
+const CROWN := preload("res://scripts/fruit_crown.gd")
 const TREES := preload("res://scripts/tree_species_visual.gd")
 const RESOURCE := preload("res://scripts/biome_resource.gd")
 const FRUIT := preload("res://scripts/wild_fruits.gd")
-const HEIGHTS := {"Banyan":7.4,"Kapok":7.0,"Mango":4.4,"Bamboo":5.6}
+const GROVE := preload("res://scripts/lantern_grove.gd")
+const GROVE_AT := Vector2(31,-22)   # the corner of living light
+const HEIGHTS := {"Banyan":7.4,"Kapok":7.0,"Mango":4.2,"Bamboo":5.6,"Apple":3.7,"Jackfruit":5.9,"Neem":6.7,"Lantern":7.1}
+## How big the forest trees stand next to a garden one.
+const SCALE := {"Mango":1.55,"Apple":1.10,"Jackfruit":1.25,"Neem":1.30,"Lantern":1.10}
 const CLEAR := 22.5                 # the temple court and its wall
 var island: Node3D
 static var _tuft: ArrayMesh
@@ -31,19 +36,26 @@ func build() -> void:
 		for other in spots:
 			if other.distance_squared_to(point)<12.5: close = true;break
 		if close: continue
+		if point.distance_to(GROVE_AT)<GROVE.RADIUS:                      # wide apart in the grove
+			for other in spots:
+				if other.distance_squared_to(point)<30.0: close = true;break
+			if close: continue
 		var index := spots.size();spots.append(point)
-		var kind: String = ["Banyan","Mango","Kapok","Bamboo","Kapok","Mango","Bamboo"][index%7]
+		var kind: String = ["Banyan","Mango","Neem","Bamboo","Kapok","Jackfruit","Apple","Mango","Neem","Kapok"][index%10]
+		if point.distance_to(GROVE_AT)<GROVE.RADIUS: kind = "Lantern"
 		if kind=="Banyan":
 			for other in spots.slice(0,index):
 				if other.distance_squared_to(point)<42.0: kind = "Kapok";break
 		var tree := RESOURCE.new();tree.name = "JungleTree%d"%index;tree.resource_id = "TempleIsle:tree%d"%index
-		tree.required_tool = "Axe";tree.rewards = {"Wood":8 if kind=="Banyan" else 6};tree.tree_height = HEIGHTS[kind]
+		tree.required_tool = "Axe";tree.rewards = {"Wood":8 if kind=="Banyan" else 6};tree.tree_height = HEIGHTS[kind]*SCALE.get(kind,1.0)
+		if TREES.GROWN.get(kind,{}).has("fruit"): tree.fruit = TREES.GROWN[kind].fruit
 		tree.set_meta("lens",kind);tree.position = Vector3(point.x,ground,point.y)
 		var visual := Node3D.new();visual.name = "ResourceVisual";visual.rotation.y = rng.randf()*TAU
-		var look := TREES.build(kind,index,false);look.scale = Vector3.ONE*rng.randf_range(.92,1.22);visual.add_child(look)
+		var look := TREES.build(kind,index,false);look.scale = Vector3.ONE*rng.randf_range(.88,1.18)*float(SCALE.get(kind,1.0));_hang_fruit(look,kind,index);visual.add_child(look)
+		tree.climb = TREES.climb_shape(kind,look.scale.y)
 		for mesh in look.find_children("*","MeshInstance3D",true,false): mesh.visibility_range_end = 330.0
 		tree.add_child(visual);tree.visual = visual
-		var shape := CollisionShape3D.new();var trunk := CylinderShape3D.new();trunk.radius = {"Banyan":.62,"Bamboo":.42}.get(kind,.32);trunk.height = 4.0;shape.shape = trunk;shape.position.y = 1.9
+		var shape := CollisionShape3D.new();var trunk := CylinderShape3D.new();trunk.radius = {"Banyan":.62,"Bamboo":.42,"Mango":.42,"Lantern":.50,"Apple":.24}.get(kind,.32);trunk.height = 4.0;shape.shape = trunk;shape.position.y = 1.9
 		tree.add_child(shape);add_child(tree)
 		if kind in ["Banyan","Kapok"]:
 			for vine in (9 if kind=="Banyan" else 4):
@@ -67,15 +79,22 @@ func build() -> void:
 		var bush := FRUIT.create(kinds[made%kinds.size()]);bush.name = "WildFruit%d"%made;bush.position = Vector3(point.x,ground,point.y);add_child(bush);made += 1
 		await get_tree().process_frame
 		if not is_inside_tree(): return
+	var grove := GROVE.new();grove.position = Vector3(GROVE_AT.x,float(island.call("surface_height",GROVE_AT)),GROVE_AT.y);add_child(grove);grove.build(island,rng)
 	await _carpet(rng)
+
+func _hang_fruit(look: Node3D, kind: String, variant: int) -> void:
+	var places: Array = TREES.fruit_spots(kind,variant)
+	if not places.is_empty(): look.add_child(CROWN.create(TREES.GROWN[kind].fruit,places,variant*7919+11))
 
 func _carpet(rng: RandomNumberGenerator) -> void:
 	# Grass and ferns in 11 m blocks; each block switches itself off far away.
 	var grass := ShaderMaterial.new();grass.shader = preload("res://shaders/undergrowth.gdshader")
 	var fern := grass.duplicate() as ShaderMaterial
 	fern.set_shader_parameter("frond",true);fern.set_shader_parameter("spray",preload("res://textures/foliage/frond.png"));fern.set_shader_parameter("bend",.06)
-	fern.set_shader_parameter("low_color",Color(.19,.38,.12));fern.set_shader_parameter("tip_color",Color(.50,.68,.26))
-	_soft = [grass,fern]
+	fern.set_shader_parameter("low_color",Color(.15,.32,.10));fern.set_shader_parameter("tip_color",Color(.38,.55,.19))
+	var glow_grass := grass.duplicate() as ShaderMaterial;var glow_fern := fern.duplicate() as ShaderMaterial
+	for material in [glow_grass,glow_fern]: material.set_shader_parameter("glow",1.0)
+	_soft = [grass,fern,glow_grass,glow_fern]
 	for bx in range(-4,5):
 		for bz in range(-4,5):
 			var middle := Vector2(bx,bz)*11.0
@@ -94,7 +113,7 @@ func _carpet(rng: RandomNumberGenerator) -> void:
 				batch.mesh = fern_mesh() if what==1 else tuft_mesh();batch.instance_count = rows[what].size()
 				for index in rows[what].size():
 					batch.set_instance_transform(index,rows[what][index]);batch.set_instance_custom_data(index,Color(rng.randf(),rng.randf(),rng.randf(),rng.randf()))
-				var node := MultiMeshInstance3D.new();node.name = "Ferns" if what==1 else "Grass";node.position = Vector3(middle.x,0,middle.y);node.multimesh = batch;node.material_override = fern if what==1 else grass
+				var node := MultiMeshInstance3D.new();node.name = "Ferns" if what==1 else "Grass";node.position = Vector3(middle.x,0,middle.y);node.multimesh = batch;node.material_override = (fern if what==1 else grass) if middle.distance_to(GROVE_AT)>GROVE.RADIUS+1.0 else (glow_fern if what==1 else glow_grass)
 				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;node.visibility_range_end = 48.0 if what==1 else 40.0;node.visibility_range_end_margin = 6.0;add_child(node)
 			await get_tree().process_frame
 			if not is_inside_tree(): return

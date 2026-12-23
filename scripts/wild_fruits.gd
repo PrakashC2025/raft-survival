@@ -17,6 +17,12 @@ const KINDS := {
 	"Oomathai Pod":{"tamil":"ஊமத்தங்காய்","safe":false,"color":Color(.30,.44,.16),"blush":Color(.44,.50,.22),"size":Vector3(.040,.040,.040),"count":7,"thorns":true,
 		"clue":"Covered in thorns. The leaves smell foul.","fact":"Poison. It makes people see things."},
 }
+## Fruit of the forest trees, drawn with the same skin.
+const TREE_FRUIT := {
+	"Mango":{"color":Color(.42,.55,.16),"blush":Color(.88,.52,.16),"size":Vector3(.050,.070,.044),"stalk":.40},
+	"Apple":{"color":Color(.62,.66,.24),"blush":Color(.72,.10,.08),"size":Vector3(.042,.038,.042),"stalk":.05,"dimple":true},
+	"Jackfruit":{"color":Color(.42,.47,.16),"blush":Color(.60,.55,.24),"size":Vector3(.135,.215,.135),"stalk":.12,"spines":true},
+}
 const REGROW := 300.0
 var kind := "Guava"
 var ripe := true
@@ -33,16 +39,18 @@ static func create(what: String) -> StaticBody3D:
 
 static func fruit_mesh(what: String) -> ArrayMesh:
 	if _meshes.has(what): return _meshes[what]
-	var data: Dictionary = KINDS[what];var size: Vector3 = data.size
+	var data: Dictionary = KINDS[what] if KINDS.has(what) else TREE_FRUIT[what];var size: Vector3 = data.size
 	var st := SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var small := size.x<.03
-	var rows := 5 if small else 9;var around := 7 if small else 14
+	var rows := 5 if small else (22 if data.has("spines") else 9);var around := 7 if small else (28 if data.has("spines") else 14)
 	var point := func(row: int, col: int) -> Array:
 		var v := PI*row/rows;var u := TAU*(col%around)/around
 		var out := Vector3(sin(v)*cos(u),cos(v),sin(v)*sin(u))
 		var bump := 1.0
 		if data.has("knobs"): bump += .13*maxf(0,sin(u*4.0+row*1.57))*sin(v)*absf(sin(v*4.5))
-		return [out*size*bump,out,(data.color as Color).lerp(data.blush,clampf(.5+out.y*.4+sin(u*3.0+v*2.0)*.25,0,1))]
+		if data.has("spines"): bump += .055 if (row+col)%2==0 else -.02
+		if data.has("dimple"): bump -= .30*pow(absf(out.y),14.0)
+		return [out*size*bump,out,(data.color as Color).lerp(data.blush,clampf(.5+(out.x*.7 if TREE_FRUIT.has(what) else out.y*.4)+sin(u*3.0+v*2.0)*.25,0,1))]
 	for row in rows:
 		for col in around:
 			for corner in [[0,0],[0,1],[1,1],[0,0],[1,1],[1,0]]:
@@ -61,7 +69,7 @@ static func fruit_mesh(what: String) -> ArrayMesh:
 	# A short stalk.
 	for k in 4:
 		var a := Vector3(cos(TAU*k/4),0,sin(TAU*k/4))*.003;var b := Vector3(cos(TAU*(k+1)/4),0,sin(TAU*(k+1)/4))*.003
-		var low := Vector3.UP*size.y*.94;var high := low+Vector3.UP*.16
+		var low := Vector3.UP*size.y*.94;var high := low+Vector3.UP*float(data.get("stalk",.16))
 		for p in [a+low,b+high,b+low,a+low,a+high,b+high]:
 			st.set_normal(a.normalized());st.set_color(Color(.25,.20,.09));st.set_uv(Vector2.ZERO);st.add_vertex(p)
 	_meshes[what] = st.commit();return _meshes[what]

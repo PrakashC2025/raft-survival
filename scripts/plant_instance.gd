@@ -617,6 +617,7 @@ func _build_stump_visual() -> void:
 # FRUITS — per-slot progression: bud -> small -> growing -> ripe
 # ============================================================
 func _init_fruit_slots() -> void:
+	add_to_group("fruit_plant");_trunk_line=[]
 	var canopy: Node3D = _container.get_node_or_null("Canopy")
 	if canopy == null:
 		return
@@ -910,6 +911,8 @@ func _is_player_aiming_here() -> bool:
 		return false
 	var hud := p.get_node_or_null("CanvasLayer/SurvivalHUD")
 	if hud != null and hud.call("gameplay_input_blocked"):return false
+	var climber := p.get_node_or_null("TreeClimber")
+	if climber != null and climber.active:return false
 	if p.get("aim_valid") != true:
 		return false
 	var planter := get_parent().get_parent() as Planter
@@ -1218,6 +1221,60 @@ func shake_tree(damage: float, _from: Vector3) -> bool:
 		_wounds=0.0;_health-=1
 		if _health<=0:_start_fall()
 	return true
+
+## Climbing (tree_climber.gd): the trunk's line, thickness and highest foothold.
+func climb_shape() -> Dictionary:
+	if _stage!=Stage.MATURE or not is_instance_valid(_container):return {}
+	if plant_id=="Coconut":
+		var canopy := _container.get_node_or_null("Canopy") as Node3D
+		if canopy==null:return {}
+		var top := to_local(canopy.global_position)
+		if _trunk_line.is_empty():_trunk_line=_palm_line(top)
+		return {"radius":.15,"fork":top.y+3.0,"top":top.y-1.45,"line":_trunk_line}
+	if TREE_SPECIES.is_species(plant_id):return TREE_SPECIES.climb_shape(plant_id,_hvar)
+	return {}
+
+var _trunk_line: Array = []
+func _palm_line(top: Vector3) -> Array:
+	var trunk := _container.find_child("Tree_0_Trunk",true,false) as MeshInstance3D
+	if trunk==null:return [Vector3.ZERO,top]
+	var relative := global_transform.affine_inverse()*trunk.global_transform
+	var rows := {}
+	for point in trunk.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		var at: Vector3 = relative*point;var key := int(floorf(at.y/.5))
+		if not rows.has(key):rows[key]=[Vector3.ZERO,0]
+		rows[key][0]+=at;rows[key][1]+=1
+	var keys := rows.keys();keys.sort()
+	var line := []
+	for key in keys:line.append(rows[key][0]/float(rows[key][1]))
+	return line
+
+func _ripe_fruit(fruit: Dictionary) -> bool:return float(fruit.elapsed)>=float(fruit.regrow)
+func fruit_in_reach(from: Vector3, reach: float) -> Array:
+	for index in _fruits.size():
+		if _ripe_fruit(_fruits[index]) and _container.to_global(_fruits[index].pos).distance_to(from)<reach:return [index,str(_def.get("yield_item",plant_id))]
+	return []
+func take_fruit(index: int) -> void:_pick_fruit(_fruits[index])
+
+## A stone or bullet along a..b that meets a ripe fruit knocks it down.
+func strike_fruit(a: Vector3, b: Vector3, radius: float, push: Vector3) -> bool:
+	if plant_id=="Banana" or _stage!=Stage.MATURE:return false
+	for fruit in _fruits:
+		if not _ripe_fruit(fruit):continue
+		var at: Vector3 = _container.to_global(fruit.pos)
+		if Geometry3D.get_closest_point_to_segment(at,a,b).distance_to(at)>radius+float(_def.get("fruit_radius",.1)):continue
+		fruit.elapsed=0.0
+		if is_instance_valid(fruit.get("hit_shape")):fruit.hit_shape.set_deferred("disabled",true)
+		if is_instance_valid(fruit.get("mesh")):fruit.mesh.queue_free()
+		fruit.mesh=null
+		var item := str(_def.get("yield_item",""))
+		if plant_id=="Coconut":_drop_coconut(fruit,1)
+		elif preload("res://scripts/wild_fruits.gd").TREE_FRUIT.has(item):
+			var fallen := preload("res://scripts/fallen_fruit.gd").new();fallen.item_name=item;fallen.velocity=push;fallen.fall_exclude.append(get_rid())
+			get_tree().current_scene.add_child(fallen);fallen.global_position=at
+		else:_spawn_reward_pickup(item,1)
+		return true
+	return false
 
 func crown_point() -> Vector3:return global_position+Vector3.UP*_measure_tree_height()*.8
 

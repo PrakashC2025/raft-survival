@@ -91,6 +91,11 @@ const SKY_ALONE := {
 	"full":[["YOU","What a moon. I can see fish turning under the raft, bright as coins."]],
 	"new":[["YOU","No moon at all. I have never seen so many stars. Nothing could find me in this dark."]]}
 
+## First night in the Lantern Grove: with Nova, and before her.
+const GROVE := [
+	[["NOVA","He did it. My maker said he would grow a light that needs no power. He never showed me where."],["YOU","It answers when I walk."],["NOVA","No wires, no signal. AEON looks straight at this place and sees nothing. Rest. Here we are only two living things among many."]],
+	[["YOU","The trees are... shining. No fire, no wire. And my wounds feel lighter."]]]
+
 ## Other people on the air. Each is heard once, when the walkie-talkie or radio
 ## answers, and only after the story has got that far: [chapter, who, words].
 const AIR := [

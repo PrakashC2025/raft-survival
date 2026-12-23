@@ -1,6 +1,8 @@
 // One wind for every plant, vine and cloth. rain_system.gd sets world_wind
 // (metres per second, x and z) every frame, so a storm bends the whole forest.
 global uniform vec2 world_wind;
+// 0 by day, 1 at night or in an eclipse. ocean_atmosphere.gd sets it.
+global uniform float night_glow;
 
 // 0..1 strength of the gust passing over this spot. Three waves whose speeds
 // never line up again, carried along by the wind: gusts cross the island like

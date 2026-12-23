@@ -149,3 +149,7 @@ world_wind={
 "type": "vec2",
 "value": Vector2(2.5, 0.9)
 }
+night_glow={
+"type": "float",
+"value": 0.0
+}

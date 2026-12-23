@@ -56,6 +56,8 @@ const PURPOSES := {
 	"StorageBox":"Keep spare supplies in a box. Aim at the placed box to open it.",
 	"FishingNet":"Place at a clear raft edge. Return later to collect fish.",
 	"SeedDryingTray":"Dry wet fruit seeds for two minutes. Keep the tray sheltered from rain.",
+	"Apple":"Crisp apple picked from a tree in the Temple Isle forest.",
+	"Jackfruit":"Huge spiny fruit cut from the trunk of a jackfruit tree. One feeds you for hours.",
 	"Guava":"Round green-yellow fruit from the Temple Isle forest. Birds have pecked it. It smells sweet.",
 	"Custard Apple":"Knobbly green fruit from the Temple Isle forest. Soft, knobbly and sweet. Ants love it.",
 	"Jamun":"Small dark purple fruit from the Temple Isle forest. The ground is purple. Birds feast on it.",

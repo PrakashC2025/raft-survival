@@ -19,7 +19,11 @@ const MARK_REACH := 38.0
 const INFO := {
 	"Banyan":["Banyan","ஆலமரம்","TREE","Its hanging roots grow into new trunks. One tree can become a forest.","Old and wide. Roots hang down like ropes."],
 	"Kapok":["Kapok","இலவம் மரம்","TREE","Tall and light. Its pods hold cotton that floats.","Very tall, with fins at the foot of the trunk."],
-	"Mango":["Mango","மாமரம்","TREE","Strong timber, deep shade.","Dark round crown. It smells of sap."],
+	"Mango":["Mango","மாமரம்","TREE","Fruit hangs on long stalks. New leaves come out copper red.","Dark round crown, long hanging leaves. It smells of sap."],
+	"Apple":["Apple","ஆப்பிள் மரம்","TREE","A hill-country tree. Someone planted this one with love.","Low and crooked, with rough grey bark. Red fruit!"],
+	"Jackfruit":["Jackfruit","பலா மரம்","TREE","The fruit grows straight out of the trunk. The biggest tree fruit on Earth.","Huge spiny things grow right on the trunk."],
+	"Neem":["Neem","வேப்ப மரம்","TREE","Bitter leaves that clean wounds. Resting under it helps you heal.","Feathery leaves, a clean bitter smell. Grandmother trusted this tree."],
+	"Lantern":["Lantern Tree","ஒளி மரம்","LIVING LIGHT","My maker grew these from glowing fungus. No power, no signal. AEON cannot see them.","It shines by itself. No fire, no wire. How?"],
 	"Bamboo":["Bamboo","மூங்கில்","TREE","A grass, not a tree. Stronger than it looks.","Hollow green poles that knock in the wind."],
 	"Root Gate":["Root Gate","வேர் மூடிய வாசல்","OBSTACLE","A hundred years of roots. An axe will open it.","Roots as thick as my arm. They can be cut."],
 	"Temple Lamp":["Stone Lamp","கல் விளக்கு","LAMP","Granite, about a thousand years old. It needs a real flame.","Someone carved this so that it would never go out."],
@@ -172,7 +176,7 @@ func _spot() -> Rect2:
 	var middle := size*.5;var half := 60.0*unit
 	if camera!=null and is_instance_valid(_target):
 		var at := _target.global_position+Vector3.UP*(1.25 if FRUIT.KINDS.has(_key) else .9)
-		if _key in ["Banyan","Kapok","Mango","Bamboo"] : at = player.aim_point
+		if _key in ["Banyan","Kapok","Mango","Bamboo","Apple","Jackfruit","Neem","Lantern"] : at = player.aim_point
 		if _target.has_method("chest"): at = _target.chest()
 		if not camera.is_position_behind(at):
 			middle = camera.unproject_position(at)

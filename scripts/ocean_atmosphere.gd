@@ -92,6 +92,7 @@ func _update_night_moon() -> void:
 	MOON.phase_now = MOON.phase(date,hour)
 	var across := MOON.crossing(date,hour)
 	MOON.eclipse = MOON.depth(across)
+	RenderingServer.global_shader_parameter_set("night_glow",maxf(1.0-smoothstep(-.14,.02,sun.y),MOON.eclipse*MOON.eclipse))
 	material.set_shader_parameter("moon_phase",MOON.phase_now)
 	material.set_shader_parameter("eclipse_across",across)
 	material.set_shader_parameter("eclipse_depth",MOON.eclipse)
@@ -231,7 +232,9 @@ func _process(delta: float) -> void:
 		env.fog_light_color = Color("192b44") if night else (Color("a88672") if dawn or dusk else Color("91b9ca"))
 	# Match the celestial light continuously, including restored calendar dates.
 	# Hour thresholds caused a visible brightness jump before sunrise/sunset.
-	env.ambient_light_energy = lerpf(0.52,0.62,daylight) * lerpf(1.0,0.64,storm) * lerpf(1.0,.36,MOON.eclipse)
+	env.ambient_light_energy = lerpf(0.52,1.05,daylight) * lerpf(1.0,0.64,storm) * lerpf(1.0,.36,MOON.eclipse)
+	# Open shade under trees and walls is lit by the whole bright sky.
+	if not underwater: env.ambient_light_color = Color(.26,.31,.45).lerp(Color(.68,.71,.70),daylight)
 	_sky.set("sun_energy",_dry_sun_energy * lerpf(1.0,0.22,storm) * lerpf(1.0,.045,MOON.eclipse*MOON.eclipse))
 	_sky.set("moon_energy",_dry_moon_energy * lerpf(1.0,0.55,storm) * lerpf(.42,1.12,MOON.lit(MOON.phase_now)))
 	var fill := _sky.get_node_or_null("FillLight") as DirectionalLight3D

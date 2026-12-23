@@ -201,3 +201,68 @@ def frond():
 
 
 frond()
+
+
+def real_spray(name, seed):
+    """Leaves drawn after the real trees: how they sit on the twig matters most.
+    mango: long leathery leaves in whorls at the twig ends, hanging down;
+    apple: oval saw-toothed leaves in small spurs along a grey twig;
+    neem: feathery compound leaves, curved toothed leaflets in pairs;
+    jack: big glossy oval leaves, widest past the middle;
+    strand: a hanging cord of the lantern willow with small leaves and lights."""
+    rng = np.random.default_rng(seed)
+    canvas = [np.full((N, N), .55, np.float32), np.zeros((N, N), np.float32), np.zeros((N, N), np.float32), np.zeros((N, N), np.float32)]
+    leaf = lambda *a: paint(canvas, *a)
+    if name == "mango":
+        ends = [(.5, .42), (.26, .56), (.75, .60)]
+        for e in ends:
+            twig(canvas, (.5, .99), e, .008, .005)
+        for ex, ey in ends:
+            for k in rng.permutation(11):
+                turn = (k - 5) * .50 + rng.uniform(-.12, .12)
+                ln = rng.uniform(.27, .35) * (1 if abs(turn) < 1.9 else .86)
+                leaf((ex, ey), turn, ln, ln * .115, .92, rng.uniform(.62, 1), math.copysign(.24, turn) + rng.uniform(-.06, .06))
+    elif name == "apple":
+        spurs = [(.5, .30), (.34, .46), (.67, .42), (.27, .68), (.74, .66), (.5, .60)]
+        for e in spurs:
+            twig(canvas, (.5, .99), e, .010, .004)
+        for ex, ey in spurs:
+            for k in range(6):
+                ln = rng.uniform(.125, .165)
+                leaf((ex, ey), k * 1.047 + rng.uniform(-.3, .3), ln, ln * .30, .78, rng.uniform(.6, 1), rng.uniform(-.15, .15))
+    elif name == "neem":
+        for ang, ln, y in [(-1.15, .44, .86), (1.15, .44, .82), (-.55, .60, .70), (.58, .60, .68), (0.02, .66, .74)]:
+            b = (.5 + math.sin(ang) * ln * .92, y - math.cos(ang) * ln)
+            twig(canvas, (.5, y), b, .0042, .002)
+            axis = math.atan2(b[0] - .5, y - b[1])
+            for i in range(9):
+                t = .16 + .84 * i / 8
+                at = (.5 + (b[0] - .5) * t, y + (b[1] - y) * t)
+                for side in (-1, 1):
+                    l = .115 * (1 - .35 * abs(t - .5))
+                    leaf(at, axis + side * (1.05 if i < 8 else .3), l, .0135, .72, rng.uniform(.62, 1), side * -.34)
+        twig(canvas, (.5, .99), (.5, .66), .008, .005)
+    elif name == "jack":
+        ends = [(.5, .40), (.27, .58), (.73, .56)]
+        for e in ends:
+            twig(canvas, (.5, .99), e, .011, .007)
+        for ex, ey in ends:
+            for k in rng.permutation(7):
+                ln = rng.uniform(.22, .27)
+                leaf((ex, ey), (k - 3) * .74 + rng.uniform(-.15, .15), ln, ln * .26, 1.35, rng.uniform(.62, 1), rng.uniform(-.1, .1))
+    else:
+        for x0 in (.18, .5, .82):
+            top, low = (x0, .0), (x0 + rng.uniform(-.05, .05), .97 - rng.uniform(0, .25))
+            twig(canvas, low, top, .0035, .006)
+            for i in range(24):
+                t = i / 24
+                at = (top[0] + (low[0] - top[0]) * t, top[1] + (low[1] - top[1]) * t)
+                leaf(at, math.pi + (1 if i % 2 else -1) * rng.uniform(.45, .8), rng.uniform(.055, .085), .0085, .8, rng.uniform(.6, 1), .1)
+    img = np.clip(np.stack(canvas, -1), 0, 1)
+    edge = np.minimum(np.minimum(xx, 1 - xx), yy if name != "strand" else np.ones_like(yy))
+    img[..., 3] *= np.clip(edge * N / 3, 0, 1)
+    Image.fromarray((img * 255).astype(np.uint8), "RGBA").resize((512, 512), Image.LANCZOS).save(f"{OUT}/spray_{name}.png")
+
+
+for index, tree in enumerate(("mango", "apple", "neem", "jack", "strand")):
+    real_spray(tree, 60 + index)
