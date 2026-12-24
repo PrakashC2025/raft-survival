@@ -60,6 +60,7 @@ func _physics_process(delta: float) -> void:
 	_time+=delta;_alarm=maxf(0,_alarm-delta)
 	if respawn>0:
 		respawn=maxf(0,respawn-delta)
+		if respawn<=0 and _player!=null and home.distance_to(_player.global_position)<90.0:respawn=5.0
 		if respawn<=0:health=maximum_health();visible=true;collision_layer=2;global_position=home
 		return
 	if _player==null or global_position.distance_squared_to(_player.global_position)>10000:return

@@ -8,18 +8,20 @@ const CONTACT := preload("res://scripts/contact_audio.gd")
 const ARMOURY := preload("res://scripts/armoury.gd")
 const KIT := preload("res://scripts/machine_kit.gd")
 const ITEM := "Exo Suit"
-const ABSORB := .65
+const ABSORB := .90
 const BLAST_COST := 35.0
 const BLAST_REACH := 9.0
 const CEILING := 26.0                # medium height above the sea
 const FLY_SPEED := 13.0
 const RUSH_SPEED := 26.0
+const SONIC_SPEED := 46.0
 const CAPACITY := 200.0              # battery; the HUD shows it as a percentage
 const FLOOR := 90.0                  # endless testing supplies never go below
 var player: CharacterBody3D
 var worn := false
 var energy := CAPACITY
-var boosting := false                # fast flight, switched by RUN
+var boosting := false                # fast flight; RUN goes cruise, fast, sonic, cruise
+var sonic := false
 var _still := 0.0
 var _wet_hold := 0.0
 var _leaving := 0.0                  # seconds left of a take-off from the sea
@@ -69,10 +71,17 @@ func toggle() -> void:
 	else: player.call("_hud_toast","EXO SUIT OFF",2.0)
 	player.call("_queue_save")
 
+## Bites hardly get through the armour, even with a flat battery.
+func bite(damage: float) -> float:
+	if not active(): return damage
+	player.call("play_world_sfx",CONTACT.pick("armor_hit"),-6.0)
+	return damage*.08
+
 ## Takes a hit and returns the part that still reaches the survivor.
 func absorb(damage: float) -> float:
 	_quiet = 0.0
-	if not active() or energy<=0.0: return damage
+	if not active(): return damage
+	if energy<=0.0: return damage*.45
 	var taken := minf(damage*ABSORB,energy/1.2)
 	energy = maxf(0.0,energy-taken*1.2)
 	player.call("play_world_sfx",CONTACT.pick("armor_hit"),-6.0)
@@ -112,7 +121,7 @@ func blast() -> bool:
 	for group in ["wild_plant","biome_resource","plant"]:
 		for tree in get_tree().get_nodes_in_group(group):
 			if tree is Node3D and tree.has_method("shake_tree") and (group!="plant" or tree.get_parent().name=="CoastalGrove") and tree.global_position.distance_to(at)<BLAST_REACH: tree.shake_tree(80.0,at)
-	powers._dig(player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at,at+Vector3.DOWN*3.0,1,[player.get_rid()])),2.0)
+	powers._plasma_down(player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at,at+Vector3.DOWN*3.0,1,[player.get_rid()])))
 	return true
 
 ## Power used by a weapon or the jets. With endless testing supplies the
@@ -140,7 +149,7 @@ func _physics_process(delta: float) -> void:
 	elif _air>.24 and Input.is_action_pressed("jump"): flying = true
 	if flying: _steer(delta)
 	else:
-		boosting = false
+		boosting = false;sonic = false
 		rush = move_toward(rush,0.0,delta*3.0);lean = lerpf(lean,0.0,1.0-exp(-7.0*delta));bank = lerpf(bank,0.0,1.0-exp(-7.0*delta))
 	lift = move_toward(lift,1.0 if flying else 0.0,delta*(4.5 if flying else 6.5))
 	if flying!=was:
@@ -170,6 +179,8 @@ func _leave_water(on: bool, delta: float) -> void:
 	var effects: Node = player.get_node("RobotDirector").effects
 	if is_instance_valid(effects) and effects.surfaces!=null: effects.surfaces.splash(player.global_position,Vector3.DOWN*7.0,.34)
 
+func pace() -> float: return SONIC_SPEED if sonic else (RUSH_SPEED if boosting else FLY_SPEED)
+
 func _depth() -> float:
 	var sea := get_tree().get_first_node_in_group("ocean")
 	return float(sea.call("get_height",player.global_position))-player.global_position.y if sea!=null else -INF
@@ -181,10 +192,16 @@ func leaving_water() -> bool:
 
 func _steer(delta: float) -> void:
 	if Input.is_action_just_pressed("sprint"):
-		boosting = not boosting
-		if boosting: player.call("play_world_sfx",CONTACT.pick("blast"),-8.0)
+		if sonic: boosting = false;sonic = false
+		elif boosting: sonic = true
+		else: boosting = true
+		if boosting:
+			player.call("play_world_sfx",CONTACT.pick("explosion" if sonic else "blast"),-6.0)
+			var effects: Node = player.get_node("RobotDirector").effects
+			if is_instance_valid(effects): effects.ring(player.global_position,.4,6.0 if sonic else 3.0,.4,Color(.9,.97,1,.7))
+			if sonic: player.get_node("RobotDirector").shake(.4)
 	_still = _still+delta if Input.get_vector("move_left","move_right","move_back","move_forward").length()<.15 else 0.0
-	if _still>.6: boosting = false
+	if _still>.6: boosting = false;sonic = false
 	var sea := get_tree().get_first_node_in_group("ocean")
 	var water := float(sea.call("get_height",player.global_position)) if sea!=null else 0.0
 	var climb := Input.is_action_pressed("jump")

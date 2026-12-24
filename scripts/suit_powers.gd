@@ -134,8 +134,7 @@ func _trace(reach: float, spread: float = 0.0) -> Dictionary:
 	if effects!=null and effects.surfaces!=null:
 		var wet: Dictionary = effects.surfaces.water_entry(shot.chest,shot.end)
 		if not wet.is_empty():
-			effects.surfaces.splash(wet.position,Vector3.DOWN*8.0,.26)
-			return {"end":wet.position,"hit":{},"chest":shot.chest}
+			return {"end":wet.position,"hit":{},"chest":shot.chest,"wet":true}
 	return shot
 
 ## One rule for everything a power can touch.
@@ -162,6 +161,17 @@ func _burst(at: Vector3, radius: float, damage: float, direct: Node) -> void:
 	for beast in get_tree().get_nodes_in_group("huntable_animal"):
 		if beast is Node3D and beast!=direct and beast.has_method("take_power") and (beast as Node3D).global_position.distance_to(at)<radius+.4: beast.take_power(damage,player.global_position)
 
+## The full plasma reaction for whatever the shot met.
+func _plasma(shot: Dictionary, size: float) -> void:
+	var effects := _effects()
+	if effects==null or effects.surfaces==null: return
+	var blast: Node = effects.plasma()
+	var kind := "water" if shot.get("wet",false) else str(blast.surface(shot.hit,player.get_node("Firearms")))
+	if kind!="air": blast.burst(kind,shot.hit,shot.end,size)
+
+func _plasma_down(hit: Dictionary) -> void:
+	if not hit.is_empty(): _plasma({"hit":hit,"end":hit.position},2.0)
+
 ## Blows a pit in open ground; it fills itself in again (blast_craters.gd).
 func _dig(hit: Dictionary, size: float) -> bool:
 	var effects := _effects()
@@ -183,11 +193,10 @@ func _palm(data: Dictionary) -> void:
 		effects.flare_light(from,COLOR,3.4,.13)
 		effects.ring(from,.05,.42,.16,Color(.5,.88,1,.8))
 		effects.sparks(end,shot.hit.get("normal",Vector3.UP),12,Color(.6,.88,1))
-		if not shot.hit.is_empty():
-			if not _dig(shot.hit,1.05): effects.scorch(end,shot.hit.normal,shot.hit.collider,2.0)
-			effects.ring(end,.1,float(data.splash),.22,Color(.4,.82,1,.7))
-			effects.flare_light(end,COLOR,3.0,.12)
+		_plasma(shot,1.0)
+		if suit!=null and player.get_node("RobotDirector")!=null and from.distance_to(end)<18.0: player.get_node("RobotDirector").shake(.18)
 	player.call("play_world_sfx",CONTACT.pick("blast"),-4.0)
+	if shot.get("wet",false) or not shot.hit.is_empty(): player.call("play_world_sfx",CONTACT.pick("explosion"),-7.0,end)
 	if not shot.hit.is_empty():
 		strike(shot.hit.collider,float(data.damage),end,shot.hit.normal)
 		_burst(end,float(data.splash),float(data.damage)*.4,shot.hit.collider)
@@ -199,6 +208,7 @@ func _wrist(data: Dictionary) -> void:
 	var shot := _trace(float(data.range),.011)
 	var from := palm(side)-Vector3.UP*.03
 	var effects := _effects()
+	if effects!=null and shot.get("wet",false): effects.surfaces.splash(shot.end,Vector3.DOWN*8.0,.12)
 	if effects!=null:
 		effects.tracer(from,shot.end,Color(.65,.90,1.0,.85),.032,.06)
 		if shots%2==0: effects.flare_light(from,Color(.7,.9,1),1.7,.05)
@@ -220,6 +230,7 @@ func _run_beam(delta: float) -> void:
 	var shot := _trace(float(data.range))
 	var from := _chest()
 	_show_beam(from,shot.end)
+	if beam_left<=delta*1.5: _plasma(shot,1.5)
 	_beam_step -= delta
 	if _beam_step>0.0: return
 	_beam_step += .1
@@ -227,6 +238,7 @@ func _run_beam(delta: float) -> void:
 	if effects!=null:
 		effects.flare_light(shot.end,COLOR,4.2,.14)
 		effects.sparks(shot.end,shot.hit.get("normal",Vector3.UP),9,Color(.75,.93,1))
+		if shot.get("wet",false): effects.surfaces.splash(shot.end,Vector3.DOWN*9.0,.3,false)
 		if not shot.hit.is_empty() and not _dig(shot.hit,.75): effects.scorch(shot.end,shot.hit.normal,shot.hit.collider,1.6)
 	var director := player.get_node_or_null("RobotDirector")
 	if director!=null: director.shake(.24)
@@ -328,8 +340,8 @@ func _fly_missiles(delta: float) -> void:
 		node.visible = false;entry.trail.emitting = false
 		var at: Vector3 = hit.position if not hit.is_empty() else (wet.position if not wet.is_empty() else from)
 		if effects!=null:
-			if not wet.is_empty(): effects.surfaces.splash(at,Vector3.DOWN*11.0,.42)
-			else: effects.explosion(at,.75);_dig(hit,1.5)
+			_plasma({"end":at,"hit":hit if wet.is_empty() else {},"wet":not wet.is_empty()},1.35)
+			effects.explosion(at,.75)
 		player.call("play_world_sfx",CONTACT.pick("explosion"),-3.0,at)
 		var struck: Node = hit.get("collider") as Node if not hit.is_empty() else null
 		if struck==null and is_instance_valid(entry.target) and not entry.target.dying and entry.target.chest().distance_to(at)<1.5: struck = entry.target

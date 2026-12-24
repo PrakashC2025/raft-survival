@@ -166,9 +166,9 @@ func run() -> void:
 	# ---- exo suit
 	inv.add("Exo Suit",1);suit.toggle()
 	check(suit.active(),"The Exo Suit can be worn")
-	check(is_equal_approx(suit.absorb(20.0),7.0) and suit.energy<suit.CAPACITY,"The suit battery takes 65% of a hit")
+	check(is_equal_approx(suit.absorb(20.0),2.0) and suit.energy<suit.CAPACITY,"The suit battery takes 90% of a hit")
 	suit.energy = 0.0
-	check(is_equal_approx(suit.absorb(20.0),20.0),"An empty suit protects nothing")
+	check(is_equal_approx(suit.absorb(20.0),9.0),"An empty suit still blunts a hit")
 	suit.energy = 100.0;suit.blast_wait = 0.0
 	var near := await target("Skimmer",5.0);var hp: float = near.health
 	check(suit.blast() and (near.dying or near.health<hp) and is_equal_approx(suit.energy,65.0),"BLAST hits nearby machines and costs 35 power")

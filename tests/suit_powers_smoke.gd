@@ -111,6 +111,9 @@ func run() -> void:
 	Input.action_press("move_forward");Input.action_press("sprint");await ticks(4);Input.action_release("sprint");await ticks(100)
 	var fast := Vector2(player.velocity.x,player.velocity.z).length()
 	check(suit.boosting and fast>20.0,"One press of RUN keeps full speed (%.1f m/s)"%fast)
+	Input.action_press("sprint");await ticks(4);Input.action_release("sprint");await ticks(90)
+	fast = Vector2(player.velocity.x,player.velocity.z).length()
+	check(suit.sonic and fast>40.0,"A second press breaks into sonic flight (%.1f m/s)"%fast)
 	Input.action_release("move_forward");await ticks(60)
 	check(not suit.boosting,"Stopping ends full speed")
 	suit.energy = suit.CAPACITY;suit._quiet = 0.0;var full: float = suit.energy
@@ -120,12 +123,18 @@ func run() -> void:
 	# ---- bars only over what can hurt the survivor
 	var hud: Node = player.get_node("CanvasLayer").find_children("*","Control",true,false).filter(func(node: Node) -> bool: return node.has_method("_watch_beasts"))[0]
 	check(hud.BEAST_TOP.has("Boar") and hud.BEAST_TOP.has("Crocodile") and hud.BEAST_TOP.has("Shark") and hud.BEAST_TOP.size()==3,"Only dangerous animals carry a health bar")
+	check(is_equal_approx(suit.bite(10.0),.8),"A bite hardly gets through the suit")
+	# ---- plasma on each surface
+	var plasma: Node = director.effects.plasma()
+	for kind in ["water","ground","wood","stone","flesh","metal","built"]: plasma.burst(kind,{"normal":Vector3.UP,"collider":player},Vector3(300,5,300),1.0)
+	check(plasma.burning()>=3,"Plasma leaves fire on ground and wood (%d)"%plasma.burning())
+	director.effects.surfaces.pits._process(400.0);director.effects.surfaces.pits._process(400.0)
 	# ---- pits
 	var surfaces: Node = director.effects.surfaces
 	surfaces.pit(Vector3(200,1,200),Vector3.UP,1.0)
 	check(surfaces.pits.open_count()==1,"A power blast opens a pit")
-	surfaces.pits._process(surfaces.pits.STAYS+surfaces.pits.CLOSES+.1)
-	check(surfaces.pits.open_count()==0,"The pit closes by itself")
+	for pass_of in 3: surfaces.pits._process(surfaces.pits.STAYS)
+	check(surfaces.pits.open_count()==0,"The pit closes once nobody looks")
 	# ---- back on the deck
 	Input.action_press("move_down");await ticks(30)
 	var falling: bool = suit.flying and player.velocity.y<-3.0

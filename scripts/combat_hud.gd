@@ -116,7 +116,8 @@ func _process(delta: float) -> void:
 	var guns := player.get_node_or_null("Firearms")
 	var director := player.get_node_or_null("RobotDirector")
 	_watch_beasts(delta)
-	var live: bool = not _beasts.is_empty() or _marker>0 or _banner_left>0 or _hint_left>0 or not _numbers.is_empty() or not _hurts.is_empty() or not _feed.is_empty() or not _lines.is_empty() \
+	_wind = move_toward(_wind,(1.0 if suit!=null and suit.sonic else .45)*(suit.rush if suit!=null and suit.flying and suit.boosting else 0.0),delta*2.0) if suit!=null else 0.0
+	var live: bool = _wind>.02 or not _beasts.is_empty() or _marker>0 or _banner_left>0 or _hint_left>0 or not _numbers.is_empty() or not _hurts.is_empty() or not _feed.is_empty() or not _lines.is_empty() \
 		or _suit_shown>0 or (guns!=null and not guns.gun().is_empty()) or (director!=null and not director.robots().is_empty())
 	if live or _was_live: queue_redraw()
 	_was_live = live
@@ -134,6 +135,7 @@ func _draw() -> void:
 	var centre := size*.5
 	var reticle := player.get_node_or_null("CanvasLayer/Crosshair")
 	if reticle!=null: centre.y += float(reticle.get("aim_vertical_offset"))
+	if _wind>.02: _draw_wind(centre)
 	_draw_hurts(centre,unit)
 	_draw_suit(centre,unit)
 	_draw_beasts(unit)
@@ -206,6 +208,17 @@ func _bar(rect: Rect2, value: float, tint: Color, trail: float = -1.0) -> void:
 	draw_rect(rect.grow(1.5),Color(0,.02,.03,.62))
 	if trail>value: draw_rect(Rect2(rect.position,Vector2(rect.size.x*clampf(trail,0,1),rect.size.y)),Color(1,1,1,.55))
 	draw_rect(Rect2(rect.position,Vector2(rect.size.x*clampf(value,0,1),rect.size.y)),tint)
+
+## Air tearing past at full speed: streaks that run outwards from the middle.
+var _wind := 0.0
+func _draw_wind(centre: Vector2) -> void:
+	var reach := size.length()*.56
+	for index in roundi(lerpf(14.0,44.0,_wind)):
+		var seed_of := fposmod(sin(index*91.7)*4375.5,1.0)
+		var run := fposmod(_pulse*(1.6+1.8*_wind)+seed_of*7.0,1.0)
+		var way := Vector2.from_angle(TAU*fposmod(index*.618+floorf(_pulse*(1.6+1.8*_wind)+seed_of*7.0)*.37,1.0))
+		var from := lerpf(.42,1.0,run*run)
+		draw_line(centre+way*reach*from,centre+way*reach*(from+.05+.16*_wind*run),Color(.92,.97,1.0,.42*_wind*smoothstep(0.0,.3,run)),1.0+2.2*run)
 
 ## Animals that can hurt the survivor carry a red health bar, day and night.
 ## Harmless ones (fish, crabs, turtles, birds) can be hunted but show none.

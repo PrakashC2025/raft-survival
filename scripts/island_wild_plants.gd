@@ -234,6 +234,7 @@ func _process(delta: float) -> void:
 	var elapsed := _tick
 	_tick = 0.0
 	_watch_shovel()
+	_regrow_cuts(elapsed)
 	advance(elapsed)
 
 func _can_use(actor: Node3D) -> bool:
@@ -457,8 +458,35 @@ func _restore_records(saved: Array) -> void:
 		if value.has("external"): entry.external=str(value.external)
 		records.append(entry)
 
+## Grass and small plants cut by a blade or burnt by plasma. They grow again
+## only after a while and only once the survivor has walked well away.
+var cuts: Array[Dictionary] = []
+func mow(at: Vector3, reach: float) -> bool:
+	if not prepared or Vector2(at.x-global_position.x,at.z-global_position.z).length()>radius+2.0: return false
+	var here := to_local(at)
+	if cuts.size()>=60: cuts.pop_front()
+	cuts.append({"at":here,"r":maxf(reach,.75),"age":0.0})
+	for index in records.size():
+		var entry := records[index]
+		if int(entry.kind)<2 or float(entry.growth)<=0.0 or _flat_distance(here,entry.at)>reach+.25: continue
+		entry.growth = 0.0;entry.wait = _delay(entry);entry.cycle = int(entry.cycle)+1;entry.health = 1
+		_sync(index)
+	_mask_dirty = true
+	_refresh_clearings()
+	return true
+
+func _regrow_cuts(delta: float) -> void:
+	if cuts.is_empty(): return
+	var actor := get_tree().get_first_node_in_group("player") as Node3D
+	var away := actor==null or actor.global_position.distance_to(global_position)>radius+25.0
+	var before := cuts.size()
+	for cut in cuts: cut.age += delta
+	if away: cuts = cuts.filter(func(cut: Dictionary) -> bool: return cut.age<150.0)
+	if cuts.size()!=before: _mask_dirty = true
+
 func _refresh_clearings() -> void:
 	var circles: Array[Vector3] = []
+	for cut in cuts: circles.append(Vector3(cut.at.x,cut.at.z,cut.r))
 	var signature := ""
 	for plot in get_tree().get_nodes_in_group("ground_plot"):
 		if plot.get_parent()!=island_node() or plot.is_queued_for_deletion() or not plot.has_plant(): continue

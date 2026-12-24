@@ -1,9 +1,10 @@
 extends Node3D
 ## Pits that suit powers, missiles and the arc cannon blow in open ground. They
-## stay for a while, fill themselves in and vanish. Pooled; nothing is saved.
-const COUNT := 14
-const STAYS := 9.0
-const CLOSES := 6.0
+## stay as long as the survivor is near or looking, and close later unseen. A pit
+## with something built in it is never touched. Pooled; nothing is saved.
+const COUNT := 24
+const STAYS := 180.0
+const CLOSES := 1.0
 const SAND := Color(.66,.55,.38)
 const EARTH := Color(.29,.22,.155)
 static var _shape: ArrayMesh
@@ -45,14 +46,16 @@ static func _mesh() -> ArrayMesh:
 
 ## Returns the pit used, so a beam digging in one place deepens the same one.
 func dig(at: Vector3, normal: Vector3, size: float) -> Dictionary:
-	var pick: Dictionary = pits[0]
+	var pick := {}
 	for pit in pits:
 		if pit.age<STAYS+CLOSES and (pit.node as Node3D).global_position.distance_to(at)<maxf(pit.size,size)*.75:
 			pit.size = minf(maxf(pit.size,size)+size*.10,2.6)
 			pit.age = 0.0
 			_place(pit,(pit.node as Node3D).global_position,normal)
 			return pit
-		if pit.age>pick.age: pick = pit
+		if not _used(pit) and (pick.is_empty() or (not pit.node.visible and pick.node.visible) or (pit.node.visible==pick.node.visible and pit.age>pick.age)): pick = pit
+	if pick.is_empty(): return {}
+	pick.kept = false
 	pick.size = size*randf_range(.92,1.10);pick.age = 0.0
 	(pick.paint as ShaderMaterial).set_shader_parameter("soil",SAND if at.y<1.7 else EARTH)
 	_place(pick,at,normal)
@@ -71,13 +74,30 @@ func _show(pit: Dictionary) -> void:
 	paint.set_shader_parameter("open",1.0-smoothstep(STAYS,STAYS+CLOSES,pit.age))
 	paint.set_shader_parameter("hot",1.0-smoothstep(0.0,2.2,pit.age))
 
+## Only a pit the survivor has walked away from, or has behind them, may close.
+func _unseen(pit: Dictionary) -> bool:
+	if pit.age<STAYS: return true
+	var camera := get_viewport().get_camera_3d()
+	if camera==null: return true
+	var to: Vector3 = (pit.node as Node3D).global_position-camera.global_position
+	return to.length()>45.0 or (to.length()>14.0 and (-camera.global_basis.z).dot(to.normalized())<-.1)
+
+## Anything built on or in it makes the pit the player's own.
+func _used(pit: Dictionary) -> bool:
+	if pit.get("kept",false): return true
+	if not pit.node.visible: return false
+	for group in ["build_surface","homestead","ground_plot","campfire"]:
+		for piece in get_tree().get_nodes_in_group(group):
+			if piece is Node3D and piece.global_position.distance_to(pit.node.global_position)<float(pit.size)+1.6: pit.kept = true;return true
+	return false
+
 func open_count() -> int: return pits.filter(func(pit: Dictionary) -> bool: return pit.node.visible).size()
 
 func _process(delta: float) -> void:
 	var any := false
 	for pit in pits:
 		if not pit.node.visible: continue
-		pit.age += delta
+		pit.age = minf(pit.age+delta,STAYS) if not _unseen(pit) or _used(pit) else pit.age+delta
 		if pit.age>=STAYS+CLOSES: pit.node.visible = false;continue
 		any = true
 		_show(pit)

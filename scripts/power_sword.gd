@@ -25,6 +25,7 @@ var swings := 0
 var _landed := false
 var _next := false
 var _idle := 9.0
+var _stuck := 0.0                    # seconds the blade still sits in the wood
 var _guard := 0.0
 var _trail: MeshInstance3D
 var _ribbon: Array = []
@@ -82,8 +83,9 @@ func _physics_process(delta: float) -> void:
 	_guard = move_toward(_guard,1.0 if guarding() else 0.0,delta*6.0)
 	if cut.is_empty(): _idle += delta;return
 	if not held(): cut = {};return
-	clock += delta
 	_idle = 0.0
+	if _stuck>0.0: _stuck -= delta;return
+	clock += delta
 	var t := clock/float(cut.time)
 	if not _landed and t>=float(cut.at): _landed = true;_land()
 	if t<1.0: return
@@ -128,14 +130,41 @@ func _land() -> void:
 			if effects!=null: effects.sparks(at,-ahead,14,Color(.75,.92,1))
 		elif target.has_method("take_power"): target.call("take_power",damage,player.global_position)
 		elif target.has_method("shake_tree"):
-			target.call("shake_tree",damage*1.5,player.global_position)
-			if effects!=null and effects.surfaces!=null: effects.surfaces.wood(at,-ahead,60.0)
+			# A thin young tree goes down in one cut, a grown one in two.
+			var high: Variant = target.get("tree_height")
+			if target.call("shake_tree",130.0 if (high is float and high<3.6) else damage*1.6,player.global_position):
+				if effects!=null and effects.surfaces!=null:
+					effects.surfaces.wood(at,-ahead,900.0)
+					if target.has_method("crown_point"): effects.surfaces.leaves(target.call("crown_point"),10,Color(.22,.38,.14),1.4)
+				_stuck = .13
+			else: _on_stone(at,-ahead,body,effects);continue
 		else: target.call("shatter",at,damage*1.6,player.global_position)
 		player.call("play_world_sfx",CONTACT.pick("metal" if target.has_method("take_hit") else "wood"),-2.0,at)
+	# The sweep also mows grass and small plants, and rings on bare stone.
+	for garden in get_tree().get_nodes_in_group("island_wild_plants"):
+		if player.global_position.y<garden.global_position.y+6.0 and garden.mow(player.global_position+ahead*1.4,1.15) and effects!=null and effects.surfaces!=null:
+			effects.surfaces.leaves(player.global_position+ahead*1.4+Vector3.DOWN*.5,8,Color(.30,.48,.16),.8)
+	if struck.is_empty() and effects!=null and effects.surfaces!=null:
+		var front := space.intersect_ray(PhysicsRayQueryParameters3D.create(chest,chest+(ahead+Vector3.DOWN*.25)*REACH,1,[player.get_rid()]))
+		if not front.is_empty():
+			var kind: String = effects.plasma().surface(front,player.get_node("Firearms"))
+			if kind=="stone": _on_stone(front.position,front.normal,front.collider,effects)
+			elif kind=="built": effects.surfaces.wood(front.position,front.normal,300.0);player.call("play_world_sfx",CONTACT.pick("wood"),-4.0,front.position)
 	if director!=null and not struck.is_empty():
 		director.shake(.42 if strong and float(cut.damage)>80.0 else .22)
 		if strong and float(cut.damage)>80.0: director.slow(.35,.10)
 	if director!=null and director.has_method("noise"): director.noise()
+
+## Steel on rock: a shower of sparks, a chip and a dark mark, and the arm jars.
+func _on_stone(at: Vector3, normal: Vector3, body: Node, effects: Node) -> void:
+	_stuck = .05
+	player.velocity -= _facing()*1.6
+	player.call("play_world_sfx",CONTACT.pick("metal"),-1.0,at)
+	if effects==null: return
+	effects.sparks(at,normal,22,Color(1,.70,.30))
+	effects.flare_light(at,Color(1,.7,.35),2.2,.10)
+	effects.scorch(at,normal,body,1.1)
+	effects.dust(at,.5)
 
 func _nearest(body: Node3D, chest: Vector3, ahead: Vector3) -> Vector3:
 	var space := player.get_world_3d().direct_space_state

@@ -674,7 +674,7 @@ func _sync_mode() -> void:
 	var fight: bool = fists and (can_blast or bow_equipped or bool(p.get_node("RobotDirector").call("fighting")))
 	var wheel: bool = fists and _wheel() != null and (can_blast or bow_equipped or bool(p.get_node("RobotDirector").call("fighting")) or not _wheel().call("owned").is_empty())
 	var trigger2: bool = bow_equipped and p.get("active_item") not in ["Bow","Spear"] and not swimming
-	var fight_state := [flying,fight,wheel,trigger2,p.get_node("SuitPowers").chosen if can_blast else "",flying and p.get_node("ExoSuit").boosting]
+	var fight_state := [flying,fight,wheel,trigger2,p.get_node("SuitPowers").chosen if can_blast else "",int(flying and p.get_node("ExoSuit").boosting)+int(flying and p.get_node("ExoSuit").sonic)]
 	if fight_state == _fight_state and can_reload == _btn_reload.visible and can_blast == _btn_blast.visible and mode == _mode and rope_busy == _rope_busy and swimming == _swimming \
 			and can_edit == _can_edit and can_interact == _can_interact and can_climb == _can_climb and tree_climb == _tree_climb \
 			and moving == _moving and rope_equipped == _rope_equipped and bow_equipped == _bow_equipped and can_build == _can_build and use_caption == _use_caption and boating==_boating:
@@ -699,7 +699,7 @@ func _sync_mode() -> void:
 	_btn_blast.visible = normal and can_blast and not swimming
 	_btn_dodge.visible = normal and fight
 	_btn_wheel.visible = normal and wheel
-	_btn_fire2.visible = normal and trigger2
+	_btn_fire2.visible = false
 	_btn_jump.visible = normal and not boating
 	_btn_leave.visible = normal and boating and use_caption!="LEAVE BOAT"
 	_btn_run.visible = normal and (moving or flying) and not boating
@@ -815,8 +815,11 @@ func _layout() -> void:
 	# edge and a second trigger, so firing never means letting go of the view.
 	_btn_wheel.size = Vector2.ONE * secondary
 	_btn_wheel.position = Vector2(maxf(margin,_dock.x-jr-gap*.5),_dock.y-jr-gap-secondary)
+	# Every firing and hitting button is on the right; the left has movement,
+	# the weapon wheel and the scope (AIM).
 	_btn_fire2.size = Vector2.ONE * secondary
-	_btn_fire2.position = _btn_wheel.position + Vector2(secondary+gap,0)
+	_btn_fire2.position = _btn_aim.position
+	_btn_aim.position = _btn_wheel.position + Vector2(secondary+gap,0)
 	# Build mode reuses the same thumb spots: PLACE where CAST is, ROT where USE is.
 	_btn_place.position = _btn_rope.position
 	_btn_place.size = _btn_rope.size
@@ -909,7 +912,7 @@ func _draw_action_button(b: Button) -> void:
 	elif kind == "trash":
 		ring = Color(0.95, 0.35, 0.30, 0.90)
 	elif b == _btn_run:
-		if pressed or (_fight_state.size() > 5 and _fight_state[5]):
+		if pressed or (_fight_state.size() > 5 and _fight_state[5] > 0):
 			draw_circle(center, r * 1.08, Color(0.95, 0.75, 0.35, 0.25))
 			ring = Color(0.98, 0.82, 0.45, 0.98)
 		else:
@@ -943,7 +946,7 @@ func _button_caption(b: Button) -> String:
 		if player != null and player.has_method("interaction_caption"):
 			return str(player.call("interaction_caption"))
 	var suited: bool = _fight_state.size() > 4 and _fight_state[4] != ""
-	var captions := {"jump": "FLY" if suited else "JUMP", "run": ("SLOWER" if _fight_state[5] else "FAST FLY") if suited and _fight_state[0] else "RUN", "hand": "USE", "down": "DOWN" if _fight_state.size() > 0 and _fight_state[0] else "DIVE", "dodge": "DODGE", "wheel": "WEAPONS", "shoot": "FIRE", "reload": "RELOAD", "blast": "BLAST", "hook": "CAST", "back": "RETURN", "climb": "CLIMB", "hammer": "BUILD", "x": "CANCEL", "check": "PLACE", "rot": "ROTATE", "next": "NEXT", "pencil": "EDIT", "trash": "REMOVE", "help": "HELP", "cam": "VIEW"}
+	var captions := {"jump": "FLY" if suited else "JUMP", "run": ["FAST FLY","SONIC","SLOW"][_fight_state[5]] if suited and _fight_state[0] else "RUN", "hand": "USE", "down": "DOWN" if _fight_state.size() > 0 and _fight_state[0] else "DIVE", "dodge": "DODGE", "wheel": "WEAPONS", "shoot": "FIRE", "reload": "RELOAD", "blast": "BLAST", "hook": "CAST", "back": "RETURN", "climb": "CLIMB", "hammer": "BUILD", "x": "CANCEL", "check": "PLACE", "rot": "ROTATE", "next": "NEXT", "pencil": "EDIT", "trash": "REMOVE", "help": "HELP", "cam": "VIEW"}
 	return str(captions.get(_button_icon_kind(b), "USE"))
 
 

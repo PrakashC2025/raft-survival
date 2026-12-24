@@ -182,6 +182,8 @@ func _physics_process(delta: float) -> void:
 	_flinch = maxf(0, _flinch - delta)
 	if respawn > 0:
 		respawn = maxf(0, respawn - delta)
+		# Nothing comes back to life while the survivor is still around.
+		if respawn <= 0 and _player!=null and _flat(home,_player.global_position)<90.0: respawn = 5.0
 		if respawn <= 0:
 			health = maximum_health()
 			visible = true
@@ -316,6 +318,8 @@ func _sea_alarm() -> void:
 func _try_bite(aboard: bool) -> void:
 	var reach:=5.0 if species=="Crocodile" else 2.8
 	if _bite>0 or Stats.health<=0 or global_position.distance_squared_to(_player.global_position)>=reach*reach:return
+	# Teeth reach across the ground, not up to someone climbing or flying away.
+	if _player.global_position.y-global_position.y>(1.9 if not aboard else 3.0) or _player.get_node("ExoSuit").flying:return
 	# It has to be facing the survivor to bite.
 	var to:=_player.global_position-global_position
 	if Vector2(to.x,to.z).length()>.6 and absf(angle_difference(_heading,DATA.heading_of(to)))>1.2:return
@@ -323,7 +327,7 @@ func _try_bite(aboard: bool) -> void:
 	_contact_sound(true)
 	if aboard or _player.get("is_swimming")==true:_sea_alarm()
 	if aboard and species=="Crocodile":_player.get("boat_vehicle").call("_water_contact",-3.0)
-	Stats.change_health(-14 if species=="Crocodile" else -10)
+	Stats.change_health(-_player.get_node("ExoSuit").bite(14.0 if species=="Crocodile" else 10.0))
 	_bite = 2
 	_player.call("_hud_toast", species.to_upper()+" ATTACK · KEEP YOUR DISTANCE")
 

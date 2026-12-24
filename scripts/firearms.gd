@@ -242,7 +242,7 @@ func fire() -> bool:
 				if swum>deep: hit = {};end = wet.position+travel*deep
 			else:
 				# The arc earths itself at the surface.
-				surfaces.splash(wet.position,Vector3.DOWN*9.0,.30)
+				effects.plasma().burst("water",{},wet.position,2.0)
 				hit = {};end = wet.position
 	var sight := (player.camera as Camera3D).global_position
 	preload("res://scripts/fruit_crown.gd").strike(get_tree(),sight,end,(end-sight).normalized()*1.8,.045)
@@ -270,6 +270,9 @@ func fire() -> bool:
 func _strike(hit: Dictionary, damage: float, effects: Node, travel: Vector3, data: Dictionary) -> void:
 	var target := hit.collider as Node
 	var at: Vector3 = hit.position
+	if not data.has("mass") and is_instance_valid(effects) and effects.surfaces!=null:
+		var blast: Node = effects.plasma()
+		blast.burst(blast.surface(hit,self),hit,at,2.0)
 	var metal := target!=null and target.has_method("take_hit")
 	if metal: target.call("take_hit",damage,at,player)
 	elif target!=null and target.is_in_group("huntable_bird"):
@@ -287,8 +290,7 @@ func _strike(hit: Dictionary, damage: float, effects: Node, travel: Vector3, dat
 		return
 	if is_instance_valid(effects) and effects.surfaces!=null and _is_sand(hit):
 		if not data.has("mass"):
-			effects.surfaces.pit(at,hit.normal,.95)   # the arc blows a pit, a bullet only a mark
-			return
+			return   # plasma_blast.gd has dug the crater; a bullet only leaves a mark
 		effects.surfaces.sand(at,(hit.normal as Vector3-travel*.25).normalized(),.5*float(data.get("mass",.05))*pow(float(data.get("speed",300.0)),2.0))
 		return
 	if is_instance_valid(effects): effects.sparks(at,hit.normal,10 if metal else 5,Color.WHITE if metal else Color(.8,.7,.55))

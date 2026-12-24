@@ -1,0 +1,129 @@
+extends Node3D
+## What a plasma hit does to the thing it lands on (suit powers, missiles and
+## the Arc Cannon). Ground: crater, fireball, burning patches, scorched grass.
+## Water: a tall column, steam and a flash under the surface. Stone: hot sparks
+## and splinters. Wood and living things: flames that go on hurting.
+const FIRE := preload("res://textures/fx/fire.png")
+const PATCHES := 9
+const BURNS := 6.5
+const BLUE := Color(.45,.78,1.0)
+var effects: Node3D
+var fires: Array[Dictionary] = []
+var _steam: Array[CPUParticles3D] = []
+var _next_steam := 0
+
+func _ready() -> void:
+	top_level = true
+	for index in PATCHES:
+		var flame: CPUParticles3D = effects._cloud(FIRE,true,.55,14,.75,[Color(1,.75,.35,0),Color(1,.62,.22,.85),Color(1,.32,.08,.55),Color(.3,.1,.05,0)],Vector2(.7,1.5))
+		flame.one_shot = false;flame.explosiveness = 0.0
+		flame.direction = Vector3.UP;flame.spread = 14.0
+		flame.gravity = Vector3(0,1.6,0)
+		flame.initial_velocity_min = .5;flame.initial_velocity_max = 1.5
+		flame.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		var glow: OmniLight3D = null
+		if index%3==0:
+			glow = OmniLight3D.new();glow.light_color = Color(1,.55,.2);glow.omni_range = 6.0;glow.light_energy = 0.0;glow.shadow_enabled = false
+			add_child(glow)
+		fires.append({"flame":flame,"light":glow,"left":0.0,"size":1.0,"tick":0.0,"at":Vector3.ZERO})
+	for index in 3:
+		var cloud: CPUParticles3D = effects._cloud(effects.SMOKE,false,1.1,16,1.8,[Color(1,1,1,0),Color(.95,.98,1,.55),Color(.92,.96,1,.28),Color(.9,.95,1,0)],Vector2(.6,2.2))
+		cloud.direction = Vector3.UP;cloud.spread = 40.0;cloud.gravity = Vector3(0,.8,0)
+		cloud.initial_velocity_min = 1.5;cloud.initial_velocity_max = 5.0
+		cloud.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		_steam.append(cloud)
+	set_physics_process(false)
+
+static func surface(hit: Dictionary, guns: Node) -> String:
+	if hit.is_empty(): return "air"
+	if guns._is_sand(hit): return "ground"
+	var node := hit.collider as Node
+	while node!=null:
+		if node.has_method("take_hit"): return "metal"
+		if node.has_method("take_power"): return "flesh"
+		if node.get("required_tool")=="Pickaxe": return "stone"
+		if node.has_method("shake_tree"): return "wood"
+		if "rock" in str(node.name).to_lower() or "stone" in str(node.name).to_lower(): return "stone"
+		if node.is_in_group("island"): return "stone"      # steep or bare ground
+		if node.is_in_group("raft") or node.is_in_group("build_surface") or node.is_in_group("homestead"): return "built"
+		node = node.get_parent()
+	return "built"
+
+## `size` 1 is a palm blast; the Arc Cannon and the shockwave are about 2.
+func burst(kind: String, hit: Dictionary, at: Vector3, size: float) -> void:
+	effects.flare_light(at+Vector3.UP*.4,BLUE,6.0*size,.45)
+	effects.ring(at,.2,3.2*size,.32,Color(.5,.85,1,.8))
+	var normal: Vector3 = hit.get("normal",Vector3.UP)
+	match kind:
+		"water":
+			effects.surfaces.splash(at,Vector3.DOWN*(12.0+5.0*size),.42*size,true,5.0*size)
+			for step in 4: effects.surfaces.splash(at+Vector3(cos(step*1.6),0,sin(step*1.6))*.9*size,Vector3.DOWN*8.0,.22*size,false)
+			var cloud := _steam[_next_steam];_next_steam = (_next_steam+1)%_steam.size()
+			cloud.global_position = at+Vector3.UP*.4;cloud.emission_sphere_radius = .7*size;cloud.restart()
+			effects.flare_light(at+Vector3.DOWN*.8,Color(.3,.85,1),9.0*size,.6)
+			_hurt(at,2.6*size,30.0*size)
+		"ground":
+			effects.surfaces.pit(at,normal,1.15*size)
+			effects.explosion(at+normal*.2,.85*size)
+			var turn := randf()*TAU
+			for step in 2+int(size>1.4):
+				var side := Vector3(cos(turn+step*2.1),0,sin(turn+step*2.1))*size*1.25
+				ignite(_ground(at+side),.55+.3*size)
+			burn_grass(at,2.0*size)
+		"wood":
+			effects.explosion(at,.55*size)
+			ignite(at+normal*.05,.6)
+			effects.scorch(at,normal,hit.collider,2.2*size)
+		"stone":
+			effects.sparks(at,normal,24,Color(1,.72,.35))
+			effects.dust(at,1.3*size)
+			effects.explosion(at+normal*.15,.5*size)
+			effects.scorch(at,normal,hit.collider,2.4*size)
+			effects.surfaces.sand(at,normal,900.0*size,Color(.42,.42,.44),false)
+		"flesh": effects.explosion(at,.4*size)
+		"metal": effects.sparks(at,normal,22,Color(.75,.93,1))
+		"built":
+			effects.explosion(at+normal*.1,.4*size)
+			effects.scorch(at,normal,hit.collider,1.8*size)
+
+func _ground(at: Vector3) -> Vector3:
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*1.5,at+Vector3.DOWN*2.5,1))
+	return hit.position if not hit.is_empty() else at
+
+func ignite(at: Vector3, size: float) -> void:
+	var sea := get_tree().get_first_node_in_group("ocean")
+	if sea!=null and at.y<float(sea.call("get_height",at)): return
+	var pick: Dictionary = fires[0]
+	for fire in fires:
+		if fire.left<pick.left: pick = fire
+	pick.left = BURNS*randf_range(.8,1.15);pick.size = size;pick.tick = 0.0;pick.at = at
+	var flame := pick.flame as CPUParticles3D
+	flame.global_position = at+Vector3.UP*.1
+	flame.emission_sphere_radius = .35*size
+	flame.scale_amount_min = .8*size;flame.scale_amount_max = 1.5*size
+	flame.emitting = true
+	if pick.light!=null: (pick.light as OmniLight3D).global_position = at+Vector3.UP*.7
+	set_physics_process(true)
+
+func burning() -> int: return fires.filter(func(fire: Dictionary) -> bool: return fire.left>0.0).size()
+
+func _physics_process(delta: float) -> void:
+	var any := false
+	for fire in fires:
+		if fire.left<=0.0: continue
+		fire.left -= delta;fire.tick -= delta
+		if fire.light!=null: fire.light.light_energy = maxf(0.0,minf(1.0,fire.left))*(1.5+.4*sin(fire.left*23.0))
+		if fire.left<=0.0: fire.flame.emitting = false;continue
+		any = true
+		if fire.tick<=0.0:
+			fire.tick = .5
+			_hurt(fire.at,.8+.6*fire.size,5.0)
+	if not any: set_physics_process(false)
+
+func _hurt(at: Vector3, radius: float, damage: float) -> void:
+	for group in ["huntable_animal","shark"]:
+		for beast in get_tree().get_nodes_in_group(group):
+			if beast is Node3D and beast.has_method("take_power") and beast.global_position.distance_to(at)<radius: beast.take_power(damage,at)
+
+func burn_grass(at: Vector3, radius: float) -> void:
+	for garden in get_tree().get_nodes_in_group("island_wild_plants"): garden.mow(at,radius)

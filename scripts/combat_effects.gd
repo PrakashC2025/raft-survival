@@ -414,6 +414,15 @@ func explosion(at: Vector3, size: float = 1.0) -> void:
 	flare_light(at,Color(1,.62,.28),5.0,.35)
 	ring(at,.3,2.6*size,.35,Color(1,.7,.3,.7))
 
+## Plasma against ground, water, stone, wood and flesh (plasma_blast.gd).
+var _plasma: Node3D
+func plasma() -> Node3D:
+	if _plasma==null:
+		_plasma = preload("res://scripts/plasma_blast.gd").new()
+		_plasma.effects = self
+		add_child(_plasma)
+	return _plasma
+
 func ring(at: Vector3, from: float, to: float, seconds: float, color: Color) -> void:
 	var pick: Dictionary = _rings[0]
 	for entry in _rings:
