@@ -14,6 +14,15 @@ The sections dated 2026-12-23 were written from the source. These systems were c
 - **Build menu** (`scripts/craft_menu.gd`): BUILD and MAKE tabs, sections with picture cards (`scripts/piece_art.gd`), green when affordable, recent pieces. One tap on an affordable piece starts placing it. The build dock has an ALL tile. A new piece goes in a section through `PIECE_SECTION` in `scripts/build_sections.gd`; unlisted pieces show under STRUCTURE.
 - **Save:** two added keys, `buffs` (benefit id to seconds left) and `build_menu` (mode, section, recent). Old saves load with none.
 
+### Rowboat hull, seating, sea and raft rig (2026-12-24)
+
+- **One rowboat** (`rowboat_visual.gd`): always the built-in planked boat (about 4,600 triangles, one timber shader `rowboat_planks.gdshader` plus iron). The optional `models/hunting_rowboat.glb` is no longer loaded, because the sea cut must match the hull exactly.
+- **Dry hull** (`main.gdshader`, uniforms `hull_cut`, `world_to_hull`, `hull_speed` from `ocean.gd`): sea fragments inside the planking are discarded, following the boat's heave, pitch and roll. The shader repeats `hull_half_width()`; keep them in step. Water more than a quarter of the hull depth above the gunwale is not cut. The same block draws the waterline, bow foam and wake.
+- **Floating** (`rowboat.gd` `_float_on_sea()`): height, pitch and roll follow the water under bow, stern and both sides. Blades splash at the start of each stroke and a bow spray shows at speed.
+- **Seated rowing** (`held_arm_pose.gd` `_seat_in_boat()`): hips on the middle bench, feet on the floorboards, hands on the oar grips, leaning with the stroke. First person shows the body and lowers the eye through the `seat_offset` meta on `CamPivot` (read by `camera_smoother.gd`).
+- **Raft rig** (`raft.gd`): bellied sewn canvas on a timber mast with boom, yard and stays; painted outboard cowl. The raft foam ring now fades outward.
+- **Tests:** `tests/boat_hull_smoke.gd`.
+
 ### Tree climbing, falls and fruit (2026-12-23)
 
 - **Climbing** (`scripts/tree_climber.gd`): aim at a tree from close by and press CLIMB (C on desktop). One press is one 0.36 m step; holding up or down keeps moving, left/right goes round the trunk, JUMP leaps off. A step costs 2.4 stamina, hanging drains slowly, and stamina does not recover on the tree; with none left the survivor slides down. First person switches to third person for the climb. `held_arm_pose.gd` places hands and feet on the bark.
@@ -83,7 +92,11 @@ The sections dated 2026-12-23 were written from the source. These systems were c
 ### Guns, Exo Suit and baked models (2026-12-23)
 
 - **Guns** (`scripts/firearms.gd`): Salvage Pistol (18 damage, 12 rounds), Scrap Rifle (19, 30, automatic), Arc Cannon (125, 5, splash). Hold USE or the left mouse button to fire, R or RELOAD to reload. Pistol and Rifle use Ammo Clips; the Cannon uses Power Cells.
-- **Exo Suit** (`scripts/exo_suit.gd`): takes 65% of a hit from its battery, flies while JUMP is held in the air (to about 16 m above sea level), and BLAST (G, costs 35) hits machines within 9 m.
+- **Exo Suit** (`scripts/exo_suit.gd`): takes 65% of a hit from its battery. Holding JUMP in the air starts the jets (flames under both boots and palms); letting go hovers, JUMP climbs to about 26 m above the sea, DIVE sinks, and landing, swimming or an empty battery ends the flight. SPRINT flies at 14 m/s. The third person camera moves back so the boots stay in view.
+- **Suit powers** (`scripts/suit_powers.gd`, POWER button or G): Palm Blast 48, Wrist Guns 15 a round, Missiles 4 x 58 homing, Chest Beam 240 over a second, Shockwave 60 within 9 m. They use `firearms.trace()`, so range, walls and the sea stop them. With a weapon in the hand only the left palm fires. Saved as `suit_power`.
+- **Power Sword** (`scripts/power_sword.gd`): three-cut combo 46/50/92, a spinning cut of 85 during a dodge, AIM blocks 75% of a frontal hit. **Dodge** (`scripts/dodge.gd`, DODGE or Left Alt): a roll that no hit touches; it stops at the raft edge.
+- **Poses** (`scripts/suit_pose.gd`, run by `held_arm_pose.gd`): flight, palm fire and rolls are placed on the final skeleton. Values other nodes need (`palm_at`, `boot_at`) are kept from the skeleton's update, because the posed skeleton exists only during that call.
+- **Weapon wheel** (`scripts/weapon_wheel.gd`, WEAPONS or X): time runs at 6% while it is open; suit powers left, owned weapons right.
 - **Baked models:** `tools/modelling/` (`guns.py`, `robots.py`, `suit.py`, `sdf_kit.py`; needs Python with `bpy`, numpy, scipy, scikit-image) writes to `models/armoury/`, loaded by `scripts/armoury.gd`.
 - **While a model is missing:** `has()` checks only the `.glb`. A missing gun or machine part is an empty mesh, so it is invisible but still works. A missing suit is not drawn and the survivor's own body stays visible; its protection and flight still work.
 
@@ -402,7 +415,7 @@ Verification: new `tests/torch_fire_smoke.gd` (14 checks) uses the real aim ray 
 
 ### Fresh-download fixes, Sculta low-poly models, ocean crests and story chapters (2026-12-17)
 
-**Missing models.** `.gitignore` excludes six large models from GitHub (`tomato_plant`, `potato_plant`, `hunting_boar`, `hunting_crocodile`, `hunting_rowboat`, `hunting_workbench`), so a fresh clone failed to compile `plant_instance.gd` and New Game loading stopped. `scripts/model_fallback.gd` now uses the owner's model when it exists and otherwise a tracked substitute: the new low-poly tomato, potato and crocodile in `models/lowpoly/`, and `wild_boar.glb` for the boar. The rowboat and workbench fall back to their existing procedural builds, the main menu only pre-warms models that exist, and boar ear/croc jaw animation skips nodes a substitute does not have. With the owner's own files present, nothing changes.
+**Missing models.** `.gitignore` excludes six large models from GitHub (`tomato_plant`, `potato_plant`, `hunting_boar`, `hunting_crocodile`, `hunting_rowboat`, `hunting_workbench`), so a fresh clone failed to compile `plant_instance.gd` and New Game loading stopped. `scripts/model_fallback.gd` now uses the owner's model when it exists and otherwise a tracked substitute: the new low-poly tomato, potato and crocodile in `models/lowpoly/`, and `wild_boar.glb` for the boar. The workbench falls back to its existing procedural build and the rowboat is always procedural, the main menu only pre-warms models that exist, and boar ear/croc jaw animation skips nodes a substitute does not have. With the owner's own files present, nothing changes.
 
 **Sculta models.** `models/coastal_fish.glb` is replaced by a low-poly Sculta fish (about 25 KB instead of 8 MB) with separate Body, TailFin (pivoted at the tail joint), DorsalFin, VentralFin, PectoralFins and Eyes parts; it keeps the original's length, +X heading and scale, so schools, shoals, nets, hand-held fish, carcasses and dive creatures use it unchanged. Sources for the fish, tomato, potato and crocodile are in `tools/sculta/*.sculta` and rebuild with `sculta eval <file> --scene --out <file>.glb`.
 

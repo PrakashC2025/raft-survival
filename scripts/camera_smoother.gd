@@ -42,16 +42,18 @@ func _physics_process(_delta: float) -> void:
 func _process(_delta: float) -> void:
 	if pivot == null or not is_instance_valid(pivot) or player == null:
 		return
+	# A seated survivor (rowboat) looks from lower down.
+	var rest: Vector3 = _base_offset + pivot.get_meta("seat_offset", Vector3.ZERO)
 	if _ready_ticks < 2 or not player.is_inside_tree():
-		pivot.position = _base_offset
+		pivot.position = rest
 		return
 	# A teleport inside the current tick is not recorded yet: never trail it.
 	if player.global_position.distance_to(_curr) > SNAP_DISTANCE:
 		_prev = player.global_position
 		_curr = _prev
-		pivot.position = _base_offset
+		pivot.position = rest
 		return
 	var fraction := clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
 	var shown := _prev.lerp(_curr, fraction)
 	var lag := shown - player.global_position
-	pivot.position = _base_offset + player.global_basis.inverse() * lag
+	pivot.position = rest + player.global_basis.inverse() * lag

@@ -22,33 +22,10 @@ func _process_modification() -> void:
 func _pose_hands() -> void:
 	var rig := get_skeleton()
 	if rig == null or player == null or upper < 0 or lower < 0 or wrist < 0: return
-	if int(player.get("cam_mode")) < 1: return
 	var boat:=player.get("boat_vehicle") as CharacterBody3D
 	if is_instance_valid(boat):
-		for side in ["R","L"]:
-			var thigh:=rig.find_bone("UpperLeg."+side);var calf:=rig.find_bone("LowerLeg."+side)
-			var foot:=rig.find_bone("Foot."+side)
-			var foot_target:=boat.to_global(Vector3(.17 if side=="R" else -.17,.05,-.17))
-			if not boat.transition_kind.is_empty() and foot>=0:
-				var rest: Vector3=(rig.global_transform*rig.get_bone_global_pose(foot)).origin
-				var sit:=smoothstep(.15,.90,float(boat.transition_progress))
-				foot_target=foot_target.lerp(rest,sit) if boat.transition_kind=="leave" else rest.lerp(foot_target,sit)
-			_solve(rig,thigh,calf,foot,foot_target,1,boat.global_basis*Vector3(0,.25,-1))
-		if not boat.transition_kind.is_empty():
-			_solve(rig,upper,lower,wrist,boat.to_global(Vector3(.60,.35,.48)),1)
-			_solve(rig,rig.find_bone("UpperArm.L"),rig.find_bone("LowerArm.L"),rig.find_bone("Wrist.L"),boat.to_global(Vector3(-.60,.35,.48)),-1)
-			return
-		if not player.call("boat_consumption_active"):
-			var visual:=boat.get("_visual") as Node3D
-			var right_oar:=visual.get_node("Oars/OarRight") as Node3D;var left_oar:=visual.get_node("Oars/OarLeft") as Node3D
-			_solve(rig,upper,lower,wrist,right_oar.to_global(Vector3(-.36,.04,0)),1)
-			_solve(rig,rig.find_bone("UpperArm.L"),rig.find_bone("LowerArm.L"),rig.find_bone("Wrist.L"),left_oar.to_global(Vector3(.36,.04,0)),-1)
-			for side in ["R","L"]:
-				for finger in ["Index","Middle","Ring","Pinky"]:
-					for joint in [1,2,3,4]:
-						var bone:=rig.find_bone("%s%d.%s"%[finger,joint,side])
-						if bone>=0:_curl_finger(rig,bone,.8)
-			return
+		_seat_in_boat(rig,boat);return
+	if int(player.get("cam_mode")) < 1: return
 	var climber:=player.get_node_or_null("TreeClimber")
 	if climber!=null and climber.active:
 		for side in ["R","L"]:
@@ -120,6 +97,76 @@ func _pose_hands() -> void:
 	for bone in _thumb_bones:
 		var right_thumb:=rig.get_bone_name(bone).ends_with(".R")
 		_curl_finger(rig,bone,(curl if right_thumb else left_curl if left_grip else 0.0)*.65)
+
+## Hips on the bench, soles on the floorboards, hands round the oar handles.
+## In first person the same body is drawn without its head.
+func _seat_in_boat(rig: Skeleton3D,boat: CharacterBody3D) -> void:
+	var first:=int(player.get("cam_mode"))==0
+	var using: bool=player.call("boat_consumption_active")
+	var moving: bool=not str(boat.transition_kind).is_empty()
+	if first:
+		# Shrinking the neck takes the head with it and leaves no open collar.
+		var head:=rig.find_bone("Neck")
+		if head>=0:rig.set_bone_pose_scale(head,Vector3.ONE*.001)
+		# The first person viewmodel takes over the hands while eating.
+		if using and not moving:
+			for side in ["R","L"]:
+				var shoulder:=rig.find_bone("Shoulder."+side)
+				if shoulder>=0:rig.set_bone_pose_scale(shoulder,Vector3.ONE*.001)
+	var sat:=1.0
+	if moving:
+		sat=smoothstep(.15,.90,float(boat.transition_progress))
+		if boat.transition_kind=="leave":sat=1.0-sat
+	var inverse:=rig.global_transform.affine_inverse()
+	var hips:=rig.find_bone("Hips")
+	if hips>=0:
+		var pose:=rig.get_bone_global_pose(hips)
+		pose.origin=pose.origin.lerp(inverse*boat.to_global(boat.HIPS),sat)
+		rig.set_bone_global_pose(hips,pose)
+	var spine:=rig.find_bone("Spine")
+	if spine>=0:
+		var pose:=rig.get_bone_global_pose(spine)
+		var across:=(inverse.basis*boat.global_basis.x).normalized();var ahead:=(inverse.basis*-boat.global_basis.z).normalized()
+		# Lean with the stroke and hold the shoulders against the roll.
+		pose.basis=Basis(ahead,boat.rotation.z*.5*sat)*Basis(across,-float(boat.lean)*sat)*pose.basis
+		rig.set_bone_global_pose(spine,pose)
+	for side in ["R","L"]:
+		var sign_of:=1.0 if side=="R" else -1.0
+		var foot:=rig.find_bone("Foot."+side)
+		if foot<0:continue
+		var flat:=rig.get_bone_global_pose(foot)
+		var sole:=boat.to_global(Vector3(boat.FOOT.x*sign_of,boat.FOOT.y,boat.FOOT.z))
+		_solve(rig,rig.find_bone("UpperLeg."+side),rig.find_bone("LowerLeg."+side),foot,(rig.global_transform*flat.origin).lerp(sole,sat),1,boat.global_basis*Vector3(sign_of*.25,1,-.4))
+		var placed:=rig.get_bone_global_pose(foot);placed.basis=flat.basis;rig.set_bone_global_pose(foot,placed)
+	if using and not moving:return
+	var visual:=boat.get("_visual") as Node3D
+	for side in ["R","L"]:
+		var sign_of:=1.0 if side=="R" else -1.0
+		var up:=rig.find_bone("UpperArm."+side);var low:=rig.find_bone("LowerArm."+side);var end:=rig.find_bone("Wrist."+side)
+		if up<0 or end<0:continue
+		var oar:=visual.get_node("Oars/OarRight" if side=="R" else "Oars/OarLeft") as Node3D
+		var grip:=oar.to_global(Vector3(-sign_of*.375,0,0))
+		if moving:grip=boat.to_global(Vector3(.60*sign_of,.45,.48))
+		var shoulder:=rig.global_transform*rig.get_bone_global_pose(up).origin
+		var knuckles:=grip+boat.global_basis.y*.035
+		var wrist_at:=knuckles+(shoulder-grip).normalized()*.085
+		_solve(rig,up,low,end,wrist_at,sign_of,boat.global_basis*Vector3(sign_of,-.6,.3))
+		if moving:continue
+		# Knuckles over the handle, fingers wrapped round it.
+		var knuckle:=rig.find_bone("Middle1."+side)
+		if knuckle>=0:
+			var hand:=rig.get_bone_global_pose(end)
+			var direction:=rig.get_bone_global_pose(knuckle).origin-hand.origin
+			var toward:=inverse*knuckles-hand.origin
+			if direction.length_squared()>.000001 and toward.length_squared()>.000001:
+				hand.basis=Basis(Quaternion(direction.normalized(),toward.normalized()))*hand.basis
+				rig.set_bone_global_pose(end,hand)
+		for finger in ["Index","Middle","Ring","Pinky"]:
+			for joint in [1,2,3,4]:
+				var bone:=rig.find_bone("%s%d.%s"%[finger,joint,side])
+				if bone>=0:_curl_finger(rig,bone,1.2)
+		var thumb:=rig.find_bone("Thumb2."+side)
+		if thumb>=0:_curl_finger(rig,thumb,.6)
 
 func _curl_finger(rig: Skeleton3D,bone: int,curl: float) -> void:
 	var finger_pose := rig.get_bone_global_pose(bone)

@@ -10,6 +10,9 @@ const OUTER := 1.55
 const Y_TOP := -0.13    # just under the hull bottom (no seam/z-fight)
 const Y_BOT := -0.55
 const PERIM := 8.0      # 4 sides of length 2
+# raft_foam.gdshader weights foam by 0.25 + 0.75 v, so this v is no foam at all:
+# the ring fades outward instead of ending in a hard pale sheet.
+const FADED_V := -1.0 / 3.0
 
 # Corners in perimeter order: SE, NE, NW, SW.
 const CORNERS := [Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1)]
@@ -98,10 +101,8 @@ func _build_mesh() -> ArrayMesh:
 		verts.append(Vector3(c.x * OUTER, Y_TOP, c.y * OUTER))
 		verts.append(Vector3(n.x * OUTER, Y_TOP, n.y * OUTER))
 		verts.append(Vector3(n.x * OUTER, Y_BOT, n.y * OUTER))
-		uvs.append(Vector2(u0, 0.0))
-		uvs.append(Vector2(u0, 1.0))
-		uvs.append(Vector2(u1, 1.0))
-		uvs.append(Vector2(u1, 0.0))
+		for u in [u0, u0, u1, u1]:
+			uvs.append(Vector2(u, FADED_V))
 		for k in 4:
 			normals.append(outward)
 		idx.append_array([o0, o0 + 2, o0 + 1, o0, o0 + 3, o0 + 2])
@@ -119,8 +120,8 @@ func _build_mesh() -> ArrayMesh:
 		verts.append(Vector3(n.x * OUTER, Y_TOP, n.y * OUTER))
 		verts.append(Vector3(n.x * INNER, Y_TOP, n.y * INNER))
 		uvs.append(Vector2(u0, 1.0))
-		uvs.append(Vector2(u0, 1.0))
-		uvs.append(Vector2(u1, 1.0))
+		uvs.append(Vector2(u0, FADED_V))
+		uvs.append(Vector2(u1, FADED_V))
 		uvs.append(Vector2(u1, 1.0))
 		for k in 4:
 			normals.append(Vector3.UP)

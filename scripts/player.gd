@@ -897,7 +897,8 @@ func _apply_camera_mode(_initial: bool = false) -> void:
 	# TPS: the spring arm pulls the camera behind/above; draw the body.
 	var is_third := cam_mode != CAM_FPS
 	if _body_visual != null:
-		_body_visual.visible = is_third
+		# In the boat the seated body stays visible: legs and hands on the oars.
+		_body_visual.visible = is_third or is_instance_valid(boat_vehicle)
 	_set_viewmodel_visible(not is_third)
 	if _third_person_launcher != null and is_instance_valid(_third_person_launcher):
 		_third_person_launcher.visible = is_third and active_item == "Rope" and not is_instance_valid(boat_vehicle) and not is_instance_valid(get_node("HuntingCargo").held)

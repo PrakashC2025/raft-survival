@@ -90,9 +90,10 @@ uniform float wave_time = 0.0;
 uniform bool raft_displacement = false;
 uniform mat4 world_to_raft;
 uniform sampler2D raft_deck : filter_nearest, repeat_disable;
-uniform bool boat_displacement = false;
-uniform vec4 boat_cut = vec4(0.0);
-uniform float boat_waterline = 0.0;
+// Rowboat: the sea is cut away inside the hull and foams where it meets it.
+uniform bool hull_cut = false;
+uniform mat4 world_to_hull;
+uniform float hull_speed = 0.0;   // 0 at rest, 1 at full rowing speed
 
 // Wave crest level (-1 trough .. +1 crest) interpolated to the fragment
 // so the surface can shade rolling wave bands + crest foam.
@@ -232,14 +233,41 @@ void vertex() {
 }
 
 void fragment() {
-	// The open boat contains air. Only its small, tapered interior cuts water.
-	if (boat_displacement) {
-		vec2 d = world_pos.xz - boat_cut.xy;
-		if (dot(d,d)<4.0 && abs(world_pos.y-boat_waterline)<0.65) {
-			vec2 p = vec2(boat_cut.z*d.x-boat_cut.w*d.y,boat_cut.w*d.x+boat_cut.z*d.y);
-			float t = clamp((p.y+1.72)/3.28,0.0,1.0);
-			float half_width = pow(max(sin(t*3.14159265),0.0),0.60)*0.34;
-			if (p.y>-1.64 && p.y<1.49 && abs(p.x)<half_width) discard;
+	// The open boat holds air. Cut the sea inside its planking, following the
+	// boat's own heave, pitch and roll. Same curve as rowboat_visual.gd
+	// hull_half_width(); the cut edge stays inside the plank thickness.
+	float boat_foam = 0.0;
+	if (hull_cut) {
+		vec3 q = (world_to_hull * vec4(world_pos, 1.0)).xyz;
+		if (abs(q.x) < 3.0 && q.z > -2.6 && q.z < 8.0 && abs(q.y) < 1.2) {
+			float t = clamp((q.z + 1.8) / 3.6, 0.0, 1.0);
+			float lift = pow(abs(t - 0.5) * 2.0, 3.0) * 0.14;
+			float h = (q.y + 0.23 - lift) / 0.66;
+			float beam = max(0.025, pow(max(sin(t * 3.14159265), 0.0), 0.65) * 0.74);
+			float half_width = beam * mix(0.45, 1.0, pow(clamp(h, 0.0, 1.0), 0.75));
+			bool along = abs(q.z) < 1.8;
+			// Water standing well over the gunwale is left alone: cutting it would
+			// open a window into the sea beside the boat.
+			if (along && h > 0.0 && h < 1.25 && abs(q.x) < half_width - 0.012) { discard; }
+			vec2 drift = vec2(0.0, -wave_time * (0.6 + hull_speed * 5.0));
+			float churn = water_noise(q.xz * vec2(19.0, 11.0) + drift * 2.6).x * 0.6 + water_noise(q.xz * vec2(6.0, 3.0) + drift).x * 0.4;
+			float side = abs(q.x) - half_width;
+			// A thin lapping line round the hull, swelling into a bow wave.
+			if (q.z > -1.95 && q.z < 1.95) {
+				float bow = 1.0 - smoothstep(-1.5, 0.2, q.z);
+				float reach = 0.07 + hull_speed * (0.06 + bow * 0.22);
+				boat_foam = (1.0 - smoothstep(0.02, reach, side)) * step(-0.05, side) * (0.22 + hull_speed * (0.3 + bow * 0.55));
+			}
+			// Short wake: churned water astern and two spreading crests.
+			float aft = q.z - 1.6;
+			if (aft > 0.0) {
+				float fade = (1.0 - smoothstep(1.0, 6.0, aft)) * smoothstep(0.0, 0.3, aft);
+				float arm = abs(q.x) - (0.28 + aft * 0.34);
+				float crests = 1.0 - smoothstep(0.01, 0.07 + aft * 0.03, abs(arm));
+				float middle = (1.0 - smoothstep(0.08, 0.42 + aft * 0.08, abs(q.x))) * (1.0 - smoothstep(0.5, 3.5, aft));
+				boat_foam += (crests * 0.55 + middle * 0.45) * fade * hull_speed;
+			}
+			boat_foam *= smoothstep(0.42, 0.78, churn);
 		}
 	}
 	// Solid deck volume displaces water; crests cannot flood through timber.
@@ -553,6 +581,8 @@ void fragment() {
 	float shore_foam = 1.0 - smoothstep(0.03, 0.24, abs(shore_depth));
 	shore_foam *= smoothstep(0.22, 0.72, ripple.x + sin(t * 0.9) * 0.13);
 	light_add += foam_col * shore_foam * 0.38;
+
+	light_add += foam_col * boat_foam * 0.3;
 
 	// Never-black floor keeps the water reading as water even in deep night.
 	// A small additive night fill retains wave/reflection contrast. A large

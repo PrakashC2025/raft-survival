@@ -1,4 +1,5 @@
 extends AnimatableBody3D
+const ROWBOAT_ART := preload("res://scripts/rowboat_visual.gd")
 const OBJECT_MATERIALS := preload("res://scripts/object_materials.gd")
 const COURSE_SKIP := preload("res://scripts/course_skip.gd")
 
@@ -360,29 +361,58 @@ func _build_sail_visual() -> void:
 	rig.name = "SailUpgradeVisual"
 	rig.position = Vector3(0.0, 0.16, -0.15)
 	add_child(rig)
-	var wood := _mat(Color(0.36, 0.20, 0.1), 0.82)
-	var canvas := OBJECT_MATERIALS.make(OBJECT_MATERIALS.Kind.CLOTH, Color(0.74, 0.68, 0.52), 0.9)
-	var mast_mesh := CylinderMesh.new()
-	mast_mesh.top_radius = 0.045
-	mast_mesh.bottom_radius = 0.075
-	mast_mesh.height = 3.8
-	mast_mesh.radial_segments = 8
-	_add_mesh(rig, "Mast", mast_mesh, wood, Vector3(0.0, 1.9, 0.0))
-	var sail_mesh := QuadMesh.new()
-	sail_mesh.size = Vector2(2.15, 2.35)
+	# Spars and rigging share the rowboat's timber and rope material.
+	var spars := ROWBOAT_ART._begin()
+	ROWBOAT_ART._sweep(spars, [Vector3.ZERO, Vector3(0, 1.9, 0), Vector3(0, 3.8, 0)], ROWBOAT_ART._round(0.062, 8), ROWBOAT_ART.OAK, 0.3, true, 1.0, Vector3.BACK)
+	_spar(rig, spars, "Mast")
+	for spar in [["Boom", 1.18], ["Yard", 3.55]]:
+		spars = ROWBOAT_ART._begin()
+		ROWBOAT_ART._sweep(spars, [Vector3(-1.14, spar[1], -0.06), Vector3(0, spar[1], -0.06), Vector3(1.14, spar[1], -0.06)], ROWBOAT_ART._round(0.038, 7), ROWBOAT_ART.OAK, 0.8, true)
+		_spar(rig, spars, spar[0])
+	spars = ROWBOAT_ART._begin()
+	for side in [-1.0, 1.0]:
+		ROWBOAT_ART._sweep(spars, [Vector3(0, 3.72, 0), Vector3(side * 0.82, 0.02, 0.55)], ROWBOAT_ART._round(0.012, 4), ROWBOAT_ART.ROPE, 0.2, true)
+		ROWBOAT_ART._sweep(spars, [Vector3(side * 1.1, 1.18, -0.06), Vector3(side * 0.82, 0.02, 0.55)], ROWBOAT_ART._round(0.01, 4), ROWBOAT_ART.ROPE, 0.6, true)
+	_spar(rig, spars, "Rigging")
 	var sail := MeshInstance3D.new()
 	sail.name = "Canvas"
-	sail.mesh = sail_mesh
+	sail.mesh = _sail_mesh()
+	var canvas := StandardMaterial3D.new()
+	canvas.albedo_texture = preload("res://textures/construction/survivalist_weave.png")
+	canvas.vertex_color_use_as_albedo = true
+	canvas.vertex_color_is_srgb = true
+	canvas.uv1_scale = Vector3(5, 5, 1)
+	canvas.roughness = 0.95
+	canvas.cull_mode = BaseMaterial3D.CULL_DISABLED
 	sail.material_override = canvas
-	sail.position = Vector3(0.0, 2.35, -0.035)
 	sail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rig.add_child(sail)
-	var boom := CylinderMesh.new()
-	boom.top_radius = 0.035
-	boom.bottom_radius = 0.035
-	boom.height = 2.2
-	boom.radial_segments = 7
-	_add_mesh(rig, "Boom", boom, wood, Vector3(0.0, 1.18, -0.05), Vector3(0.0, 0.0, PI * 0.5))
+
+func _spar(parent: Node3D, surface: SurfaceTool, node_name: String) -> void:
+	surface.generate_tangents()
+	_add_mesh(parent, node_name, surface.commit(), ROWBOAT_ART.material(), Vector3.ZERO)
+
+## A bellied canvas laced between the two spars: sewn panels and a patch.
+static func _sail_mesh() -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const ACROSS := 18
+	const DOWN := 10
+	for row in DOWN:
+		for column in ACROSS:
+			# Every third column is a doubled seam.
+			var tint := Color(0.70, 0.63, 0.47) if column % 3 == 0 else Color(0.86, 0.80, 0.64)
+			if column % 6 >= 3: tint = tint.darkened(0.05)
+			if row >= 6 and row <= 7 and column >= 11 and column <= 13: tint = Color(0.62, 0.45, 0.32)
+			for corner in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var u := float(column + corner.x) / ACROSS
+				var v := float(row + corner.y) / DOWN
+				var belly := sin(u * PI) * sin(v * PI * 0.9 + 0.1)
+				surface.set_color(tint.darkened(0.12 * (1.0 - sin(v * PI))))
+				surface.set_uv(Vector2(u, v))
+				surface.add_vertex(Vector3((u - 0.5) * 2.16, 3.53 - v * 2.33, -0.07 - belly * 0.26))
+	surface.generate_normals()
+	return surface.commit()
 
 func _build_motor_visual() -> void:
 	var rig := Node3D.new()
@@ -394,12 +424,7 @@ func _build_motor_visual() -> void:
 	if ResourceLoader.exists("res://textures/salvage/motor_machinery_atlas.jpg"):
 		atlas_tex = load("res://textures/salvage/motor_machinery_atlas.jpg")
 
-	var cowl_mat := StandardMaterial3D.new()
-	cowl_mat.albedo_color = Color(0.24, 0.35, 0.44)
-	cowl_mat.roughness = 0.38
-	cowl_mat.metallic = 0.75
-	if atlas_tex != null:
-		cowl_mat.albedo_texture = atlas_tex
+	var cowl_mat := OBJECT_MATERIALS.make(OBJECT_MATERIALS.Kind.PLASTIC, Color(0.46, 0.10, 0.06), 0.34)
 
 	var prop_mat := StandardMaterial3D.new()
 	prop_mat.albedo_color = Color(0.86, 0.90, 0.94)
@@ -424,9 +449,18 @@ func _build_motor_visual() -> void:
 	rubber_mat.albedo_color = Color(0.08, 0.08, 0.08)
 	rubber_mat.roughness = 0.88
 
-	var case_mesh := BoxMesh.new()
-	case_mesh.size = Vector3(0.44, 0.48, 0.40)
-	_add_mesh(rig, "EngineCase", case_mesh, cowl_mat, Vector3(0.0, 0.16, 0.0))
+	var case_mesh := CylinderMesh.new()
+	case_mesh.top_radius = 0.19
+	case_mesh.bottom_radius = 0.24
+	case_mesh.height = 0.34
+	case_mesh.radial_segments = 10
+	_add_mesh(rig, "EngineCase", case_mesh, cowl_mat, Vector3(0.0, 0.21, 0.0))
+	var trim_mesh := CylinderMesh.new()
+	trim_mesh.top_radius = 0.245
+	trim_mesh.bottom_radius = 0.245
+	trim_mesh.height = 0.04
+	trim_mesh.radial_segments = 10
+	_add_mesh(rig, "CowlTrim", trim_mesh, OBJECT_MATERIALS.make(OBJECT_MATERIALS.Kind.PLASTIC, Color(0.66, 0.60, 0.44), 0.42), Vector3(0.0, 0.06, 0.0))
 
 	var head_mesh := CylinderMesh.new()
 	head_mesh.top_radius = 0.18
@@ -441,10 +475,10 @@ func _build_motor_visual() -> void:
 	starter_mesh.height = 0.035
 	_add_mesh(rig, "StarterPull", starter_mesh, iron_mat, Vector3(0.0, 0.48, -0.05))
 
-	for vent_i in range(3):
+	for vent_i in range(2):
 		var vent := BoxMesh.new()
 		vent.size = Vector3(0.24, 0.015, 0.008)
-		_add_mesh(rig, "AirVent%d" % vent_i, vent, iron_mat, Vector3(0.0, 0.22 - vent_i * 0.035, -0.205))
+		_add_mesh(rig, "AirVent%d" % vent_i, vent, iron_mat, Vector3(0.0, 0.22 - vent_i * 0.04, -0.215))
 
 	var clamp_mesh := BoxMesh.new()
 	clamp_mesh.size = Vector3(0.34, 0.22, 0.18)

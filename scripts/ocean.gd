@@ -473,10 +473,13 @@ func _sample_wave(p: Vector2, tt: float) -> float:
 func _update_deck_displacement(delta: float) -> void:
 	if _mat == null: return
 	if not is_instance_valid(_boat_ref):_boat_ref=get_tree().get_first_node_in_group("player_boat") as Node3D
-	_mat.set_shader_parameter("boat_displacement",is_instance_valid(_boat_ref))
-	if is_instance_valid(_boat_ref):
-		_mat.set_shader_parameter("boat_cut",Vector4(_boat_ref.global_position.x,_boat_ref.global_position.z,cos(_boat_ref.rotation.y),sin(_boat_ref.rotation.y)))
-		_mat.set_shader_parameter("boat_waterline",_boat_ref.global_position.y)
+	var afloat:=is_instance_valid(_boat_ref) and _boat_ref.is_inside_tree()
+	_mat.set_shader_parameter("hull_cut",afloat)
+	if afloat:
+		var hull: Node3D=_boat_ref.get("_visual")
+		_mat.set_shader_parameter("world_to_hull",hull.global_transform.affine_inverse())
+		var moving: Vector3=_boat_ref.get("velocity")
+		_mat.set_shader_parameter("hull_speed",clampf(Vector2(moving.x,moving.z).length()/4.6,0.0,1.0))
 	if not is_instance_valid(_raft_ref):
 		_raft_ref = get_tree().get_first_node_in_group("raft") as Node3D
 	if _raft_ref == null: return
