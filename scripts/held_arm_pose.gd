@@ -14,7 +14,9 @@ func _process_modification() -> void:
 	var rig := get_skeleton()
 	var free := rig!=null and player!=null and wrist>=0 and int(player.get("cam_mode"))>=1 and not is_instance_valid(player.get("boat_vehicle"))
 	if free: EXTRA.body(self,rig,player)
-	_pose_hands()
+	# A tucked roll keeps both hands at the shins, unless the blade is cutting.
+	var dodge := player.get_node_or_null("Dodge") if free else null
+	if dodge==null or not dodge.rolling() or player.get_node("PowerSword").striking(): _pose_hands()
 	if free: EXTRA.arms(self,rig,player)
 
 func _pose_hands() -> void:

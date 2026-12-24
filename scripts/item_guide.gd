@@ -22,7 +22,8 @@ const PURPOSES := {
 	"Guard Legs":"Part 2 of Kaval. Hold it near the frame and press FIT PART.",
 	"Guard Cannon":"Part 3 of Kaval. It shoots machines and the weak points of giants.",
 	"Guard Mind":"Part 4 of Kaval. A mind that chose your side. It wakes the robot.",
-	"Exo Suit":"Armour that absorbs hits, flies while JUMP is held, and fires a BLAST.",
+	"Power Sword":"Heavy charged blade. Cuts machines, wood and cover, and knocks bolts out of the air.",
+	"Exo Suit":"Armour that absorbs hits, flies on jets in the boots and palms, and carries palm blasts, wrist guns, missiles, a chest beam and a shockwave.",
 	"Banana":"Ripe yellow banana. Eat directly, cook, or plant in a Tree Pot or island soil.",
 	"Green Banana":"Unripe green banana. Cook at a bonfire or Cooking Setup before eating.",
 	"Partly Ripe Banana":"Turning yellow. Eat directly or wait for fully yellow fruit on the plant.",
@@ -79,7 +80,7 @@ static func category(item: String) -> String:
 	if item in ["PlanterPot","PlanterBox","TreePot","SeedDryingTray"]:return "Garden"
 	if FOOD.edible(item) or item in ["Can","Tumbler","Cooking Foil","Bandage","Medkit","Life Vest","Diving Tank"]:return "Survival"
 	if Inventory.RECIPES.has(item) or item in ["Sail Kit","Motor Kit","Rowboat Kit","Paddle","Anchor"]:return "Camp & travel"
-	if item in ["Axe","Pickaxe","Shovel","Spear","Bow","Arrow","Fishing Rod","Torch","Burning Torch","Solar Torch","Binoculars","Walkie Talkie","Salvage Pistol","Scrap Rifle","Arc Cannon","Ammo Clip","Exo Suit","Rope Gun","Repair Kit"]:return "Tools"
+	if item in ["Axe","Pickaxe","Shovel","Spear","Bow","Arrow","Fishing Rod","Torch","Burning Torch","Solar Torch","Binoculars","Walkie Talkie","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Ammo Clip","Exo Suit","Rope Gun","Repair Kit"]:return "Tools"
 	if PlantDB.crop_for_item(item)!="" or item.contains("Seed"):return "Garden"
 	return "Materials"
 

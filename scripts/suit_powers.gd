@@ -270,10 +270,10 @@ func _launch(delta: float) -> void:
 		entry.velocity = (Vector3.UP*.75+player.global_basis.x*side*.40+aim*.75).normalized()*9.0
 		entry.left = 4.0;entry.live = true
 		entry.node.global_position = _shoulder(side)
-		entry.node.visible = true;entry.trail.global_position = entry.node.global_position;entry.trail.emitting = true
+		entry.node.visible = true;entry.trail.global_position = entry.node.global_position;entry.trail.emitting = false
 		player.call("play_world_sfx",CONTACT.pick("thruster"),-5.0)
 		var effects := _effects()
-		if effects!=null: effects.flare_light(entry.node.global_position,Color(1,.7,.4),2.4,.12);effects.dust(entry.node.global_position,.35)
+		if effects!=null: effects.flare_light(entry.node.global_position,Color(1,.7,.4),2.4,.12)
 
 func _take_missile() -> Dictionary:
 	for entry in _missiles:
@@ -284,7 +284,7 @@ func _take_missile() -> Dictionary:
 	var fire := MeshInstance3D.new();var quad := QuadMesh.new();quad.size = Vector2.ONE*.62
 	fire.mesh = quad;fire.material_override = kit._halo_material();fire.position.z = .34;node.add_child(fire)
 	add_child(node)
-	var trail: CPUParticles3D = _effects()._cloud(kit.SMOKE,false,.30,20,.9,[Color(.95,.95,.98,0),Color(.85,.88,.92,.5),Color(.8,.8,.82,.2),Color(.8,.8,.8,0)],Vector2(.4,1.6))
+	var trail: CPUParticles3D = _effects()._cloud(kit.SMOKE,false,.16,24,.55,[Color(1,.85,.6,.5),Color(.92,.94,.97,.26),Color(.88,.9,.92,.12),Color(.85,.85,.85,0)],Vector2(.5,1.9))
 	trail.one_shot = false;trail.explosiveness = 0.0;trail.emitting = false
 	var entry := {"node":node,"trail":trail,"live":false}
 	_missiles.append(entry)
@@ -313,6 +313,7 @@ func _fly_missiles(delta: float) -> void:
 			node.global_position = next
 			node.global_basis = Basis.looking_at(way,Vector3.UP if absf(way.y)<.98 else Vector3.RIGHT).scaled(Vector3.ONE*.7)
 			entry.trail.global_position = next-way*.25
+			entry.trail.emitting = entry.left<3.88   # clear of the shoulders first
 			continue
 		entry.live = false
 		node.visible = false;entry.trail.emitting = false

@@ -313,6 +313,9 @@ func _frame_fight(delta: float) -> void:
 			# A low camera that keeps the giant's head in the picture.
 			if giant and third: tilt = clampf(atan2(enemy.head_at().y-player.cam_pivot.global_position.y,maxf(2.0,far))*.42,0.0,.42)
 			player.cam_pivot.rotation.x = lerpf(pitch,clampf(tilt,-.40,.75),rate)
+	# Flying: farther back, so the boots and their flames are in the picture.
+	var suit := player.get_node_or_null("ExoSuit")
+	if third and suit!=null and suit.lift>0.0: goal = maxf(goal,suit.lift*(3.4-float(player.call("camera_distance"))*.35+.5*suit.rush))
 	_last_yaw = player.rotation.y
 	_last_pitch = player.cam_pivot.rotation.x
 	var before := _pull

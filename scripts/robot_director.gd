@@ -201,7 +201,7 @@ func titan() -> Node3D:
 
 func titan_lacks() -> PackedStringArray:
 	var out: PackedStringArray = []
-	if not ["Spear","Bow","Axe","Salvage Pistol","Scrap Rifle","Arc Cannon"].any(func(item: String) -> bool: return Inventory.has(item,1)): out.append("BRING A WEAPON")
+	if not ["Spear","Bow","Axe","Salvage Pistol","Scrap Rifle","Power Sword","Arc Cannon"].any(func(item: String) -> bool: return Inventory.has(item,1)): out.append("BRING A WEAPON")
 	if not Inventory.has("Rope",1): out.append("BRING A ROPE FOR THE HOOK")
 	if Stats.health<55.0: out.append("HEAL FIRST")
 	return out

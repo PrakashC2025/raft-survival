@@ -2,7 +2,7 @@ extends Node3D
 ## Activity-based chapters. Materials granted for testing never advance missions.
 const UNLOCKS := {"WaterPurifier": 2, "WindGenerator": 3, "ElectricLamp": 3,
 	"ElectricPurifier": 4, "RescueRadio": 5,
-	"Salvage Pistol": 8, "Ammo Clip": 8, "Power Cell": 9, "Scrap Rifle": 18, "Suit Core": 22, "Exo Suit": 22, "Arc Cannon": 22,
+	"Salvage Pistol": 8, "Ammo Clip": 8, "Power Cell": 9, "Scrap Rifle": 18, "Power Sword": 14, "Suit Core": 22, "Exo Suit": 22, "Arc Cannon": 22,
 	"Guard Frame": 20, "Guard Legs": 20, "Guard Cannon": 20, "Guard Mind": 20}
 ## Chapter order of saves written before chapters were saved by name.
 const OLD_ORDER := ["MAKE CAMP","SAFE WATER","HARNESS THE WIND","POWERED CAMP","SEND A SIGNAL","OCEAN SURVIVOR","THE DROWNED ISLANDS",
