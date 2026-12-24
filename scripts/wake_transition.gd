@@ -1,5 +1,7 @@
 extends CanvasLayer
-## Holds the film frame through scene setup, then reveals ready dawn gameplay.
+## Keeps the film's last picture, a message and a moving bar on screen while the
+## world is prepared, then fades that picture into ready gameplay. The screen is
+## never plain black, and slow preparation can never hold the game back for ever.
 const ARRIVAL: Texture2D = preload("res://video/intro_arrival.jpg")
 var arrival_texture: Texture2D
 var resuming := false
@@ -7,6 +9,14 @@ var _image: TextureRect
 var _background: ColorRect
 var _black: ColorRect
 var _status: Label
+var _bar: ProgressBar
+var _shown := 0.02
+var _began := 0
+var _met_player := 0
+## Longest real time spent waiting, in seconds after the player exists. Hands and
+## recipe cards finish quietly during play; land and saved builds get longer.
+var comfort_wait := 14.0
+var world_wait := 60.0
 var _seconds := 0.0
 var _warm_seconds := 0.0
 var _ready_wait_seconds := 0.0
@@ -33,13 +43,15 @@ func _ready() -> void:
 	add_child(_background)
 	_background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_image = TextureRect.new()
-	_image.texture = null if resuming else (arrival_texture if arrival_texture != null else ARRIVAL)
+	# A skipped film's own texture dies with its player on some phones and leaves
+	# an empty screen, so only a still picture is ever carried across.
+	_image.texture = arrival_texture if arrival_texture is CompressedTexture2D else ARRIVAL
 	_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	add_child(_image)
 	_image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_black = ColorRect.new()
-	_black.color = Color(0, 0, 0, 0)
+	_black.color = Color(0.01, 0.04, 0.07, 0)
 	add_child(_black)
 	_black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_status = Label.new()
@@ -50,8 +62,20 @@ func _ready() -> void:
 	_status.offset_right = 230
 	_status.offset_top = -90
 	_status.offset_bottom = -40
+	_status.add_theme_color_override("font_shadow_color", Color.BLACK)
+	_status.add_theme_constant_override("shadow_offset_y", 2)
+	_status.text = _message()
 	add_child(_status)
-	_status.hide()
+	_bar = ProgressBar.new()
+	_bar.show_percentage = false
+	_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_bar.offset_left = -190
+	_bar.offset_right = 190
+	_bar.offset_top = -44
+	_bar.offset_bottom = -36
+	_bar.value = 2
+	add_child(_bar)
+	_began = Time.get_ticks_msec()
 	_waves = AudioStreamPlayer.new()
 	_waves.stream = preload("res://audio/water/ocean_waves.ogg")
 	_waves.volume_db = -49
@@ -61,10 +85,32 @@ func _ready() -> void:
 func _input(_event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
+func _message() -> String:
+	return ("Restoring your raft" if resuming else "Waking on the ocean") + ".".repeat(1 + int((Time.get_ticks_msec() - _began) / 500) % 3)
+
+## Share of the preparation that is done, for the bar.
+func _prepared() -> float:
+	if not is_instance_valid(_player): return 0.1
+	var done := 0.3
+	if _player.get("restoration_complete") != false: done += 0.2
+	var land := 0
+	for setup in _setups:
+		if not is_instance_valid(setup) or setup.get("setup_complete") == true: land += 1
+	done += 0.25 * (float(land) / _setups.size() if not _setups.is_empty() else 1.0)
+	if _hands_ready(): done += 0.12
+	if _recipes_ready(): done += 0.13
+	return done
+
 func _process(delta: float) -> void:
+	if not _revealing:
+		_status.text = _message()
+		# Creep a little between steps: a still bar reads as a frozen phone.
+		_shown = maxf(_shown + minf(delta, 0.25) * 0.004, move_toward(_shown, _prepared(), minf(delta, 0.25) * 0.5))
+		_bar.value = minf(_shown, 0.99) * 100
 	if _player == null:
 		_player = get_tree().get_first_node_in_group("player")
 		if _player == null: return
+		_met_player = Time.get_ticks_msec()
 		_stats_enabled = Stats.enabled
 		Stats.enabled = false
 		_physics_enabled = _player.is_physics_processing()
@@ -91,44 +137,53 @@ func _process(delta: float) -> void:
 		_holding = true
 		var scene := get_tree().current_scene
 		if scene != null:
-			_setups.assign(scene.find_children("IslandSetup", "", true, false))
+			# A season island keeps a plain holder under the same name. It never
+			# reports completion, so waiting for it would never end.
+			for setup in scene.find_children("IslandSetup", "", true, false):
+				if "setup_complete" in setup: _setups.append(setup)
 	_seconds += minf(delta, 0.1)
 	if not _revealing:
-		_black.color.a = smoothstep(0, 0.4, _seconds)
+		_black.color.a = smoothstep(0, 0.4, _seconds) * 0.35
 		_warm_seconds += minf(delta, 0.1)
 		_settled_frames = _settled_frames + 1 if delta < 0.05 else 0
-		_status.visible = _seconds >= 0.8
-		_status.text = ("Restoring your raft" if resuming else "Waking on the ocean") + ".".repeat(1 + int(_seconds * 2) % 3)
 		if not _world_ready(): return
 		_ready_wait_seconds += minf(delta, 0.1)
 		# A slower phone must still finish the transition if it never reaches 20 FPS.
 		if _warm_seconds < 0.6 or (_settled_frames < 12 and _ready_wait_seconds < 2.0): return
 		_revealing = true
-		_background.hide()
-		_image.hide()
+		# The picture itself melts into the sea; no black frame in between.
 		_status.hide()
-		# Begin the reveal from opaque black even after a very slow setup frame.
-		_black.color.a = 1.0
+		_bar.hide()
 		return
 	_reveal_seconds += minf(delta, 0.05)
-	_black.color.a = 1.0 - smoothstep(0, 1.6, _reveal_seconds)
+	var cover := 1.0 - smoothstep(0, 1.6, _reveal_seconds)
+	_black.color.a = cover * 0.35
+	_image.modulate.a = cover
+	_background.color.a = cover
 	_waves.volume_db = lerpf(-49, -77, clampf(_reveal_seconds / 1.6, 0, 1))
 	if _reveal_seconds >= 1.6:
 		_release_player()
 		queue_free()
 
+func _hands_ready() -> bool:
+	var action := _player.get_node_or_null("SurvivalAction") if is_instance_valid(_player) else null
+	return action == null or action.hands_prepared
+
+func _recipes_ready() -> bool:
+	var services := _player.get_node_or_null("SurvivalServices") if is_instance_valid(_player) else null
+	return services == null or services.ui.cooking_prepared
+
 func _world_ready() -> bool:
+	var waited := (Time.get_ticks_msec() - _met_player) / 1000.0
+	if waited > world_wait:
+		push_warning("The world was still preparing after %d s; showing it anyway." % int(world_wait))
+		return true
 	if is_instance_valid(_player) and _player.get("restoration_complete") == false:
 		return false
-	if is_instance_valid(_player):
-		var action:=_player.get_node_or_null("SurvivalAction")
-		if action!=null and not action.hands_prepared:return false
-		var services:=_player.get_node_or_null("SurvivalServices")
-		if services!=null and not services.ui.cooking_prepared:return false
 	for setup in _setups:
 		if is_instance_valid(setup) and setup.get("setup_complete") != true:
 			return false
-	return true
+	return waited > comfort_wait or (_hands_ready() and _recipes_ready())
 
 func _release_player() -> void:
 	if not _holding: return
