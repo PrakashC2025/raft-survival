@@ -35,6 +35,13 @@ func start() -> void:
 	await shots()
 	print("FILM DONE");OS.kill(OS.get_process_id())
 
+## No buttons, captions or markers in the picture, whoever opens them again.
+func clear_screen() -> void:
+	for layer in root.find_children("*","CanvasLayer",true,false): layer.visible = false
+	for mark in root.find_children("*","Control",true,false):
+		if not mark.get_parent() is Control: mark.visible = false
+	for text in root.find_children("*","Label3D",true,false): text.visible = false
+
 func shots() -> void: pass
 
 ## Runs `step(t 0..1, seconds)` for every frame of a shot and stores the picture.
@@ -45,6 +52,7 @@ func film(name: String,seconds: float,step: Callable) -> void:
 	for i in frames:
 		step.call(float(i)/maxf(frames-1,1),float(i)/FPS)
 		if not cam.current: cam.make_current()
+		clear_screen()
 		var keep: bool = not still or i in [int(frames*.15),frames/2,int(frames*.9)]
 		if still and not keep and i%3!=0: continue
 		await process_frame
@@ -53,7 +61,7 @@ func film(name: String,seconds: float,step: Callable) -> void:
 		root.get_texture().get_image().save_jpg("%s/%s/%04d.jpg"%[out,name,i],.95)
 	print("SHOT ",name," ",frames)
 
-func ease(t: float) -> float: return smoothstep(0.0,1.0,t)
+func glide(t: float) -> float: return smoothstep(0.0,1.0,t)
 func aim(from: Vector3,to: Vector3,fov := 50.0) -> void:
 	cam.fov = fov;cam.global_position = from;cam.look_at(to,Vector3.UP)
 func shake(power: float,s: float) -> void:

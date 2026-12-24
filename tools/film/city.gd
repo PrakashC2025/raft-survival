@@ -146,16 +146,16 @@ func shots() -> void:
 	# The world streams around the player: bring them here, out of sight.
 	player.set_physics_process(false);player.hide();player.global_position = AT+Vector3(0,2,60)
 	var env: Environment = current_scene.get_world_3d().environment
-	sky.set("current_time",17.75)
+	sky.set("current_time",17.35)
 	for i in 30: await process_frame
 	var fog := env.fog_density if env else 0.0
 	print("fog ",fog," env ",env)
 	order(0)
 	await film("a_city",6.3,func(t,_s):
-		traffic(12);aim(AT+Vector3(-240+150*ease(t),92+18*t,330-150*ease(t)),AT+Vector3(30,96,-420),44))
+		traffic(12);aim(AT+Vector3(-240+150*glide(t),92+18*t,330-150*glide(t)),AT+Vector3(30,96,-420),44))
 	await film("b_order",4.7,func(t,s):
-		traffic(12);order(clampf((s-1.9)/2.4,0,1));aim(AT+Vector3(0,150+44*ease(t),-60-120*ease(t)),spire+Vector3(0,214+12*t,0),40))
-	order(1);sky.set("current_time",17.95)
+		traffic(12);order(clampf((s-1.9)/2.4,0,1));aim(AT+Vector3(0,150+44*glide(t),-60-120*glide(t)),spire+Vector3(0,214+12*t,0),40))
+	order(1);sky.set("current_time",17.6)
 	var falling: Array = [];tall.sort_custom(func(a,b): return a.position.z>b.position.z)
 	for tower in tall:
 		if tower.position.z<-150 and tower.position.z>-300: falling.append(tower)
@@ -166,10 +166,10 @@ func shots() -> void:
 		for i in falling.size():
 			var f: Node3D = falling[i];var go := maxf(0.0,s-.5-i*.22);var side := -signf(f.position.x)
 			f.rotation.z = -side*minf(go*go*.052,1.1);f.rotation.x = go*go*.012;f.position.y = 4-go*go*2.4
-		aim(AT+Vector3(4.5,6.0,-18-6*t),AT+Vector3(-1,38,-170),62);shake(.010*(1.0-.4*t)*minf(s*4,1),s))
+		aim(AT+Vector3(0,17.0,-34-8*t),AT+Vector3(0,46,-190),60);shake(.010*(1.0-.4*t)*minf(s*4,1),s))
 	for f in falling: f.hide()
 	for d in dust: d.emitting = false
-	wave.show();wave.scale = Vector3.ONE*1.25;wave.rotation.y = 0
+	wave.show();wave.scale = Vector3(1.3,1.75,1.3);wave.rotation.y = 0
 	var spray := puff(Vector3.ZERO,60,90,Color(.86,.92,.93),26);spray.reparent(wave,false);spray.emission_box_extents = Vector3(500,8,14);spray.position = Vector3(0,182,60);spray.emitting = true
 	var burst := puff(Vector3(0,30,-90),36,120,Color(.88,.94,.95),34);burst.emission_box_extents = Vector3(130,10,20)
 	for i in 40: await process_frame
@@ -180,4 +180,4 @@ func shots() -> void:
 		for tower in tall:
 			var close: float = wave.position.z+130-tower.position.z
 			if close>0: tower.rotation.x = minf(close*.006,.9);tower.position.y = 4-close*.12
-		aim(AT+Vector3(-3.5,6.2,-12+4*t),AT+Vector3(2,lerpf(62,74,t),-300),64);shake(.006+.012*t,s))
+		aim(AT+Vector3(0,lerpf(74,60,t),40+20*t),AT+Vector3(0,lerpf(92,120,t),-420),62);shake(.006+.012*t,s))

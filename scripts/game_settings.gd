@@ -222,6 +222,7 @@ func _build_panel() -> void:
 	day_length.step=1;day_length.suffix="min";day_length.value=day_minutes
 	day_length.value_changed.connect(func(value: float):update_setting("day_minutes",value));_add_row(world,"Day + night cycle",day_length)
 	_settings_note(world,"One full day and night, measured in real minutes.")
+	_boss_page(tabs)
 	var footer:=HBoxContainer.new();shell.add_child(footer)
 	var saved:=Label.new();saved.text="Saved automatically";saved.size_flags_horizontal=Control.SIZE_EXPAND_FILL;saved.clip_text=true
 	saved.add_theme_font_size_override("font_size",13);saved.add_theme_color_override("font_color",OCEAN_UI.MUTED);footer.add_child(saved)
@@ -229,6 +230,18 @@ func _build_panel() -> void:
 	done.add_theme_stylebox_override("normal",OCEAN_UI.box(Color("176879"),OCEAN_UI.AQUA.darkened(.2)))
 	done.button_down.connect(release_gameplay_input);done.pressed.connect(close);footer.add_child(done)
 	_overlay.resized.connect(_layout_panel);_layout_panel()
+
+## Only while everything is unlocked for testing: any boss, on the island the
+## survivor stands on.
+func _boss_page(tabs: TabContainer) -> void:
+	var player:=get_tree().get_first_node_in_group("player")
+	if not Inventory.unlock_all or player==null or not player.has_node("RobotDirector"):return
+	var director:=player.get_node("RobotDirector")
+	var page:=_settings_page(tabs,"Bosses","For testing: stand on an island and call any boss")
+	for boss: Dictionary in director.boss_list():
+		var call_it:=Button.new();call_it.name="Call"+str(boss.id);call_it.text="CALL"
+		call_it.pressed.connect(func():close();director.call_boss.call_deferred(boss.id))
+		_add_row(page,"%s · %s"%[str(boss.name).capitalize(),boss.place],call_it)
 
 func _settings_page(tabs: TabContainer, label: String, description: String) -> VBoxContainer:
 	var scroll:=ScrollContainer.new();scroll.name=label;scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;tabs.add_child(scroll)

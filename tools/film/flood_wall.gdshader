@@ -16,7 +16,7 @@ void vertex(){
 void fragment(){
 	vec2 p=vec2(at.x*.012,UV.y*1.5-clock*.22);
 	float big=n(p*.6);float mid=n(p*vec2(2.6,1.2)+big*.12);float fine=n(p*vec2(9.0,3.4)+mid*.2);
-	float veins=smoothstep(.52,.70,mid*.55+fine*.45);
+	float veins=smoothstep(.56,.80,mid*.7+fine*.3);
 	float lip=smoothstep(.70,.98,UV.y+(mid-.5)*.32);
 	float foot=smoothstep(.20,.0,UV.y+(big-.5)*.28);
 	float foam=clamp(veins*(.30+.5*UV.y)+lip+foot,0.0,1.0);

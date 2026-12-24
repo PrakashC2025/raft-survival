@@ -167,6 +167,11 @@ func lens() -> void:
 	stand(ahead(9.0));player.cam_mode = 2;player.call("_apply_camera_mode");root.get_node("GameSettings").fight_camera = true
 	foe.set_physics_process(false)
 	await until(func() -> bool: return cinema._wide>=1.0 and cinema._lift>.05 and cinema._hands_off>4.0,6000)      # it runs on real seconds
+	# ---- the testing page of the settings menu
+	var settings := root.get_node("GameSettings");var bag := root.get_node("Inventory");bag.unlock_all = false
+	settings.open();check(settings._layer.find_child("CallReefback",true,false)==null,"No boss buttons in a normal game");settings.close();await process_frame
+	bag.unlock_all = true;settings.open()
+	check(settings._layer.find_children("Call*","Button",true,false).size()==6,"Testing offers all six bosses");settings.close();bag.unlock_all = false;await process_frame
 	print("camera ",[cinema._wide,cinema._lift,cinema._hands_off,player.camera.fov,player.cam_mode,cinema.foe()])
 	check(cinema._lift>.05 and cinema._wide>.9 and is_equal_approx(player.camera.rotation.x,cinema._lift) and player.camera.fov>74.0,"The fight camera is low, wide and looks up (%.2f)"%cinema._lift)
 	var eye: Vector3 = player.camera.global_position;var crown: Vector3 = player.camera.to_local(foe.head_at())

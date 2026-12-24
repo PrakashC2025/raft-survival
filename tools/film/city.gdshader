@@ -26,16 +26,16 @@ void fragment(){
 	float glass=smoothstep(frame.x-aa.x,frame.x+aa.x,min(f.x,1.0-f.x))*smoothstep(frame.y-aa.y,frame.y+aa.y,f.y);
 	glass=mix(glass,(1.0-2.0*frame.x)*(1.0-frame.y),blur);
 	float roof=step(.6,abs(facing.y));glass*=1.0-roof;
-	vec3 wall=mix(vec3(.30,.31,.33),vec3(.46,.41,.35),fract(seed*7.3))*(.75+.25*h21(floor(cell*vec2(.25,.5))+seed));
+	vec3 wall=mix(vec3(.30,.31,.33),vec3(.46,.41,.35),fract(seed*7.3))*(.75+.25*h21(floor(cell*vec2(.25,.5))+seed))*.36;
 	float streak=h21(vec2(floor(along*1.7),seed*31.0));
 	wall*=.88+.12*streak;
-	float on=step(.62,h21(id+seed*91.0));
+	float on=step(.80,h21(id+seed*91.0));
 	float tint=h21(id*1.7+seed*17.0);
 	vec3 lamp=mix(vec3(1.0,.72,.40),vec3(.75,.88,1.0),step(.75,tint))*(.35+.65*tint);
 	float red=alert*smoothstep(0.0,60.0,reach-distance(world,heart));
-	lamp=mix(lamp,vec3(1.0,.05,.03)*1.6,red);on=mix(on,step(.25,h21(id+seed*3.0)),red);
-	on=mix(on,.4,blur*.8);
+	lamp=mix(lamp,vec3(1.0,.02,.01),red);on=mix(on,step(.70,h21(id+seed*3.0)),red);
+	on=mix(on,mix(.2,.45,red),blur*.8);
 	ALBEDO=mix(wall,mix(vec3(.035,.05,.065),vec3(.05,.075,.085),h21(id+3.0)),glass);
 	ROUGHNESS=mix(.82,.10,glass);METALLIC=mix(.0,.55,glass);SPECULAR=.6;
-	EMISSION=lamp*on*glass*1.15;
+	EMISSION=lamp*on*glass*.42;
 }

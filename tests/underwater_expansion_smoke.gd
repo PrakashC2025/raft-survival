@@ -80,7 +80,7 @@ func _run() -> void:
 	check(debris.current_speed<=.35,"Floating loot drifts with a slow ocean current")
 	check(raft.float_height<.08 and raft.follow_speed>=8,"Raft logs sit into water and settle promptly after a swell")
 	check(spring.get_node("IslandSetup/WildPlants").prepared and spring.get_node("IslandSetup/WildPlants").records.size()>=30,"Spring meadow contains clearable trees, plants and flowers")
-	check(spring.get_node("BiomeTerrain").material_override.get_shader_parameter("spring")==true,"Spring terrain has its own grass and beach material")
+	check(spring.get_node("BiomeTerrain").material_override.get_shader_parameter("turf_tint")==load("res://scripts/island_setup.gd").LOOKS.SpringIsle.turf_tint,"Spring terrain has its own grass and beach material")
 	check(current_scene.get_node("WinterIsle").find_children("GlacialIce*","MeshInstance3D",true,false).size()==8,"Winter has grounded blue glacial outcrops")
 	var floor_node:=sea.get_node("CollectibleSeabed") as StaticBody3D
 	player.global_position=Vector3(145,-2,85)

@@ -4,10 +4,10 @@ extends StaticBody3D
 ## scenes. Each part is one mesh with one shared material, plus glass.
 @export var part := "ModernWall"
 const KIT := preload("res://scripts/machine_kit.gd")
-const WHITE := Color(.86,.85,.82)
-const CONCRETE := Color(.52,.52,.50)
+const WHITE := Color(.36,.35,.325)   # sunlit plaster; brighter than this burns out at noon
+const CONCRETE := Color(.27,.27,.26)
 const DARK := Color(.075,.08,.085)
-const TILE := Color(.62,.60,.56)
+const TILE := Color(.28,.265,.24)
 const WOOD := Color(.46,.28,.15)
 const PLASTER_FINISH := .1
 const CONCRETE_FINISH := .3

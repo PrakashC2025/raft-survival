@@ -1953,3 +1953,18 @@ A phone tester saw only a blank screen after the opening film in 1.3.0. The fail
 - Land building offers the next open roof cell or floor edge when nothing is aimed at exactly; at night the plan carries a lamp.
 - `eating_ritual.gd`: banana is peeled; jackfruit, coconut, mango, papaya, guava and custard apple are opened first.
 - The weapon wheel adds tools and orders them by place (water, land, fight).
+
+## Animals, islands, sea floor and bosses (1.3.2)
+
+- Animals: `models/animals/*` are skinned meshes made by `tools/modelling/animals.py` (`animal_kit.py`). `animal_rig.gd` poses legs, flippers and tentacles so feet meet the ground; `animal_carcass.gd` lays the dead animal down. Health bars appear only over dangerous animals within 26 m that are in sight, and over machines.
+- Islands: `island_setup.gd` `LOOKS` gives each island its own sand, turf, flowers and worn paths; `island_character.gd` adds its stones, wrecks, shells and flowers. A new island needs a `LOOKS` row.
+- Sea floor: the streamed tiles near the diver sink at their rim until they pass under the coarse far floor (`rim` in `undersea_surface`, `sea_plants` and `underwater_organism` shaders, set in `underwater_stream.gd`). Any new material used in a tile needs the same `rim`.
+- Bosses: `titan_kinds.gd` (numbers), `titan_visual.gd` (body and pose), `titan_powers.gd` (attacks), `titan_arrival.gd` (sky, sea, ground, crate, statue). Bodies are baked by `tools/modelling/colossus.py`, one mesh set per boss, only one loaded at a time. Ordinary machines leave beyond 95 m, bosses beyond 260 m and never while they arrive.
+- Map: a small house marks every island with a built home; an arrow marked YOU shows the survivor away from the raft.
+- Water: suit jets press a dent into the sea and throw spray; logs, rocks and trees thrown by bosses splash.
+- Frying (`station_job.gd`): the whole fish browns, is tossed halfway, smokes, and the pan glows at night.
+- Modern house colours are linear vertex colours. Plaster above about .4 burns out white at noon.
+
+## Opening film (1.3.2)
+
+`video/new_game_intro.ogv` is filmed inside the game. `tools/film/city.gd` films the lost city, `tools/film/raft.gd` the raft, Nova, building, hunting, diving, a boss and the suit; `tools/film/cut.py` joins the pictures with the voices, game sounds and a synthesised score. Run the scripts with `--fixed-fps 24` and isolated data (`MobileTests` in the user folder name). Add `still` to look at three frames of each shot first. When the cut changes, change `CUES` and `DURATION` in `flooded_world_intro.gd` with it.
