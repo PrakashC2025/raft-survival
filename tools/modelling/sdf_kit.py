@@ -452,7 +452,7 @@ def chart_unwrap(low):
     bm.to_mesh(low.data); bm.free()
     print(low.name, "charts", island, flush=True)
 
-def build(asset, pieces, out_dir, size=2048, scale=1.0, glow=False, charts=False):
+def build(asset, pieces, out_dir, size=2048, scale=1.0, glow=False, charts=False, reach=None, share=None):
     """Meshes, unwraps, bakes and returns {piece name: low object}."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     SCALE[0] = scale
@@ -482,16 +482,18 @@ def build(asset, pieces, out_dir, size=2048, scale=1.0, glow=False, charts=False
             if name not in materials: materials[name], users[name] = _node_material(name)
             high.data.materials.append(materials[name])
         slot = {name: i for i, name in enumerate(dict.fromkeys(names))}
+        # Bolts, letters and the like (`fine`) live only in the baked maps.
+        lean = faces[~np.array([getattr(s, "fine", False) for s in piece.solids])[ids]]
         high.data.polygons.foreach_set("material_index", np.array([slot[names[i]] for i in ids], np.int32))
         high.data.polygons.foreach_set("use_smooth", np.ones(len(faces), bool))
         # Marching cubes leaves faint steps: a little smoothing removes them.
         smooth = high.modifiers.new("s", "SMOOTH"); smooth.factor = .5; smooth.iterations = 2
         # The reducer loses precision on centimetre-sized parts, so it works on
         # an enlarged copy. Unused vertices left by culling are dropped first.
-        used, compact = np.unique(faces, return_inverse=True)
-        low = _object(piece.name, verts[used] * GROW, compact.reshape(faces.shape))
+        used, compact = np.unique(lean, return_inverse=True)
+        low = _object(piece.name, verts[used] * GROW, compact.reshape(lean.shape))
         weld = low.modifiers.new("w", "WELD"); weld.merge_threshold = piece.step * GROW * .02
-        dec = low.modifiers.new("d", "DECIMATE"); dec.ratio = min(1.0, piece.faces / len(faces))
+        dec = low.modifiers.new("d", "DECIMATE"); dec.ratio = min(1.0, piece.faces / len(lean))
         for obj in (high, low):
             bpy.ops.object.select_all(action="DESELECT"); obj.select_set(True); bpy.context.view_layer.objects.active = obj
             for modifier in list(obj.modifiers): bpy.ops.object.modifier_apply(modifier=modifier.name)
@@ -520,15 +522,18 @@ def build(asset, pieces, out_dir, size=2048, scale=1.0, glow=False, charts=False
     slot = baked.node_tree.nodes.new("ShaderNodeTexImage"); baked.node_tree.nodes.active = slot
     for low in lows.values(): low.data.materials.clear(); low.data.materials.append(baked)
     os.makedirs(out_dir, exist_ok=True)
-    reach = max(p.step for p in pieces) * 5
+    reach = reach or max(p.step for p in pieces) * 5
     bake = scene.render.bake; bake.use_selected_to_active = True; bake.cage_extrusion = reach; bake.max_ray_distance = reach * 2.4; bake.margin = 10
     for which in ["albedo", "orm", "normal"] + (["glow"] if glow else []):
-        image = bpy.data.images.new(which, size, size, float_buffer=False)
+        wide = int(size * (share or {}).get(which, 1))      # some maps need less detail
+        image = bpy.data.images.new(which, wide, wide, float_buffer=False)
         image.colorspace_settings.name = "sRGB" if which in ("albedo", "glow") else "Non-Color"
         slot.image = image
         for use in users.values(): use(which)
-        scene.cycles.samples = 3
+        scene.cycles.samples = 3      # the shadow and bevel nodes take many samples themselves
         for index, (high, low) in enumerate(zip(highs, lows.values())):
+            # Only this pair is in the scene: far less memory, and much faster.
+            for other in highs + list(lows.values()): other.hide_render = other is not high and other is not low
             bpy.ops.object.select_all(action="DESELECT"); high.select_set(True); low.select_set(True); bpy.context.view_layer.objects.active = low
             bake.use_clear = index == 0
             bpy.ops.object.bake(type="NORMAL" if which == "normal" else "EMIT", use_clear=index == 0)

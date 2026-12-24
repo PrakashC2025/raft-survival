@@ -23,7 +23,7 @@ const PURPOSES := {
 	"Suit Core":"The heart of the Exo Suit.",
 	"Guard Frame":"Part 1 of Kaval, your own robot. Hold it on flat ground and press SET DOWN.",
 	"Guard Legs":"Part 2 of Kaval. Hold it near the frame and press FIT PART.",
-	"Guard Cannon":"Part 3 of Kaval. It shoots machines and the weak points of giants.",
+	"Guard Cannon":"Part 3 of Kaval. It shoots machines and the weak points of boss machines.",
 	"Guard Mind":"Part 4 of Kaval. A mind that chose your side. It wakes the robot.",
 	"Power Sword":"Heavy charged blade. Cuts machines, wood and cover, and knocks bolts out of the air.",
 	"Exo Suit":"Armour that absorbs hits, flies on jets in the boots and palms, and carries palm blasts, wrist guns, missiles, a chest beam and a shockwave.",

@@ -160,6 +160,7 @@ func _run_story(delta: float) -> void:
 	var kind := str(current.get("robot",""))
 	var story := player.get_node("StoryMissions")
 	var chapter := str(story.call("chapter_name"))
+	if titan()!=null and not current.has("titan"): return      # nothing else comes during a boss fight
 	if chapter!=_story_name:
 		_story_name = chapter
 		_story_wait = float(current.get("delay",14.0))
@@ -215,7 +216,7 @@ func _run_story(delta: float) -> void:
 		player.call("play_world_sfx",CONTACT.pick("alarm"),-5.0)
 		if hud()!=null: hud().warn("THE WARDEN","AIM FOR THE RED CORE IN ITS CHEST")
 
-# ------------------------------------------------------------ stone titans
+# ------------------------------------------------------- the six boss machines
 const TITAN := preload("res://scripts/titan_boss.gd")
 func titan() -> Node3D:
 	for found in get_tree().get_nodes_in_group("titan"):
@@ -229,7 +230,7 @@ func titan_lacks() -> PackedStringArray:
 	if Stats.health<55.0: out.append("HEAL FIRST")
 	return out
 
-## The island's guardian wakes when the survivor is there and could win.
+## The island's machine wakes when the survivor is there and could win.
 func _run_titan(kind: String, story: Node, delta: float) -> void:
 	_story_wait -= delta
 	if _story_wait>0.0 or titan()!=null: return
@@ -250,6 +251,29 @@ func _run_titan(kind: String, story: Node, delta: float) -> void:
 	player.call("checkpoint","BEFORE "+str(TITAN.KINDS[kind].name))
 	wake_titan(kind,island)
 	_story_wait = 12.0
+
+## For testing (the settings menu): every boss, and a fight with any of them on
+## the island the survivor stands on. A called fight leaves the story alone.
+func boss_list() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for kind in TITAN.KINDS: out.append({"id":kind,"name":str(TITAN.KINDS[kind].name),"place":str(TITAN.KINDS[kind].place)})
+	return out
+
+func call_boss(id: String) -> bool:
+	if not Inventory.unlock_all or not TITAN.KINDS.has(id) or player.is_swimming or Stats.health<=0.0: return false
+	var island: Node3D = null;var near := 1e9
+	for found in get_tree().get_nodes_in_group("island"):
+		if not found is Node3D: continue
+		var far: float = found.global_position.distance_to(player.global_position)-float(found.get_meta("arrival_radius",20.0))
+		if far<near: near = far;island = found
+	if island==null or near>8.0:
+		player.call("_hud_toast","STAND ON AN ISLAND FIRST",3.0);return false
+	var before := titan()
+	if before!=null: before.remove_from_group("titan");before.queue_free()
+	var made := wake_titan(id,island)
+	if made==null: player.call("_hud_toast","NO ROOM FOR IT HERE",3.0);return false
+	made.set_meta("called",true)
+	return true
 
 func wake_titan(kind: String, island: Node3D) -> Node3D:
 	var at := _titan_ground(island)
@@ -323,10 +347,10 @@ func _open_ground(island: Node3D, at: Vector3, known: Dictionary) -> Vector3:
 func titan_down(fallen: Node3D) -> void:
 	kills += 1
 	_give(fallen.spec().loot)
-	if hud()!=null: hud().downed(str(fallen.spec().name),fallen.spec().loot);hud().card(str(fallen.spec().name)+" FALLS","The fire goes out. It is only stone again.")
+	if hud()!=null: hud().downed(str(fallen.spec().name),fallen.spec().loot);hud().card(str(fallen.spec().name)+" FALLS","Its lights go out. It is only scrap now.")
 	drop_health(fallen.core_point(),55.0,8)
 	next_raid = maxf(next_raid,150.0)
-	player.get_node("SurvivalProgression").call("record","titan:"+fallen.species)
+	if not fallen.has_meta("called"): player.get_node("SurvivalProgression").call("record","titan:"+fallen.species)
 	player.call("_queue_save")
 
 func _give(loot: Dictionary) -> void:

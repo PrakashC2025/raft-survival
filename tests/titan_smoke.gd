@@ -1,5 +1,5 @@
 extends SceneTree
-## The six stone titans: story wiring, knee armour, hook, climb, seals, hatch,
+## The six boss machines: story wiring, knee armour, hook, climb, seals, hatch,
 ## core, being thrown off, dying in the fight, and what a save remembers.
 var checks := 0
 var failures := 0
@@ -84,7 +84,11 @@ func run() -> void:
 	var lowest := INF
 	for leg in foe.visual.legs: lowest = minf(lowest,leg[2].global_position.y-foe.global_position.y)
 	check(lowest>-.1 and lowest<1.2*foe.size,"Its feet are on the ground (%.2f)"%lowest)
-	check(foe.head_at().y-foe.global_position.y>4.6*foe.size,"It towers over the survivor (%.1f m)"%(foe.head_at().y-foe.global_position.y))
+	# A crab carries its head low: measure the whole body.
+	var top := 0.0
+	for part in foe.visual.parts:
+		if part.mesh!=null: top = maxf(top,(part.global_transform*part.mesh.get_aabb()).end.y-foe.global_position.y)
+	check(top>4.0,"It towers over the survivor (%.1f m)"%top)
 	# ---- every blow is shown before it lands, and can be left
 	stats.enabled = true;stats.reset()
 	foe.set_physics_process(false)
@@ -108,7 +112,7 @@ func run() -> void:
 	# ---- knees
 	foe._start("walk");foe._rest = 99.0
 	foe.knees.assign([foe.knee_full,foe.knee_full])      # Nova may have been shooting by now
-	check(not foe.strike("torso",500.0,foe.global_position) and foe.knees[0]==foe.knee_full,"Bare stone shrugs a bullet off")
+	check(not foe.strike("torso",500.0,foe.global_position) and foe.knees[0]==foe.knee_full,"Bare armour shrugs a bullet off")
 	check(not foe.strike("seal0",500.0,foe.global_position) and foe.seals[0]==foe._seal_full,"The seals cannot be reached from below")
 	stand(foe.global_position-foe.global_basis.z*8.0);await ticks(6)
 	var ray := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(foe.knee_point(0)-foe.global_basis.z*1.2,foe.knee_point(0)+foe.global_basis.z*.4,3,[player.get_rid()]))
@@ -129,7 +133,7 @@ func run() -> void:
 	stand(foe.visual.pelvis.global_position+foe.global_basis.x*2.2*foe.size);await ticks(4)
 	check(rider.caption()=="CLIMB UP","CLIMB UP appears beside it")
 	rider.use();await ticks(70)
-	check(rider.active and player.global_position.distance_to(rider.seat())<.15,"The survivor stands on the moving stone")
+	check(rider.active and player.global_position.distance_to(rider.seat())<.15,"The survivor stands on its moving back")
 	check(player.global_position.y-foe.global_position.y>2.2*foe.size,"High above the ground")
 	var before: Vector2 = rider.at
 	for index in 2:
@@ -141,10 +145,10 @@ func run() -> void:
 			var step: Vector2 = (goal-rider.at).limit_length(.03)
 			if step.length()<.01 or rider._near_seal()==index: break
 			rider.at += step;await physics_frame
-		check(rider._near_seal()==index and rider.caption()=="BREAK SEAL","Seal %d is in reach from the shoulder"%index)
+		check(rider._near_seal()==index and rider.caption()=="BREAK LOCK","Lock %d is in reach from the shoulder"%index)
 		for blow in foe._seal_full:
 			rider.use();await ticks(60)
-		check(foe.seals[index]<=0,"Seal %d breaks after %d blows"%[index,foe._seal_full])
+		check(foe.seals[index]<=0,"Lock %d breaks after %d blows"%[index,foe._seal_full])
 	check(before!=rider.at and foe.phase=="core","With both seals gone the core is next")
 	# ---- hold on
 	foe._buck_wait = 1.0;await ticks(4)
@@ -170,10 +174,10 @@ func run() -> void:
 	for unused in 6:
 		if foe.dying: break
 		foe._buck_wait = 90.0;rider.use();await ticks(56)
-	check(foe.dying and not rider.active,"The last blow puts the fire out and the survivor leaps clear")
+	check(foe.dying and not rider.active,"The last blow puts its lights out and the survivor leaps clear")
 	check(int(progress.events.get("titan:Reefback",0))==1 and inv.total("Robot Scrap")>scrap,"The story counts it and its parts are collected")
 	check(progress.CHAPTERS[progress.level-1][0]=="IRON AND SALT","The next chapter begins")
-	check(await until(func() -> bool: return not is_instance_valid(foe) or foe._done==1,300),"It comes apart into stone")
+	check(await until(func() -> bool: return not is_instance_valid(foe) or foe._done==1,300),"It comes apart into scrap")
 	await until(func() -> bool: return not is_instance_valid(foe),2200)
 	check(not is_instance_valid(foe) and get_nodes_in_group("titan").is_empty(),"and the rubble is cleared away (%s)"%[get_nodes_in_group("titan").map(func(t): return [t.species,t._t,t.dying,t.is_queued_for_deletion(),t.act])])
 	# ---- falling in the fight

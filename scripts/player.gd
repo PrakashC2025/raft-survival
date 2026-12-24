@@ -1199,7 +1199,7 @@ func _update_land(delta: float, direction: Vector3, sprinting: bool) -> void:
 	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
 	if get_node("SurvivalProgression").stamina < 10:
 		speed = WALK_SPEED * 0.8
-	speed *= _climber.leg_factor()
+	speed *= _climber.leg_factor()*_rider.drag()
 	# Soft dry sand and wading water cost a little speed.
 	if is_on_floor(): speed *= float(GROUND_SPEED.get(_footstep_surface, 1.0))
 	# Feet take a moment to get going and to stop instead of snapping to speed.

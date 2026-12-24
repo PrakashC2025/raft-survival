@@ -8,7 +8,7 @@ extends Node3D
 const CONTACT := preload("res://scripts/contact_audio.gd")
 const VISUAL := preload("res://scripts/titan_visual.gd")
 const WORDS := {"sea":["IT COMES FROM THE SEA","LOOK TO THE WATER"],"crate":["AEON CARGO PLANE","CLEAR THE LANDING CIRCLE"],
-	"ground":["THE GROUND IS MOVING","GET BACK"],"sky":["SOMETHING IS FALLING","CLEAR THE LANDING CIRCLE"],"statue":["THE STATUE BREATHES","GET BACK"]}
+	"ground":["THE GROUND IS MOVING","GET BACK"],"sky":["SOMETHING IS FALLING","CLEAR THE LANDING CIRCLE"],"statue":["THE OLD GUARDIAN WAKES","GET BACK"]}
 const PLANE_HEIGHT := 34.0
 const PLANE_SPEED := 42.0
 const RELEASE := 1.72           # seconds until the box leaves the plane
@@ -45,7 +45,7 @@ func begin(owner_titan: Node3D, how: String) -> void:
 	match kind:
 		"sea": titan.global_position = _start+Vector3.DOWN*3.4*titan.size
 		"crate": titan.visual.visible = false;_make_plane();_warn_circle(5.0*titan.size,RELEASE+FALL)
-		"ground": titan.global_position.y = titan.home.y-8.2*titan.size
+		"ground": titan.global_position.y = titan.home.y-(titan.visual.tall+1.6)*titan.size
 		"sky": _make_trail();_warn_circle(5.0*titan.size,2.0);_sky(0.0)
 
 func _sound(stream: AudioStream, volume: float, at: Vector3) -> void: titan.player.call("play_world_sfx",stream,volume,at)
@@ -79,9 +79,9 @@ func step(delta: float) -> Dictionary:
 				var way := Vector3(cos(_beat*2.4),0,sin(_beat*2.4))*2.6*size
 				titan._erupt(titan.home+way,1.5);titan.director.shake(.5)
 			var out := smoothstep(1.0,4.0,t)
-			titan.global_position = titan.home+Vector3.DOWN*8.2*size*(1.0-out)
-			if _tick>.30 and t>.9 and out<1.0: _tick = 0.0;fx.dust(titan.home+Vector3(randf_range(-2,2),.2,randf_range(-2,2))*size,1.8*size);titan._crumble(titan.home+Vector3.UP*.4,2,.24);titan.director.shake(.35);_sound(CONTACT.pick("stone"),1.0,titan.home)
-			var pose := VISUAL.stand();var deep := 8.2*(1.0-out)
+			titan.global_position = titan.home+Vector3.DOWN*(titan.visual.tall+1.6)*size*(1.0-out)
+			if _tick>.30 and t>.9 and out<1.0: _tick = 0.0;fx.dust(titan.home+Vector3(randf_range(-2,2),.2,randf_range(-2,2))*size,1.8*size);titan._crumble(titan.home+Vector3.UP*.4,2,.24);titan.director.shake(.35);_sound(CONTACT.pick("boss_clang"),1.0,titan.home)
+			var pose := VISUAL.stand();var deep: float = (titan.visual.tall+1.6)*(1.0-out)
 			# First two hands, then they press on the edge and lift the rest.
 			var hold := minf(7.7,deep+.85)
 			pose.hands = [Vector3(-2.5,hold,-1.9),Vector3(2.5,hold,-1.9)];pose.back = Vector3(-.55*(1.0-out)-.2,0,0);pose.look = Vector3(.55*(1.0-out),0,0)
@@ -94,9 +94,9 @@ func step(delta: float) -> Dictionary:
 				titan.visual.rotation = Vector3.ZERO;_trail.emitting = false;_smoke.emitting = false
 				fx.explosion(titan.home+Vector3.UP*.5,2.2);_land(1.9);_finish(0.0)
 			return VISUAL.kneel()
-	# The statue: cold stone, then the fire climbs into the cracks.
+	# The guardian: a cold machine under dust, then its lights come on one by one.
 	titan._heat = clampf((t-1.0)*.8,0.0,1.0)
-	if t>1.0 and _tick>.35: _tick = 0.0;fx.dust(titan.head_at(),.9*size);titan._crumble(titan.head_at(),1,.16);titan.director.shake(.25);_sound(CONTACT.pick("stone"),-2.0,titan.head_at())
+	if t>1.0 and _tick>.35: _tick = 0.0;fx.dust(titan.head_at(),.9*size);titan._crumble(titan.head_at(),1,.16);titan.director.shake(.25);_sound(CONTACT.pick("boss_clang"),-2.0,titan.head_at())
 	if t>2.6: _finish(1.6)
 	var still := VISUAL.stand();still.look = Vector3(.45*(1.0-clampf((t-1.0)*.8,0.0,1.0)),0,0)
 	if t>1.0: still.hip.x += .05*sin(t*31.0)
@@ -256,7 +256,7 @@ func _make_plane() -> void:
 ## A box of ribbed steel walls, hinged at the floor.
 func _make_crate() -> void:
 	var s: float = titan.size
-	var wide := 7.4*s;var tall := 5.6*s;var deep := 9.4*s
+	var wide := 7.4*s;var tall := 5.6*s;var deep: float = 9.4*s
 	_crate = Node3D.new();_crate.name = "TitanCrate";add_child(_crate)
 	var steel := _skin(Color(.50,.44,.36),.45);var rib := _skin(Color(.30,.30,.32),.6);var paint := _skin(Color(1.0,.62,.10),.1)
 	for side in 4:
