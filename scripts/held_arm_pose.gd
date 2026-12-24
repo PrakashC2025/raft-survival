@@ -63,6 +63,8 @@ func _pose_hands() -> void:
 	var acting := not pose.is_empty() and float(pose.weight)>0.001
 	var holding := bool(player.get("rope_gun_selected")) or not str(player.get("active_item")).is_empty()
 	if not holding and not acting:return
+	# Seated, the arms rest with the body unless the hands are busy.
+	if moves!=null and moves.seat>.4 and not acting:return
 	if not _cached:
 		_cached=true;_spine=rig.find_bone("Chest")
 		for side in ["R","L"]:
@@ -135,9 +137,9 @@ func _sit(rig: Skeleton3D,sat: float) -> void:
 		if foot>=0:soles[side]=rig.get_bone_global_pose(foot)
 	var inverse:=rig.global_transform.affine_inverse()
 	var pose:=rig.get_bone_global_pose(hips)
-	var low:=inverse*player.to_global(Vector3(0,-.74,.10))
+	var low:=inverse*player.to_global(Vector3(0,-.80,.10))
 	pose.origin=pose.origin.lerp(low,sat)
-	pose.basis=Basis((inverse.basis*player.global_basis.x).normalized(),.20*sat)*pose.basis
+	pose.basis=Basis((inverse.basis*player.global_basis.x).normalized(),.06*sat)*pose.basis
 	rig.set_bone_global_pose(hips,pose)
 	for side in soles:
 		var sign_of:=1.0 if side=="R" else -1.0
