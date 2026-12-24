@@ -78,7 +78,7 @@ gap = build + .08 - 23.8
 duck = np.ones(n, np.float32)
 for track, at in ((hero[:cut], 0.0), (helper, nova + .35), (hero[cut:], 23.4 + gap)):
     i = int(at * RATE); m = min(len(track), n - i); loud = np.abs(track[:m]).max(1)
-    k = int(.25 * RATE); env = np.convolve(loud, np.ones(k) / k, "same")
+    k = int(.25 * RATE); env = np.convolve(loud[::48], np.ones(k // 48) * 48 / k, "same").repeat(48)[:m]
     duck[i:i + m] = np.minimum(duck[i:i + m], 1 - .5 * np.clip(env / .05, 0, 1))
 mix *= duck[:, None]
 put(hero[:cut], 0, 1.25); put(helper, nova + .35, 1.15); put(hero[cut:], 23.4 + gap, 1.25)
@@ -89,8 +89,8 @@ with open(f"{folder}/list.txt", "w") as f:
     for p in frames: f.write(f"file '{os.path.abspath(p)}'\nduration {1 / FPS:.6f}\n")
 draw = "drawtext=text='{}':fontcolor=white:fontsize={}:x=(w-text_w)/2:y={}:alpha='clip((t-{})/0.7,0,1)':shadowx=2:shadowy=2"
 look = f"fps={FPS},tpad=stop_mode=clone:stop_duration={TITLE},eq=contrast=1.05:saturation=1.06,fade=in:0:14," + \
-    draw.format("OCEAN SURVIVAL", 62, "h*0.10", film - .5) + "," + draw.format("NINETY-FIVE PERCENT WATER. ONE SURVIVOR.", 19, "h*0.10+72", film + .1) + \
-    f",fade=out:st={total - .35}:d=.35:color=0x05080c"
+    draw.format("OCEAN SURVIVAL", 62, "h*0.05", film - .5) + "," + draw.format("NINETY-FIVE PERCENT WATER. ONE SURVIVOR.", 19, "h*0.05+66", film + .1) + \
+    f",fade=out:st={total - .35}:d=0.35:color=0x05080c"
 out = f"{root}/video/new_game_intro.ogv"
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{folder}/list.txt", "-i", f"{folder}/sound.wav", "-vf", look, "-t", f"{total:.4f}",
     "-c:v", "libtheora", "-q:v", "8", "-g", "24", "-pix_fmt", "yuv420p", "-c:a", "libvorbis", "-q:a", "5", out], check=True)

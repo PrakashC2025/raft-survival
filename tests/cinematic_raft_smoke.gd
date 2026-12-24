@@ -26,13 +26,13 @@ func _run() -> void:
 	var film := intro.get("_video") as VideoStreamPlayer
 	check(film.stream is VideoStreamTheora and film.is_playing() and not film.loop,"New Game plays the bundled film once")
 	check(film.bus == &"Master" and film.buffering_msec >= 500,"Film audio honors volume and mute with buffered playback")
-	check(intro.call("total_duration") > 30 and intro.call("total_duration") < 32,"Full film is about 31 seconds")
-	check(absf(film.size.x / film.size.y - 848.0 / 480.0) < 0.01,"Landscape film retains its aspect ratio")
-	for i in range(8):
+	check(intro.call("total_duration") > 38 and intro.call("total_duration") < 60,"Full film stays under a minute")
+	check(absf(film.size.x / film.size.y - 16.0 / 9.0) < 0.01,"Landscape film retains its aspect ratio")
+	for i in intro.CUES.size():
 		var cue: Array = intro.CUES[i]
 		intro.call("_update_caption", float(cue[0]) + 0.1)
 		check(intro.get("_caption").text == cue[2] and intro.get("_caption_panel").visible,"Scene subtitle "+str(i)+" displays completely")
-	intro.call("_update_caption",3.8)
+	intro.call("_update_caption",5.7)
 	check(not intro.get("_caption_panel").visible,"Captions clear between spoken lines")
 	var before: float = film.stream_position
 	intro.call("_process",100.0)

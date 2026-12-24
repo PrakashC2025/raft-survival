@@ -23,7 +23,7 @@ Oxygen depletes underwater, regenerates at the surface and causes drowning damag
 
 ## Flooded-world opening and practical survival
 
-New Game plays the owner-supplied 31-second video with its soundtrack, eight spoken English narration lines and synchronized subtitles. SKIP STORY holds the current film frame for world preparation; BACK TO MENU cancels without replacing saves. Continue and Quick Save bypass the intro. The movie uses mobile-sized, constant-rate video; script preparation finishes before playback and resource loading continues behind it. Dawn gameplay is revealed only after initial world setup is ready. See GAME_GUIDE.md and video/INTRO_ASSETS.md for current timing, verification and provenance.
+New Game plays the 42-second film made inside the game, with two voices and subtitles. SKIP STORY holds the current film frame for world preparation; BACK TO MENU cancels without replacing saves. Continue and Quick Save bypass the intro. The movie uses mobile-sized, constant-rate video; script preparation finishes before playback and resource loading continues behind it. Dawn gameplay is revealed only after initial world setup is ready. See GAME_GUIDE.md and video/INTRO_ASSETS.md for current timing, verification and provenance.
 
 The voyage chart identifies the flooded world and rare surviving islands. The 95-percent figure is story context, not a dynamically simulated planetary flood. Existing island destinations and saved structure positions are preserved. Other survivor NPCs and underwater broken-city exploration are intentionally reserved for later.
 

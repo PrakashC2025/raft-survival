@@ -107,7 +107,7 @@ For the owner's Xiaomi 11 Lite-class phone, begin with **Settings â†’ Graphics â
 
 ## New video intro (2026-10-07)
 
-New Game now uses the 31-second movie with video sound, spoken narration and subtitles, followed by a prepared dawn fade. Reopen the project and let resource imports finish before exporting. Keep **Export all resources** selected and do not exclude `video/*`: both `video/new_game_intro.ogv` and `video/intro_arrival.jpg` are required. The existing preset already includes them. The local raw film and preparation tools under `tools/` remain excluded. Required island textures must also remain included.
+New Game uses the 42-second film made inside the game, with voices, sound and subtitles, followed by a prepared dawn fade. Reopen the project and let resource imports finish before exporting. Keep **Export all resources** selected and do not exclude `video/*`: both `video/new_game_intro.ogv` and `video/intro_arrival.jpg` are required. The existing preset already includes them. The local raw film and preparation tools under `tools/` remain excluded. Required island textures must also remain included.
 
 After manually exporting, test full New Game playback, Skip, Back to Menu/Android Back, background/resume, volume/mute, the dawn transition and Continue on the phone. Continue should bypass the video and restore its saved time. Four isolated source suites passed 164 checks, and full desktop Mobile-renderer playback/arrival passed; no APK or Android phone playback was verified by this change. Battery Saver at 30 FPS remains the suggested starting setting for the owner's Xiaomi phone.
 

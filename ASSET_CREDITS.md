@@ -116,7 +116,7 @@ Coastal tree atlas textures/ui/coastal_tree_atlas.png is original generated phot
 
 ## Owner-supplied intro video (2026-10-07)
 
-`video/new_game_intro.ogv` is a prepared derivative of the owner's attached WhatsApp Video 2026-10-07 at 10.53.52 AM.mp4, used at their explicit request. It retains the original source mark and soundtrack. `video/intro_arrival.jpg` is its final raft shot. Upstream licensing was not independently established; the supplied film is not identified as CC0. Following the owner's latest request, all added Microsoft David narration has been removed from the bundled film; only the original soundtrack plays. Full source hashes, processing details and offline preparation tools are documented in `video/INTRO_ASSETS.md`. No conversion or speech tools are included in the game export.
+`video/new_game_intro.ogv` and `video/intro_arrival.jpg` are filmed inside this game with its own models and places. The two voices were generated with ElevenLabs, the effects are the game's own sounds, and the score is synthesised by `tools/film/cut.py`. Details: `video/INTRO_ASSETS.md`.
 
 
 ## Rounded timber and survivalist update (2026-10-07)

@@ -1,13 +1,12 @@
-# New Game video — 2026-10-07
+# Opening film (1.3.2)
 
-The owner supplied **WhatsApp Video 2026-10-07 at 10.53.52 AM.mp4** for the game intro. Their latest request removes the added narrator: the original soundtrack is now the only audio, with readable scene subtitles. The film includes its original visible Veo mark. Its upstream source/license has not been independently established; this supplied film is not labeled CC0. No additional paid/downloaded creative assets were added.
+`new_game_intro.ogv` is filmed inside the game itself, with its own models, ocean, sky and islands. It replaces the owner's earlier supplied video.
 
-- Source: 848 × 478, H.264/AAC, about 31.02 seconds, variable frame timing. Original SHA-256: `5AAF3B0B7E8EC40BAD6B7F49AB296F8813D10D082E92D277E5D352CEAAC54605`.
-- Bundled film: `new_game_intro.ogv`, 720 × 408 (720 × 406 picture plus black padding), constant 30 fps, Theora quality 7, 30-frame keyframes, stereo 48 kHz Vorbis quality 4. Mild compression-noise filtering and a 0.35-second opening fade preserve the source picture and marks. Source timestamps contained 1.042-second holds after 14.958 and 22.958 seconds. Offline preparation stretches the preceding two seconds into each three-second interval, with cut-aware optical flow. Audio keeps its original timing. Smaller frames keep the decoded pixel rate below the previous 848 × 480 / 24 fps version; phone decode cost still needs measurement.
-- Sound: original soundtrack at full amplitude, with a clipping limiter and brief opening/ending fades. Original expressive delivery, effects and music are retained; no synthetic narration is mixed over them. Captions follow the eight scene intervals in `scripts/flooded_world_intro.gd`.
-- `intro_arrival.jpg`: extracted near 30.85 seconds from the supplied film, used only for natural completion and scene entry. Skip holds the current decoder texture instead, without a GPU image readback.
-- Runtime: a single VideoStreamPlayer decodes the embedded sound and film. Subtitle timing follows its stream position. No FFmpeg, speech synthesizer, external service, or video interpolation runs in the game.
+- Picture: 960 × 540, 24 frames a second, Theora quality 8, 42.15 seconds, about 39 MB.
+- Order: the city and its machine mind AEON, the order, the earthquake, the wave, the raft, Nova, building, hunting, diving, the machines, the suit and the title.
+- Filming: `tools/film/city.gd` and `tools/film/raft.gd` (both use `tools/film/stage.gd`) write numbered pictures. `tools/film/cut.py <pictures> <hero.mp3> <nova.mp3>` joins them.
+- Sound: the hero and Nova speak with voices generated with ElevenLabs. Effects come from the game's own `audio/` folder. The score is synthesised by `cut.py`.
+- `intro_arrival.jpg`: the title picture held after the film.
+- Subtitles: `CUES` and `DURATION` in `scripts/flooded_world_intro.gd` follow the start times that `cut.py` prints. Change them together.
 
-Offline preparation is reproducible with `tools/prepare_intro_video.py --ffmpeg <executable>`; it no longer loads narration files. The portable converter used was imageio-ffmpeg 0.6.0's FFmpeg 7.1 build with libtheora/libvorbis. Its distribution license records are retained under `tools/media_runtime/`. The converter and historical source/narration work files are ignored by Godot/Git and excluded from Android exports; preparation scripts are source tools only. Keep both bundled files in `video/` in exports.
-
-Encoding follows the official [Godot video guidance](https://docs.godotengine.org/en/stable/tutorials/animation/playing_videos.html). This resolution and frame rate reduce decoding work; real Android playback still requires testing after manual export.
+Phone decoding of this larger picture still needs a test on a real phone.

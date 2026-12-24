@@ -243,6 +243,9 @@ func _apply_imported_palm_models(island: Node3D) -> void:
 			inst.scale = Vector3.ONE * adult_scale
 			inst.position.y = -palm_bounds.position.y * adult_scale
 			palm.add_child(inst)
+			# Palms leave the view before their island does, never floating alone.
+			for part: MeshInstance3D in inst.find_children("*","MeshInstance3D",true,false):
+				if part.visibility_range_end <= 0.0 or part.visibility_range_end > SEEN_FROM: part.visibility_range_end = SEEN_FROM
 		# Importing every detailed palm in one frame creates a startup hitch.
 		await get_tree().physics_frame
 		if not is_inside_tree():

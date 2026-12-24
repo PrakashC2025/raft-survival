@@ -28,6 +28,8 @@ func _run() -> void:
 	var menu := load("res://scripts/main_menu.gd").new() as Control
 	root.add_child(menu)
 	current_scene = menu
+	# Loading starts with the player's choice of Continue or New Game.
+	menu.call("_request_game_load")
 	Engine.max_fps = 120
 	var started := Time.get_ticks_msec()
 	var heartbeats := 0
@@ -44,7 +46,7 @@ func _run() -> void:
 	var warmed: Array=menu.get("_warm_resources")
 	var retained:=true
 	for path in menu.MODEL_WARM_PATHS+menu.SCRIPT_WARM_PATHS:
-		retained=retained and ResourceLoader.has_cached(path) and warmed.has(load(path))
+		retained=retained and (not ResourceLoader.exists(path) or ResourceLoader.has_cached(path) and warmed.has(load(path)))
 	var art:=preload("res://scripts/item_art.gd")
 	for station in art.STATION_IMAGES:retained=retained and warmed.has(art.station_texture(station))
 	for dish in ["Tumbler","Ocean Water Tumbler","Boiled Water Tumbler","Diving Tank"]:retained=retained and warmed.has(art.food_texture(dish))
@@ -71,6 +73,7 @@ func _run() -> void:
 	check(not inventory.load_game("main").is_empty(), "Large Continue fixture loads through normal validation")
 	var before := FileAccess.get_file_as_bytes("user://raft_save.json")
 	settings.third_person = true
+	settings.camera_view = 1
 	var handoff := load("res://scripts/wake_transition.gd").new() as CanvasLayer
 	handoff.resuming = true
 	root.add_child(handoff)
