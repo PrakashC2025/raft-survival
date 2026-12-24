@@ -258,13 +258,48 @@ func _process(_delta: float) -> void:
 	# First person: the gauntlet rides on the player's own forearm.
 	var hand: Node3D = player.get("_hand_item")
 	if not is_instance_valid(hand): return
+	var spare := hand.get_node_or_null("HeldSuit") as Node3D
+	if spare!=null: spare.visible = not worn
+	_left_palm()
 	var holder := hand.get_node_or_null("HumanHand") as Node3D
 	if holder==null: return
 	if not is_instance_valid(_gauntlet) or _gauntlet.get_parent()!=holder:
 		if not active(): return
 		_gauntlet = ARMOURY.node(holder,"gauntlet","Gauntlet",Vector3(0,0,.05),"Gauntlet")
 		_gauntlet.set_meta("first_person_hand",true)
+		_gloved = false
 	_gauntlet.visible = active()
+	if _gloved!=active():
+		_gloved = active()
+		_glove(holder,_gloved)
+
+var _gloved := false
+var _left: Node3D
+static var _glove_paint: StandardMaterial3D
+static func _glove(hand: Node3D, on: bool) -> void:
+	if _glove_paint==null:
+		_glove_paint = StandardMaterial3D.new()
+		_glove_paint.albedo_color = Color(.30,.055,.045);_glove_paint.metallic = .75;_glove_paint.roughness = .34
+	for part in hand.find_children("*","MeshInstance3D",true,false):
+		if part.name!="Gauntlet": (part as MeshInstance3D).material_override = _glove_paint if on else null
+
+## First person: the free left hand comes up to fire.
+func _left_palm() -> void:
+	var weight: float = player.get_node("SuitPowers").arm_weight(-1.0) if active() and int(player.cam_mode)==0 else 0.0
+	if weight<=0.0:
+		if is_instance_valid(_left): _left.visible = false
+		return
+	if not is_instance_valid(_left):
+		_left = Node3D.new();_left.name = "SuitLeftHand";player.camera.add_child(_left)
+		var hand: Node3D = player.HUMAN_HAND.instantiate();_left.add_child(hand);hand.scale.x *= -1.0
+		_glove(hand,true)
+		ARMOURY.node(_left,"gauntlet","Gauntlet",Vector3(0,0,.05),"Gauntlet")
+		var disc := MeshInstance3D.new();var quad := QuadMesh.new();quad.size = Vector2.ONE*.20;disc.mesh = quad;disc.material_override = _halo();disc.position = Vector3(0,0,-.13);_left.add_child(disc)
+		for part in _left.find_children("*","MeshInstance3D",true,false): part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_left.visible = true
+	var kick: float = player.get_node("SuitPowers").recoil(-1.0)
+	_left.position = Vector3(-.36,-.62,-.40).lerp(Vector3(-.24,-.21,-.60+.07*kick),smoothstep(0,1,weight))
+	_left.rotation = Vector3(.18+.25*kick,-.12,.10)
 
 func save_state() -> Dictionary: return {"worn":worn,"energy":energy}
 func restore_state(data: Variant) -> void:

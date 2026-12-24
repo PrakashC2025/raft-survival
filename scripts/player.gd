@@ -2475,6 +2475,7 @@ func _update_hand_item() -> void:
 		var weapon:=preload("res://scripts/weapon_visual.gd").create(active_item)
 		var gun:=active_item in preload("res://scripts/weapon_visual.gd").GUNS
 		weapon.position=preload("res://scripts/firearms.gd").GRIP[active_item] if gun else Vector3(0,-.02,-.24)
+		if active_item=="Exo Suit": weapon.name="HeldSuit"
 		_hand_item.add_child(weapon);return
 	if active_item in ["WindGenerator","ElectricLamp"]:
 		var recovered:=preload("res://scripts/resource_visual.gd").create(active_item)

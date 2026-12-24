@@ -56,6 +56,10 @@ static func _roll(pose: SkeletonModifier3D, rig: Skeleton3D, player: CharacterBo
 static func _fly(pose: SkeletonModifier3D, rig: Skeleton3D, player: CharacterBody3D, suit: Node) -> void:
 	var hips := rig.find_bone("Hips")
 	if hips<0: return
+	# The clip underneath may be crouched or falling: straighten the back.
+	for name in ["Hips","Abdomen","Torso","Chest","Spine","Neck","Head"]:
+		var straight := rig.find_bone(name)
+		if straight>=0: rig.set_bone_pose_rotation(straight,rig.get_bone_pose_rotation(straight).slerp(rig.get_bone_rest(straight).basis.get_rotation_quaternion(),suit.lift))
 	var body_basis := (player.get_node("Body") as Node3D).global_basis.orthonormalized()
 	var turn := Basis(body_basis.x,-suit.lean)*Basis(body_basis.z,-suit.bank)
 	_turn(rig,hips,turn)
