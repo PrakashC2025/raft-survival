@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back;
+#include "res://shaders/surface_kit.gdshaderinc"
 varying vec3 body_point;
 void vertex() { body_point=VERTEX; }
 void fragment() {
@@ -9,5 +10,5 @@ void fragment() {
 	float flecks=sin(body_point.z*24.0+sin(body_point.x*19.0))*sin(body_point.y*31.0);
 	ALBEDO=skin*(.95+pores*.07+flecks*.025);
 	if(dot(COLOR.rgb,vec3(.333))<.065) ALBEDO=COLOR.rgb;
-	ROUGHNESS=.48; SPECULAR=.28;
+	ROUGHNESS=.40+pores*.18;EMISSION=rim_light(NORMAL,VIEW,(INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y,.10); SPECULAR=.28;
 }

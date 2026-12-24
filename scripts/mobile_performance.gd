@@ -91,7 +91,8 @@ func _apply_profile() -> void:
 				water_material.set_shader_parameter("surface_detail", 0.45 if GameSettings.profile_index() == 1 else 1.0)
 		var environment_node := scene.get_node_or_null("Sky3D") as WorldEnvironment
 		if environment_node != null and environment_node.environment != null:
-			environment_node.environment.glow_enabled = false
+			# Weak phones go without; Auto drops it first when frames run late.
+			environment_node.environment.glow_enabled = GameSettings.profile_index() != 1
 
 
 func _process(delta: float) -> void:
@@ -121,6 +122,7 @@ func _update_quality(average_frame_time: float) -> void:
 		_fast_windows = 0
 		if _slow_windows >= SLOW_WINDOWS_BEFORE_SCALE or average_frame_time > target_frame_budget * 1.50:
 			_slow_windows = 0
+			if _drop_bloom(): return
 			if _can_scale_3d and _render_scale > MIN_RENDER_SCALE:
 				_set_render_scale(maxf(_render_scale - SCALE_STEP_DOWN, MIN_RENDER_SCALE))
 			elif not _cumulus_reduced and (_mobile or GameSettings.quality < 3):
@@ -145,6 +147,14 @@ func _update_quality(average_frame_time: float) -> void:
 				_fast_windows = 0
 	else:
 		_fast_windows = 0
+
+
+func _drop_bloom() -> bool:
+	var scene := get_tree().current_scene
+	var world := scene.get_node_or_null("Sky3D") as WorldEnvironment if scene!=null else null
+	if world==null or world.environment==null or not world.environment.glow_enabled: return false
+	world.environment.glow_enabled = false
+	return true
 
 
 func _has_viewport_property(property_name: String) -> bool:
@@ -221,8 +231,14 @@ func _limit_mobile_shadow_distance() -> void:
 	var scene := get_tree().current_scene
 	if scene == null:
 		return
+	# Soft edges from filtering, not from a wide sun (that needs a blocker search
+	# for every pixel). Two cascades instead of four pay for it.
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW if GameSettings.profile_index()==1 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	for node in scene.find_children("*", "DirectionalLight3D", true, false):
 		var light := node as DirectionalLight3D
 		if light.shadow_enabled:
-			light.directional_shadow_max_distance = 35.0
-			light.shadow_opacity = 0.45
+			light.directional_shadow_max_distance = 32.0 if GameSettings.profile_index()==1 else 45.0
+			light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			light.light_angular_distance = 0.0
+			light.shadow_blur = 1.7
+			light.shadow_opacity = 0.88

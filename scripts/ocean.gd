@@ -69,6 +69,7 @@ var _deck_texture: ImageTexture
 var _deck_coverage: Image
 var _deck_refresh := 0.0
 var _deck_signature := -1
+var _raft_reach := 1.2
 
 func register_island_shore(island: Node3D, height_texture: Texture2D, extent: float) -> void:
 	var index: int = ["Island","ReefIsle","DriftwoodCay","FarCove","VolcanoIsle","WinterIsle","SpringIsle","TempleIsle"].find(str(island.name))
@@ -247,6 +248,7 @@ func _push_factors(night: float, twilight: float, moon_factor: float) -> void:
 	_mat.set_shader_parameter("twilight_factor", twilight)
 	_mat.set_shader_parameter("moon_factor", moon_factor)
 	var rain := get_tree().get_first_node_in_group("rain_system")
+	_push_mirrors()
 	_mat.set_shader_parameter("storm_amount",float(rain.call("sky_storm_strength")) if rain!=null else 0.0)
 	if _sun_light != null and is_instance_valid(_sun_light):
 		_mat.set_shader_parameter("sun_dir", _sun_light.global_transform.origin.normalized())
@@ -254,6 +256,26 @@ func _push_factors(night: float, twilight: float, moon_factor: float) -> void:
 	if _moon_light != null and is_instance_valid(_moon_light):
 		_mat.set_shader_parameter("moon_dir", _moon_light.global_transform.origin.normalized())
 		_mat.set_shader_parameter("moon_glint_color", _moon_light.light_color)
+
+## Island and raft drawn upside down in the sea (mirrored() in the shader).
+func _push_mirrors() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera==null: return
+	var here := Vector2(camera.global_position.x,camera.global_position.z)
+	var best := Vector4.ZERO
+	var least := 420.0
+	for index in _shore_zones.size():
+		var zone := _shore_zones[index]
+		var away := here.distance_to(Vector2(zone.x,zone.y))
+		if zone.z<1.0 or away>=least: continue
+		least = away
+		# Skyline height: palms on the low islands, the cone and the temple.
+		best = Vector4(zone.x,zone.y,zone.z*.62,[8.0,7.0,5.0,8.0,20.0,9.0,9.0,22.0][index])
+	_mat.set_shader_parameter("mirror_isle",best)
+	var raft := Vector4.ZERO
+	if is_instance_valid(_raft_ref):
+		raft = Vector4(_raft_ref.global_position.x,_raft_ref.global_position.z,_raft_reach,.7)
+	_mat.set_shader_parameter("mirror_raft",raft)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not dev_time_keys or _sky3d == null:
@@ -518,6 +540,8 @@ func _update_deck_displacement(delta: float) -> void:
 	var signature := hash(cells)
 	if signature == _deck_signature: return
 	_deck_signature = signature
+	_raft_reach = 1.2
+	for cell in cells: _raft_reach = maxf(_raft_reach,Vector2(cell).length()*2.0+1.1)
 	var field := Image.create(128,128,false,Image.FORMAT_R8)
 	for cell in cells:
 		var pixel := cell+Vector2i(64,64)

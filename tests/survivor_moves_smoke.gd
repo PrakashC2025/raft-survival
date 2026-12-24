@@ -16,7 +16,8 @@ func run() -> void:
 	var moves: Node = player.get_node("SurvivorMoves")
 	# ---- sitting
 	var eyes: float = player.cam_pivot.position.y
-	moves.toggle_sit();await ticks(60)
+	check(moves.seat_near()==null,"No log, no SIT button")
+	moves.toggle_sit(true);await ticks(60)
 	check(moves.sitting and moves.seat==1.0 and player.cam_pivot.position.y<eyes-.5,"The survivor sits down and the view comes down too")
 	var rig: Skeleton3D = player.get_node("Body").find_children("*","Skeleton3D",true,false)[0]
 	await rig.skeleton_updated
@@ -30,6 +31,15 @@ func run() -> void:
 	var whole: float = log_of.length
 	var other: StaticBody3D = log_of.cut(log_of.to_global(Vector3(0,0,whole*.5-.9)))
 	check(other!=null and absf(other.length-.9)<.02 and absf(log_of.length+other.length-whole)<.001,"The axe cuts a log exactly where it is aimed (%.2f + %.2f m)"%[log_of.length,other.length])
+	other.global_position += Vector3(0,0,30);await ticks(3)
+	log_of.settle(player.global_position+player.global_basis.z*.75,player.global_basis.x);await ticks(3)
+	var stool: bool = moves.seat_near()==log_of
+	check(stool,"A thick log lying level offers a seat")
+	log_of.radius = .10;check(moves.seat_near()==null,"A thin branch does not");log_of.radius = .15
+	moves.toggle_sit();await ticks(70);await rig.skeleton_updated
+	var seat_y: float = (rig.global_transform*rig.get_bone_global_pose(rig.find_bone("Hips"))).origin.y
+	check(moves.rest==log_of and absf(seat_y-(log_of.global_position.y+.15))<.16,"The hips rest on the log (%.2f over its top)"%(seat_y-log_of.global_position.y-.15))
+	moves.toggle_sit();await ticks(50)
 	check(moves.lift(log_of),"A log goes up on the shoulder");await ticks(80)
 	check(log_of.global_position.y>player.global_position.y+.4 and player.interaction_caption()=="PUT LOG DOWN","It rides on the shoulder and can be put down")
 	await rig.skeleton_updated

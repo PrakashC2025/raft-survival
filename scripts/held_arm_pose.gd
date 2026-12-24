@@ -62,9 +62,10 @@ func _pose_hands() -> void:
 	var pose: Dictionary = action.call("sample_pose") if action!=null else {}
 	var acting := not pose.is_empty() and float(pose.weight)>0.001
 	var holding := bool(player.get("rope_gun_selected")) or not str(player.get("active_item")).is_empty()
+	# Seated, the hands lie on the knees unless they are busy.
+	if moves!=null and moves.seat>.4 and not acting:
+		_hands_on_knees(rig,smoothstep(.4,1.0,moves.seat));return
 	if not holding and not acting:return
-	# Seated, the arms rest with the body unless the hands are busy.
-	if moves!=null and moves.seat>.4 and not acting:return
 	if not _cached:
 		_cached=true;_spine=rig.find_bone("Chest")
 		for side in ["R","L"]:
@@ -128,26 +129,56 @@ func _pose_hands() -> void:
 ## Hips on the bench, soles on the floorboards, hands round the oar handles.
 ## In first person the same body is drawn without its head.
 ## Seated on the ground: hips down, knees up, both soles flat in front.
+func _hands_on_knees(rig: Skeleton3D,sat: float) -> void:
+	for side in ["R","L"]:
+		var sign_of:=1.0 if side=="R" else -1.0
+		var hand:=rig.find_bone("Wrist."+side)
+		var knee:=rig.find_bone("LowerLeg."+side)
+		if hand<0 or knee<0:continue
+		var hangs: Vector3=(rig.global_transform*rig.get_bone_global_pose(hand)).origin
+		var lap: Vector3=(rig.global_transform*rig.get_bone_global_pose(knee)).origin+player.global_basis*Vector3(-.03*sign_of,.10,.09)
+		_solve(rig,rig.find_bone("UpperArm."+side),rig.find_bone("LowerArm."+side),hand,hangs.lerp(lap,sat),sign_of,player.global_basis*Vector3(sign_of*.7,-.5,.5))
+		var palm:=rig.find_bone("Middle1."+side)
+		if palm<0:continue
+		# Fingers lie forward and down over the knee.
+		var held:=rig.get_bone_global_pose(hand)
+		var points:=(rig.get_bone_global_pose(palm).origin-held.origin).normalized()
+		var over:=(rig.global_basis.inverse()*player.global_basis*Vector3(-.15*sign_of,-.35,-1)).normalized()
+		held.basis=Basis(Quaternion.IDENTITY.slerp(Quaternion(points,over),sat))*held.basis
+		rig.set_bone_global_pose(hand,held)
+
 func _sit(rig: Skeleton3D,sat: float) -> void:
 	var hips:=rig.find_bone("Hips")
 	if hips<0:return
+	var moves:=player.get_node("SurvivorMoves")
+	var on_log: bool=moves.rest!=null
 	var soles:={}
 	for side in ["R","L"]:
 		var foot:=rig.find_bone("Foot."+side)
 		if foot>=0:soles[side]=rig.get_bone_global_pose(foot)
 	var inverse:=rig.global_transform.affine_inverse()
 	var pose:=rig.get_bone_global_pose(hips)
-	var low:=inverse*player.to_global(Vector3(0,-.80,.10))
+	# On a log the hips rest on its top, behind the feet; on the ground they are down.
+	var low:=inverse*player.to_global(Vector3(0,-.80+moves.rest_height,.24) if on_log else Vector3(0,-.80,.10))
 	pose.origin=pose.origin.lerp(low,sat)
-	pose.basis=Basis((inverse.basis*player.global_basis.x).normalized(),.06*sat)*pose.basis
+	pose.basis=Basis((inverse.basis*player.global_basis.x).normalized(),(.10 if on_log else .06)*sat)*pose.basis
 	rig.set_bone_global_pose(hips,pose)
 	for side in soles:
 		var sign_of:=1.0 if side=="R" else -1.0
 		var foot:=rig.find_bone("Foot."+side)
 		var from: Vector3=rig.global_transform*(soles[side] as Transform3D).origin
-		var to:=player.to_global(Vector3(.17*sign_of,player.to_local(from).y,-.52))
-		_solve(rig,rig.find_bone("UpperLeg."+side),rig.find_bone("LowerLeg."+side),foot,from.lerp(to,sat),1,player.global_basis*Vector3(sign_of*.2,1,-.3))
-		var placed:=rig.get_bone_global_pose(foot);placed.basis=(soles[side] as Transform3D).basis;rig.set_bone_global_pose(foot,placed)
+		var ground: float=player.to_local(from).y
+		# Log: shins upright, knees over the feet. Ground: legs crossed, each foot
+		# under the other knee, knees out to the sides and low.
+		var to:=player.to_global(Vector3(.14*sign_of,ground,-.34) if on_log else Vector3(-.17*sign_of,ground+(.05 if side=="R" else .0),-.31 if side=="R" else -.19))
+		var knee:=player.global_basis*(Vector3(sign_of*.1,1,-.6) if on_log else Vector3(sign_of*1.0,.10 if side=="R" else .16,-.30))
+		_solve(rig,rig.find_bone("UpperLeg."+side),rig.find_bone("LowerLeg."+side),foot,from.lerp(to,sat),1,knee)
+		var placed:=rig.get_bone_global_pose(foot);placed.basis=(soles[side] as Transform3D).basis
+		if not on_log:
+			# The foot lies on its outer edge, toes pointing across and out.
+			placed.basis=Basis((inverse.basis*player.global_basis.y).normalized(),-sign_of*-.95*sat)*placed.basis
+			placed.basis=Basis((inverse.basis*-player.global_basis.z).normalized(),sign_of*.75*sat)*placed.basis
+		rig.set_bone_global_pose(foot,placed)
 
 func _seat_in_boat(rig: Skeleton3D,boat: CharacterBody3D) -> void:
 	var first:=int(player.get("cam_mode"))==0

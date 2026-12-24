@@ -61,13 +61,32 @@ func _shape_up() -> void:
 		_parts[3+side].scale.y = .3
 
 ## Lies on the ground under both ends.
+var _deck: Node3D                    # the raft it lies on, and where on it
+var _on_deck := Transform3D.IDENTITY
+func _physics_process(_delta: float) -> void:
+	if carried: return
+	if is_instance_valid(_deck): global_transform = (_deck.global_transform*_on_deck).orthonormalized()
+	else: set_physics_process(false)
+
 func settle(centre: Vector3, along: Vector3) -> void:
+	_settle(centre,along)
+	var below := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position,global_position+Vector3.DOWN*(radius+.5),1,[get_rid()]))
+	_deck = below.collider if not below.is_empty() and (below.collider as Node).is_in_group("raft") else null
+	if _deck!=null: _on_deck = _deck.global_transform.affine_inverse()*global_transform
+	set_physics_process(_deck!=null)
+
+func _settle(centre: Vector3, along: Vector3) -> void:
 	var flat := Vector3(along.x,0,along.z).normalized()
 	var ends: Array[Vector3] = []
 	for side in [1.0,-1.0]:
 		var at: Vector3 = centre+flat*length*.42*float(side)
 		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*1.6,at+Vector3.DOWN*12.0,1,[get_rid()]))
-		ends.append(hit.position if not hit.is_empty() else at)
+		ends.append(hit.position if not hit.is_empty() else Vector3(at.x,NAN,at.z))
+	# An end over nothing: the log balances on what is under its middle, or floats.
+	if is_nan(ends[0].y) or is_nan(ends[1].y):
+		var under := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(centre+Vector3.UP*1.6,centre+Vector3.DOWN*12.0,1,[get_rid()]))
+		var rest_on: float = under.position.y if not under.is_empty() else -4.0
+		for end in 2: ends[end].y = rest_on
 	var way := (ends[0]-ends[1]).normalized()
 	global_transform = Transform3D(Basis.looking_at(-way,Vector3.UP),(ends[0]+ends[1])*.5+Vector3.UP*radius*.9)
 	var sea := get_tree().get_first_node_in_group("ocean")

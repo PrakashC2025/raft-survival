@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley;
+#include "res://shaders/surface_kit.gdshaderinc"
 // A colossal machine: baked paint, metal and wear. A tiling grain keeps it
 // sharp when the survivor stands on its back, dust or snow settles on whatever
 // faces the sky, and its lamps carry the machine's own colour. `heat` is the
@@ -41,5 +42,6 @@ void fragment() {
 	vec3 light = fire * lamp + mix(fire, vec3(1.0), 0.65) * lamp * lamp * 0.35;
 	float middle = pow(clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 6.0);
 	light = mix(light, fire * 0.42 + vec3(1.0, 0.85, 0.7) * middle * 0.10, blade);
-	EMISSION = light * glow_energy * heat + vec3(1.0, 0.75, 0.5) * hit_flash * 0.09;
+	EMISSION = light * glow_energy * heat + vec3(1.0, 0.75, 0.5) * hit_flash * 0.09
+		+ rim_light(NORMAL, VIEW, dot(NORMAL, normalize(up_view)), 0.30);
 }

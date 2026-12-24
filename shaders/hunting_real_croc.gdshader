@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://shaders/surface_kit.gdshaderinc"
 uniform sampler2D skin_photo : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D source_details : source_color, filter_linear_mipmap_anisotropic;
 varying vec3 skin_position;
@@ -19,5 +20,8 @@ void fragment(){
 	// Preserve the source eyes, nostrils, teeth and open mouth in the original UV map.
 	float dark=1.0-smoothstep(.06,.16,max(details.r,max(details.g,details.b)));
 	ALBEDO=mix(ALBEDO,details,dark*.92);
-	ROUGHNESS=.78;SPECULAR=.32;
+	float plate=dot(scan,vec3(.333));
+	ROUGHNESS=mix(.86,.52,smoothstep(.15,.55,plate));SPECULAR=.38;
+	NORMAL=relief(VERTEX,NORMAL,plate,.018);
+	EMISSION=rim_light(NORMAL,VIEW,(INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y,.16);
 }

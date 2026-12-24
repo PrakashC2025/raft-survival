@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/surface_kit.gdshaderinc"
 varying vec3 p;
 void vertex() {p=VERTEX;}
 float h(vec3 v) {return fract(sin(dot(v,vec3(127.1,311.7,74.7)))*43758.5453);}
@@ -12,5 +13,5 @@ void fragment() {
     }
     float pore=smoothstep(0.09,0.34,hole);
     ALBEDO=mix(vec3(0.12,0.07,0.018),vec3(0.57,0.39,0.10),pore);
-    ROUGHNESS=0.99; SPECULAR=0.12; AO=0.35+pore*0.65;
+    NORMAL=relief(VERTEX,NORMAL,pore,0.004);ROUGHNESS=0.99; SPECULAR=0.12; AO=0.35+pore*0.65;
 }

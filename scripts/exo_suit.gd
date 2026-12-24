@@ -368,6 +368,7 @@ static func _glove(hand: Node3D, on: bool) -> void:
 	if _glove_paint==null:
 		_glove_paint = StandardMaterial3D.new()
 		_glove_paint.albedo_color = Color(.30,.055,.045);_glove_paint.metallic = .75;_glove_paint.roughness = .34
+		_glove_paint.rim_enabled = true;_glove_paint.rim = .5;_glove_paint.rim_tint = .2
 	for part in hand.find_children("*","MeshInstance3D",true,false):
 		if not part.name in ["Gauntlet","UpperArm"]: (part as MeshInstance3D).material_override = _glove_paint if on else null
 

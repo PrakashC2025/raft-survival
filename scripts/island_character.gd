@@ -332,17 +332,19 @@ static func craggy(mossy: bool=false) -> ArrayMesh:
 	var sphere := SphereMesh.new()
 	sphere.radius = 1.0
 	sphere.height = 2.0
-	sphere.radial_segments = 14
-	sphere.rings = 8
+	sphere.radial_segments = 22
+	sphere.rings = 12
 	var arrays := sphere.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	builder.set_smooth_group(0 if mossy else -1)
+	builder.set_smooth_group(0)
 	for index in indices:
 		var p := vertices[index].snapped(Vector3.ONE*.001)
 		var wear := 1.0+sin(p.x*4.3+p.z*2.9)*.17+sin(p.y*5.7-p.x*3.1)*.12+sin(p.z*9.0+p.y*7.0)*.07
+		# Broken ledges and clefts; the rock photo and its normals do the rest.
+		wear -= pow(1.0-absf(sin(p.x*3.7-p.y*6.1+p.z*4.4)),4.0)*.13+pow(1.0-absf(sin(p.y*8.3+p.x*2.2)),6.0)*.07
 		var moss := smoothstep(.45,.85,p.y+sin(p.x*7.0+p.z*5.0)*.18) if mossy else 0.0
 		builder.set_color(Color.WHITE.lerp(Color(.42,.60,.20),moss))
 		builder.set_uv(Vector2(p.x,p.z))
@@ -457,12 +459,14 @@ static func coral_material() -> StandardMaterial3D:
 	if _materials.has("coral"): return _materials.coral
 	var material := StandardMaterial3D.new()
 	material.albedo_texture = preload("res://textures/island/rock_diff.jpg")
-	material.albedo_color = Color(1.12,.93,.84)
+	material.albedo_color = Color(.66,.70,.70)
 	material.uv1_triplanar = true
 	material.uv1_scale = Vector3.ONE*.8
 	material.normal_enabled = true
 	material.normal_texture = preload("res://textures/island/rock_nor_gl.jpg")
-	material.normal_scale = 1.8
+	material.normal_scale = 1.3
+	material.metallic_specular = .25
+	material.rim_enabled = true;material.rim = .10;material.rim_tint = .3
 	material.roughness = 0.94
 	_materials.coral = material
 	return material

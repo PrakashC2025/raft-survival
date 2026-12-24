@@ -677,7 +677,7 @@ func _sync_mode() -> void:
 	var fight: bool = fists and (can_blast or bow_equipped or bool(p.get_node("RobotDirector").call("fighting")))
 	var wheel: bool = fists and _wheel() != null and (can_blast or bow_equipped or bool(p.get_node("RobotDirector").call("fighting")) or not _wheel().call("owned").is_empty())
 	var trigger2: bool = bow_equipped and p.get("active_item") not in ["Bow","Spear"] and not swimming
-	var fight_state := [flying,fight,wheel,trigger2,p.get_node("SuitPowers").chosen if can_blast else "",int(flying and p.get_node("ExoSuit").boosting)+int(flying and p.get_node("ExoSuit").sonic),p!=null and p.has_node("SurvivorMoves") and (p.get_node("SurvivorMoves").sitting or p.get_node("SurvivorMoves").can_sit())]
+	var fight_state := [flying,fight,wheel,trigger2,p.get_node("SuitPowers").chosen if can_blast else "",int(flying and p.get_node("ExoSuit").boosting)+int(flying and p.get_node("ExoSuit").sonic),p!=null and p.has_node("SurvivorMoves") and (p.get_node("SurvivorMoves").sitting or p.get_node("SurvivorMoves").seat_near()!=null)]
 	if fight_state == _fight_state and can_reload == _btn_reload.visible and can_blast == _btn_blast.visible and mode == _mode and rope_busy == _rope_busy and swimming == _swimming \
 			and can_edit == _can_edit and can_interact == _can_interact and can_climb == _can_climb and tree_climb == _tree_climb \
 			and moving == _moving and rope_equipped == _rope_equipped and bow_equipped == _bow_equipped and can_build == _can_build and use_caption == _use_caption and boating==_boating:

@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/surface_kit.gdshaderinc"
 // Thousand-year-old granite that was under sand and sea: three-way projected
 // rock photo, warm lichen, black rain streaks, moss where it stays damp, and
 // sand lying on every ledge and drifting up the walls near the ground.
@@ -48,5 +49,6 @@ void fragment() {
 	NORMAL_MAP = bump; NORMAL_MAP_DEPTH = mix(1.1, 0.25, dry);
 	ROUGHNESS = mix(0.80 - moss * 0.1, 0.95, dry);
 	SPECULAR = 0.32;
+	EMISSION = rim_light(NORMAL, VIEW, facing.y, 0.10) * ao;
 	AO = ao; AO_LIGHT_AFFECT = 0.35;
 }

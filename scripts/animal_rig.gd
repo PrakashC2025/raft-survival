@@ -34,6 +34,7 @@ static func material(kind: String) -> StandardMaterial3D:
 	skin.roughness=1.0;skin.roughness_texture=colour;skin.roughness_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_ALPHA
 	skin.normal_enabled=true;skin.normal_texture=load(DIR+name+"_normal.png") as Texture2D
 	skin.metallic_specular=.35
+	skin.rim_enabled=true;skin.rim=.30;skin.rim_tint=.35
 	_materials[kind]=skin
 	return skin
 

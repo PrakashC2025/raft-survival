@@ -5,8 +5,8 @@ extends Control
 const Icons := preload("res://scripts/ui_icons.gd")
 const CONTACT := preload("res://scripts/contact_audio.gd")
 const WEAPONS := ["Power Sword","Salvage Pistol","Scrap Rifle","Arc Cannon","Spear","Bow","Harpoon Gun","Net Gun"]
-const SHORT := {"Power Sword":"SWORD","Salvage Pistol":"PISTOL","Scrap Rifle":"RIFLE","Arc Cannon":"ARC","Spear":"SPEAR","Bow":"BOW","Harpoon Gun":"HARPOON","Net Gun":"NET GUN","Axe":"AXE","Shovel":"SHOVEL","Pickaxe":"PICKAXE","Fishing Rod":"ROD","Binoculars":"LOOK","":"HANDS"}
-const NOTES := {"Power Sword":"46 / 50 / 92 · AIM blocks","Salvage Pistol":"18 a shot · 80 m","Scrap Rifle":"19 a shot · fast","Arc Cannon":"125 · hits a group","Spear":"Throw or stab","Bow":"Quiet, for hunting","Harpoon Gun":"For under water","Net Gun":"Pulls fish in","Axe":"Trees and logs","Shovel":"Digs pits","Pickaxe":"Rock and ore","Fishing Rod":"Cast from land or raft","Binoculars":"5x to 40x","":"Put the weapon away"}
+const SHORT := {"Power Sword":"SWORD","Salvage Pistol":"PISTOL","Scrap Rifle":"RIFLE","Arc Cannon":"ARC","Spear":"SPEAR","Bow":"BOW","Harpoon Gun":"HARPOON","Net Gun":"NET GUN","Axe":"AXE","Shovel":"SHOVEL","Pickaxe":"PICKAXE","Fishing Rod":"ROD","Binoculars":"LOOK","":"HANDS","Sit":"SIT DOWN"}
+const NOTES := {"Power Sword":"46 / 50 / 92 · AIM blocks","Salvage Pistol":"18 a shot · 80 m","Scrap Rifle":"19 a shot · fast","Arc Cannon":"125 · hits a group","Spear":"Throw or stab","Bow":"Quiet, for hunting","Harpoon Gun":"For under water","Net Gun":"Pulls fish in","Axe":"Trees and logs","Shovel":"Digs pits","Pickaxe":"Rock and ore","Fishing Rod":"Cast from land or raft","Binoculars":"5x to 40x","":"Put the weapon away","Sit":"Rest on the ground or a log"}
 const SLOW := .06
 const CYAN := Color(.36,.86,1.0)
 const GOLD := Color(1.0,.82,.45)
@@ -63,6 +63,7 @@ func show_wheel(finger: int = -1, walking: int = -1) -> bool:
 	entries.clear()
 	var weapons := for_place()
 	weapons.append("")
+	if player.has_node("SurvivorMoves") and player.get_node("SurvivorMoves").can_sit() and not player.get_node("RobotDirector").fighting(): weapons.append("Sit")
 	var suit: bool = player.get_node("ExoSuit").active()
 	# Angles run clockwise from the top of each half.
 	var from := -PI*.5
@@ -92,6 +93,7 @@ func close(choose: bool) -> void:
 		var entry := entries[pick]
 		if entry.kind=="power": player.get_node("SuitPowers").choose(entry.id)
 		elif str(entry.id).is_empty(): put_away()
+		elif str(entry.id)=="Sit": player.get_node("SurvivorMoves").toggle_sit(player.get_node("SurvivorMoves").seat_near()==null)
 		elif str(player.active_item)!=entry.id: player.get_node("SurvivalServices").call("equip_owned",entry.id)
 	queue_redraw()
 

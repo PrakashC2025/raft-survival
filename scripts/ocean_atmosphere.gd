@@ -9,6 +9,8 @@ var _fireflies: Array[GPUParticles3D] = []
 var fight_mood := 0.0
 var _sample := 0.0
 var _dry_sun_energy := 1.0
+const SUN_GAIN := 1.45               # sun against open shade: this is what makes shadows read
+const HAZE_FROM := 90.0
 var _dry_moon_energy := 0.3
 const EVENING_PANORAMA: Texture2D = preload("res://textures/sky/golden_evening_v1.png")
 const MOON := preload("res://scripts/moon_calendar.gd")
@@ -74,6 +76,7 @@ func _ready() -> void:
 	material.set_shader_parameter("moon_intensity", 0.85)
 	material.set_shader_parameter("moon_glow_intensity", 0.40)
 	_update_night_moon()
+	add_child(preload("res://scripts/contact_shade.gd").new())
 	GameSettings.changed.connect(_quality_changed)
 	_quality_changed()
 	call_deferred("_setup_island_effects")
@@ -155,18 +158,38 @@ func _quality_changed() -> void:
 	env.volumetric_fog_enabled = high_desktop and forward_plus
 	if env.volumetric_fog_enabled: env.volumetric_fog_density = 0.004
 	env.glow_enabled = high_desktop
-	env.glow_intensity = 0.2
-	env.fog_enabled = not mobile_effects
+	_set_bloom(env)
+	env.fog_enabled = true
 	if mobile_effects:
-		env.fog_density = 0.0
+		var sea := get_tree().get_first_node_in_group("ocean")
+		if sea==null or not sea.has_method("is_camera_underwater") or not bool(sea.call("is_camera_underwater")): _phone_haze(env,false,0.0)
 		_sky.set("fog_enabled",false)
 		_sky.get_node("SkyDome").set("fog_visible",false)
-	env.fog_sky_affect = 0.15
+	env.fog_sky_affect = 0.0 if mobile_effects else 0.15
 	env.fog_sun_scatter = 0.4
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.10
 	env.adjustment_saturation = 1.04
 	_sample = 1.0
+
+## Far haze only: everything within a stone's throw stays crisp, the distance
+## melts into the sky and glows on the sun's side.
+static func _phone_haze(env: Environment, low_sun: bool, storm: float) -> void:
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = lerpf(HAZE_FROM,HAZE_FROM*.75,storm)
+	env.fog_depth_end = lerpf(620.0,300.0,storm)
+	env.fog_depth_curve = 1.0
+	env.fog_density = lerpf(.55 if low_sun else .42,.75,storm)
+	env.fog_sun_scatter = .35*(1.0-storm)
+
+## Fire, lamps and blasts bleed light. Only what is brighter than white glows,
+## so the picture itself stays sharp.
+static func _set_bloom(env: Environment) -> void:
+	env.glow_intensity = .55;env.glow_strength = 1.0;env.glow_bloom = 0.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.glow_hdr_threshold = 1.25;env.glow_hdr_scale = 1.6
+	for level in 7: env.set_glow_level(level,[0.0,.0,.8,.6,.35,0.0,0.0][level])
 
 func _setup_island_effects() -> void:
 	for island_name in ["Island","ReefIsle","DriftwoodCay","FarCove"]:
@@ -210,23 +233,22 @@ func _process(delta: float) -> void:
 	var sea := get_tree().get_first_node_in_group("ocean")
 	var underwater := sea != null and sea.has_method("is_camera_underwater") and bool(sea.call("is_camera_underwater"))
 	if mobile_effects:
-		if not underwater:
-			env.fog_enabled = false
 		env.volumetric_fog_enabled = false
 		_sky.set("fog_enabled",false)
 		_sky.get_node("SkyDome").set("fog_visible",false)
 	if not underwater:
-		env.fog_density = 0.0 if mobile_effects else (0.0015 if night else (0.001 if dawn else 0.00055))
+		if mobile_effects: _phone_haze(env,dawn or dusk,storm)
+		else: env.fog_density = 0.0015 if night else (0.001 if dawn else 0.00055)
 		env.fog_light_color = Color("192b44") if night else (Color("a88672") if dawn or dusk else Color("91b9ca"))
 	# Match the celestial light continuously, including restored calendar dates.
 	# Hour thresholds caused a visible brightness jump before sunrise/sunset.
 	fight_mood = move_toward(fight_mood,1.0 if get_tree().get_nodes_in_group("titan").size()>0 else 0.0,.2)
 	env.adjustment_contrast = lerpf(1.10,lerpf(1.02,1.20,daylight),fight_mood)
 	env.adjustment_saturation = lerpf(1.04,lerpf(.72,1.12,daylight),fight_mood)
-	env.ambient_light_energy = lerpf(1.0,lerpf(2.6,.70,daylight),fight_mood) * lerpf(0.52,1.05,daylight) * lerpf(1.0,0.64,storm) * lerpf(1.0,.36,MOON.eclipse)
+	env.ambient_light_energy = lerpf(1.0,lerpf(2.6,.70,daylight),fight_mood) * lerpf(0.52,0.84,daylight) * lerpf(1.0,0.64,storm) * lerpf(1.0,.36,MOON.eclipse)
 	# Open shade under trees and walls is lit by the whole bright sky.
 	if not underwater: env.ambient_light_color = Color(.26,.31,.45).lerp(Color(.24,.33,.56),fight_mood).lerp(Color(.68,.71,.70),daylight)
-	_sky.set("sun_energy",_dry_sun_energy * lerpf(1.0,0.22,storm) * lerpf(1.0,.045,MOON.eclipse*MOON.eclipse))
+	_sky.set("sun_energy",_dry_sun_energy * SUN_GAIN * lerpf(1.0,0.22,storm) * lerpf(1.0,.045,MOON.eclipse*MOON.eclipse))
 	_sky.set("moon_energy",_dry_moon_energy * lerpf(1.0,0.55,storm) * lerpf(.42,1.12,maxf(MOON.lit(MOON.phase_now),fight_mood)))   # a fight is never too dark to read
 	var fill := _sky.get_node_or_null("FillLight") as DirectionalLight3D
 	if fill != null:

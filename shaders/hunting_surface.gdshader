@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://shaders/surface_kit.gdshaderinc"
 // Original generated albedo atlas; object-space projection keeps detail in metres.
 uniform sampler2D material_atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec2 tile = vec2(0.0);
@@ -22,5 +23,8 @@ void fragment(){
 	vec3 color=scan(p.zy)*weight.x+scan(p.xz)*weight.y+scan(p.xy)*weight.z;
 	color=mix(color,vec3(.40,.37,.26),belly_light*smoothstep(.15,.75,-material_normal.y));
 	ALBEDO=color*tint.rgb;
-	ROUGHNESS=surface_roughness;
+	float hide=dot(color,vec3(.333));
+	ROUGHNESS=clamp(surface_roughness+(.35-hide)*.35,.35,1.0);
+	NORMAL=relief(VERTEX,NORMAL,hide,.012);
+	EMISSION=rim_light(NORMAL,VIEW,(INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y,.16);
 }

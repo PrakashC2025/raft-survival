@@ -1,6 +1,7 @@
 shader_type spatial;
 // Volcano Isle and Winter Isle ground.
 render_mode cull_back;
+#include "res://shaders/surface_kit.gdshaderinc"
 uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D rock_arm : filter_linear_mipmap, repeat_enable;
@@ -114,7 +115,9 @@ void fragment() {
 	}
 	ALBEDO = colour;
 	ROUGHNESS = rough;
-	EMISSION = glow;
+	float sunk = 1.0 - smoothstep(-0.35, 0.05, local_point.y);
+	float net = sunk > 0.01 ? caustic_web(local_point.xz * 0.16, TIME * 0.5) * sunk * (1.0 - night_glow) : 0.0;
+	EMISSION = glow + ALBEDO * net * 1.4;
 	NORMAL_MAP = bump; NORMAL_MAP_DEPTH = depth;
 	AO = mix(.75, 1.0, grain);
 }

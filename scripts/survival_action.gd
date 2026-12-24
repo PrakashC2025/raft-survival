@@ -128,7 +128,7 @@ func _warm_hands() -> void:
 	if scene!=null:
 		var sky:=scene.get_node_or_null("Sky3D") as WorldEnvironment
 		if sky!=null:
-			var environment:=WorldEnvironment.new();environment.environment=sky.environment;_warm_view.add_child(environment)
+			var environment:=WorldEnvironment.new();environment.environment=sky.environment.duplicate();environment.environment.glow_enabled=false;_warm_view.add_child(environment)
 		for source in scene.find_children("*","DirectionalLight3D",true,false):
 			# Identical lights/ambient/MSAA avoid compiling a second variant on use.
 			var light:=source.duplicate() as DirectionalLight3D

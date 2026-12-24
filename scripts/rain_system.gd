@@ -13,11 +13,9 @@ class_name RainSystem
 # setup beyond adding this one node and attaching this script.
 # ============================================================
 
-# --- Scheduling (real-world minutes; independent of the in-game day/night
-# clock, which runs on its own 15-real-minutes-per-day cycle) ---
-@export var min_interval_minutes: float = 6.0
-@export var max_interval_minutes: float = 14.0
-@export var rain_chance: float = 0.55
+# --- Scheduling: after a rain the sky stays dry for one whole night and day,
+# or two, picked at random and counted on the game's own clock (sleep counts). ---
+var _next_rain := -1.0                 # in game days, see game_day()
 @export var min_duration_minutes: float = 1.5
 @export var max_duration_minutes: float = 5.0
 
@@ -160,7 +158,7 @@ func _ready() -> void:
 	add_child(wet_visual)
 
 	_schedule_timer = Timer.new()
-	_schedule_timer.one_shot = true
+	_schedule_timer.wait_time = 2.0;_schedule_timer.autostart = true
 	add_child(_schedule_timer)
 	_schedule_timer.timeout.connect(_on_schedule_timeout)
 	_queue_next_check()
@@ -169,7 +167,7 @@ func _ready() -> void:
 
 func save_weather_state() -> Dictionary:
 	return {"raining": _is_raining, "remaining": _rain_remaining,
-		"next_check": _schedule_timer.time_left if _schedule_timer != null else 240.0,
+		"next_rain_in": _next_rain-game_day(),
 		"cloud_cover": _cloud_cover, "front_remaining": _front_remaining,
 		"pending_duration": _pending_duration, "intensity": _intensity,
 		"cloud_x": _cloud_offset.x, "cloud_z": _cloud_offset.y, "gale": gale}
@@ -190,7 +188,9 @@ func restore_weather_state(state: Dictionary) -> void:
 	if _is_raining or _pending_duration<=0.0:_front_remaining=0.0;_pending_duration=0.0
 	gale = _weather_number(state,"gale",1.0,1.0,2.4) if _is_raining else 1.0
 	_cloud_offset = Vector2(_weather_number(state,"cloud_x",0.0,-10000.0,10000.0),_weather_number(state,"cloud_z",0.0,-10000.0,10000.0))
-	if _schedule_timer != null:_schedule_timer.start(_weather_number(state,"next_check",240.0,1.0,900.0))
+	# Saves from before the dry days simply begin a new dry spell.
+	if state.has("next_rain_in"):_next_rain = game_day()+_weather_number(state,"next_rain_in",1.0,0.0,2.0)
+	else:_queue_next_check()
 
 func approach_rain(duration_seconds: float) -> void:
 	if _is_raining or _pending_duration>0.0:return
@@ -394,15 +394,24 @@ func _build_overlay() -> void:
 # SCHEDULING
 # ============================================================
 func _queue_next_check() -> void:
-	var minutes := randf_range(min_interval_minutes, max_interval_minutes)
-	_schedule_timer.start(minutes * 60.0)
+	_next_rain = game_day()+float(randi_range(1,2))
+
+## Days on the game's calendar, with the hour as the fraction.
+func game_day() -> float:
+	var clock := get_node_or_null("/root/Main/Sky3D/TimeOfDay")
+	if clock==null and is_inside_tree() and get_tree().current_scene!=null: clock = get_tree().current_scene.get_node_or_null("Sky3D/TimeOfDay")
+	if clock==null: return 0.0
+	var date := Time.get_unix_time_from_datetime_dict({"year":int(clock.get("year")),"month":int(clock.get("month")),"day":int(clock.get("day")),"hour":0,"minute":0,"second":0})/86400.0
+	return floorf(date)+float(clock.get("current_time"))/24.0
 
 
 func _on_schedule_timeout() -> void:
-	if not _is_raining and _pending_duration<=0.0 and randf() <= rain_chance:
-		var duration := randf_range(min_duration_minutes, max_duration_minutes) * 60.0
-		approach_rain(duration)
-	_queue_next_check()
+	if _is_raining or _pending_duration>0.0: return
+	var today := game_day()
+	# A calendar that was set to another date starts the count again.
+	if _next_rain<0.0 or _next_rain-today>2.01 or today-_next_rain>30.0: _queue_next_check()
+	elif today>=_next_rain:
+		approach_rain(randf_range(min_duration_minutes, max_duration_minutes) * 60.0)
 
 
 # ============================================================
@@ -443,16 +452,14 @@ func _disable_mobile_fog() -> void:
 	var sea := get_tree().get_first_node_in_group("ocean") if is_inside_tree() else null
 	var underwater := sea != null and sea.has_method("is_camera_underwater") and bool(sea.call("is_camera_underwater"))
 	if _env != null and not underwater:
-		_env.fog_enabled = false
-		_env.volumetric_fog_enabled = false
-		_env.fog_density = 0.0
+		_env.volumetric_fog_enabled = false   # the light far haze is ocean_atmosphere.gd's
 
 
 ## Weather ordered from the lab console: "clear", "rain" or "storm".
 func set_weather(kind: String) -> void:
 	if kind=="clear":
 		stop_rain()
-		if _schedule_timer != null:_schedule_timer.start(600.0)
+		_queue_next_check()
 		return
 	start_rain(300.0)
 	_rain_remaining = 300.0
@@ -496,6 +503,7 @@ func _process(delta: float) -> void:
 		_rain_remaining = maxf(0.0, _rain_remaining - delta)
 		if _rain_remaining <= 0.0:
 			stop_rain()
+			_queue_next_check()
 	# Rain only renders while its alpha is visible and the camera is ABOVE
 	# the water surface (no drops swirling around underwater). Gating on
 	# _intensity (not _is_raining) preserves the smooth 4 s fade-out.

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/surface_kit.gdshaderinc"
 
 uniform vec4 sand_color : source_color = vec4(0.73, 0.57, 0.34, 1.0);
 uniform float grain_scale = 34.0;
@@ -31,6 +32,7 @@ void fragment() {
 	float grain = hash21(floor(p * 2.2));
 	float fleck = smoothstep(0.78, 0.97, grain);
 	ALBEDO = sand_color.rgb * (0.84 + broad * grain_strength + fleck * 0.12);
-	ROUGHNESS = 0.97;
+	ROUGHNESS = 0.92 + broad * 0.07;
+	NORMAL = relief(VERTEX, NORMAL, broad + grain * 0.15, 0.010);
 	SPECULAR = 0.18;
 }

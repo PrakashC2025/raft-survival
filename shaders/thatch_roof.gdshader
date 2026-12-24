@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/surface_kit.gdshaderinc"
 // Layered dry palm thatch over a roof tile. Rows run across the tile every
 // 25 cm so neighbouring tiles continue the same courses; each row's lower edge
 // is ragged and shadowed by the row above it.
@@ -29,7 +30,8 @@ void fragment(){
 	float aged=smoothstep(0.45,0.85,vnoise(v_world.xz*0.9));
 	straw=mix(straw,vec3(dot(straw,vec3(0.3,0.59,0.11)))*vec3(0.96,0.94,0.88),aged*0.30);
 	ALBEDO=straw;
-	ROUGHNESS=0.92;
+	ROUGHNESS=0.86+fiber*0.12;
+	NORMAL=relief(VERTEX,NORMAL,fiber*0.6+smoothstep(0.0,0.30,t),0.012);
 	SPECULAR=0.12;
 	AO=mix(0.75,1.0,smoothstep(0.0,0.3,t));
 }

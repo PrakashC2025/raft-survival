@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+#include "res://shaders/surface_kit.gdshaderinc"
 
 // ============================================================
 // OCEAN — time-of-day responsive water (deep open ocean look)
@@ -38,6 +39,10 @@ uniform float sparkle_strength : hint_range(0.0, 4.0) = 0.35;
 uniform float surface_detail : hint_range(0.0, 1.0) = 1.0;
 uniform sampler2D wave_normals : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 island_shores[8];
+// What the sea mirrors besides the sky: x, z, radius and height of the nearest
+// island and of the raft. A phone cannot draw the scene twice for real mirrors.
+uniform vec4 mirror_isle = vec4(0.0);
+uniform vec4 mirror_raft = vec4(0.0);
 uniform sampler2D shore_height_0 : filter_linear, repeat_disable;
 uniform sampler2D shore_height_1 : filter_linear, repeat_disable;
 uniform sampler2D shore_height_2 : filter_linear, repeat_disable;
@@ -68,7 +73,7 @@ float coastal_depth(vec3 position_value) {
 		float ragged = 1.0 + 0.07 * sin(atan(from_centre.y, from_centre.x) * 5.0 + zone.x * 0.1)
 			+ 0.04 * sin(position_value.x * 0.23 + position_value.z * 0.19);
 		float radial = length(from_centre) * ragged;
-		float padding_depth = smoothstep(0.55, 0.92, radial) * 12.0;
+		float padding_depth = smoothstep(0.80, 1.0, radial) * 12.0;
 		return position_value.y - ground + padding_depth;
 	}
 	return 20.0;
@@ -207,6 +212,23 @@ float shelter(vec2 at) {
 		open_sea = min(open_sea, 0.26 + 0.74 * smoothstep(0.60, 1.60, distance(at, island_shores[i].xy) / island_shores[i].z));
 	}
 	return open_sea;
+}
+
+// How much of the mirrored view a round thing covers: the reflected ray passes
+// `thing` at some height; below its (ragged) skyline it is hit.
+float mirrored(vec4 thing, vec2 from, vec3 ray, out float share) {
+	share = 0.0;
+	if (thing.z < 0.1) { return 0.0; }
+	vec2 way = normalize(ray.xz + vec2(0.0001));
+	vec2 to = thing.xy - from;
+	float ahead = dot(to, way);
+	float gone = max(length(to), 0.1);
+	if (ahead < 0.0 || gone < thing.z * 0.9) { return 0.0; }
+	float aside = abs(to.x * way.y - to.y * way.x) / thing.z;
+	float lift = max(ray.y, 0.0) / max(length(ray.xz), 0.05) * ahead;
+	float top = thing.w * (1.0 - aside * aside) * (0.75 + 0.25 * sin(aside * 17.0 + thing.x));
+	share = clamp(lift / max(thing.w, 0.1), 0.0, 1.0);
+	return (1.0 - smoothstep(top * 0.6, top * 1.15 + 0.05, lift)) * (1.0 - smoothstep(0.80, 1.0, aside));
 }
 
 void vertex() {
@@ -486,6 +508,15 @@ void fragment() {
 		float cloud = water_noise(r.xz / max(r.y + 0.4, 0.2) * 2.2 + vec2(t * 0.012, 0.0)).x;
 		reflection += smoothstep(0.48, 0.78, cloud) * vec3(0.14, 0.15, 0.14) * (1.0 - night_factor);
 	}
+	// Planar mirror stand-in: the island ahead and the raft darken the sky's image.
+	float share;
+	// Long waves bend the picture, ripples only fray its edge.
+	vec3 calm = reflect(-tocam, normalize(vec3(wnormal.x * 0.30 - ripple_slope.x * 0.16, 1.0, wnormal.z * 0.30 - ripple_slope.y * 0.16)));
+	float seen = mirrored(mirror_isle, world_pos.xz, calm, share);
+	vec3 isle_tone = mix(vec3(0.20, 0.15, 0.10), vec3(0.030, 0.060, 0.022), smoothstep(0.12, 0.35, share));
+	reflection = mix(reflection, isle_tone * mix(1.0, 0.12, night_factor), seen * 0.85);
+	seen = mirrored(mirror_raft, world_pos.xz, calm, share);
+	reflection = mix(reflection, vec3(0.085, 0.060, 0.038) * mix(1.0, 0.15, night_factor), seen * 0.80);
 	base = mix(base, reflection, (0.05 + fres * 0.80) * mix(1.0,0.35,night_factor));
 	// Dark troughs retain depth beneath brighter moving reflective facets.
 	base *= mix(0.82,1.03,smoothstep(-0.7,0.6,crest));
@@ -598,9 +629,23 @@ void fragment() {
 	float shallow = (1.0 - smoothstep(0.25, 2.2, max(shore_depth, 0.0)));
 	vec3 shallow_colour = mix(vec3(0.018,0.19,0.24), vec3(0.014,0.10,0.15), night_factor);
 	base = mix(base, shallow_colour, shallow * 0.60);
+	if (shore_depth < 2.6) {
+		// Clear shallows: the sand bed seen through the water, its colour eaten
+		// by depth (red first), with sunlight dancing on it.
+		float down = max(shore_depth, 0.0) * (1.0 + 0.6 * (1.0 - ndv));
+		float day = (1.0 - night_factor) * (1.0 - storm_amount * 0.6) * clamp(sun_dir.y * 1.6 + 0.25, 0.1, 1.0);
+		vec3 bed = vec3(0.50, 0.42, 0.30) * exp(-down * vec3(1.30, 0.42, 0.36)) * (0.80 + 0.35 * water_noise(world_pos.xz * 0.8).x);
+		float net = caustic_web((world_pos.xz + ripple.yz * 0.35) * 0.17, wave_time * 0.45);
+		bed *= mix(0.10, 1.0, day) + net * day * 1.1 * smoothstep(0.05, 0.35, down);
+		float clear = exp(-down * 1.05) * (1.0 - smoothstep(1.7, 2.6, shore_depth)) * (1.0 - fres * 0.75);
+		base = mix(base, bed, clear * 0.85);
+	}
 	float shore_foam = 1.0 - smoothstep(0.03, 0.24, abs(shore_depth));
 	shore_foam *= smoothstep(0.22, 0.72, ripple.x + sin(t * 0.9) * 0.13);
-	light_add += foam_col * shore_foam * 0.38;
+	// Bubbles and gaps, not a smooth white band; at night only the moon lights it.
+	float lace = water_noise(world_pos.xz * 5.5 + vec2(t * 0.30, -t * 0.22)).x * 0.6 + water_noise(world_pos.xz * 13.0 - vec2(t * 0.35, 0.0)).x * 0.4;
+	shore_foam *= 0.25 + 0.95 * smoothstep(0.34, 0.66, lace);
+	light_add += foam_col * shore_foam * 0.38 * (1.0 - night_factor * 0.82);
 
 	light_add += foam_col * boat_foam * 0.3;
 

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley;
+#include "res://shaders/surface_kit.gdshaderinc"
 // One shader for every machine, gun and suit plate. COLOR.rgb is the paint,
 // COLOR.a is how metallic it is. Salt streaks, chipped edges and panel grime
 // come from two cheap noise samples, so no textures are loaded.
@@ -37,5 +38,7 @@ void fragment() {
     METALLIC = mix(COLOR.a, 0.55, bare);
     ROUGHNESS = clamp(0.62 - COLOR.a * 0.30 + grime * 0.22 * wear + bare * 0.15, 0.18, 0.95);
     SPECULAR = 0.5;
-    EMISSION = vec3(1.0, 0.75, 0.5) * hit_flash * 0.9;
+    NORMAL = relief(VERTEX, NORMAL, chips * 0.6 - bare, 0.0012);
+    AO = 1.0 - 0.35 * smoothstep(0.35, 0.85, grime) * wear;
+    EMISSION = vec3(1.0, 0.75, 0.5) * hit_flash * 0.9 + rim_light(NORMAL, VIEW, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, 0.30);
 }

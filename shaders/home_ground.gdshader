@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/surface_kit.gdshaderinc"
 // Low island ground: a damp band at the waterline, dry rippled sand, then short
 // turf that changes tone over metres and centimetres. Bare soil only shows under
 // trees and along the trodden path (the `worn` mask).
@@ -67,8 +68,8 @@ void fragment() {
 	float wet = 1.0 - smoothstep(0.20, 0.32, at.y + lap);
 	float damp = 1.0 - smoothstep(0.48, 0.60, at.y + lap * 1.4);
 	ground *= mix(1.0, 0.70, damp) * mix(1.0, 0.68, wet);
-	float wrack = (1.0 - smoothstep(0.02, 0.07, abs(at.y + lap * 1.6 - 0.70))) * step(0.55, noise(p * 3.3)) * step(0.45, noise(p * 9.0));
-	ground = mix(ground, vec3(0.10, 0.075, 0.04), wrack * 0.75);
+	float wrack = (1.0 - smoothstep(0.02, 0.07, abs(at.y + lap * 1.6 - 0.70))) * smoothstep(0.46, 0.72, noise(p * 3.3)) * smoothstep(0.40, 0.70, noise(p * 17.0) * 0.6 + noise(p * 41.0) * 0.4);
+	ground = mix(ground, vec3(0.10, 0.075, 0.04), wrack * 0.9);
 	ALBEDO = ground;
 	// Wind ripples on open dry sand.
 	float open = (1.0 - turfed) * (1.0 - damp);
@@ -78,4 +79,7 @@ void fragment() {
 	NORMAL_MAP = bump; NORMAL_MAP_DEPTH = mix(0.8, 1.0, turfed);
 	ROUGHNESS = mix(mix(0.95, 0.70, damp), 0.28, wet);
 	SPECULAR = mix(0.2, 0.5, wet);
+	float sunk = 1.0 - smoothstep(-0.35, 0.05, at.y);
+	float net = sunk > 0.01 ? caustic_web(at.xz * 0.16, TIME * 0.5) * sunk * (1.0 - night_glow) : 0.0;
+	EMISSION = ALBEDO * net * 1.4;
 }

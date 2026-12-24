@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley;
+#include "res://shaders/surface_kit.gdshaderinc"
 // Machines baked by tools/modelling: one colour, one packed occlusion /
 // roughness / metal, one normal and one glow map per machine.
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic;
@@ -23,5 +24,6 @@ void fragment() {
     METALLIC = orm.b;
     NORMAL_MAP = texture(normal_map, UV).rgb;
     EMISSION = mix(glow, tint.rgb * lamp, tint.a) * glow_energy * power
-        + vec3(1.0, 0.75, 0.5) * hit_flash * 0.9;
+        + vec3(1.0, 0.75, 0.5) * hit_flash * 0.9
+        + rim_light(NORMAL, VIEW, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, 0.30);
 }

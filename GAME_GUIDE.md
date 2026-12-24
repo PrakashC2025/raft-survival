@@ -147,7 +147,7 @@ The only thing in the game already built under the ground. One hidden hatch on *
 - **Screen:** during a boss fight the mission panel and the held-item card are hidden. So are the island distance marker, the biome line and the action bar. Radio lines wait until it is over, news of the sea is dropped (`NOT_NOW` in `survival_hud.gd`), and no Skimmer or shark raid starts.
 - **Bars over heads** (`combat_hud.gd`): every machine has a thin health bar above its head, bosses and the Warden with their name. Six bars are pooled; one ray every tenth of a second checks in turn whether a machine is behind a wall.
 - **Arena:** the search for the ground also prefers spots with no tree within 8.5 m and no wall within 6.5 m. Nine ruins stand around a titan: broken walls and fluted columns (`breakable_cover.gd` `pillar`), all of which shatter block by block.
-- **Mood** (`ocean_atmosphere.gd` `fight_mood`): deeper shade, more contrast and richer colour while a titan is awake. Everyday contrast is 1.10 and saturation 1.04. No fog or extra pass is used on phones.
+- **Mood** (`ocean_atmosphere.gd` `fight_mood`): deeper shade, more contrast and richer colour while a titan is awake. Everyday contrast is 1.10 and saturation 1.04. Phones get only a far haze and, except on Battery Saver, a small bloom; see "Twelve graphics rules (1.3.3)".
 - **Saved:** only `titan:<kind>` and `supply:<kind>` in progression `events`. A fight in progress is not saved; the boss waits again after loading or dying. Tests: `tests/titan_smoke.gd`, `tests/titan_arrival_smoke.gd`, `tests/boss_powers_smoke.gd`.
 
 - **Temple stone cost:** `shaders/temple_stone.gdshader` reads its noise from a 128 px picture made once in `buried_temple.gd` instead of computing it per pixel, and takes fewer rock samples. In a desktop software render of the same view a frame fell from 3.5 s to 1.3 s; phone FPS was not measured.
@@ -811,7 +811,7 @@ Verification: strict script compilation (121 checks) and the existing mobile con
 
 ### Rectangular sea smoke removed (2026-10-10)
 
-OceanAtmosphere no longer creates or updates MorningSeaMist on any platform. Its large untextured particle cards caused the translucent rectangular smoke visible around the raft at dawn on PC. Sky clouds, rain, fire, island fireflies and existing lighting remain. The phone no-fog policy continues unchanged. This source change requires the owner's next manual APK export to reach Android; no APK is built.
+OceanAtmosphere no longer creates or updates MorningSeaMist on any platform. Its large untextured particle cards caused the translucent rectangular smoke visible around the raft at dawn on PC. Sky clouds, rain, fire, island fireflies and existing lighting remain. (Since 1.3.3 phones have a thin far haze that starts 90 m away; nothing near is fogged.) This source change requires the owner's next manual APK export to reach Android; no APK is built.
 
 Verification: strict first-party script compilation (121 checks), the existing phone clear-air/weather suite (28 checks), and an isolated Mobile/D3D12 desktop dawn preview without the phone-effects override (7 checks) passed with zero engine/script errors and warnings. All five desktop quality settings create no sea-mist emitter. The rendered raft/ocean view is build/sea-smoke-removed-desktop.png. Actual phone rendering remains unverified.
 
@@ -1946,7 +1946,7 @@ A phone tester saw only a blank screen after the opening film in 1.3.0. The fail
 - Sword: thin trees fall in one cut, others in two; the blade stops briefly in wood; stone gives sparks, a mark and a recoil.
 - Suit: 90% absorb, 45% damage left with an empty battery, bites 8%. RUN goes FAST FLY (26 m/s), SONIC (46 m/s), SLOW. Wind streaks in `combat_hud.gd`.
 - Animals bite only within reach in height; animals and sea creatures return only when the survivor is 90 m from their home.
-- Touch: all firing and hitting is on the right. AIM and WEAPONS are on the left. SIT (key Z) takes RUN's place while standing still.
+- Touch: all firing and hitting is on the right. AIM and WEAPONS are on the left. SIT takes RUN's place only beside a log one can sit on; see "Rain and sitting (1.3.3)".
 - `survivor_moves.gd`: sitting, carrying logs, digging by hand, taking the right tool. `tree_log.gd`: every felled trunk leaves a log; the axe cuts it where it is aimed; pieces under 0.95 m go in the bag as Wood. Logs are not saved (at most 16).
 - `sky_watch.gd`: from day 6 AEON's wing passes now and then and leaves a watching drone. Both can be shot; the wing leaves salvage.
 - Binoculars: 5x, 10x, 20x, 40x, then lower. Net gun: gathers the group round the first fish, up to 12.
@@ -1986,3 +1986,26 @@ Machine labels are small (font 20, pixel size 0.0028) and sit just above the mac
 - **Saving.** Autosave writes the file on a worker, a paused or closed app flushes at once.
 - **Settings > Bosses** is a test page that calls any boss on the island the survivor stands on.
 - **Boss bodies.** All six bosses use their own baked model (`models/armoury/boss_*`). Stonekeeper's blade uses the `blade` instance parameter of `titan_machine.gdshader`.
+
+## Twelve graphics rules (1.3.3)
+
+The owner's rules for every surface, old or new. New shaders include `shaders/surface_kit.gdshaderinc` (`relief`, `rim_light`, `caustic_web`, `night_glow`) so they follow them by default. Cost comes first: nothing here may stall a 4 GB phone, so several rules use a cheaper stand-in.
+
+1. **Procedural noise:** no flat colour; every surface shader varies its tone. The tide line of weed on the beach is soft-edged noise.
+2. **Normal relief:** `relief()` turns the same noise into bumps where there is no normal map (screen derivatives, no texture).
+3. **Roughness variation:** worn, wet and dusty parts differ on wood, metal, stone, hide and sand.
+4. **Ambient occlusion:** crevice shade in the shaders, and `scripts/contact_shade.gd` puts a soft dark patch where player, animals and machines meet the ground (one draw call, 14 bodies within 32 m). No SSAO.
+5. **Soft sun shadows:** `mobile_performance.gd`: opacity .88 (it was .45, which made them nearly invisible), blur 1.7, two cascades, 45 m (32 m on Battery Saver). `ocean_atmosphere.gd`: sun gain 1.45, day ambient .84.
+6. **Subsurface:** `BACKLIGHT` on leaves, sail, thatch and skin. No screen-space scattering.
+7. **Mirror in water:** `mirrored()` in `shaders/main.gdshader` draws the nearest island and the raft from two uniforms sent by `ocean.gd` `_push_mirrors()`. Nothing is rendered twice.
+8. **Caustics:** a light net on submerged ground and in clear shallows.
+9. **Rim light:** fresnel edge toward the sky on characters, animals, machines, boats and rocks.
+10. **Haze:** depth fog from 90 to 620 m with sun scatter (`_phone_haze`), thicker in storms. Volumetric fog and Sky3D's screen fog stay off.
+11. **Bloom:** only light brighter than white glows. Off on Battery Saver; Auto switches it off first when frames run late (`_drop_bloom`).
+12. **ACES** tone mapping, as before.
+
+## Rain and sitting (1.3.3)
+
+- **Rain** (`rain_system.gd`): after a rain ends the next comes one or two whole game days later, picked at random and counted on the game calendar (`game_day()`). One rain at a time. A new game starts with a dry spell. The save holds `next_rain_in` (days); older saves begin a dry spell. The laboratory console and gales can still call rain. Test: `tests/rain_gap_smoke.gd`.
+- **Sitting** (`survivor_moves.gd`, pose in `held_arm_pose.gd`): the SIT button shows only beside a felled log at least .13 m in radius and .7 m long, level, .20 to .62 m high and with ground for the feet (`seat_near()`). The survivor steps to it, turns, sits on its top with the hands on the knees, and steps clear when getting up. Bare ground never offers a button: SIT DOWN in the weapon wheel (or Z) sits cross-legged.
+- **Logs on a raft** now ride with it (`tree_log.gd` `_deck`), and a log whose end hangs over nothing rests on what is under its middle.
