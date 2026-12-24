@@ -4,12 +4,15 @@ uniform vec4 leaf_colour : source_color = vec4(.55,.68,.40,1.0);
 uniform sampler2D leaf_texture : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec2 current = vec2(.8,.3);
 uniform float daylight = 1.0;
+uniform vec4 rim = vec4(0.0, 0.0, 100000.0, 100001.0);   // see undersea_surface.gdshader
 varying vec3 sea_point;
 void vertex(){
  float height = max(VERTEX.y,0.0);
  float phase = MODEL_MATRIX[3].x*.43 + MODEL_MATRIX[3].z*.61;
  float bend = sin(TIME*.48+phase+height*.35);
  VERTEX.xz += (current*bend + vec2(cos(TIME*.37+phase),sin(TIME*.32+phase))*.22)*height*.045;
+ float sink = 8.5*smoothstep(rim.z,rim.w,distance(MODEL_MATRIX[3].xz,rim.xy));
+ VERTEX += (inverse(MODEL_MATRIX)*vec4(0.0,-sink,0.0,0.0)).xyz;
  sea_point = (MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
 }
 void fragment(){

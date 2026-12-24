@@ -154,8 +154,11 @@ func _build_next() -> void:
 	_make_loot(chunk,tile,rng)
 	chunk.set_meta("complete",true);_busy=false
 	if _pending.is_empty():
-		_far.set_shader_parameter("stream_center",(Vector2(_centre)+Vector2.ONE*.5)*TERRAIN.TILE)
-		_far.set_shader_parameter("stream_cut",_radius*TERRAIN.TILE-1.0)
+		var middle := (Vector2(_centre)+Vector2.ONE*.5)*TERRAIN.TILE
+		var edge := (_radius+.5)*TERRAIN.TILE
+		_far.set_shader_parameter("stream_center",middle);_far.set_shader_parameter("stream_cut",edge-26.0)
+		var rim := Vector4(middle.x,middle.y,edge-24.0,edge-2.0)
+		for shared: ShaderMaterial in [world._ground_material,_plants,_kelp,_algae,_seagrass,_coral]:shared.set_shader_parameter("rim",rim)
 
 func _make_loot(chunk: Node3D, tile: Vector2i, rng: RandomNumberGenerator) -> void:
 	var selector := posmod(tile.x*31+tile.y*17,7)

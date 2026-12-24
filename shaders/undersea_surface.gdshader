@@ -9,6 +9,9 @@ uniform float sea_clock = 0.0;
 uniform float surface_scale = 0.32;
 uniform vec2 stream_center = vec2(0.0);
 uniform float stream_cut = 0.0;
+// The streamed floor sinks at its rim until it dips under the far floor, so
+// no straight step shows where the close tiles end. x,z centre, start, end.
+uniform vec4 rim = vec4(0.0, 0.0, 100000.0, 100001.0);
 varying vec3 sea_point;
 varying vec3 sea_normal;
 vec3 read_normal(vec2 uv) {
@@ -30,6 +33,8 @@ float caustic_net(vec2 uv, float t) {
 }
 void vertex() {
  sea_point = (MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
+ float sink = 8.5*smoothstep(rim.z,rim.w,distance(sea_point.xz,rim.xy));
+ VERTEX.y -= sink;sea_point.y -= sink;
  sea_normal = normalize(MODEL_NORMAL_MATRIX*NORMAL);
 }
 void fragment() {
