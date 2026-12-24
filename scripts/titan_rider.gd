@@ -106,7 +106,7 @@ func advance(delta: float) -> void:
 	if not is_instance_valid(titan) or titan.is_queued_for_deletion(): _release(Vector3.UP*2.0);return
 	if titan.dying: leap_clear();return
 	if held:
-		var claw: Vector3 = _hold.call();player.global_position = player.global_position.lerp(claw+Vector3.DOWN*.15,1.0-exp(-22.0*delta));player.velocity = Vector3.ZERO;return
+		var claw: Vector3 = _hold.call();player.global_position = player.global_position.lerp(claw+Vector3.DOWN*.15,1.0-exp(-45.0*delta));player.velocity = Vector3.ZERO;return
 	_wait = maxf(0.0,_wait-delta);grip = maxf(0.0,grip-delta)
 	if _pending_left>0.0:
 		_pending_left -= delta

@@ -14,7 +14,7 @@ const WORDS := {
 	"claw":["CLAW","STEP ASIDE BEFORE IT SHUTS",1.2],"jet":["WATER CANNON","GET BEHIND A WALL",1.4],"mines":["DEPTH CHARGES","LEAVE THE CIRCLES",1.4],"spin":["IT SPINS","BACK AWAY OR JUMP",1.3],
 	"cannons":["SHOULDER CANNONS","KEEP MOVING · USE A WALL",1.3],"leap":["IT LEAPS","LEAVE THE CIRCLE, THEN JUMP",1.4],"gore":["HORNS","STEP ASIDE",1.0],
 	"drill":["DRILL","IT COMES UP UNDER YOU · KEEP MOVING",1.5],"flame":["FLAME THROWER","RUN ROUND IT · USE A WALL",1.3],"slag":["MOLTEN SLAG","DO NOT STAND IN IT",1.4],"vent":["FURNACE VENTS","GET AWAY FROM IT",1.3],
-	"salvo":["MISSILES","LEAVE THE CIRCLES",1.5],"frost":["FROST CANNON","GET BEHIND A WALL",1.3],"nova":["COLD WAVE","JUMP OVER IT",1.2],
+	"salvo":["MISSILES","LEAVE THE CIRCLES",1.5],"frost":["FROST CANNON","GET BEHIND A WALL",1.3],"icebomb":["ICE BOMBS","LEAVE THE CIRCLES · THEY SLOW YOU",1.4],"nova":["COLD WAVE","JUMP OVER IT",1.2],
 	"saw":["SAW","JUMP AS IT PASSES",1.2],"sawrun":["GROUND SAW","STEP ASIDE · IT COMES BACK",1.4],"grapple":["GRAPPLE","STEP ASIDE OR USE A WALL",1.3],
 	"combo":["BLADE","STEP BACK · JUMP THE LAST ONE",1.2],"bash":["SHIELD RUSH","STEP ASIDE",1.1],"drones":["DRONES","SHOOT THEM DOWN",1.4],"orbital":["ORBITAL BEAM","KEEP RUNNING",1.5],"crescent":["ENERGY WAVE","JUMP OVER IT",1.2],
 }
@@ -189,14 +189,18 @@ func _fly_shells(delta: float) -> void:
 		var at: Vector3 = entry.at
 		if entry.kind=="mine":
 			director.explosion(at,1.3);director.effects.surfaces.splash(at,Vector3.DOWN*10.0,1.1,false,4.0);titan._smash_cover(at,1.6);_blast(at,2.6,15.0)
+		elif entry.kind=="ice":
+			for index in 3: director.effects.dust(at+Vector3(cos(index*2.1),.3,sin(index*2.1))*.9,1.6)
+			director.effects.ring(at+Vector3.UP*.15,.3,2.6,.45,FROST[1]);director.effects.sparks(at,Vector3.UP,16,FROST[2]);_play("boss_frost",2.0,at);titan._smash_cover(at,1.2)
+			if _blast(at,2.1,8.0): chill(2.4)
 		else:
 			director.explosion(at,.8);_blast(at,1.9,9.0);_pool(at,1.8,7.0)
 
-func _blast(at: Vector3, radius: float, damage: float) -> void:
+func _blast(at: Vector3, radius: float, damage: float) -> bool:
 	var far := _body().distance_to(at)
-	if far>radius+.6 or _riding(): return
-	if far>1.2 and not _wall(at+Vector3.UP*.7,_body()).is_empty(): return
-	_hurt(damage*(1.0-.4*far/radius),(_body()-at).normalized()*4.5+Vector3.UP*4.0)
+	if far>radius+.6 or _riding(): return false
+	if far>1.2 and not _wall(at+Vector3.UP*.7,_body()).is_empty(): return false
+	_hurt(damage*(1.0-.4*far/radius),(_body()-at).normalized()*4.5+Vector3.UP*4.0);return true
 
 func _pool(at: Vector3, radius: float, seconds: float) -> void:
 	for entry in _pools:
@@ -252,7 +256,7 @@ func begin(act: String) -> void:
 		"jet": _play("boss_hydraulic",0.0,titan.visual.muzzle("left"))
 		"frost","orbital","combo","crescent","cannons": _play("boss_power_up",0.0,titan.head_at())
 		"vent","nova": _play("boss_steam",0.0,titan.global_position+Vector3.UP*2.0)
-		"claw","grapple","bash","gore","leap","spin","mines","slag","salvo","drones","flame": _play("boss_hydraulic",2.0,titan.head_at())
+		"claw","grapple","bash","gore","leap","spin","mines","slag","icebomb","salvo","drones","flame": _play("boss_hydraulic",2.0,titan.head_at())
 func end() -> void:
 	still();titan.visual.pointing[0] = 0.0;titan.visual.pointing[1] = 0.0;titan.visual.spin = 0.0;titan.visual.jaw = .25
 	if titan.visual.tools.has("Saw"): (titan.visual.tools.Saw as Node3D).visible = true
@@ -276,7 +280,7 @@ func run(act: String, t: float, delta: float, pose: Dictionary) -> float:
 		"flame": return _aimed(t,delta,pose,0,"left",FLAME,"boss_flame",2.6,9.0,1.35)
 		"frost": return _aimed(t,delta,pose,1,"right",FROST,"boss_frost",2.3,19.0,.55)
 		"spin": return _spin(t,delta,pose)
-		"mines","slag": return _lob(act,t,delta,pose)
+		"mines","slag","icebomb": return _lob(act,t,delta,pose)
 		"cannons": return _cannons(t,delta,pose)
 		"leap": return _leap(t,delta,pose)
 		"gore","bash": return _rush(act,t,delta,pose)
@@ -380,7 +384,7 @@ func _lob(act: String, t: float, delta: float, pose: Dictionary) -> float:
 		if titan._done>0: goal += Vector3(cos(turn),0,sin(turn))*3.4
 		titan._done += 1
 		var from: Vector3 = titan.visual.torso.to_global(Vector3(-1.1 if titan._done%2==0 else 1.1,2.4,1.5))
-		_throw(from,goal,1.25,"mine" if act=="mines" else "slag");_play("boss_launch",0.0,from);director.effects.dust(from,1.0);director.effects.flare_light(from,titan.spec().fire,2.5,.12)
+		_throw(from,goal,1.25,"mine" if act=="mines" else "ice" if act=="icebomb" else "slag");_play("boss_launch",0.0,from);director.effects.dust(from,1.0);director.effects.flare_light(from,titan.spec().fire,2.5,.12)
 	if t>ready+count*.32+.9: titan._recover(1.0)
 	return 6.0
 
@@ -428,7 +432,7 @@ func _leap(t: float, delta: float, pose: Dictionary) -> float:
 
 ## Horns or shield first: a short straight run, then an upward blow.
 func _rush(act: String, t: float, delta: float, pose: Dictionary) -> float:
-	var ready: float = (.65 if act=="gore" else .8)/titan.quick()
+	var ready: float = (.90 if act=="gore" else .95)/titan.quick()
 	var shield := act=="bash"
 	if t<ready:
 		_look(_body(),2.6,delta);_way = -titan.global_basis.z
@@ -567,7 +571,7 @@ func _grapple(t: float, delta: float, pose: Dictionary) -> float:
 
 # Stonekeeper -----------------------------------------------------------------
 func _combo(t: float, delta: float, pose: Dictionary) -> float:
-	var each: float = .92/titan.quick();var number := mini(int(t/each),3);var u: float = fmod(t,each)/each
+	var each: float = 1.15/titan.quick();var number := mini(int(t/each),3);var u: float = fmod(t,each)/each
 	if number>=3: titan._recover(1.7);return 6.0
 	var strike := clampf((u-.52)/.26,0.0,1.0)
 	if number<2:

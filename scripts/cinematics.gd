@@ -340,10 +340,11 @@ func _lens(delta: float, lift: float, wide: float) -> void:
 		_lift = lerpf(_lift,lift,1.0-exp(-1.7*delta))
 		if absf(_lift-lift)<.0005: _lift = lift
 		camera.rotation.x = _lift
-	if _wide==wide: return
+	if _wide==0.0 and wide==0.0: return
 	_wide = lerpf(_wide,wide,1.0-exp(-1.6*delta))
 	if absf(_wide-wide)<.002: _wide = wide
-	if camera.fov>60.0: camera.fov = lerpf(68.0,76.0,_wide) if int(player.cam_mode)!=0 else 75.0
+	var lens := lerpf(68.0,76.0,_wide) if int(player.cam_mode)!=0 else 75.0
+	if camera.fov>60.0 and camera.fov!=lens: camera.fov = lens
 
 ## The spring arm lays its camera flat again on every physics step, so the tilt
 ## is put back after it: what the survivor aims at stays what the picture shows.
