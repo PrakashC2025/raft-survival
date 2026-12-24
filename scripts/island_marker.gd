@@ -26,7 +26,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _process(_delta: float) -> void:
-	if _modal_open():
+	if _modal_open() or _job_marker():
 		if _alpha > 0.0:
 			_alpha = 0.0
 			queue_redraw()
@@ -139,6 +139,12 @@ func _draw() -> void:
 	var tpos := Vector2(-tw * 0.5, r + 6.0 + fs)
 	draw_string(font, tpos + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.7 * _alpha))
 	draw_string(font, tpos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+## A side mission shows its own marker; two diamonds would only confuse.
+func _job_marker() -> bool:
+	var actor := get_tree().get_first_node_in_group(player_group)
+	var jobs := actor.get_node_or_null("IslandMissions") if actor!=null else null
+	return jobs!=null and (jobs.marker as Vector3).is_finite()
 
 func _modal_open() -> bool:
 	if _hud == null or not is_instance_valid(_hud):

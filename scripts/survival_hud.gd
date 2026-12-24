@@ -506,6 +506,8 @@ func claims_touch(pos: Vector2) -> bool:
 		return true
 	if _rope_slot_rect.has_point(pos) or _more_rect.has_point(pos): return true
 	if _trip_skip_rect.has_point(pos):return true
+	var side:=_side_card()
+	if side!=null and side.card.has_point(pos):return true
 	if not _trip_card_rect.has_area() and _mission_recipe()!="" and _mission_rect.has_point(pos):return true
 	for r in _hotbar_rects:
 		if r.has_point(pos):
@@ -1200,6 +1202,10 @@ func _activate_bag_primary() -> void:
 			_craft_menu._search.text=item
 			_craft_menu.call("_refresh_cards")
 
+func _side_card() -> Control:
+	var actor:=_get_player()
+	return actor.get_node_or_null("CanvasLayer/MissionCard") as Control if actor!=null else null
+
 func _mission_recipe() -> String:
 	var actor:=_get_player()
 	var progress:=actor.get_node_or_null("SurvivalProgression") if actor!=null else null
@@ -1235,6 +1241,8 @@ func _handle_bar_input(event: InputEvent) -> void:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
 			if _trip_skip_rect.has_point(touch.position):_begin_trip_skip();_consume_input();return
+			var side:=_side_card()
+			if side!=null and side.tap(touch.position):_consume_input();return
 			if _vitals_rect.has_point(touch.position):open_vitals();_consume_input();return
 			if _more_rect.has_point(touch.position):open_build_menu();_consume_input();return
 			if not _trip_card_rect.has_area() and _mission_rect.has_point(touch.position) and not _mission_recipe().is_empty():
@@ -1617,6 +1625,8 @@ func _draw_map_overlay() -> void:
 			draw_arc(pos, r + 7.0, 0.0, TAU, 32, Color(1.0, 0.80, 0.25, 0.95), 2.6, true)
 			_draw_text("!", pos + Vector2(-3.5, -r - 9.0), 15, Color(1.0, 0.84, 0.30))
 			label_text += "  · MISSION"
+		elif island.has_meta("side_signal"):
+			label_text += "  · SIGNAL"
 		var label_w: float = ThemeDB.fallback_font.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, label_fs).x
 		var label_x := clampf(pos.x - label_w * 0.5, _map_area_rect.position.x + 5.0,
 				_map_area_rect.end.x - label_w - 5.0)

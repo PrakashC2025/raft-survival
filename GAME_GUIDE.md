@@ -6,6 +6,17 @@ Last updated: **2026-12-23**. This is the current project handover for the owner
 
 The sections dated 2026-12-23 were written from the source. These systems were checked with headless tests and desktop renders only, not on a phone, and no APK was exported. The one result recorded here is `tests/tree_climb_smoke.gd` (32 checks pass, headless).
 
+### Island side missions and search parties (2026-12-24)
+
+- **Offers** (`scripts/island_missions.gd`, player child `IslandMissions`): standing on an island offers its next job from chapter level 2, with a signal post, one gold marker with distance (the island direction diamond hides while it shows), and a small card under the story card. Walking to the post accepts; tapping the card hides it until the survivor comes back to the island.
+- **Jobs:** drill (destroy a 600-point AEON rig), relay (hold USE 18 s in all, waves come), supply drop, beacon (75 s within 18 m; machines within 22 m damage it), scout squad, cable trail to a buried core, timed charges, samples. Each island has three (`ISLANDS`) and plays them in turn.
+- **When not offered:** fights need the first scout story (EYES IN THE SKY done) and a carried weapon; quiet jobs (drop, cable, charges, samples) do not. Nothing is offered on the island of a titan, Warden or wave chapter, and everything is put away during a boss fight. A story chapter that wants machines on an island leaves only quiet jobs there.
+- **After a job:** that island rests 24 game hours and Nova names another one (`SIGNAL` on the sea chart). A failure (death, leaving by 45 m past the island edge, beacon lost, clock out) costs nothing and the job returns after 1.5 game hours.
+- **Search party:** 1200 s (one game day) on one island without a finished job brings 2 Skimmers, plus a Stalker after IRON AND SALT. Nova warns 90 s before. Not before day 3 or the chapters above, underground, in the Lantern Grove, on a moonless night, during a boss fight or beside other machines. Three minutes away resets the count.
+- **Props** (`mission_props.gd`, `mission_machine.gd`, MachineKit meshes) are placed on bare, dry, level `island_ground` clear of trees, buildings and story props, and freed when the job ends. Rewards that do not fit wait in a crate (USE: TAKE SUPPLIES).
+- **Save:** meta `island_missions` (`turn`, `rest`, `done`, `stay`, `island`, `spill`, `hint`). An unfinished job is not saved and is offered again. Old saves load with a clean start. Test: `tests/island_missions_smoke.gd`.
+- There is no sleeping action in the game, so the only shelter rule is the bunker one.
+
 ### Vitals, food benefits and the build menu (2026-12-24)
 
 - **Vitals** (`scripts/vitals_hud.gd`, top right, left of the clock): health (red), food (orange) and water (blue) bars with icon and number; stamina and air bars appear when not full; a sudden loss leaves a pale segment and pulses; at 25 or less a hint names the best food or drink carried. It redraws only when what it shows changes. These replace the round dials and the air/stamina line on the mission card.
@@ -138,7 +149,7 @@ The sections dated 2026-12-23 were written from the source. These systems were c
 
 ### Saved data added (2026-12-23)
 
-- **Save meta** (`player.gd` `_write_save()`, read from `Inventory.loaded_meta`): `firearms` (`loaded`, `spare`), `exo_suit` (`worn`, `energy`), `sea_tasks` (`task`, `base`, `finished`, `rest`), `robots` (`next_raid`, `kills`, `raids`). Missing keys give defaults. `save_storage.gd` did not change.
+- **Save meta** (`player.gd` `_write_save()`, read from `Inventory.loaded_meta`): `firearms` (`loaded`, `spare`), `exo_suit` (`worn`, `energy`), `sea_tasks` (`task`, `base`, `finished`, `rest`), `robots` (`next_raid`, `kills`, `raids`), `island_missions` (see Island side missions). Missing keys give defaults. `save_storage.gd` did not change.
 - **Progression** now stores `chapter` (the name) beside `level`.
 - **New `events` keys:** `told:*`, `known:*`, `air:*`, `temple:gate`, `temple:clear<n>`, `temple:lamp<n>`, `light_ward`, `grove:seen`, `boss_supply`, `story:*` (including `story:path_free`), `story_base:*` and task counters such as `robot:<kind>`, `collect_debris`, `dive_seconds`.
 - **Temple trees** save through the existing `biome_resources` and `biome_tree_growth`.

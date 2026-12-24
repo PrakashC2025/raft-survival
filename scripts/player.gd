@@ -322,6 +322,8 @@ func _ready() -> void:
 	add_child(preload("res://scripts/robot_workshop.gd").new())
 	var cinema:=preload("res://scripts/cinematics.gd").new();cinema.name="Cinematics";add_child(cinema)
 	var sea_tasks:=preload("res://scripts/sea_tasks.gd").new();sea_tasks.name="SeaTasks";add_child(sea_tasks)
+	var side:=preload("res://scripts/island_missions.gd").new();side.name="IslandMissions";add_child(side)
+	var side_card:=preload("res://scripts/mission_card.gd").new();side_card.name="MissionCard";side_card.player=self;$CanvasLayer.add_child(side_card);$CanvasLayer.move_child(side_card,0)
 	rope_system.player = self
 	rope_system.camera = camera
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -1274,6 +1276,7 @@ func _handle_pickup() -> void:
 	if get_node("RobotDirector").finish():return
 	if not _rider.caption().is_empty() or _rider.active:_rider.use();return
 	if _climber.active or not _climber.in_reach().is_empty():_climber.use();return
+	if get_node("IslandMissions").use():return
 	var salvage_target:=get_node("OceanSalvage").aimed_cache() as StaticBody3D
 	if salvage_target!=null:get_node("OceanSalvage").start_recovery(salvage_target);return
 	var bottle_target:=get_node("TreasureHunt").aimed_bottle() as StaticBody3D
@@ -2150,6 +2153,7 @@ func _write_save(slot: String) -> bool:
 	meta["suit_power"] = get_node("SuitPowers").chosen
 	meta["sea_tasks"] = get_node("SeaTasks").call("save_state")
 	meta["robots"] = get_node("RobotDirector").call("save_state")
+	meta["island_missions"] = get_node("IslandMissions").call("save_state")
 	meta["guard"] = get_node("RobotWorkshop").call("save_state")
 	var supply:=get_tree().current_scene.get_node_or_null("DebrisSpawner")
 	if supply!=null:meta["garden_supply"]=supply.call("save_garden_supply")
@@ -2837,6 +2841,8 @@ func interaction_caption() -> String:
 	if not _rider.caption().is_empty():return _rider.caption()
 	if is_instance_valid(get_node("HuntingCargo").held):return "PLACE / LOAD"
 	if _climber.active or not _climber.in_reach().is_empty():return _climber.caption()
+	var side_caption:=str(get_node("IslandMissions").caption())
+	if not side_caption.is_empty():return side_caption
 	if get_node("OceanSalvage").aimed_cache()!=null:return "RECOVER CARGO"
 	if get_node("TreasureHunt").aimed_bottle()!=null:return "OPEN BOTTLE"
 	if get_node("StoryMissions").aimed_prop()!=null:return get_node("StoryMissions").caption()
@@ -2927,6 +2933,7 @@ func can_interact_now() -> bool:
 	if is_instance_valid(get_node("HuntingCargo").held):return true
 	if _climber.active:return _climber.caption()!=""
 	if not _climber.in_reach().is_empty() or _climber.can_throw():return true
+	if not str(get_node("IslandMissions").caption()).is_empty():return true
 	if get_node("OceanSalvage").aimed_cache()!=null:return true
 	if get_node("TreasureHunt").aimed_bottle()!=null:return not get_node("TreasureHunt").busy()
 	if get_node("StoryMissions").aimed_prop()!=null:return true
