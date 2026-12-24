@@ -7,7 +7,7 @@ const KIT := preload("res://scripts/machine_kit.gd")
 const BOLTS := 18
 const TRACERS := 8
 const BURSTS := 6
-const MARKS := 14
+const MARKS := 32
 const CASES := 10
 var player: CharacterBody3D
 var bolts: Array[Dictionary] = []
@@ -366,6 +366,15 @@ func scorch(at: Vector3, normal: Vector3, owner_node: Node, size: float = 1.0) -
 	var up := Vector3.UP if absf(normal.y)<.95 else Vector3.RIGHT
 	mark.global_transform = Transform3D(Basis.looking_at(-normal,up)*Basis.from_scale(Vector3.ONE*size*randf_range(.8,1.2)),at+normal*.012)
 	mark.visible = true
+
+## Takes the marks off a trunk that has gone down.
+func clear_marks(base: Vector3, wide: float, high: float) -> int:
+	var gone := 0
+	for mark in _marks:
+		if not mark.visible: continue
+		var off := mark.global_position-base
+		if off.y>.15 and off.y<high and Vector2(off.x,off.z).length()<wide: mark.visible = false;gone += 1
+	return gone
 
 func _take_burst() -> Dictionary:
 	var pick: Dictionary = _bursts[0]

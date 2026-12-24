@@ -14,6 +14,9 @@ var _food_material: StandardMaterial3D
 var _sizzle: AudioStreamPlayer3D
 var _cooking_active := false
 var _steam: Node3D
+var _smoke: CPUParticles3D
+var _whole: Array[StandardMaterial3D]=[]
+static var _puff: GradientTexture2D
 var _meal_item := ""
 var _slice_material: ShaderMaterial
 var _sizzle_kind := ""
@@ -68,8 +71,24 @@ func _make_cooking_visual() -> void:
 	var bubble_mesh:=SphereMesh.new();bubble_mesh.radius=.018;bubble_mesh.height=.023;bubble_mesh.radial_segments=6;bubble_mesh.rings=3
 	for index in 5:
 		var bubble:=MeshInstance3D.new();bubble.mesh=bubble_mesh;bubble.material_override=_food_material;bubble.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;_meal.add_child(bubble);_bubbles.append(bubble)
+	# Frying smoke: thin at first, thicker as the food browns.
+	_smoke=CPUParticles3D.new();_smoke.name="FryingSmoke";_smoke.position=_pan.position+Vector3.UP*.10;_smoke.emitting=false
+	_smoke.amount=14;_smoke.lifetime=2.6;_smoke.direction=Vector3.UP;_smoke.spread=9;_smoke.gravity=Vector3(.10,.16,0)
+	_smoke.initial_velocity_min=.22;_smoke.initial_velocity_max=.38;_smoke.emission_shape=CPUParticles3D.EMISSION_SHAPE_SPHERE;_smoke.emission_sphere_radius=.09
+	var puff:=QuadMesh.new();puff.size=Vector2(.22,.22);_smoke.mesh=puff
+	var haze:=StandardMaterial3D.new();haze.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;haze.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES;haze.vertex_color_use_as_albedo=true;haze.albedo_texture=_soft_puff();haze.roughness=1.0
+	_smoke.material_override=haze;_smoke.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var grow:=Curve.new();grow.max_value=3.0;grow.add_point(Vector2(0,.5));grow.add_point(Vector2(1,2.6));_smoke.scale_amount_curve=grow
+	var fade:=Gradient.new();fade.offsets=PackedFloat32Array([0,.18,1]);fade.colors=PackedColorArray([Color(.86,.85,.82,0),Color(.82,.81,.79,.34),Color(.75,.75,.75,0)]);_smoke.color_ramp=fade
+	add_child(_smoke)
 	_sizzle=AudioStreamPlayer3D.new();_sizzle.name="CookingSizzle";_sizzle.max_distance=12;_sizzle.unit_size=2;_sizzle.volume_db=-20
 	_sizzle.stream=_loop_audio("cook");_sizzle_kind="cook";add_child(_sizzle)
+
+static func _soft_puff() -> Texture2D:
+	if _puff==null:
+		var blend:=Gradient.new();blend.colors=PackedColorArray([Color.WHITE,Color(1,1,1,0)])
+		_puff=GradientTexture2D.new();_puff.gradient=blend;_puff.width=48;_puff.height=48;_puff.fill=GradientTexture2D.FILL_RADIAL;_puff.fill_from=Vector2(.5,.5);_puff.fill_to=Vector2(.5,.02)
+	return _puff
 
 static func _loop_audio(kind: String) -> AudioStreamWAV:
 	var stream:=_boil_audio if kind=="boil" else _cook_audio
@@ -89,6 +108,16 @@ func _sync_cooking(cooking: bool) -> void:
 		var old:=_meal.get_node_or_null("SlicedMeal")
 		if old!=null:_meal.remove_child(old);old.queue_free()
 		var contents: Node3D=preload("res://scripts/survival_item_visual.gd").create("Ocean Water Tumbler") if job.kind=="boil" else preload("res://scripts/meal_visual.gd").create(str(job.item),.247,0,true)
+		_whole.clear()
+		if job.kind=="cook" and str(job.item)=="Cooked Fish":
+			# Fish is fried whole, lying on its side in the pan.
+			contents.free();contents=Node3D.new()
+			var fish:=preload("res://scripts/survival_item_visual.gd").create("Fish");fish.scale=Vector3.ONE*.85;fish.rotation=Vector3(0,.5,PI*.5);contents.add_child(fish)
+			for part in fish.find_children("*","MeshInstance3D",true,false):
+				for surface in (part as MeshInstance3D).mesh.get_surface_count():
+					var skin:=(part as MeshInstance3D).get_active_material(surface)
+					if skin is StandardMaterial3D:
+						skin=skin.duplicate();(part as MeshInstance3D).set_surface_override_material(surface,skin);_whole.append(skin)
 		contents.name="SlicedMeal";contents.position.y=.05 if job.kind=="boil" else .026;_meal.add_child(contents);_meal_item=str(job.item)
 		var slices:=contents.get_node_or_null("SlicedIngredients") as MeshInstance3D
 		_slice_material=slices.material_override if slices!=null else null
@@ -104,9 +133,16 @@ func _sync_cooking(cooking: bool) -> void:
 	if _cooking_active and near:
 		if not _sizzle.playing:_sizzle.play()
 	elif _sizzle.playing:_sizzle.stop()
+	_smoke.emitting=_cooking_active and near and job.kind=="cook"
 	if not cooking:return
 	var progress:=1.0-float(job.remaining)/float(job.duration)
 	_food_material.albedo_color=Color(.56,.72,.78,.40) if job.kind=="boil" else Color(.68,.39,.16).lerp(Color(.34,.16,.055),progress)
+	_smoke.color=Color(1,1,1,lerpf(.45,1.0,progress))
+	# Half-way the food is tossed over so both sides brown.
+	var toss:=clampf((progress-.48)/.05,0.0,1.0) if job.kind=="cook" and _cooking_active else 0.0
+	_meal.position=_pan.position+Vector3.UP*sin(toss*PI)*.16
+	_meal.rotation.x=toss*TAU if toss<1.0 else 0.0
+	for skin in _whole:skin.albedo_color=Color(1.05,1.0,.95).lerp(Color(.62,.36,.14),smoothstep(.1,1.0,progress))
 	if _slice_material!=null:_slice_material.set_shader_parameter("cooked",progress)
 	if not _cooking_active:_label.text="FIRE OUT · "+str(job.item).to_upper()
 	for index in _bubbles.size():

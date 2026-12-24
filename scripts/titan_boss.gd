@@ -649,6 +649,7 @@ func _fly_rocks(delta: float) -> void:
 		if not wall.is_empty(): node.global_position = Vector3(wall.position)
 		var at := node.global_position
 		_rocks.remove_at(index)
+		if _into_water(at): node.queue_free();continue
 		if rock.has("tree"): _tree_lands(rock,at);continue
 		node.queue_free();_smash_cover(at,1.0)
 		director.explosion(at,1.1);director.effects.dust(at,2.2);_crumble(at,5,.26)
@@ -656,6 +657,16 @@ func _fly_rocks(delta: float) -> void:
 		if far<3.0 and not dying:
 			var ray := PhysicsRayQueryParameters3D.create(at+Vector3.UP*.6,player.global_position,1,_rids+[player.get_rid()])
 			if far<1.3 or get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): _hit_player(16.0*(1.0-far/4.5),(player.global_position-at).normalized()*5.0+Vector3.UP*3.0)
+
+## A thrown rock or trunk that meets open sea goes in with a tall column.
+func _into_water(at: Vector3) -> bool:
+	var sea := get_tree().get_first_node_in_group("ocean")
+	if sea==null: return false
+	var level := float(sea.call("get_height",at))
+	if at.y>level+.8 or _ground(at)>level-.4: return false
+	director.effects.surfaces.splash(at,Vector3.DOWN*14.0,1.3,true,7.0)
+	director.shake(clampf(4.0/maxf(5.0,at.distance_to(player.global_position)),0,.5))
+	return true
 
 ## The trunk comes down flat: a longer reach than a stone, but only wood.
 func _tree_lands(rock: Dictionary, at: Vector3) -> void:

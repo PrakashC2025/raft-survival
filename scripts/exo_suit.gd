@@ -42,6 +42,7 @@ var _covered: Array[MeshInstance3D] = []
 var _gauntlet: MeshInstance3D
 var _jet: AudioStreamPlayer
 var _dressed := false
+var _press := 0.0
 var _flames: Array[MeshInstance3D] = []
 
 func _ready() -> void:
@@ -147,7 +148,7 @@ func _physics_process(delta: float) -> void:
 	_leave_water(on,delta)
 	if not on or _blocked() or player.is_swimming or player.is_on_floor() or energy<=1.0 or player.get_node("TreeClimber").active or player.get_node("TitanRider").active: flying = false
 	elif _air>.24 and Input.is_action_pressed("jump"): flying = true
-	if flying: _steer(delta)
+	if flying: _steer(delta);_press_water(delta)
 	else:
 		boosting = false;sonic = false
 		rush = move_toward(rush,0.0,delta*3.0);lean = lerpf(lean,0.0,1.0-exp(-7.0*delta));bank = lerpf(bank,0.0,1.0-exp(-7.0*delta))
@@ -178,6 +179,21 @@ func _leave_water(on: bool, delta: float) -> void:
 	flying = true
 	var effects: Node = player.get_node("RobotDirector").effects
 	if is_instance_valid(effects) and effects.surfaces!=null: effects.surfaces.splash(player.global_position,Vector3.DOWN*7.0,.34)
+
+## Low over the sea the jets press a dent into the water and throw up spray.
+func _press_water(delta: float) -> void:
+	_press -= delta
+	if _press>0.0: return
+	var high := -_depth()
+	if high<=0.0 or high>5.0: return
+	var effects: Node = player.get_node("RobotDirector").effects
+	if not is_instance_valid(effects) or effects.surfaces==null: return
+	var from: Vector3 = player.global_position
+	if not player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,from+Vector3.DOWN*(high+.4),1,[player.get_rid()])).is_empty(): return
+	var near := 1.0-high/5.0
+	_press = .16
+	effects.surfaces.ring(from,.30+.35*(1.0-near),.35+.75*near)
+	if near>.35: effects.surfaces.splash(from,Vector3(player.velocity.x,0,player.velocity.z)*.2+Vector3.DOWN*(1.6+2.4*near),.22,false,.7)
 
 func pace() -> float: return SONIC_SPEED if sonic else (RUSH_SPEED if boosting else FLY_SPEED)
 

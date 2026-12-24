@@ -26,6 +26,9 @@ static func lay(base: Vector3, away: Vector3, height: float, thick: float) -> St
 	tree.current_scene.add_child(log_of)
 	var flat := Vector3(away.x,0,away.z).normalized()
 	if flat.length()<.5: flat = Vector3.FORWARD
+	# Bullet holes go down with the trunk instead of hanging in the air.
+	var effects: Node = log_of._effects()
+	if effects!=null: effects.clear_marks(base,1.0,height+1.0)
 	log_of.settle(base+flat*(log_of.length*.5+.45),flat)
 	return log_of
 
@@ -68,7 +71,17 @@ func settle(centre: Vector3, along: Vector3) -> void:
 	var way := (ends[0]-ends[1]).normalized()
 	global_transform = Transform3D(Basis.looking_at(-way,Vector3.UP),(ends[0]+ends[1])*.5+Vector3.UP*radius*.9)
 	var sea := get_tree().get_first_node_in_group("ocean")
-	if sea!=null: global_position.y = maxf(global_position.y,float(sea.call("get_height",global_position))-radius*.3)
+	if sea==null: return
+	var level := float(sea.call("get_height",global_position))-radius*.3
+	if global_position.y>=level: return
+	global_position.y = level
+	var effects := _effects()
+	if effects!=null: effects.surfaces.splash(global_position,Vector3.DOWN*6.0,.45)
+
+func _effects() -> Node:
+	var player := get_tree().get_first_node_in_group("player")
+	var effects: Node = player.get_node("RobotDirector").effects if player!=null else null
+	return effects if is_instance_valid(effects) and effects.surfaces!=null else null
 
 func firewood() -> int: return maxi(1,roundi(length*2.0))
 

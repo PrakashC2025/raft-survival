@@ -138,10 +138,16 @@ func _process(delta: float) -> void:
 	for robot in robots():
 		if robot.get("cage") is AABB and robot.cage.has_volume(): continue
 		if robot.species=="Skimmer" and robot._age>170.0: robot.leave()
-		elif robot.species!="Skimmer" and not (robot.has_method("is_titan") and player.get_node("TitanRider").active) and robot.global_position.distance_to(player.global_position)>95.0: robot.queue_free()
+		elif robot.species!="Skimmer" and not (robot.has_method("is_titan") and player.get_node("TitanRider").active) and robot.global_position.distance_to(player.global_position)>_keeps(robot): robot.queue_free()
 	if _under_ground(): return
 	_run_story(step)
 	_run_raids(step)
+
+## A boss may arrive from the sky or the deep, and the suit crosses 95 m in two
+## seconds: it stays far longer than an ordinary machine.
+func _keeps(robot: Node3D) -> float:
+	if not robot.has_method("is_titan"): return 95.0
+	return INF if str(robot.get("act"))=="wake" else 260.0
 
 func level() -> int: return int(player.get_node("SurvivalProgression").level)
 
