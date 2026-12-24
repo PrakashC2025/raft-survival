@@ -531,6 +531,8 @@ def build(asset, pieces, out_dir, size=2048, scale=1.0, glow=False, charts=False
         for use in users.values(): use(which)
         scene.cycles.samples = 12 if which in ("orm", "albedo") else 4
         for index, (high, low) in enumerate(zip(highs, lows.values())):
+            # Only this pair is in the scene: far less memory, and much faster.
+            for other in highs + list(lows.values()): other.hide_render = other is not high and other is not low
             bpy.ops.object.select_all(action="DESELECT"); high.select_set(True); low.select_set(True); bpy.context.view_layer.objects.active = low
             bake.use_clear = index == 0
             bpy.ops.object.bake(type="NORMAL" if which == "normal" else "EMIT", use_clear=index == 0)

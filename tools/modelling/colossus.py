@@ -624,7 +624,7 @@ def bake(kind, out, size=2048):
         for s in solids:
             low, high = s.bounds(); e = np.sort(high - low)
             s.fine = e[2] < .15 or (e[1] < .10 and e[0] < .05) or s.mat == "mark"
-        pieces.append(Piece(name, solids, step=.0095 if name in ("Lid", "Core", "Seal", "Knee", "Debris") else .0125, faces=SHARE[name]))
+        pieces.append(Piece(name, solids, step=.011 if name in ("Lid", "Core", "Seal", "Knee", "Debris") else .015, faces=SHARE[name]))
     if kind == "Reefback":                        # six legs: spend less on each
         for p in pieces: p.faces = {"Thigh": 700, "Shin": 700, "Foot": 420, "Torso": 7200}.get(p.name, p.faces)
     asset = "boss_" + kind.lower(); lows = build(asset, pieces, out, size, 8.0, True, reach=.075)
