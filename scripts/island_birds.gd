@@ -43,6 +43,8 @@ func _ready() -> void:
 		bird.add_child(model)
 		for candidate in model.find_children("*", "MeshInstance3D", true, false):
 			(candidate as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			# A far gull is a few dark pixels, which read as a speck stuck in the sky.
+			(candidate as MeshInstance3D).visibility_range_end = 75.0
 		var target := Area3D.new()
 		target.collision_layer = 2
 		target.collision_mask = 0

@@ -40,6 +40,14 @@ func _ready() -> void:
 			if not is_inside_tree():
 				return
 		_snap_palm_trees()
+	if island != null and island.has_node("HomeTerrain"):
+		_paint_wear(island)
+		var character := preload("res://scripts/island_character.gd").new()
+		character.name = "IslandCharacter"
+		island.add_child(character)
+		await character.build(island,str(island.name))
+		if not is_inside_tree():
+			return
 	if generate_collision:
 		# IslandGrass raycasts against the collider we just generated, but its
 		# own _ready ran earlier in tree order — rebuild it after physics has
@@ -70,12 +78,71 @@ static func home_seed(island: Node) -> String:
 static func home_height(island: Node3D,at: Vector2) -> float:
 	return preload("res://scripts/biome_mesh_data.gd").height_at(at,home_seed(island),HOME_RADIUS)
 
+## Height of the drawn and walked triangles, not of the smooth curve behind them.
+static func mesh_height(island: Node,at: Vector2,biome: String="",radius: float=HOME_RADIUS,grid: int=HOME_GRID) -> float:
+	var key := biome if not biome.is_empty() else home_seed(island)
+	var data := preload("res://scripts/biome_mesh_data.gd")
+	var place: Vector2 = (at/(radius*2.0)+Vector2.ONE*.5)*grid
+	var cell := Vector2(floorf(place.x),floorf(place.y))
+	var f := place-cell
+	var step := radius*2.0/grid
+	var p: Vector2 = (cell/grid-Vector2.ONE*.5)*radius*2.0
+	var h10: float = data.height_at(p+Vector2(step,0),key,radius)
+	var h01: float = data.height_at(p+Vector2(0,step),key,radius)
+	if f.x+f.y <= 1.0:
+		var h00: float = data.height_at(p,key,radius)
+		return h00+(h10-h00)*f.x+(h01-h00)*f.y
+	var h11: float = data.height_at(p+Vector2.ONE*step,key,radius)
+	return h11+(h01-h11)*(1.0-f.x)+(h10-h11)*(1.0-f.y)
+
+## The sea reads this picture for its shallow colour. Reef Isle sits on a wide
+## coral shelf, so its picture is larger and keeps the water shallow further out.
+const REEF_REACH := 52.0
+static func _reef_shore() -> Image:
+	var shore := PackedFloat32Array()
+	for z in 32:
+		for x in 32:
+			var at := Vector2((float(x)+.5)/32.0*2.0-1.0,(float(z)+.5)/32.0*2.0-1.0)*REEF_REACH
+			var shelf := lerpf(-.95,-4.0,smoothstep(43.0,50.0,at.length()+sin(atan2(at.y,at.x)*5.0)*2.0))
+			shore.append(maxf(preload("res://scripts/biome_mesh_data.gd").height_at(at,"home:2",HOME_RADIUS),shelf))
+	return Image.create_from_data(32,32,false,Image.FORMAT_RF,shore.to_byte_array())
+
+## Fewer palms on the dry reef and cay, so the islands do not look alike.
+const BARE_PALMS := {"ReefIsle":["PalmTreeFour","PalmTreeFive","PalmTreeSix"],"DriftwoodCay":["PalmTreeFive","PalmTreeSix"]}
+
+## Trodden soil under the trees and along one winding path, as a small mask.
+func _paint_wear(island: Node3D) -> void:
+	var terrain := island.get_node("HomeTerrain") as MeshInstance3D
+	var image := Image.create(96,96,false,Image.FORMAT_RG8)
+	var spots: Array[Vector3] = []
+	for child in island.get_children():
+		if child is Node3D and child.name.begins_with("Palm"):
+			spots.append(Vector3((child as Node3D).position.x,(child as Node3D).position.z,1.9))
+	for point in load("res://scripts/island_grove.gd").POINTS:
+		spots.append(Vector3(point.x,point.y,1.3))
+	var phase := float(home_seed(island).get_slice(":",1).to_int())*1.9
+	for y in 96:
+		for x in 96:
+			var at := Vector2((float(x)+.5)/96.0*2.0-1.0,(float(y)+.5)/96.0*2.0-1.0)*HOME_RADIUS
+			var base := 0.0
+			for spot in spots:
+				base = maxf(base,1.0-smoothstep(spot.z*.25,spot.z,at.distance_to(Vector2(spot.x,spot.y))))
+			var line := absf(at.x-sin(at.y*.16+phase)*4.2-sin(at.y*.43+phase*2.0)*.8)
+			var path := (1.0-smoothstep(.35,1.25,line))*smoothstep(30.0,24.0,at.length())
+			image.set_pixel(x,y,Color(base,path,0))
+	(terrain.material_override as ShaderMaterial).set_shader_parameter("worn",ImageTexture.create_from_image(image))
+
 func _home_terrain(island: Node3D) -> void:
 	for child in island.get_children():
 		if child is Node3D and not _is_gameplay_node(child) and (child.name.begins_with("IslandTerrain") or child.name.begins_with("Sketchfab")):
 			island.remove_child(child)
 			child.queue_free()
 	island.position.y = 0.0
+	for label in BARE_PALMS.get(str(island.name),[]):
+		var palm := island.get_node_or_null(str(label))
+		if palm != null:
+			island.remove_child(palm)
+			palm.queue_free()
 	island.set_meta("arrival_radius",HOME_RADIUS+4.0)
 	var key := home_seed(island)
 	if not _home_data.has(key):
@@ -101,12 +168,24 @@ func _home_terrain(island: Node3D) -> void:
 	body.add_child(shape)
 	island.add_child(body)
 	var ocean := get_tree().get_first_node_in_group("ocean")
-	if ocean != null: ocean.call("register_island_shore",island,ImageTexture.create_from_image(made.shore),HOME_RADIUS)
+	if ocean != null:
+		if island.name == "ReefIsle": ocean.call("register_island_shore",island,ImageTexture.create_from_image(_reef_shore()),REEF_REACH)
+		else: ocean.call("register_island_shore",island,ImageTexture.create_from_image(made.shore),HOME_RADIUS)
+
+## Each home island has its own sand, turf and flowers over the same ground.
+const LOOKS := {
+	"Island":{"sand_tint":Vector3(1.02,.93,.79),"turf_tint":Vector3(.98,1.0,.92),"dry_tint":Vector3(1.30,1.10,.68),"lush":.75,"flowers":.45,"shells":.15},
+	"ReefIsle":{"sand_tint":Vector3(1.42,1.30,1.22),"turf_tint":Vector3(.92,1.02,1.02),"dry_tint":Vector3(1.34,1.18,.80),"lush":.45,"flowers":.10,"shells":.85},
+	"DriftwoodCay":{"sand_tint":Vector3(.95,.93,.90),"turf_tint":Vector3(1.22,1.02,.80),"dry_tint":Vector3(1.55,1.22,.78),"lush":.28,"flowers":0.0,"shells":.40},
+	"FarCove":{"sand_tint":Vector3(.82,.74,.62),"turf_tint":Vector3(.70,.92,.70),"dry_tint":Vector3(.95,1.02,.62),"lush":1.0,"flowers":.20,"shells":.10},
+	"SpringIsle":{"sand_tint":Vector3(1.10,1.0,.85),"turf_tint":Vector3(1.04,1.14,.82),"dry_tint":Vector3(1.20,1.22,.66),"lush":.95,"flowers":1.0,"shells":.15},
+}
 
 static func home_material(island: Node) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://shaders/home_ground.gdshader")
-	material.set_shader_parameter("lush",{"Island":.75,"ReefIsle":.55,"DriftwoodCay":.35,"FarCove":.9}.get(str(island.name),.6))
+	var look: Dictionary = LOOKS.get(str(island.name),LOOKS.Island)
+	for key in look: material.set_shader_parameter(key,look[key])
 	material.set_shader_parameter("litter_albedo",preload("res://textures/foliage/forest_floor.jpg"))
 	material.set_shader_parameter("litter_normal",preload("res://textures/foliage/forest_floor_normal.jpg"))
 	material.set_shader_parameter("turf_albedo",preload("res://textures/foliage/turf.jpg"))
@@ -259,7 +338,7 @@ func _is_gameplay_node(node: Node) -> bool:
 	var n := node.name
 	return n.begins_with("Palm") or n.begins_with("IslandGrass") \
 			or n.begins_with("IslandBeacon") \
-			or n.begins_with("IslandBirds") or n == "CoastalGrove" or n == "IslandLandscape"
+			or n.begins_with("IslandBirds") or n == "CoastalGrove" or n == "IslandLandscape" or n == "IslandCharacter"
 
 func _is_gameplay_descendant(node: Node, island: Node3D) -> bool:
 	var current := node

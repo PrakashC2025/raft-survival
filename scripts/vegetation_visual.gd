@@ -132,6 +132,7 @@ static func apply_palm(root: Node3D) -> void:
 						mat.shader = preload("res://shaders/palm_leaf.gdshader")
 						mat.set_shader_parameter("use_albedo_texture", true)
 						mat.set_shader_parameter("albedo_texture", tex)
+						mat.set_shader_parameter("coconut_crown", true)
 						_textured_leaves[key] = mat
 					mesh_instance.set_surface_override_material(surface, mat)
 					mesh_instance.extra_cull_margin = maxf(mesh_instance.extra_cull_margin, 0.3)

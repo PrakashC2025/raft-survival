@@ -40,7 +40,7 @@ static func ground_island(collider: Object) -> Node3D:
 		if node.is_in_group("wild_plant") or node.is_in_group("biome_resource") or node.is_in_group("homestead") \
 				or node.is_in_group("build_surface") or node is PlantInstance: return null
 		var label := str(node.name)
-		if label.begins_with("Palm") or label.begins_with("IslandGrass") or label.begins_with("IslandBeacon"): return null
+		if label.begins_with("Palm") or label.begins_with("IslandGrass") or label.begins_with("IslandBeacon") or label.begins_with("IslandCharacter"): return null
 		if node.is_in_group("island"): return node as Node3D
 		node = node.get_parent()
 	return null

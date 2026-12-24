@@ -65,6 +65,8 @@ func prepare() -> void:
 			# Older saves remember heights from before the ground was levelled.
 			for record in records:
 				record.at.y = to_local(island.to_global(Vector3(record.at.x,preload("res://scripts/island_setup.gd").home_height(island,Vector2(record.at.x,record.at.z)),record.at.z))).y
+	# Some islands have fewer palms now; forget the records of the missing ones.
+	records = records.filter(func(entry: Dictionary) -> bool: return not str(entry.get("external","")).begins_with("PalmTree") or _original_tree(entry) != null)
 	if records.is_empty():
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(island.get("pickup_seed")) + 48013
@@ -79,7 +81,7 @@ func prepare() -> void:
 			var hit := get_world_3d().direct_space_state.intersect_ray(
 				PhysicsRayQueryParameters3D.create(Vector3(from.x,26,from.z),Vector3(from.x,-28,from.z),1))
 			rays += 1
-			if not hit.is_empty() and Vector3(hit.position).y >= 0.48 and Vector3(hit.normal).y >= 0.72:
+			if not hit.is_empty() and Vector3(hit.position).y >= (0.48 if island.is_in_group("biome_island") else 1.4) and Vector3(hit.normal).y >= 0.72:
 				at = to_local(Vector3(hit.position))
 				var spaced := true
 				for other in records:
@@ -146,7 +148,7 @@ func _terrain_hit(body: Node) -> bool:
 	var current := body
 	while current != null and current != island_node():
 		if current.is_in_group("plant") or current.is_in_group("ground_plot") or current.is_in_group("wild_plant") \
-				or current.name.begins_with("Palm") or current.name == "CoastalGrove": return false
+				or current.name.begins_with("Palm") or current.name == "CoastalGrove" or current.name == "IslandCharacter": return false
 		current = current.get_parent()
 	return current == island_node()
 

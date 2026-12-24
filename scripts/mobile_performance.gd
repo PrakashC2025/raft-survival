@@ -164,6 +164,14 @@ func refresh_foliage() -> void:
 		if batch.get_meta("interactive_foliage",false): fraction = 1.0
 		batch.multimesh.visible_instance_count = maxi(1, floori(batch.multimesh.instance_count * fraction))
 		batch.visibility_range_end = 55.0 if GameSettings.profile_index() == 1 else 110.0
+	# Island decoration (no collision, nothing to pick) thins out on weak phones.
+	for node in get_tree().get_nodes_in_group("island_decor"):
+		var decor := node as MultiMeshInstance3D
+		if decor == null or decor.multimesh == null: continue
+		var share: float = [1.0, 0.50, 0.75, 1.0, 1.0][GameSettings.profile_index()]
+		if _foliage_reduced: share *= 0.65
+		decor.multimesh.visible_instance_count = maxi(1, floori(decor.multimesh.instance_count * share))
+		decor.visibility_range_end = 55.0 if GameSettings.profile_index() == 1 else 100.0
 	if not _mobile:
 		return
 	var quality := GameSettings.profile_index()

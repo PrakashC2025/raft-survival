@@ -9,11 +9,15 @@ uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_en
 uniform float alpha_scissor_threshold : hint_range(0.0, 1.0) = 0.26;
 uniform float leaf_radius = 0.52;
 uniform float wind_strength = 0.035;
+// The coconut palm model: fronds leave its crown near (-0.12, 1.15, 0).
+uniform bool coconut_crown = false;
 varying vec3 leaf_position;
 varying float leaf_tip;
+varying vec3 crown_seed;
 
 void vertex() {
 	leaf_position = VERTEX;
+	crown_seed = NODE_POSITION_WORLD * 0.05;
 	leaf_tip = smoothstep(0.03, leaf_radius, length(VERTEX.xz));
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float phase = dot(NODE_POSITION_WORLD.xz, vec2(0.37, 0.19));
@@ -35,8 +39,19 @@ void fragment() {
 		if (tex.a < alpha_scissor_threshold) {
 			discard;
 		}
-		// Natural tropical vibrancy with subtle sun-warmed highlights
-		ALBEDO = tex.rgb * vec3(0.88, 0.96, 0.82);
+		// Deep waxy green; the raw photograph reads pale under the open sky.
+		ALBEDO = tex.rgb * vec3(0.55, 0.70, 0.42);
+		if (coconut_crown) {
+			// Young upright fronds are lighter; a few low hanging ones have dried.
+			vec2 out_from = leaf_position.xz - vec2(-0.12, 0.0);
+			float frond = floor((atan(out_from.y, out_from.x) + 3.14159) * 1.75);
+			float dead = step(0.76, fract(sin(frond * 91.7 + crown_seed.x * 3.1) * 43758.5453));
+			float young = smoothstep(1.16, 1.34, leaf_position.y);
+			ALBEDO = mix(ALBEDO, tex.rgb * vec3(0.96, 1.02, 0.46), young);
+			float low = 1.0 - smoothstep(0.78, 1.02, leaf_position.y);
+			float brown = max(low * dead, (1.0 - smoothstep(0.55, 0.75, leaf_position.y)) * 0.7);
+			ALBEDO = mix(ALBEDO, vec3(0.20, 0.12, 0.045) * (0.6 + tex.g), brown);
+		}
 	} else {
 		ALBEDO = mix(leaf_color, leaf_tip_color, leaf_tip * 0.45);
 		ALBEDO *= 0.94 + 0.04 * veins + 0.03 * mottling;
@@ -45,8 +60,8 @@ void fragment() {
 	vec3 vein_normal = vec3(veins * 0.08, 1.0, mottling * 0.06);
 	NORMAL = FRONT_FACING ? normalize(NORMAL + vein_normal * 0.25) : -NORMAL;
 	// Waxy tropical leaf sheen with higher specular glint on sunlit angles
-	ROUGHNESS = mix(0.40, 0.65, leaf_tip * 0.7);
-	SPECULAR = 0.42;
+	ROUGHNESS = mix(0.62, 0.80, leaf_tip * 0.7);
+	SPECULAR = 0.22;
 	// Radiant subsurface chlorophyll transmission when backlit by the sky/sun
-	BACKLIGHT = ALBEDO * 0.48;
+	BACKLIGHT = ALBEDO * vec3(0.55, 0.70, 0.22);
 }

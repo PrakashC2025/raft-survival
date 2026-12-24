@@ -32,10 +32,15 @@ void fragment() {
 	float grown = smoothstep(0.40, 0.62, noise(p * 0.55) * 0.62 + noise(p * 2.3) * 0.26 + noise(p * 9.0) * 0.12);
 	vec3 ground = mix(soil, turf, grown);
 	ALBEDO = mix(sand, ground, forest);
-	float wet = 1.0 - smoothstep(0.10, 0.95, at.y + (edge - 0.7) * 0.25);
-	ALBEDO *= mix(1.0, 0.46, wet);
+	// Glossy wet sand at the water, a damp margin above it, then drift bits.
+	float lap = (noise(p * 0.5) - 0.5) * 0.16 + (noise(p * 2.0) - 0.5) * 0.05;
+	float wet = 1.0 - smoothstep(0.20, 0.32, at.y + lap);
+	float damp = 1.0 - smoothstep(0.48, 0.60, at.y + lap * 1.4);
+	ALBEDO *= mix(1.0, 0.70, damp) * mix(1.0, 0.68, wet);
+	float wrack = (1.0 - smoothstep(0.02, 0.07, abs(at.y + lap * 1.6 - 0.70))) * step(0.55, noise(p * 3.3)) * step(0.45, noise(p * 9.0));
+	ALBEDO = mix(ALBEDO, vec3(0.10, 0.075, 0.04), wrack * 0.75);
 	// Wind ripples on open dry sand.
-	float open = (1.0 - forest) * (1.0 - wet);
+	float open = (1.0 - forest) * (1.0 - damp);
 	float line = sin(dot(p, vec2(9.0, 5.5)) + noise(p * 0.9) * 7.0);
 	vec3 bump = mix(texture(sand_normal, p * 0.42).rgb, mix(texture(litter_normal, p * 0.46).rgb, vec3(0.5, 0.5, 1.0), grown * 0.7), forest);
 	bump.xy += vec2(0.85, 0.52) * line * 0.055 * open;

@@ -125,7 +125,7 @@ func _build_field(generation: int) -> void:
 		for unused in 2:
 			await get_tree().process_frame
 			if not is_inside_tree():return
-		warm.queue_free()
+		if is_instance_valid(warm):warm.queue_free()
 		if generation!=_build_generation:return
 	_prepare_phase="waiting for terrain"
 	# Do not scatter/retry over missing terrain while all four islands cook.
@@ -205,7 +205,11 @@ func _build_field(generation: int) -> void:
 				var patch := sin(island_local.x * 0.63 + sin(island_local.z * 0.47)) * 0.5 + 0.5
 				patch = maxf(patch, cos(island_local.z * 0.41 - island_local.x * 0.22) * 0.5 + 0.5)
 				var collider_name := str((hit["collider"] as Node).name) if hit.get("collider") is Node else ""
-				height_ok = height_ok and patch > 0.18 and collider_name != "ShoreRockCollision"
+				height_ok = height_ok and patch > 0.18 and collider_name != "ShoreRockCollision" and collider_name != "CharacterCollision"
+				# Home islands: thick on the turf, a few sparse tufts where the sand
+				# gives way to it, none on the open beach.
+				if height_ok and (get_parent() as Node3D).has_node("HomeTerrain"):
+					height_ok = island_local.y > 1.72 or (island_local.y > 1.34 and _rng.randf() < 0.22)
 				if height_ok:
 					var sc := _rng.randf_range(0.8, 1.3)
 					var b := Basis()

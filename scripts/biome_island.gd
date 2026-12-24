@@ -64,7 +64,8 @@ func _prepare() -> void:
 	var mesh := ArrayMesh.new();mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	var material := ShaderMaterial.new();material.shader=preload("res://shaders/biome_terrain.gdshader")
 	material.set_shader_parameter("winter",biome=="winter")
-	material.set_shader_parameter("spring",biome=="spring")
+	if biome=="volcano":material.set_shader_parameter("sand_albedo",preload("res://textures/island/sand_diff.jpg"))
+	if biome=="spring":material=preload("res://scripts/island_setup.gd").home_material(self)
 	if biome=="temple":
 		material=ShaderMaterial.new();material.shader=preload("res://shaders/jungle_ground.gdshader")
 		material.set_shader_parameter("litter_albedo",preload("res://textures/foliage/forest_floor.jpg"))
@@ -100,6 +101,10 @@ func _prepare() -> void:
 		if not is_inside_tree():return
 		var grove:=preload("res://scripts/island_grove.gd").new();grove.name="CoastalGrove";add_child(grove)
 	if biome=="winter":_ice_outcrops()
+	if biome!="temple":
+		var character:=preload("res://scripts/island_character.gd").new();character.name="IslandCharacter";add_child(character)
+		await character.build(self,biome)
+		if not is_inside_tree():return
 	prepared=true
 	_player=get_tree().get_first_node_in_group("player") as Node3D
 	if _player!=null:
@@ -136,7 +141,10 @@ func is_lava(point: Vector3) -> bool:
 
 func _resources() -> void:
 	var rock := preload("res://scripts/island_landscape.gd")._rock_mesh()
-	var mat:Material=get_node("BiomeTerrain").material_override if biome=="volcano" else preload("res://scripts/island_mountain.gd").rock_material()
+	var mat:Material=preload("res://scripts/island_mountain.gd").rock_material()
+	if biome=="volcano":
+		mat=get_node("BiomeTerrain").material_override.duplicate()
+		(mat as ShaderMaterial).set_shader_parameter("boulder",true)
 	var rng := RandomNumberGenerator.new();rng.seed=81223 if biome=="winter" else 91323
 	for index in range(20 if biome=="winter" else 12):
 		var tree := biome=="winter" and index>=6
@@ -154,9 +162,14 @@ func _resources() -> void:
 			needles.visibility_range_end=160;needles.visibility_range_end_margin=15;needles.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var capsule := CylinderShape3D.new();capsule.radius=.22;capsule.height=4.5;shape.shape=capsule;shape.position.y=2.25
 		else:
-			var stone := ART.part(visual,rock,Vector3(0,.5,0),mat,"OreRock");stone.scale=Vector3(1.0,.85,.95)*rng.randf_range(.8,1.3);stone.visibility_range_end=220
+			var size:=rng.randf_range(.8,1.3)
+			# Seated on the lowest ground under the stone, never hanging in the air.
+			var lowest:=node.position.y
+			for side in [Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:lowest=minf(lowest,surface_height(point+side*size*.8))
+			var sink:=lowest-node.position.y+.32*size-.5
+			var stone := ART.part(visual,rock,Vector3(0,.5+sink,0),mat,"OreRock");stone.scale=Vector3(1.0,.85,.95)*size;stone.visibility_range_end=220
 			for seam in 4:
-				var metal := ART.box(visual,Vector3(sin(seam*2.1)*.42,.76+seam*.035,cos(seam*2.1)*.39),Vector3(.34,.035,.07),preload("res://scripts/survival_tool_visual.gd").material("metal"));metal.rotation.y=seam*2.1;metal.visibility_range_end=220
+				var metal := ART.box(visual,Vector3(sin(seam*2.1)*.42,.76+sink+seam*.035,cos(seam*2.1)*.39),Vector3(.34,.035,.07),preload("res://scripts/survival_tool_visual.gd").material("metal"));metal.rotation.y=seam*2.1;metal.visibility_range_end=220
 			var sphere := SphereShape3D.new();sphere.radius=.85;shape.shape=sphere;shape.position.y=.52
 		node.add_child(shape);add_child(node)
 		await get_tree().process_frame
@@ -180,13 +193,12 @@ static func _pine() -> ArrayMesh:
 
 func _ice_outcrops() -> void:
 	# Grounded, faceted blue ice amongst the snowy rocks; shared opaque material.
-	var ice:=StandardMaterial3D.new();ice.albedo_color=Color(.50,.69,.78);ice.roughness=.38;ice.metallic=.0
-	# Fractured and frosted, not a smooth plastic drop.
-	ice.uv1_triplanar=true;ice.uv1_scale=Vector3.ONE*.55
-	ice.normal_enabled=true;ice.normal_texture=preload("res://textures/island/rock_nor_gl.jpg");ice.normal_scale=1.6
+	# Fractured, frosted ice with snow lying on it, not a smooth plastic drop.
+	var ice:=ShaderMaterial.new();ice.shader=preload("res://shaders/glacier_ice.gdshader")
+	ice.set_shader_parameter("rock_albedo",preload("res://textures/island/rock_diff.jpg"))
 	for index in 8:
 		var p:=Vector2(cos(index*2.4),sin(index*2.4))*lerpf(13,24,float(index)/8)
-		var rock:=ART.part(self,preload("res://scripts/island_landscape.gd")._rock_mesh(),Vector3(p.x,surface_height(p),p.y),ice,"GlacialIce%d"%index)
+		var rock:=ART.part(self,preload("res://scripts/island_character.gd").craggy(),Vector3(p.x,surface_height(p)+.45,p.y),ice,"GlacialIce%d"%index)
 		rock.scale=Vector3(1.4,2.6,1.2);rock.rotation.y=index*.8;rock.visibility_range_end=160
 
 func _process(delta: float) -> void:

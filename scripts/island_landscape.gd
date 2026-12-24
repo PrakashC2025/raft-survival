@@ -31,7 +31,11 @@ func _prepare() -> void:
 		var position_value := Vector3(hit.position)
 		if position_value.y < -1.0: continue
 		var scale_value := rng.randf_range(0.75, 1.65)
-		position_value.y += 0.38 * scale_value
+		# Seated on the lowest ground under it, so no gap shows on the slope.
+		for side in [Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:
+			var under := _ground(Vector3(hit.position)+Vector3(side.x,0,side.y)*scale_value*.8)
+			if not under.is_empty(): position_value.y = minf(position_value.y,Vector3(under.position).y)
+		position_value.y += 0.30 * scale_value
 		var local_position := to_local(position_value)
 		stones.append(Transform3D(Basis(Vector3.UP,rng.randf() * TAU).scaled(Vector3.ONE * scale_value),local_position))
 		var collider := CollisionShape3D.new()
@@ -41,7 +45,8 @@ func _prepare() -> void:
 		collider.shape = shape
 		collider.position = local_position
 		shore_rocks.add_child(collider)
-	_add_batch("ShoreBoulders", _rock_mesh(), ROCK_VISUAL.rock_material(), stones, false)
+	var rock: Material = preload("res://scripts/island_character.gd").coral_material() if island.name == "ReefIsle" else ROCK_VISUAL.rock_material()
+	_add_batch("ShoreBoulders", _rock_mesh(), rock, stones, false)
 	await get_tree().physics_frame
 	if not is_inside_tree(): return
 	var wild := WILD_PLANTS.new()
