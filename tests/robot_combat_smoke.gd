@@ -166,7 +166,7 @@ func run() -> void:
 	# ---- exo suit
 	inv.add("Exo Suit",1);suit.toggle()
 	check(suit.active(),"The Exo Suit can be worn")
-	check(is_equal_approx(suit.absorb(20.0),7.0) and suit.energy<100.0,"The suit battery takes 65% of a hit")
+	check(is_equal_approx(suit.absorb(20.0),7.0) and suit.energy<suit.CAPACITY,"The suit battery takes 65% of a hit")
 	suit.energy = 0.0
 	check(is_equal_approx(suit.absorb(20.0),20.0),"An empty suit protects nothing")
 	suit.energy = 100.0;suit.blast_wait = 0.0
@@ -189,7 +189,7 @@ func run() -> void:
 	guns.restore_state({"loaded":{"Salvage Pistol":NAN,"Scrap Rifle":9999,"Arc Cannon":"x"},"spare":5})
 	check(guns.rounds("Salvage Pistol")==0 and guns.rounds("Scrap Rifle")==30 and guns.rounds("Arc Cannon")==0,"Damaged save values are cleaned")
 	director.restore_state({"next_raid":INF,"kills":-4});suit.restore_state({"worn":true,"energy":NAN})
-	check(is_finite(director.next_raid) and director.kills==0 and suit.energy==100.0,"Director and suit reject broken saves")
+	check(is_finite(director.next_raid) and director.kills==0 and suit.energy==suit.CAPACITY,"Director and suit reject broken saves")
 	# ---- sea tasks
 	var sea: Node = player.get_node("SeaTasks");sea.set_process(false)
 	sea.current = 0;sea.base = int(progress.events.get("collect_debris",0))

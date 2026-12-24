@@ -65,6 +65,13 @@ var _ray := PhysicsRayQueryParameters3D.new()
 var _started := false
 func maximum_health() -> float:return DATA.health(species)
 ## How far from home it will go. Crocodiles may follow a boat a little further.
+static var _outline: ShaderMaterial
+## Shared faint edge light, so animals can be told from the ground after dark.
+static func night_outline() -> ShaderMaterial:
+	if _outline==null:
+		_outline=ShaderMaterial.new();_outline.shader=preload("res://shaders/night_outline.gdshader")
+	return _outline
+
 func home_radius() -> float:
 	if species=="Crocodile" and _player!=null and is_instance_valid(_player.get("boat_vehicle")):return DATA.CROC_BOAT_LEASH
 	return float(DATA.TABLE[species].leash)
@@ -97,6 +104,7 @@ func _ready() -> void:
 			(node as MeshInstance3D).material_override=preload("res://scripts/hunting_materials.gd").skin("Boar")
 		(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if species in ["Boar","Crocodile"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(node as MeshInstance3D).visibility_range_end = 65
+		(node as MeshInstance3D).material_overlay = night_outline()
 	_tail=_model.find_child("TailFin",true,false) as Node3D
 	_tail_middle=_model.find_child("TailMiddle",true,false) as Node3D
 	_tail_tip=_model.find_child("TailTip",true,false) as Node3D

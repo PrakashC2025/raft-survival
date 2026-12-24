@@ -322,6 +322,48 @@ func uproot(index: int) -> Node3D:
 	_sync(index);_refresh_clearings()
 	return holder
 
+## Shots and suit powers weaken the trunk; at 130 damage the tree comes down.
+const FELL := 130.0
+var _wounds := {}
+func shoot_tree(index: int, damage: float, from: Vector3) -> bool:
+	var entry := records[index]
+	if int(entry.kind)>=2 or float(entry.growth)<=0.0: return false
+	_wounds[index] = float(_wounds.get(index,0.0))+damage
+	if _wounds[index]<FELL: return true
+	_wounds.erase(index)
+	var high := tall(index)
+	var base := to_global(entry.at)
+	var trunk := uproot(index)
+	trunk.name = "FelledTree"
+	add_child(trunk)
+	trunk.global_position = base
+	var actor := get_tree().get_first_node_in_group("player")
+	actor.call("play_world_sfx",preload("res://scripts/contact_audio.gd").pick("wood"),-4.0,base+Vector3.UP)
+	var fall := preload("res://scripts/tree_fall.gd").fell(trunk,base-from,high)
+	fall.connect("struck",func(speed: float, at: Vector3) -> void:
+		actor.call("play_world_sfx",preload("res://scripts/contact_audio.gd").pick_action("body_impact"),clampf(-10.0+speed*.9,-8.0,3.0),at)
+		var director: Node = actor.get_node_or_null("RobotDirector")
+		if director!=null:
+			director.effects.dust(at,1.6)
+			director.effects.surfaces.leaves(at+Vector3.UP*.4,26,Color(.22,.40,.14),1.8))
+	fall.connect("finished",func() -> void:
+		var clear := trunk.create_tween()
+		clear.tween_interval(6.0)
+		clear.tween_property(trunk,"position:y",trunk.position.y-.8,1.2)
+		clear.tween_callback(trunk.queue_free))
+	give_or_drop(actor,{"Wood":4},base)
+	actor.call("_queue_save")
+	return true
+
+## A felled tree always falls: what the bag cannot hold stays beside the stump.
+static func give_or_drop(actor: Node, rewards: Dictionary, at: Vector3) -> void:
+	if Inventory.try_exchange({},rewards):
+		for item in rewards: Inventory.notify_pickup(item,int(rewards[item]))
+		return
+	var items := []
+	for item in rewards: items.append({"item":item,"count":int(rewards[item])})
+	actor.get_node("SurvivalServices").drop_items(items,at+Vector3.UP*.3)
+
 func _delay(entry: Dictionary) -> float:
 	return 360.0 if int(entry.kind)<2 else 180.0
 

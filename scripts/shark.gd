@@ -419,6 +419,7 @@ func _add_mesh(parent: Node3D, node_name: String, mesh: Mesh, material: Material
 	instance.name = node_name
 	instance.mesh = mesh
 	instance.material_override = material
+	instance.material_overlay = preload("res://scripts/survival_animal.gd").night_outline()
 	instance.position = at
 	instance.scale = mesh_scale
 	instance.rotation = mesh_rotation

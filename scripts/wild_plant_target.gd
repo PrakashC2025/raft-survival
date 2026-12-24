@@ -20,6 +20,9 @@ var visual: Node:
 var tree_height: float:
 	get: return garden.tall(plant_index)
 var leaf_tint := Color(.22,.40,.14)
+func crown_point() -> Vector3: return global_position+Vector3.UP*(garden.tall(plant_index)*.8 if is_instance_valid(garden) else 2.0)
+func shake_tree(damage: float, from: Vector3) -> bool:
+	return is_instance_valid(garden) and required_tool=="Axe" and garden.shoot_tree(plant_index,damage,from)
 func uproot() -> Node3D: return garden.uproot(plant_index)
 
 func interact_survival(actor: Node3D) -> void:

@@ -99,6 +99,33 @@ func run() -> void:
 	suit.energy = 100.0;powers.chosen = "Palm Blast";powers.wait = 0.0;powers.fire();await ticks(4)
 	check(is_equal_approx(foe.health,hp),"A wall stops the palm blast")
 	wall.free();await clear()
+	# ---- out of the sea
+	var home := player.global_position
+	var sea := get_first_node_in_group("ocean")
+	suit.flying = false;player.global_position = Vector3(home.x+14.0,.0,home.z+14.0);player.velocity = Vector3.ZERO
+	await ticks(90)
+	check(player.is_swimming and not suit.flying,"The suit lands in the sea and swims")
+	Input.action_press("jump");await ticks(75);Input.action_release("jump")
+	var clear_of: float = player.global_position.y-float(sea.get_height(player.global_position))
+	check(suit.flying and not player.is_swimming and clear_of>2.0,"Holding JUMP lifts off from the water (%.1f m up)"%clear_of)
+	Input.action_press("move_forward");Input.action_press("sprint");await ticks(4);Input.action_release("sprint");await ticks(100)
+	var fast := Vector2(player.velocity.x,player.velocity.z).length()
+	check(suit.boosting and fast>20.0,"One press of RUN keeps full speed (%.1f m/s)"%fast)
+	Input.action_release("move_forward");await ticks(60)
+	check(not suit.boosting,"Stopping ends full speed")
+	suit.energy = suit.CAPACITY;suit._quiet = 0.0;var full: float = suit.energy
+	Input.action_press("jump");await ticks(60);Input.action_release("jump")
+	check(full-suit.energy<4.0,"A second of climbing costs little (%.1f of %d)"%[full-suit.energy,int(suit.CAPACITY)])
+	player.global_position = home+Vector3.UP;player.velocity = Vector3.ZERO;await ticks(3)
+	# ---- bars only over what can hurt the survivor
+	var hud: Node = player.get_node("CanvasLayer").find_children("*","Control",true,false).filter(func(node: Node) -> bool: return node.has_method("_watch_beasts"))[0]
+	check(hud.BEAST_TOP.has("Boar") and hud.BEAST_TOP.has("Crocodile") and hud.BEAST_TOP.has("Shark") and hud.BEAST_TOP.size()==3,"Only dangerous animals carry a health bar")
+	# ---- pits
+	var surfaces: Node = director.effects.surfaces
+	surfaces.pit(Vector3(200,1,200),Vector3.UP,1.0)
+	check(surfaces.pits.open_count()==1,"A power blast opens a pit")
+	surfaces.pits._process(surfaces.pits.STAYS+surfaces.pits.CLOSES+.1)
+	check(surfaces.pits.open_count()==0,"The pit closes by itself")
 	# ---- back on the deck
 	Input.action_press("move_down");await ticks(30)
 	var falling: bool = suit.flying and player.velocity.y<-3.0

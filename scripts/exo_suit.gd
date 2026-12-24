@@ -2,7 +2,8 @@ extends Node
 ## The armour the survivor builds from AEON's own machines. While worn it takes
 ## most of a hit out of its battery. Holding JUMP in the air starts the jets in
 ## the boots and palms; the suit then hovers by itself, JUMP climbs, DIVE sinks
-## and touching the ground ends the flight. Its weapons are in suit_powers.gd.
+## and touching the ground ends the flight. Held in the water, JUMP lifts the
+## suit straight out of the sea. RUN switches the fast flight on and off. Its weapons are in suit_powers.gd.
 const CONTACT := preload("res://scripts/contact_audio.gd")
 const ARMOURY := preload("res://scripts/armoury.gd")
 const KIT := preload("res://scripts/machine_kit.gd")
@@ -11,11 +12,17 @@ const ABSORB := .65
 const BLAST_COST := 35.0
 const BLAST_REACH := 9.0
 const CEILING := 26.0                # medium height above the sea
-const FLY_SPEED := 9.0
-const RUSH_SPEED := 14.0
+const FLY_SPEED := 13.0
+const RUSH_SPEED := 26.0
+const CAPACITY := 200.0              # battery; the HUD shows it as a percentage
+const FLOOR := 90.0                  # endless testing supplies never go below
 var player: CharacterBody3D
 var worn := false
-var energy := 100.0
+var energy := CAPACITY
+var boosting := false                # fast flight, switched by RUN
+var _still := 0.0
+var _wet_hold := 0.0
+var _leaving := 0.0                  # seconds left of a take-off from the sea
 var jetting := false                 # jets pushing hard (climbing)
 var flying := false                  # airborne on the jets, hovering or not
 var clock := 0.0
@@ -58,7 +65,7 @@ func toggle() -> void:
 		_build()
 		player.call("play_world_sfx",CONTACT.pick("suit_on"),-4.0)
 		player.call("play_action","install",1.1)
-		player.call("_hud_toast","EXO SUIT ONLINE · HOLD JUMP TO FLY · POWER FIRES FROM YOUR HANDS",4.0)
+		player.call("_hud_toast","EXO SUIT ONLINE · HOLD JUMP TO FLY · RUN FOR FULL SPEED · POWER FIRES FROM YOUR HANDS",4.0)
 	else: player.call("_hud_toast","EXO SUIT OFF",2.0)
 	player.call("_queue_save")
 
@@ -95,15 +102,27 @@ func blast() -> bool:
 		if robot.dying: continue
 		var to: Vector3 = robot.chest()-at
 		if to.length()>BLAST_REACH: continue
-		robot.take_hit(60.0,robot.chest(),player)
+		robot.take_hit(80.0,robot.chest(),player)
 		if robot.species!="Warden": robot.velocity += to.normalized()*16.0
+	# The wave also breaks trees and kills animals, and craters the ground below.
+	var powers := player.get_node("SuitPowers")
+	for group in ["huntable_animal","shark"]:
+		for beast in get_tree().get_nodes_in_group(group):
+			if beast is Node3D and beast.has_method("take_power") and beast.global_position.distance_to(at)<BLAST_REACH: beast.take_power(80.0,at)
+	for group in ["wild_plant","biome_resource","plant"]:
+		for tree in get_tree().get_nodes_in_group(group):
+			if tree is Node3D and tree.has_method("shake_tree") and (group!="plant" or tree.get_parent().name=="CoastalGrove") and tree.global_position.distance_to(at)<BLAST_REACH: tree.shake_tree(80.0,at)
+	powers._dig(player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at,at+Vector3.DOWN*3.0,1,[player.get_rid()])),2.0)
 	return true
 
 ## Power used by a weapon or the jets. With endless testing supplies the
 ## battery never falls so low that the suit stops.
 func spend(amount: float) -> void:
 	_quiet = 0.0
-	energy = maxf(45.0 if Inventory.unlimited and energy>=45.0 else 0.0,energy-amount)
+	_use(amount)
+
+func _use(amount: float) -> void:
+	energy = maxf(FLOOR if Inventory.unlimited and energy>=FLOOR else 0.0,energy-amount)
 
 func _physics_process(delta: float) -> void:
 	blast_wait = maxf(0.0,blast_wait-delta)
@@ -116,37 +135,73 @@ func _physics_process(delta: float) -> void:
 	var was := flying
 	jetting = false
 	_air = 0.0 if player.is_on_floor() else _air+delta
+	_leave_water(on,delta)
 	if not on or _blocked() or player.is_swimming or player.is_on_floor() or energy<=1.0 or player.get_node("TreeClimber").active or player.get_node("TitanRider").active: flying = false
 	elif _air>.24 and Input.is_action_pressed("jump"): flying = true
 	if flying: _steer(delta)
 	else:
+		boosting = false
 		rush = move_toward(rush,0.0,delta*3.0);lean = lerpf(lean,0.0,1.0-exp(-7.0*delta));bank = lerpf(bank,0.0,1.0-exp(-7.0*delta))
 	lift = move_toward(lift,1.0 if flying else 0.0,delta*(4.5 if flying else 6.5))
 	if flying!=was:
 		if flying: _jet.play();player.call("play_world_sfx",CONTACT.pick("blast"),-12.0)
 		else: _jet.stop()
 	if flying: _jet.volume_db = lerpf(-19.0,-10.0,maxf(rush,1.0 if jetting else 0.0));_jet.pitch_scale = 1.0+.28*rush+(.12 if jetting else 0.0)
-	if on and _quiet>2.5: energy = minf(100.0,energy+12.0*delta)
-	if on and flying and _quiet>1.2: energy = minf(100.0,energy+2.0*delta)
+	if on and _quiet>2.5: energy = minf(CAPACITY,energy+24.0*delta)
+	if on and flying and _quiet>1.2: energy = minf(CAPACITY,energy+2.0*delta)
+
+## Swimming used to switch the jets off for good: the survivor floats just under
+## the height that counts as "in the water", so no jump ever got clear of it.
+## Holding JUMP at the surface now fires the jets until the suit is out.
+func _leave_water(on: bool, delta: float) -> void:
+	_leaving = maxf(0.0,_leaving-delta)
+	if not on or not player.is_swimming or _blocked() or energy<=1.0 or not Input.is_action_pressed("jump") or is_instance_valid(player.get_node("HuntingCargo").held):
+		_wet_hold = 0.0
+		return
+	if _depth()>.75: return
+	_wet_hold += delta
+	if _wet_hold<.18: return
+	_wet_hold = 0.0
+	_leaving = 1.2
+	_air = 1.0
+	player.is_swimming = false
+	player.velocity.y = 8.0
+	flying = true
+	var effects: Node = player.get_node("RobotDirector").effects
+	if is_instance_valid(effects) and effects.surfaces!=null: effects.surfaces.splash(player.global_position,Vector3.DOWN*7.0,.34)
+
+func _depth() -> float:
+	var sea := get_tree().get_first_node_in_group("ocean")
+	return float(sea.call("get_height",player.global_position))-player.global_position.y if sea!=null else -INF
+
+## player.gd asks this before it counts the survivor as swimming.
+func leaving_water() -> bool:
+	if _leaving>0.0 and _depth()<-1.0: _leaving = 0.0
+	return _leaving>0.0 and flying
 
 func _steer(delta: float) -> void:
+	if Input.is_action_just_pressed("sprint"):
+		boosting = not boosting
+		if boosting: player.call("play_world_sfx",CONTACT.pick("blast"),-8.0)
+	_still = _still+delta if Input.get_vector("move_left","move_right","move_back","move_forward").length()<.15 else 0.0
+	if _still>.6: boosting = false
 	var sea := get_tree().get_first_node_in_group("ocean")
 	var water := float(sea.call("get_height",player.global_position)) if sea!=null else 0.0
 	var climb := Input.is_action_pressed("jump")
 	var sink := Input.is_action_pressed("move_down")
 	var goal := 0.0
-	if climb: goal = 5.2
-	elif sink: goal = -5.0
+	if climb: goal = 7.5
+	elif sink: goal = -7.0
 	var high := player.global_position.y-water-CEILING
 	if high>-3.0: goal = minf(goal,-high*1.4)
 	jetting = climb and high<0.0
 	# player.gd takes gravity off afterwards: hold against it here.
 	player.velocity.y = move_toward(player.velocity.y,goal,26.0*delta)+float(player.GRAVITY)*delta
-	var use := (9.0 if jetting else 2.5)+3.5*rush
-	energy = maxf(45.0 if Inventory.unlimited and energy>=45.0 else 0.0,energy-use*delta)
+	# Two minutes of ordinary flight, about one of full speed.
+	_use(((2.4 if jetting else 1.2)+2.2*rush)*delta)
 	var local := player.global_basis.inverse()*player.velocity
 	var flat := Vector2(local.x,local.z)
-	rush = lerpf(rush,smoothstep(3.0,RUSH_SPEED*.85,flat.length()),1.0-exp(-4.0*delta))
+	rush = lerpf(rush,smoothstep(5.0,RUSH_SPEED*.85,flat.length()),1.0-exp(-4.0*delta))
 	lean = lerpf(lean,clampf(-local.z/RUSH_SPEED,-.35,1.0)*1.12+.05,1.0-exp(-4.5*delta))
 	bank = lerpf(bank,clampf(local.x/RUSH_SPEED,-1,1)*.75,1.0-exp(-4.5*delta))
 
@@ -305,5 +360,5 @@ func save_state() -> Dictionary: return {"worn":worn,"energy":energy}
 func restore_state(data: Variant) -> void:
 	if not data is Dictionary: return
 	worn = data.get("worn",false)==true and Inventory.has(ITEM,1)
-	var value: Variant = data.get("energy",100.0)
-	energy = clampf(float(value),0,100) if (value is int or value is float) and is_finite(float(value)) else 100.0
+	var value: Variant = data.get("energy",CAPACITY)
+	energy = clampf(float(value),0,CAPACITY) if (value is int or value is float) and is_finite(float(value)) else CAPACITY

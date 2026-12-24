@@ -215,7 +215,7 @@ func bullet(at: Vector3, direction: Vector3, mass: float, radius: float, speed: 
 # --------------------------------------------------------------------- sand
 ## Sand thrown out of a crater: grains leave as a cone around the surface normal
 ## and fall back under gravity. `energy` is in joules.
-func sand(at: Vector3, normal: Vector3, energy: float, tint: Color = Color(.78,.66,.46)) -> void:
+func sand(at: Vector3, normal: Vector3, energy: float, tint: Color = Color(.78,.66,.46), marked := true) -> void:
 	var size := clampf(pow(energy/500.0,1.0/3.0),.35,2.6)       # crater size grows with the cube root of energy
 	var high := .55*size
 	var up := launch_speed(high)
@@ -236,11 +236,21 @@ func sand(at: Vector3, normal: Vector3, energy: float, tint: Color = Color(.78,.
 	dust.scale_amount_min = .30*size;dust.scale_amount_max = .8*size
 	dust.color = Color(tint.r,tint.g,tint.b,.30)
 	dust.restart()
+	_sound("sand",at,-4.0,randf_range(.72,.85))
+	if not marked: return
 	var mark := _craters[_take("crater",_craters.size())]
 	var side := Vector3.RIGHT if absf(normal.y)>.9 else Vector3.UP
 	mark.global_transform = Transform3D((Basis.looking_at(-normal,side)*Basis(Vector3.BACK,randf()*TAU)).scaled_local(Vector3.ONE*size*randf_range(.85,1.15)),at+normal*.008)
 	mark.visible = true
-	_sound("sand",at,-4.0,randf_range(.72,.85))
+
+## A real pit with a rim that stays a while and then closes by itself.
+var pits: Node3D
+func pit(at: Vector3, normal: Vector3, size: float) -> void:
+	if pits==null:
+		pits = preload("res://scripts/blast_craters.gd").new()
+		add_child(pits)
+	pits.dig(at,normal,size)
+	sand(at,normal,4200.0*size*size,pits.SAND if at.y<1.7 else pits.EARTH,false)
 
 # --------------------------------------------------------------------- wood
 ## A bullet in a trunk: pale splinters fly back out of the hole, bark dust

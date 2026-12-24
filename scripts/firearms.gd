@@ -286,6 +286,9 @@ func _strike(hit: Dictionary, damage: float, effects: Node, travel: Vector3, dat
 			effects.surfaces.leaves(trunk.call("crown_point"),clampi(roundi(damage*.35),1,8),Color(.22,.38,.14),1.1)
 		return
 	if is_instance_valid(effects) and effects.surfaces!=null and _is_sand(hit):
+		if not data.has("mass"):
+			effects.surfaces.pit(at,hit.normal,.95)   # the arc blows a pit, a bullet only a mark
+			return
 		effects.surfaces.sand(at,(hit.normal as Vector3-travel*.25).normalized(),.5*float(data.get("mass",.05))*pow(float(data.get("speed",300.0)),2.0))
 		return
 	if is_instance_valid(effects): effects.sparks(at,hit.normal,10 if metal else 5,Color.WHITE if metal else Color(.8,.7,.55))
@@ -296,7 +299,8 @@ func _is_sand(hit: Dictionary) -> bool:
 	if (hit.normal as Vector3).y<.55: return false
 	var node := hit.collider as Node
 	while node!=null:
-		if node.is_in_group("wild_plant") or node.is_in_group("biome_resource") or node.name.begins_with("Palm"): return false
+		if node.is_in_group("wild_plant") or node.is_in_group("biome_resource") or node.name.begins_with("Palm") \
+			or node.is_in_group("homestead") or node.is_in_group("build_surface") or node.is_in_group("plant") or node.is_in_group("huntable_animal"): return false
 		if node.is_in_group("island"): return true
 		node = node.get_parent()
 	return false

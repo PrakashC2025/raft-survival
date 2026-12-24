@@ -42,6 +42,7 @@ func _ready() -> void:
 	for leg in _legs:_leg_rest.append((leg as Node3D).rotation)
 	for part in _model.find_children("*","MeshInstance3D",true,false):
 		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;part.visibility_range_end=110
+		part.material_overlay=preload("res://scripts/survival_animal.gd").night_outline()
 	_player=get_tree().get_first_node_in_group("player") as Node3D
 	# No two alike: size, beat and pauses differ.
 	_rng.seed=hash(creature_id) if not creature_id.is_empty() else randi()

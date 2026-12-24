@@ -1171,10 +1171,13 @@ func _do_chop_hit() -> void:
 		_start_fall()
 
 
-func _start_fall() -> void:
+func _start_fall(shot := false) -> void:
 	_cancel_hold()
 	_pending_fell_drops = _roll_fell_drops()
-	if not Inventory.can_store_rewards(_pending_fell_drops):
+	if shot and not Inventory.can_store_rewards(_pending_fell_drops):
+		preload("res://scripts/island_wild_plants.gd").give_or_drop(_get_player(),_pending_fell_drops,global_position)
+		_pending_fell_drops.clear()
+	elif not Inventory.can_store_rewards(_pending_fell_drops):
 		_pending_fell_drops.clear()
 		_health = 1
 		_notify_bag_full()
@@ -1208,7 +1211,7 @@ func _start_fall() -> void:
 
 
 ## A bullet or arrow in the trunk: the crown shivers and drops leaves. Enough
-## hits (about 25 rifle rounds) cut the last wood through and it comes down.
+## hits (130 damage: a few rifle rounds, two palm blasts) and it comes down.
 var _wounds := 0.0
 func shake_tree(damage: float, _from: Vector3) -> bool:
 	if _stage in [Stage.FALLING,Stage.STUMP] or _def.get("category","")!="FRUIT_TREE" or _health<=0:return false
@@ -1218,8 +1221,7 @@ func shake_tree(damage: float, _from: Vector3) -> bool:
 		tw.tween_property(_container, "rotation:z", 0.0, 0.45).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	_wounds += damage
 	if _wounds>=130.0:
-		_wounds=0.0;_health-=1
-		if _health<=0:_start_fall()
+		_wounds=0.0;_health=0;_start_fall(true)
 	return true
 
 ## Climbing (tree_climber.gd): the trunk's line, thickness and highest foothold.

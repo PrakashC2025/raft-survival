@@ -1,0 +1,54 @@
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_back;
+// A pit blown in level ground. The ground itself has no hole: inside the rim
+// each pixel follows the view ray down into a bowl, so the pit has real depth
+// from every side. COLOR.r = 1 inside the rim. `open` 1..0 closes it again.
+uniform float open : hint_range(0.0, 1.0) = 1.0;
+uniform float hot : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 soil : source_color = vec3(0.34, 0.25, 0.17);
+const float PIT = 0.66;
+varying vec3 spot;
+varying vec3 eye;
+
+float grain(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float clods(vec2 p) {
+	vec2 c = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(grain(c), grain(c + vec2(1, 0)), f.x), mix(grain(c + vec2(0, 1)), grain(c + vec2(1, 1)), f.x), f.y);
+}
+void vertex() {
+	VERTEX.y *= mix(0.12, 1.0, open);
+	spot = VERTEX;
+	eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
+}
+void fragment() {
+	vec2 at = spot.xz;
+	float shade = 1.0;
+	float heat = 0.0;
+	vec3 up = vec3(0.0, 1.0, 0.0);
+	float r = length(at);
+	if (COLOR.r > 0.5) {
+		float deep = 0.42 * open + 0.001;
+		vec3 d = normalize(spot - eye);
+		float a = deep * dot(d.xz, d.xz) / (PIT * PIT);
+		float b = 2.0 * deep * dot(at, d.xz) / (PIT * PIT) - d.y;
+		float c = deep * (min(r * r / (PIT * PIT), 1.0) - 1.0);
+		float t = -2.0 * c / max(b + sqrt(max(b * b - 4.0 * a * c, 0.0)), 0.001);
+		at += d.xz * t;
+		float low = clamp(1.0 - dot(at, at) / (PIT * PIT), 0.0, 1.0);
+		shade = mix(1.0, 0.36, low * open);
+		heat = hot * smoothstep(0.35, 1.0, low);
+		up = normalize(vec3(-2.0 * deep * at.x / (PIT * PIT), 1.0, -2.0 * deep * at.y / (PIT * PIT)));
+	} else {
+		float slope = (r < 0.78 ? -0.9 : 0.75) * open;
+		up = normalize(vec3(at.x / max(r, 0.01) * slope, 1.0, at.y / max(r, 0.01) * slope));
+	}
+	float n = clods(at * 9.0) * 0.6 + clods(at * 27.0) * 0.4;
+	up = normalize(up + vec3(clods(at * 17.0 + 7.0) - 0.5, 0.0, clods(at * 17.0 + 31.0) - 0.5) * 0.7);
+	ALBEDO = soil * shade * (0.62 + 0.75 * n);
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.1;
+	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(up, 0.0)).xyz);
+	EMISSION = vec3(0.25, 0.75, 1.0) * heat * (0.5 + n) * 1.6;
+	float edge = 1.0 - smoothstep(0.74, 1.0, r + (n - 0.5) * 0.28);
+	ALPHA = edge * smoothstep(0.0, 0.25, open);
+}

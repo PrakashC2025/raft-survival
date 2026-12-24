@@ -115,7 +115,8 @@ func _process(delta: float) -> void:
 	_suit_shown = move_toward(_suit_shown,1.0 if suit!=null and suit.active() else 0.0,delta*2.2)
 	var guns := player.get_node_or_null("Firearms")
 	var director := player.get_node_or_null("RobotDirector")
-	var live: bool = _marker>0 or _banner_left>0 or _hint_left>0 or not _numbers.is_empty() or not _hurts.is_empty() or not _feed.is_empty() or not _lines.is_empty() \
+	_watch_beasts(delta)
+	var live: bool = not _beasts.is_empty() or _marker>0 or _banner_left>0 or _hint_left>0 or not _numbers.is_empty() or not _hurts.is_empty() or not _feed.is_empty() or not _lines.is_empty() \
 		or _suit_shown>0 or (guns!=null and not guns.gun().is_empty()) or (director!=null and not director.robots().is_empty())
 	if live or _was_live: queue_redraw()
 	_was_live = live
@@ -135,6 +136,7 @@ func _draw() -> void:
 	if reticle!=null: centre.y += float(reticle.get("aim_vertical_offset"))
 	_draw_hurts(centre,unit)
 	_draw_suit(centre,unit)
+	_draw_beasts(unit)
 	_draw_robots(centre,unit)
 	_draw_gun(centre,unit)
 	_draw_marker(centre,unit)
@@ -204,6 +206,53 @@ func _bar(rect: Rect2, value: float, tint: Color, trail: float = -1.0) -> void:
 	draw_rect(rect.grow(1.5),Color(0,.02,.03,.62))
 	if trail>value: draw_rect(Rect2(rect.position,Vector2(rect.size.x*clampf(trail,0,1),rect.size.y)),Color(1,1,1,.55))
 	draw_rect(Rect2(rect.position,Vector2(rect.size.x*clampf(value,0,1),rect.size.y)),tint)
+
+## Animals that can hurt the survivor carry a red health bar, day and night.
+## Harmless ones (fish, crabs, turtles, birds) can be hunted but show none.
+const BEAST_REACH := 60.0
+const BEAST_TOP := {"Boar":1.05,"Crocodile":.85,"Shark":1.0}
+var _beasts: Array = []              # [node, name]
+var _beast_wait := 0.0
+func _watch_beasts(delta: float) -> void:
+	_beast_wait -= delta
+	if _beast_wait>0.0: return
+	_beast_wait = .3
+	_beasts.clear()
+	if not is_inside_tree() or player.camera==null: return
+	var eye: Vector3 = (player.camera as Camera3D).global_position
+	var sea := get_tree().get_first_node_in_group("ocean")
+	var under: bool = sea!=null and float(sea.call("get_height",eye))>eye.y
+	var near := []
+	for group in ["huntable_animal","shark"]:
+		for beast in get_tree().get_nodes_in_group(group):
+			if not beast is Node3D or beast.is_in_group("robot") or not (beast as Node3D).is_visible_in_tree(): continue
+			var kind := "Shark" if group=="shark" else str(beast.get("species"))
+			if not BEAST_TOP.has(kind) or float(beast.health)<=0.0: continue
+			var at := (beast as Node3D).global_position
+			var far := at.distance_to(eye)
+			if far>BEAST_REACH: continue
+			# The sea surface hides what swims below it from someone above.
+			if sea!=null and under!=(float(sea.call("get_height",at))-.35>at.y): continue
+			near.append([far,beast,kind])
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0]<b[0])
+	var space := player.get_world_3d().direct_space_state
+	for entry in near.slice(0,16):
+		var top: Vector3 = entry[1].global_position+Vector3.UP*float(BEAST_TOP.get(entry[2],.6))
+		var query := PhysicsRayQueryParameters3D.create(eye,top,1,[player.get_rid()])
+		if space.intersect_ray(query).is_empty(): _beasts.append([entry[1],entry[2]])
+
+func _draw_beasts(unit: float) -> void:
+	var camera := player.camera as Camera3D
+	for entry in _beasts:
+		if not is_instance_valid(entry[0]) or not (entry[0] as Node3D).is_visible_in_tree(): continue
+		var beast := entry[0] as Node3D
+		var at := beast.global_position+Vector3.UP*float(BEAST_TOP.get(entry[1],.6))
+		if camera.is_position_behind(at): continue
+		var part: float = beast.health/(beast.max_health if entry[1]=="Shark" else beast.maximum_health())
+		if part<=0.0: continue
+		var near := 1.0-clampf(camera.global_position.distance_to(at)/BEAST_REACH,0,1)
+		var wide := lerpf(26.0,60.0,near)*unit
+		_bar(Rect2(camera.unproject_position(at)-Vector2(wide*.5,0),Vector2(wide,lerpf(3.0,5.0,near)*unit)),part,Color(.93,.10,.08))
 
 func _draw_robots(centre: Vector2, unit: float) -> void:
 	var director := player.get_node_or_null("RobotDirector")
@@ -350,14 +399,14 @@ func _draw_suit(centre: Vector2, unit: float) -> void:
 	if _suit_shown<=.01: return
 	var suit := player.get_node("ExoSuit")
 	var ease_in := smoothstep(0,1,_suit_shown)
-	var tint: Color = CYAN if suit.energy>25.0 else HOT
+	var tint: Color = CYAN if suit.energy>suit.CAPACITY*.2 else HOT
 	# Power arc on the left of the reticle mirrors the magazine arc.
 	var radius := 44.0*unit
 	var from := deg_to_rad(186.0)
 	var to := deg_to_rad(114.0)
 	draw_arc(centre,radius,to,from,26,Color(1,1,1,.13*ease_in),4*unit,true)
-	if suit.energy>1.0: draw_arc(centre,radius,lerpf(from,to,suit.energy/100.0),from,26,Color(tint,.95*ease_in),4*unit,true)
-	_text("%d%%"%roundi(suit.energy),centre+Vector2(-58,30)*unit,int(14*unit),Color(tint,ease_in),1.0)
+	if suit.energy>1.0: draw_arc(centre,radius,lerpf(from,to,suit.energy/suit.CAPACITY),from,26,Color(tint,.95*ease_in),4*unit,true)
+	_text("%d%%"%roundi(suit.energy/suit.CAPACITY*100.0),centre+Vector2(-58,30)*unit,int(14*unit),Color(tint,ease_in),1.0)
 	if int(player.cam_mode)!=0: return
 	# First person looks out through the helmet: corner frame lines only.
 	var edge := Color(CYAN,.42*ease_in)

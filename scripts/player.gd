@@ -1059,6 +1059,9 @@ func _physics_process(delta: float) -> void:
 
 func _update_swimming_state(water_y: float, has_ocean: bool) -> void:
 	was_swimming = is_swimming
+	if get_node("ExoSuit").leaving_water():
+		is_swimming = false
+		return
 	if has_ocean and not (is_on_floor() and global_position.y > water_y-0.35):
 		if is_swimming:
 			is_swimming = global_position.y < water_y + WATER_EXIT_OFFSET
@@ -1182,8 +1185,8 @@ func _update_land(delta: float, direction: Vector3, sprinting: bool) -> void:
 		velocity.x=dodge.way.x*dodge.speed();velocity.z=dodge.way.z*dodge.speed();velocity.y-=GRAVITY*delta
 		return
 	if suit.flying:
-		var pace: float=suit.RUSH_SPEED if sprinting else suit.FLY_SPEED
-		var drift:=Vector2(velocity.x,velocity.z).move_toward(Vector2(direction.x,direction.z)*pace,(22.0 if direction.length_squared()>.02 else 15.0)*delta)
+		var pace: float=suit.RUSH_SPEED if suit.boosting else suit.FLY_SPEED
+		var drift:=Vector2(velocity.x,velocity.z).move_toward(Vector2(direction.x,direction.z)*pace,(34.0 if direction.length_squared()>.02 else 24.0)*delta)
 		velocity=Vector3(drift.x,velocity.y-GRAVITY*delta,drift.y)
 		return
 	if is_instance_valid(get_node("HuntingCargo").held):sprinting=false;direction*=.65

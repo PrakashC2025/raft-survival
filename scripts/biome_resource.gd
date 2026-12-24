@@ -108,10 +108,10 @@ func shake_tree(damage: float, from: Vector3) -> bool:
 	_wounds+=damage
 	if _wounds<130.0:return true
 	_wounds=0.0
-	if health>1:health-=1;return true
-	if not Inventory.try_exchange({},rewards):return true
 	health=0;regrow_wait=360;growth=0;collision_layer=0
-	for reward in rewards:Inventory.notify_pickup(reward,int(rewards[reward]))
+	var actor:=get_tree().get_first_node_in_group("player")
+	preload("res://scripts/island_wild_plants.gd").give_or_drop(actor,rewards,global_position)
+	actor.call("_queue_save")
 	topple(global_position-from)
 	return true
 
