@@ -539,7 +539,7 @@ func _runner(act: String, t: float, delta: float, pose: Dictionary) -> float:
 		from.y = titan._ground(from) if titan._ground(from)>-INF else titan.global_position.y
 		var way := _body()-from;way.y = 0;way = way.normalized() if way.length()>.5 else -titan.global_basis.z
 		_send("saw" if saw else "wave",from+Vector3.UP*(.75 if saw else .05),way,10.0 if saw else 12.5,16.0,13.0);_play("swing_big",3.0,from);director.shake(.35)
-		if saw: (titan.visual.tools.Saw as Node3D).visible = false
+		if saw and titan.visual.tools.has("Saw"): (titan.visual.tools.Saw as Node3D).visible = false
 	_hands(pose,Vector3(-2.2,2.6,-1.0),Vector3(.6,1.3,-3.8));pose.back = Vector3(-.7,.3,0)
 	if saw:
 		if not _runners[-1].live or t>7.0: titan._recover(1.2)

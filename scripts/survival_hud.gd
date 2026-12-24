@@ -1111,6 +1111,12 @@ func _handle_modal_pointer(event: InputEvent) -> void:
 	_consume_input()
 
 
+func _has_home(island: Node3D) -> bool:
+	for home in get_tree().get_nodes_in_group("homestead"):
+		if home.get("island")==island and not home.is_queued_for_deletion() and str(home.get("kind"))!="yard":return true
+	return false
+
+
 func _start_selected_course() -> void:
 	var raft := _get_raft()
 	if raft != null and raft.has_method("has_active_course") and bool(raft.call("has_active_course")):
@@ -1590,6 +1596,17 @@ func _draw_map_overlay() -> void:
 			var point := course_from.lerp(course_to, float(dot) / 6.0)
 			draw_circle(point, 2.2, Color(1.0, 0.91, 0.62, 0.9))
 
+	# Where the survivor stands and faces, when away from the raft.
+	var survivor := _get_player()
+	if survivor!=null and raft!=null:
+		var off: Vector3 = survivor.global_position-raft.global_position
+		var here := _map_center+Vector2(off.x,off.z)/_map_range*_map_plot_radius
+		if here.distance_to(_map_center)>9.0 and here.distance_to(_map_center)<_map_plot_radius*1.1:
+			var ahead := Vector2(-sin(survivor.global_rotation.y),-cos(survivor.global_rotation.y))
+			var side := Vector2(-ahead.y,ahead.x)
+			draw_colored_polygon(PackedVector2Array([here+ahead*10.0,here-ahead*6.0+side*6.0,here-ahead*6.0-side*6.0]),Color(.35,.85,1.0))
+			_draw_text("YOU",here+Vector2(9,4),11,Color(.62,.92,1.0))
+
 	for marker in _map_markers:
 		var island := marker.get("node") as Node3D
 		if island == null or not is_instance_valid(island):
@@ -1630,6 +1647,13 @@ func _draw_map_overlay() -> void:
 			draw_rect(lab_box,Color(.03,.12,.16))
 			draw_rect(lab_box,Color(.25,.95,1.0),false,2.0)
 			label_text += "  · AI LAB"
+		if _has_home(island):
+			# A small house: the survivor has built here.
+			var roof := pos+Vector2(-r*1.45,r*.75)
+			draw_colored_polygon(PackedVector2Array([roof+Vector2(-r*.95,0),roof+Vector2(0,-r*.95),roof+Vector2(r*.95,0)]),Color(1.0,.62,.28))
+			draw_rect(Rect2(roof+Vector2(-r*.62,0),Vector2(r*1.24,r*.85)),Color(1.0,.90,.70))
+			draw_rect(Rect2(roof+Vector2(-r*.18,r*.25),Vector2(r*.36,r*.60)),Color(.32,.18,.10))
+			label_text += "  · HOME"
 		if island.has_meta("story_target"):
 			# The current story chapter's island carries a gold mission ring.
 			draw_arc(pos, r + 7.0, 0.0, TAU, 32, Color(1.0, 0.80, 0.25, 0.95), 2.6, true)
