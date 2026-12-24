@@ -77,7 +77,7 @@ func _pose_hands() -> void:
 	var curl := 0.8 if holding else 0.0
 	if acting and str(action.get("kind")) in ["drink","cook"]:curl=.8
 	# A bowl or a piece of food rests in a cupped hand rather than a fist.
-	if acting and str(action.get("kind"))=="eat":curl=.55
+	if acting and str(action.get("kind"))=="eat":curl=1.0 if "Banana" in str(action.get("_ritual")) else .55
 	if acting and str(action.get("kind")) in ["grab","pick","harvest","plant","scoop"]:
 		var progress:=float(action.get("elapsed"))/float(action.get("duration"))
 		curl=.85*smoothstep(.28,.42,progress)*(1.0-smoothstep(.92,1.0,progress))
@@ -102,7 +102,7 @@ func _pose_hands() -> void:
 	if acting or str(player.get("active_item")) in TWO_HANDED:
 		var left_target: Vector3=player.global_transform*(pose.left if acting else Vector3(-0.12,0.13,-0.39))
 		_solve(rig,rig.find_bone("UpperArm.L"),rig.find_bone("LowerArm.L"),rig.find_bone("Wrist.L"),left_target,-1.0)
-	if acting and str(action.get("kind"))=="drink":
+	if acting and str(action.get("kind")) in ["drink","eat"]:
 		# Turn the palm around the cup rather than keeping the idle wrist roll.
 		var knuckle:=rig.find_bone("Middle1.R")
 		if knuckle>=0:

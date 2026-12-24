@@ -54,9 +54,9 @@ func _ready() -> void:
 		_brake=visual.get_node("BrakeSwitch")
 		for index in 4: _charge_bars.append(visual.get_node("ChargeBar%d"%index))
 	_label = Label3D.new()
-	_label.position.y = 0.85 if machine_type != "WindGenerator" else 2.15
-	_label.font_size = 28
-	_label.pixel_size = 0.006
+	_label.position.y = 0.42 if machine_type in ["WaterPurifier","SandFilter"] else 0.35 if machine_type == "ElectricLamp" else 0.9
+	_label.font_size = 20
+	_label.pixel_size = 0.0028
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.no_depth_test = false
 	_label.visibility_range_end = 5

@@ -96,7 +96,7 @@ func _run() -> void:
 	tools.charge["Walkie Talkie"]=100.0
 	tools.call("toggle_power");tools.call("use")
 	check(tools._reply>0.0 and tools._radio_cooldown>0,"Radio sends a signal and schedules a received reply")
-	check(load("res://scripts/contact_audio.gd").ACTION.radio_send.has(tools._audio.stream),"Transmission plays radio chirps and static")
+	check(load("res://scripts/contact_audio.gd").ACTION.radio_send.has(player.get_node("SurvivalAction")._sound.stream) or str(player.get_node("SurvivalAction")._cue_sound)=="radio_send","Transmission plays radio chirps and static")
 	tools.call("_process",2.5)
 	check(tools._reply==0.0 and tools._audio.stream==load("res://scripts/survival_audio.gd").electronic_stream("radio_receive"),"Radio receives an audible location response")
 	var screen:=player._hand_item.find_child("RadioScreen",true,false) as Label3D

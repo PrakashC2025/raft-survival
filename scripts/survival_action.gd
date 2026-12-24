@@ -10,6 +10,8 @@ var _ritual := ""
 const FOLEY := {"bite": preload("res://audio/action_bite.wav"), "sip": preload("res://audio/contact/drink_sip.wav"),
 	"water":preload("res://audio/action_stir.wav"), "earth":preload("res://audio/contact/sand2.wav"), "anchor":preload("res://audio/contact/cloth.wav"),
 	"stir": preload("res://audio/action_stir.wav")}
+const EAT_TILT := .45              # the top of the food leans to the lips
+var _eaten := 0
 const EAT_CUES: Array[float] = [.30,.38,.46,.54,.62,.70,.78,.86,.93]
 const EAT_SOUNDS: Array[String] = ["bite","chew","chew","chew","bite","chew","chew","chew","swallow"]
 const CAST_BACK_PITCH := 1.75
@@ -474,6 +476,17 @@ func _field_knife() -> Node3D:
 	ART.box(knife,Vector3(0,.10,0),Vector3(.028,.16,.006),steel);ART.box(knife,Vector3(0,-.035,0),Vector3(.035,.10,.025),wood)
 	return knife
 
+## Where the right wrist goes so that `edge` of the held food or cup meets the lips.
+func _wrist_for_mouth(turn: Vector3, edge: Vector3) -> Vector3:
+	var head:=_mouth_rig.global_transform*_mouth_rig.get_bone_global_pose(_mouth_bone)
+	var mouth:=player.to_local(head.origin)+Vector3(0,-.015,-.075)
+	var grip_basis:=player.global_basis.inverse()*(player.get_node("Body") as Node3D).global_basis.orthonormalized()*Basis.from_euler(turn)
+	var rim:=grip_basis*(_food_third.position+edge)*.8
+	var wrist_bone:=_mouth_rig.find_bone("Wrist.R")
+	var wrist_pose:=_mouth_rig.global_transform*_mouth_rig.get_bone_global_pose(wrist_bone)
+	var palm_offset:=player.global_basis.inverse()*(GRIP.palm_point(_mouth_rig,wrist_bone,_mouth_rig.find_bone("Middle1.R"))-wrist_pose.origin)
+	return mouth-rim-palm_offset
+
 func _make_consumption(item: String) -> void:
 	# These props survive Inventory.changed clearing the last selected item.
 	_tool=Node3D.new();_tool.name="ConsumedFood";player.add_child(_tool)
@@ -482,10 +495,10 @@ func _make_consumption(item: String) -> void:
 	_tool.get_node("AnimatedHandGrip").set("grip_offset",Vector3.ZERO)
 	_tool.get_node("AnimatedHandGrip").set("animated_tool",true)
 	_tool.get_node("AnimatedHandGrip").set("palm_clearance",0.0)
-	if kind=="drink":
+	if kind in ["drink","eat"]:
 		_mouth_rig=_tool.get_node("AnimatedHandGrip").get("skeleton") as Skeleton3D
 		if _mouth_rig!=null:_mouth_bone=_mouth_rig.find_bone("Head")
-		_food_third.position.x=-.045
+		_food_third.position.x=-.045 if kind=="drink" else 0.0
 	_view_tool=Node3D.new();_view_tool.name="EatingHands"
 	var hand:=preload("res://models/first_person_arm.scn").instantiate() as Node3D
 	MAT.apply_model(hand,MAT.Kind.SKIN);hand.position=Vector3(.01,-.045,-.02);_view_tool.add_child(hand)
@@ -554,6 +567,7 @@ func _advance_feedback() -> void:
 		var bites:=0
 		for index in _cues_played:
 			if index<_cue_sounds.size() and _cue_sounds[index]=="bite":bites+=1
+		_eaten=bites
 		if not _ritual.is_empty():
 			for food in [_food_first,_food_third]:
 				if is_instance_valid(food):RITUAL.pose(food,_ritual,clampf((progress-.05)/.20,0.0,1.0),bites)
@@ -563,7 +577,7 @@ func _advance_feedback() -> void:
 	if kind in ["eat","drink"]:
 		var lift:=smoothstep(.04,.26 if kind=="drink" else .30,progress)*(1.0-smoothstep(.84,.99 if kind=="drink" else .97,progress))
 		for food in [_food_first,_food_third]:
-			if is_instance_valid(food):food.rotation.x=(-.25 if kind=="eat" else 1.05)*lift
+			if is_instance_valid(food):food.rotation.x=(1.05 if kind=="drink" else EAT_TILT if food==_food_third else -.25)*lift
 			if kind=="drink" and is_instance_valid(food):
 				var water:=food.get_node_or_null("DrinkingWater") as Node3D
 				if water!=null:
@@ -846,6 +860,13 @@ func sample_pose() -> Dictionary:
 				if EAT_SOUNDS[index]=="chew":chew+=exp(-pow((t-EAT_CUES[index])/.022,2.0))
 			var gulp := exp(-pow((t-EAT_CUES[8])/.025,2.0))
 			right=Vector3(.25,.15,-.35).lerp(Vector3(.08,.42,-.20),hold)+Vector3(0,-.02,.02)*tear
+			if is_instance_valid(_mouth_rig) and _mouth_bone>=0 and is_instance_valid(_food_third):
+				# Seen from outside, the food itself reaches the lips on each bite
+				# and rests just below the chin while chewing.
+				var peeled: bool=_ritual in RITUAL.PEELED
+				var tip:=Vector3(0,(.13-.022*float(_eaten) if peeled else .065),0)
+				var up_to:=lift*lerpf(.84,1.0,at_mouth)
+				right=Vector3(.25,.15,-.35).lerp(_wrist_for_mouth(Vector3.ZERO,Basis.from_euler(Vector3(EAT_TILT*lift,0,0))*tip),up_to)+Vector3(0,-.02,-.03)*tear
 			left=Vector3(-.18,.12,-.30)
 			view_rot=Vector3(.30*hold+.035*tear,0,-.10*hold)
 			view_rot.x+=.025*chew+.04*gulp
@@ -863,14 +884,7 @@ func sample_pose() -> Dictionary:
 			right=Vector3(.25,.15,-.35)
 			left=Vector3(-.18,.12,-.30)
 			if is_instance_valid(_mouth_rig) and _mouth_bone>=0:
-				var head:=_mouth_rig.global_transform*_mouth_rig.get_bone_global_pose(_mouth_bone)
-				var mouth:=player.to_local(head.origin)+Vector3(0,-.015,-.075)
-				var grip_basis:=player.global_basis.inverse()*(player.get_node("Body") as Node3D).global_basis.orthonormalized()*Basis.from_euler(view_rot)
-				var rim:=grip_basis*(_food_third.position+Basis.from_euler(Vector3(1.05*lift,0,0))*Vector3(0,.095,0))*.8
-				var wrist_bone:=_mouth_rig.find_bone("Wrist.R")
-				var wrist_pose:=_mouth_rig.global_transform*_mouth_rig.get_bone_global_pose(wrist_bone)
-				var palm_offset:=player.global_basis.inverse()*(GRIP.palm_point(_mouth_rig,wrist_bone,_mouth_rig.find_bone("Middle1.R"))-wrist_pose.origin)
-				right=right.lerp(mouth-rim-palm_offset,lift)
+				right=right.lerp(_wrist_for_mouth(view_rot,Basis.from_euler(Vector3(1.05*lift,0,0))*Vector3(0,.095,0)),lift)
 			if is_instance_valid(_view_tool):
 				var centre: Vector3=player.get("camera").to_global(Vector3(-.04,-.12,-.17))
 				var contact:=(_view_tool.get_parent() as Node3D).to_local(centre)-Basis.from_euler(view_rot)*_food_first.position

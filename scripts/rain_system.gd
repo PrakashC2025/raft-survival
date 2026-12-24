@@ -643,9 +643,16 @@ func _apply_cover_mode() -> void:
 # emitted at all (and splash raycasts are skipped). Hysteresis stops the
 # state from flickering while bobbing at the surface.
 # ============================================================
+func _below_ground() -> bool:
+	if _player == null or not is_instance_valid(_player): return false
+	var land := _player.get_node_or_null("LandBuilder")
+	return land != null and land.underground != null and bool(land.underground.inside)
+
 func _update_submerged_state() -> void:
 	var was := _camera_submerged
-	if _camera == null or not is_instance_valid(_camera) \
+	if _below_ground():
+		_camera_submerged = true        # no drop reaches a bunker or the laboratory
+	elif _camera == null or not is_instance_valid(_camera) \
 			or _ocean == null or not is_instance_valid(_ocean):
 		_camera_submerged = false
 	else:
@@ -687,7 +694,7 @@ func _update_intensity(delta: float) -> void:
 		_particles.amount_ratio=clampf(_intensity,0.03,1.0)
 
 	if rain_sound != null:
-		var shelter_db := -8.0 if _covered else 0.0
+		var shelter_db := -40.0 if _below_ground() else -8.0 if _covered else 0.0
 		_audio.volume_db = move_toward(_audio.volume_db, linear_to_db(maxf(db_to_linear(rain_volume_db+shelter_db) * _intensity, 0.0001)),delta*24.0)
 
 	if GameSettings.mobile_effects_profile():

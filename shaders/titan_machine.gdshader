@@ -15,6 +15,8 @@ uniform vec3 fire : source_color = vec3(1.0, 0.28, 0.05);
 uniform float glow_energy = 4.0;
 instance uniform float hit_flash : hint_range(0.0, 1.0), instance_index(0) = 0.0;
 instance uniform float heat : instance_index(1) = 1.0;
+// The guardian's sword is all lamp: a bright core with a coloured edge.
+instance uniform float blade : instance_index(2) = 0.0;
 varying vec3 up_view;
 
 void vertex() { up_view = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz; }
@@ -37,5 +39,7 @@ void fragment() {
 	NORMAL_MAP_DEPTH = mix(1.15, 0.7, laid);
 	// The middle of a lamp burns nearly white, its rim keeps the full colour.
 	vec3 light = fire * lamp + mix(fire, vec3(1.0), 0.65) * lamp * lamp * 0.35;
+	float middle = pow(clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 6.0);
+	light = mix(light, fire * 0.42 + vec3(1.0, 0.85, 0.7) * middle * 0.10, blade);
 	EMISSION = light * glow_energy * heat + vec3(1.0, 0.75, 0.5) * hit_flash * 0.09;
 }

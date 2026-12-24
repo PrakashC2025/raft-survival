@@ -99,6 +99,7 @@ func build(which: String, spec: Dictionary) -> void:
 		if index==1:
 			for tool in TOOLS:
 				if mesh(kind,tool)!=null: tools[tool] = _part(hand,tool,TOOLS[tool])
+			if tools.has("Blade"): (tools["Blade"] as MeshInstance3D).set_instance_shader_parameter("blade",1.0)
 		legs[index] = _leg(way,(frame.hip as Vector3)*mirror,frame.thigh,frame.shin,true)
 	for more in frame.extra: extra.append(_leg(signf(more.hip.x),more.hip,more.thigh,more.shin,false))
 	_reach = float(frame.upper)+float(frame.fore);_arm = _reach/3.75
