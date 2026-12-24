@@ -106,6 +106,7 @@ func busy() -> bool:return not pending.is_empty()
 func _blocked() -> bool:
 	if not _restored or not is_instance_valid(player) or not player.restoration_complete:return true
 	if Stats.health<=0 or GameSettings.is_open or get_tree().paused:return true
+	if get_tree().get_first_node_in_group("titan")!=null:return true      # one fight at a time
 	var hud := player.get_node_or_null("CanvasLayer/SurvivalHUD")
 	return hud != null and bool(hud.call("gameplay_input_blocked"))
 

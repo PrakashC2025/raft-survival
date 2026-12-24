@@ -33,6 +33,12 @@ var _card_left := 0.0
 var _hint := ""
 var _hint_sub := ""
 var _hint_left := 0.0
+var _foes: Array[Node3D] = []
+var _bars: Array[Dictionary] = []
+var _quiet := false
+var _look_wait := 0.0
+var _look_at := 0
+var _ray := PhysicsRayQueryParameters3D.new()
 static var _serif: FontVariation
 const GOLD := Color(.86,.70,.40)
 
@@ -50,6 +56,7 @@ var _suit_shown := 0.0
 
 func _ready() -> void:
 	name = "CombatHUD"
+	for index in 6: _bars.append({"id":0,"shown":0.0,"trail":1.0,"clear":false})
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	player = get_parent().get_parent() as CharacterBody3D
@@ -80,6 +87,63 @@ func say(who: String, text: String, seconds: float = 0.0) -> void:
 	_lines.append({"who":who,"text":text,"time":seconds if seconds>0.0 else 1.9+text.length()*.056})
 	if _lines.size()==1: _line_age = 0.0;_chirp()
 
+## The machines about, looked up ten times a second, and whether each can be seen:
+## one ray at a time, so the bars over their heads cost the phone nothing.
+func _watch(director: Node, delta: float) -> void:
+	_look_wait -= delta
+	if director!=null and _look_wait<=0.0:
+		_look_wait = .10;_foes = director.robots();_quiet = director.titan()!=null
+		var camera := player.camera as Camera3D
+		if not _foes.is_empty() and camera!=null and camera.is_inside_tree():
+			_look_at = (_look_at+1)%_foes.size();var foe: Node3D = _foes[_look_at];var bar := _bar_for(foe)
+			if not bar.is_empty():
+				_ray.from = camera.global_position;_ray.to = _over(foe);_ray.collision_mask = 1
+				_ray.exclude = foe.blind_rids() if foe.has_method("is_titan") else [player.get_rid(),foe.get_rid()]
+				bar.clear = _ray.from.distance_to(_ray.to)>.1 and player.get_world_3d().direct_space_state.intersect_ray(_ray).is_empty()
+	for bar in _bars:
+		if bar.id==0: continue
+		var foe: Node3D = null
+		for found in _foes:
+			if is_instance_valid(found) and found.get_instance_id()==bar.id: foe = found
+		var want := 0.0
+		if foe!=null and not foe.dying:
+			var far: float = foe.global_position.distance_to(player.global_position)
+			want = 1.0 if bar.clear and far<(60.0 if foe.has_method("is_titan") else 34.0) else 0.0
+			bar.trail = maxf(_life(foe),bar.trail-delta*.22)
+		bar.shown = move_toward(bar.shown,want,delta*4.0)
+		if foe==null and bar.shown<=0.0: bar.id = 0
+
+func _bar_for(foe: Node3D) -> Dictionary:
+	var free: Dictionary = {}
+	for bar in _bars:
+		if bar.id==foe.get_instance_id(): return bar
+		if bar.id==0: free = bar
+	if not free.is_empty(): free.id = foe.get_instance_id();free.shown = 0.0;free.trail = _life(foe);free.clear = false
+	return free
+static func _life(foe: Node3D) -> float: return clampf(foe.vigour() if foe.has_method("is_titan") else foe.health/foe.max_health,0,1)
+static func _over(foe: Node3D) -> Vector3:
+	if foe.has_method("is_titan"): return foe.head_at()+Vector3.UP*1.9*foe.size
+	return foe.chest()+Vector3.UP*{"Skimmer":.62,"Stalker":.95}.get(foe.species,1.75)
+
+## A thin bar over a machine's head; the bosses carry their name as well.
+func _draw_over(foe: Node3D, camera: Camera3D, unit: float) -> void:
+	for bar in _bars:
+		if bar.id!=foe.get_instance_id() or bar.shown<=.01: continue
+		var at := _over(foe)
+		if camera.is_position_behind(at): return
+		var spot := camera.unproject_position(at);var giant: bool = foe.has_method("is_titan");var big: bool = giant or foe.species=="Warden"
+		if big: spot.y = maxf(spot.y,96.0*unit)       # a tall one stays under the bar at the top
+		if not Rect2(Vector2.ZERO,size).grow(-14*unit).has_point(spot): return
+		var far: float = foe.global_position.distance_to(player.global_position)
+		var wide := lerpf(150.0 if big else 70.0,96.0 if big else 42.0,clampf(far/40.0,0,1))*unit;var high := (6.0 if big else 4.5)*unit
+		var box := Rect2(spot-Vector2(wide*.5,high),Vector2(wide,high));var value := _life(foe)
+		draw_rect(box.grow(1.5*unit),Color(0,.01,.02,.66*bar.shown))
+		if bar.trail>value: draw_rect(Rect2(box.position,Vector2(wide*bar.trail,high)),Color(1,1,1,.6*bar.shown))
+		draw_rect(Rect2(box.position,Vector2(wide*value,high)),Color(HOT if value>.3 else WARM,bar.shown))
+		draw_rect(Rect2(box.position,Vector2(wide*value,high*.35)),Color(1,1,1,.25*bar.shown))
+		if big: _text(str(foe.spec().name) if giant else "THE WARDEN",spot-Vector2(0,high+6*unit),int(13*unit),Color(1,.95,.88,.95*bar.shown),.5)
+		return
+
 func talking() -> bool: return not _lines.is_empty()
 func _chirp() -> void:
 	if is_instance_valid(player): player.call("play_world_sfx",CONTACT.pick("radio_open"),-16.0)
@@ -106,7 +170,10 @@ func _process(delta: float) -> void:
 	for key in _seen.keys():
 		_seen[key] -= delta
 		if _seen[key]<=0.0: _seen.erase(key)
-	if not _lines.is_empty() and (not _blocked() or player.get_node("Cinematics").busy()):
+	var director := player.get_node_or_null("RobotDirector")
+	_watch(director,delta)
+	# The radio keeps quiet in a boss fight; what was not said yet comes after it.
+	if not _lines.is_empty() and not _quiet and (not _blocked() or player.get_node("Cinematics").busy()):
 		_line_age += delta
 		if _line_age>float(_lines[0].time):
 			_lines.pop_front();_line_age = 0.0
@@ -114,9 +181,8 @@ func _process(delta: float) -> void:
 	var suit := player.get_node_or_null("ExoSuit")
 	_suit_shown = move_toward(_suit_shown,1.0 if suit!=null and suit.active() else 0.0,delta*2.2)
 	var guns := player.get_node_or_null("Firearms")
-	var director := player.get_node_or_null("RobotDirector")
 	var live: bool = _marker>0 or _banner_left>0 or _hint_left>0 or not _numbers.is_empty() or not _hurts.is_empty() or not _feed.is_empty() or not _lines.is_empty() \
-		or _suit_shown>0 or (guns!=null and not guns.gun().is_empty()) or (director!=null and not director.robots().is_empty())
+		or _suit_shown>0 or (guns!=null and not guns.gun().is_empty()) or not _foes.is_empty()
 	if live or _was_live: queue_redraw()
 	_was_live = live
 
@@ -210,7 +276,9 @@ func _draw_robots(centre: Vector2, unit: float) -> void:
 	if director==null: return
 	var camera := player.camera as Camera3D
 	var boss: Node3D = null
-	for robot in director.robots():
+	for robot in _foes:
+		if not is_instance_valid(robot) or robot.dying: continue
+		_draw_over(robot,camera,unit)
 		if robot.species=="Warden" or robot.has_method("is_titan"): boss = robot
 		if robot.has_method("is_titan"): continue
 		var at: Vector3 = robot.chest()+Vector3.UP*(.62 if robot.species=="Skimmer" else .95)
@@ -219,12 +287,8 @@ func _draw_robots(centre: Vector2, unit: float) -> void:
 		var inside := not behind and Rect2(Vector2.ZERO,size).grow(-30*unit).has_point(spot)
 		if inside:
 			if robot.species=="Warden": continue
-			var far: float = robot.global_position.distance_to(player.global_position)
-			var wide := lerpf(64.0,34.0,clampf(far/50.0,0,1))*unit
 			var alert: bool = robot.charging()
-			if _seen.has(robot.get_instance_id()) or robot.health<robot.max_health:
-				_bar(Rect2(spot-Vector2(wide*.5,0),Vector2(wide,4.0*unit)),robot.health/robot.max_health,HOT)
-			var mark := spot-Vector2(0,10*unit)
+			var mark := spot-Vector2(0,13*unit)
 			var tint := Color(1,.92,.3) if alert and fmod(_pulse,.2)<.12 else HOT
 			var s := (6.0 if alert else 4.2)*unit
 			draw_colored_polygon(PackedVector2Array([mark+Vector2(-s,-s),mark+Vector2(s,-s),mark+Vector2(0,s*.7)]),tint)
@@ -239,7 +303,8 @@ func _draw_robots(centre: Vector2, unit: float) -> void:
 			draw_colored_polygon(PackedVector2Array([ring+tip,ring-tip*.5+side,ring-tip*.05,ring-tip*.5-side]),tint)
 	_boss_shown = move_toward(_boss_shown,1.0 if boss!=null else 0.0,.05)
 	# The weak point: a closing bracket on the core while a walker is in view.
-	for robot in director.robots():
+	for robot in _foes:
+		if not is_instance_valid(robot) or robot.dying: continue
 		if robot.has_method("is_titan"):
 			_draw_weak(robot,camera,unit);continue
 		if robot.species=="Skimmer" or robot.global_position.distance_to(player.global_position)>30.0 or camera.is_position_behind(robot.core_point()): continue
@@ -282,7 +347,7 @@ func _boss_bar(y: float, wide: float, title: String, parts: Array, tint: Color, 
 		var tip := Vector2(size.x*.5+side*(wide*.5+11*unit),y+low*.5);var d := 4.5*unit
 		draw_colored_polygon(PackedVector2Array([tip+Vector2(-d,0),tip+Vector2(0,-d),tip+Vector2(d,0),tip+Vector2(0,d)]),Color(GOLD,shown))
 	_text(left,Vector2(x,y+20*unit),int(12*unit),Color(GOLD,shown))
-	_text(right,Vector2(x+wide,y+20*unit),int(12*unit),Color(1,.62,.32,shown) if right.ends_with("OPEN") else Color(.90,.88,.82,.9*shown),1.0)
+	_text(right,Vector2(x+wide,y+20*unit),int(12*unit),Color(1,.62,.32,shown) if right in ["HATCH OPEN","OPEN","MALFUNCTION","STAGGERED"] else Color(.62,.80,1.0,shown) if right=="GUARD UP" else Color(.90,.88,.82,.9*shown),1.0)
 
 ## Round marks on what can be broken now, as if drawn on the stone.
 func _draw_weak(beast: Node3D, camera: Camera3D, unit: float) -> void:
@@ -390,7 +455,7 @@ func _draw_feed(unit: float) -> void:
 		y += 38*unit
 
 func _draw_radio(unit: float) -> void:
-	if _lines.is_empty(): return
+	if _lines.is_empty() or _quiet: return
 	var line := _lines[0]
 	var tint: Color = VOICES.get(line.who,Color.WHITE)
 	var shown := smoothstep(0,.22,_line_age)*smoothstep(0,.25,float(line.time)-_line_age)

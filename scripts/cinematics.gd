@@ -51,11 +51,13 @@ var _hands_off := 0.0
 var _last_yaw := 0.0
 var _last_pitch := 0.0
 var _pull := 0.0
+var _lift := 0.0             # extra tilt of the lens, looking up at a boss
+var _wide := 0.0
 
 func _ready() -> void:
 	player = get_parent() as CharacterBody3D
 	allow = DisplayServer.get_name()!="headless"
-	process_priority = 20
+	process_priority = 20;process_physics_priority = 20
 	_camera = Camera3D.new()
 	_camera.top_level = true
 	_camera.fov = 52.0
@@ -222,7 +224,9 @@ func _place(t: float) -> void:
 	var target := _find(shot.on,_subject)
 	if target==null: _finish();return
 	var turn := Basis(Vector3.UP,target.global_rotation.y)
-	var look := target.global_position+Vector3.UP*float(shot.look)
+	# Shots of a boss are written for one seven metres tall.
+	var grow: float = clampf(target.visual.tall*target.size/6.9,.70,1.7) if target.has_method("is_titan") else 1.0
+	var look := target.global_position+Vector3.UP*float(shot.look)*grow
 	if shot.has("track"):
 		var moving := _find("arrival",_subject)
 		if moving!=null: look = moving.global_position+Vector3.UP*float(shot.look)
@@ -230,7 +234,7 @@ func _place(t: float) -> void:
 	if is_instance_valid(_subject) and _subject.has_method("is_titan") and shot.on!="arrival":
 		if _angle_for!=_shot: _angle_for = _shot;_angle = _clear_angle(shot,target,turn)
 		spot = Vector3(spot.x*_angle.x,spot.y+_angle.y,spot.z)
-	var at := target.global_position+turn*spot
+	var at := target.global_position+turn*(spot*Vector3(grow,1.0 if spot.y<2.0 else grow,grow))
 	var sea := get_tree().get_first_node_in_group("ocean")
 	if sea!=null: at.y = maxf(at.y,float(sea.call("get_height",at))+.45)
 	# Never look through a wall, a hill or the deck.
@@ -282,11 +286,11 @@ func _free_to_start() -> bool:
 ## The walker being fought, if it is close enough to matter.
 func foe() -> Node3D:
 	var best: Node3D = null
-	var reach := 26.0
+	var reach := 44.0
 	for robot in player.get_node("RobotDirector").robots():
 		if robot.species=="Skimmer": continue
 		var far: float = robot.global_position.distance_to(player.global_position)
-		if far<reach: reach = far;best = robot
+		if far<reach and (far<26.0 or robot.has_method("is_titan")): reach = far;best = robot
 	return best
 
 func _frame_fight(delta: float) -> void:
@@ -296,29 +300,55 @@ func _frame_fight(delta: float) -> void:
 	if absf(angle_difference(_last_yaw,yaw))>.0006 or absf(pitch-_last_pitch)>.0006: _hands_off = 0.0
 	else: _hands_off += delta
 	var riding: bool = player.get_node("TitanRider").active
-	if riding and GameSettings.fight_camera: _frame_ride(delta);return
+	if riding and GameSettings.fight_camera and not player.get_node("TitanRider").held: _lens(delta,0.0,0.0);_frame_ride(delta);return
 	var enemy := foe() if GameSettings.fight_camera and _free_to_start() else null
 	var third: bool = int(player.cam_mode)!=0
-	var goal := 0.0
+	var goal := 0.0;var wide := 0.0;var lift := 0.0 if _hands_off>.9 or enemy==null or not third else _lift
 	if enemy!=null:
 		var far := enemy.global_position.distance_to(player.global_position)
 		var giant: bool = enemy.has_method("is_titan")
-		if giant: goal = clampf((22.0-far)*.30,0.0,3.4) if third else 0.0
+		if giant: goal = clampf((26.0-far)*.20,0.0,2.6) if third else 0.0;wide = 1.0
 		elif third: goal = clampf((14.0-far)*.22,0.0,2.2) if enemy.species=="Warden" else clampf((9.0-far)*.16,0.0,1.1)
 		if _hands_off>.9 and not player.get_node("SurvivalEquipment").aiming:
 			var to: Vector3 = (enemy.core_point() if enemy.species=="Warden" else enemy.chest())-player.cam_pivot.global_position
 			var rate := 1.0-exp(-1.9*smoothstep(.9,1.6,_hands_off)*delta)
 			player.rotation.y = lerp_angle(yaw,atan2(-to.x,-to.z),rate)
 			var tilt := atan2(to.y,Vector2(to.x,to.z).length())*(.55 if third else .9)-(.08 if third else 0.0)
-			# A low camera that keeps the giant's head in the picture.
-			if giant and third: tilt = clampf(atan2(enemy.head_at().y-player.cam_pivot.global_position.y,maxf(2.0,far))*.42,0.0,.42)
+			# Low behind him and looking up: the arm lies nearly level at hip height
+			# and the lens itself is tipped until the giant's crown is in the picture.
+			if giant and third:
+				var eye: Vector3 = player.camera.global_position
+				var top: Vector3 = enemy.head_at()+Vector3.UP*1.3*enemy.size
+				var rise := atan2(top.y-eye.y,maxf(2.0,Vector2(top.x-eye.x,top.z-eye.z).length()))
+				tilt = .035;lift = clampf(rise-deg_to_rad(player.camera.fov*.5-5.0)-tilt,0.0,.50)
 			player.cam_pivot.rotation.x = lerpf(pitch,clampf(tilt,-.40,.75),rate)
+	_lens(delta,lift,wide)
 	_last_yaw = player.rotation.y
 	_last_pitch = player.cam_pivot.rotation.x
 	var before := _pull
 	_pull = lerpf(_pull,goal,1.0-exp(-3.0*delta))
 	if _pull<.01 and goal==0.0: _pull = 0.0
 	if third and _pull!=before: player.spring_arm.spring_length = float(player.call("camera_distance"))+_pull
+
+## The extra tilt and the wider lens of a boss fight, eased in and out. The tilt
+## stays where it is while the player looks around by hand, and first person,
+## scopes and binoculars keep their own lens.
+func _lens(delta: float, lift: float, wide: float) -> void:
+	var camera: Camera3D = player.camera
+	if camera==null: return
+	if _lift!=lift:
+		_lift = lerpf(_lift,lift,1.0-exp(-1.7*delta))
+		if absf(_lift-lift)<.0005: _lift = lift
+		camera.rotation.x = _lift
+	if _wide==wide: return
+	_wide = lerpf(_wide,wide,1.0-exp(-1.6*delta))
+	if absf(_wide-wide)<.002: _wide = wide
+	if camera.fov>60.0: camera.fov = lerpf(68.0,76.0,_wide) if int(player.cam_mode)!=0 else 75.0
+
+## The spring arm lays its camera flat again on every physics step, so the tilt
+## is put back after it: what the survivor aims at stays what the picture shows.
+func _physics_process(_delta: float) -> void:
+	if _lift!=0.0 and is_instance_valid(player) and player.camera!=null: player.camera.rotation.x = _lift
 
 ## On a titan's back: from high above, looking along the spine to the goal.
 func _frame_ride(delta: float) -> void:

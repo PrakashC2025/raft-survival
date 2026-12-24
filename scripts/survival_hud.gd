@@ -201,6 +201,9 @@ func _show_toast(text: String, seconds: float=2.2) -> void:
 
 ## Public toast (used by the player for quick-save feedback etc.).
 func show_toast(text: String, seconds: float=2.2) -> void:
+	if _titan_fight():
+		for start in NOT_NOW:
+			if text.begins_with(start): return
 	_show_toast(text,seconds)
 
 
@@ -1627,7 +1630,9 @@ func _draw_trip_card() -> void:
 
 
 ## A titan fight clears the screen: only health, weapon and the giant matter.
-func _titan_fight() -> bool: return not get_tree().get_nodes_in_group("titan").is_empty()
+## News that can wait until a boss fight is over.
+const NOT_NOW := ["DRIFT CARGO","SHARK HEADING","SHARK BIT","SHARK DRIVEN","THE SHARK","FOUNDATION BROKEN","A BOTTLE","TREASURE NEARBY","ISLAND EXPLORED","LEVEL ","TORCH WET"]
+func _titan_fight() -> bool: return get_tree().get_first_node_in_group("titan")!=null
 
 func _draw_mission() -> void:
 	if _titan_fight():return

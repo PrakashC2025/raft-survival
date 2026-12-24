@@ -1,9 +1,10 @@
 extends Node
+## Also what a machine does to the survivor's body: the claw that holds him
+## (BREAK FREE) and the cold that slows him (drag).
 ## On the back of a fallen titan: walking over its moving stone, holding on
 ## when it bucks, and the blows only a hand up there can deal. Everything is
 ## one USE button whose label says what it will do; JUMP leaps clear.
 const VISUAL := preload("res://scripts/titan_visual.gd")
-const BACK := preload("res://scripts/titan_back.gd")
 const CONTACT := preload("res://scripts/contact_audio.gd")
 const FEET := .92
 const SPEED := 2.5
@@ -19,8 +20,21 @@ var _hop_from := Vector3.ZERO
 var _view := -1
 var _pending := Callable()
 var _pending_left := 0.0
+var held := false
+var _hold := Callable()          # where the claw is
+var chilled := 0.0               # seconds of stiff legs left
 
 func _ready() -> void: name = "TitanRider";player = get_parent() as CharacterBody3D
+
+func _process(delta: float) -> void: chilled = maxf(0.0,chilled-delta)
+## How much of his speed the cold leaves him.
+func drag() -> float: return .52 if chilled>0.0 else 1.0
+
+## The claw closes round him: he hangs in it until he breaks free or is thrown.
+func grabbed(by: Node3D, where: Callable) -> void:
+	if active: return
+	titan = by;active = true;held = true;_hold = where;speed = 0.0;_hop = 0.0;grip = 0.0;_view = -1
+	player.velocity = Vector3.ZERO
 
 func _foe() -> Node3D:
 	if is_instance_valid(titan) and not titan.dying: return titan
@@ -29,7 +43,7 @@ func _foe() -> Node3D:
 		if not found.dying and not found.is_queued_for_deletion(): titan = found
 	return titan
 
-func seat() -> Vector3: return titan.visual.torso.global_transform*VISUAL.back_point(at)+Vector3.UP*FEET
+func seat() -> Vector3: return titan.visual.torso.global_transform*titan.visual.back.point(at)+Vector3.UP*FEET
 
 func can_climb() -> bool:
 	var foe := _foe()
@@ -49,10 +63,11 @@ func _near_hatch() -> bool: return absf(at.x)<1.35 and at.y>-.1 and at.y<2.55
 func caption() -> String:
 	var foe := _foe()
 	if foe==null: return ""
+	if held: return "BREAK FREE"
 	if not active: return "HOOK THE LEG" if foe.can_hook() else "CLIMB UP" if can_climb() else ""
 	if _hop>0.0: return ""
 	if foe.buck_warning() or foe.bucking(): return "HOLD ON"
-	if foe.phase=="seals": return "BREAK SEAL" if _near_seal()>=0 else "TO THE SHOULDER"
+	if foe.phase=="seals": return "BREAK LOCK" if _near_seal()>=0 else "TO THE SHOULDER"
 	if not _near_hatch(): return "TO THE HATCH"
 	return "STRIKE CORE" if foe.hatch>0.0 else "HOOK HATCH"
 
@@ -64,8 +79,9 @@ func use() -> void:
 			if not Inventory.has("Rope",1): player.call("_hud_toast","YOU NEED A ROPE FOR THE HOOK",3.0)
 			else: foe.hook_leg()
 		"CLIMB UP": _mount()
+		"BREAK FREE": titan.powers.tries += 1;player.call("play_world_sfx",CONTACT.pick("robot_hit"),-4.0,player.global_position)
 		"HOLD ON": grip = 1.9
-		"BREAK SEAL": _blow(foe.seal_blow.bind(_near_seal()),foe.seal_point(_near_seal()))
+		"BREAK LOCK": _blow(foe.seal_blow.bind(_near_seal()),foe.seal_point(_near_seal()))
 		"HOOK HATCH":
 			if _wait<=0.0: _wait = .8;foe.open_hatch()
 		"STRIKE CORE": _blow(foe.core_strike,foe.core_point())
@@ -89,6 +105,8 @@ func _mount() -> void:
 func advance(delta: float) -> void:
 	if not is_instance_valid(titan) or titan.is_queued_for_deletion(): _release(Vector3.UP*2.0);return
 	if titan.dying: leap_clear();return
+	if held:
+		var claw: Vector3 = _hold.call();player.global_position = player.global_position.lerp(claw+Vector3.DOWN*.15,1.0-exp(-22.0*delta));player.velocity = Vector3.ZERO;return
 	_wait = maxf(0.0,_wait-delta);grip = maxf(0.0,grip-delta)
 	if _pending_left>0.0:
 		_pending_left -= delta
@@ -109,14 +127,14 @@ func advance(delta: float) -> void:
 		var step: Vector2 = Vector2(local.x,local.y).limit_length(1.0)*SPEED*delta/titan.size
 		for trial in [step,Vector2(step.x,0),Vector2(0,step.y)]:
 			var next: Vector2 = at+trial
-			if BACK.firm(next.x,next.y) and absf(BACK.height(next.x,next.y)-BACK.height(at.x,at.y))<.42 and not (titan.hatch>0.0 and absf(next.x)<.55 and absf(next.y-1.28)<.50): at = next;speed = SPEED*input.length();break
+			if titan.visual.back.firm(next.x,next.y) and absf(titan.visual.back.height(next.x,next.y)-titan.visual.back.height(at.x,at.y))<.42 and not (titan.hatch>0.0 and absf(next.x)<.55 and absf(next.y-1.28)<.50): at = next;speed = SPEED*input.length();break
 	if titan.hatch>0.0 and absf(at.x)<.55 and absf(at.y-1.28)<.50: at.x = .72 if at.x>=0.0 else -.72
 	player.global_position = seat();player.velocity = Vector3.ZERO
 	if Input.is_action_just_pressed("jump"): _release((player.call("_get_movement_direction",input) as Vector3)*3.5-player.global_basis.z*2.0+Vector3.UP*4.2)
 
 ## The titan heaves: whoever is not holding on goes flying.
 func bucked() -> void:
-	if not active or _hop>0.0: return
+	if not active or held or _hop>0.0: return
 	if grip>0.0: player.call("play_world_sfx",CONTACT.pick("cloth"),-3.0);return
 	var side: Vector3 = titan.visual.torso.global_basis.x.normalized()*(1.0 if at.x>=0.0 else -1.0)
 	var foe := titan
@@ -128,7 +146,7 @@ func leap_clear() -> void:
 	if active: _release(titan.visual.torso.global_basis.x.normalized()*5.0*(1.0 if at.x>=0.0 else -1.0)+Vector3.UP*4.5 if is_instance_valid(titan) else Vector3.UP*3.0)
 
 func _release(push: Vector3) -> void:
-	active = false;speed = 0.0;_pending = Callable();_pending_left = 0.0;_hop = 0.0
+	active = false;held = false;speed = 0.0;_pending = Callable();_pending_left = 0.0;_hop = 0.0
 	player.velocity = push
 	player.get_node("TreeClimber").leaping = true      # keeps the speed of the leap; a leap is not a fall
 	player.get_node("TreeClimber")._grace = 2.5

@@ -522,7 +522,7 @@ func _saw(t: float, delta: float, pose: Dictionary) -> float:
 func _runner(act: String, t: float, delta: float, pose: Dictionary) -> float:
 	var ready: float = .95/titan.quick();var saw := act=="sawrun";var count: int = 1 if saw else 1+titan.tier
 	if saw: titan.visual.spin = 3.0
-	var beat := t-ready-titan._done*.62
+	var beat: float = t-ready-titan._done*.62
 	if beat<0.0:
 		if t>ready-.25 or titan._done>0: _look(_body(),2.8,delta)
 		else: _look(_body(),1.8,delta)

@@ -212,7 +212,7 @@ func strike(part: String, amount: float, at: Vector3, source: Node = null) -> bo
 	if part.begins_with("knee") and phase=="armour":
 		var index := int(part.right(1))
 		if knees[index]<=0.0 and brace<=0.0: return false
-		var from := source.global_position if source is Node3D else player.global_position
+		var from: Vector3 = source.global_position if source is Node3D else player.global_position
 		var front := _in_front(from)
 		if act=="guard" and front: _block(at);return false
 		var worth := amount*(2.0 if act=="reel" else 1.6 if act=="glitch" else 1.35 if act=="recover" or act=="guard" else 1.0)
