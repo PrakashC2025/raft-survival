@@ -116,7 +116,8 @@ func _run() -> void:
 			imported_palms += 1
 			colliders_ok = colliders_ok and model.find_child("Tree_0_Trunk_Body", true, false) is StaticBody3D \
 				and model.find_child("leafs_Body", true, false) == null
-	check(imported_palms == 31, "All home and destination palms use the supplied coconut GLB")
+	# Reef Isle keeps three palms fewer and Driftwood Cay two (island_setup.gd BARE_PALMS).
+	check(imported_palms == 26, "All home and destination palms use the supplied coconut GLB")
 	check(colliders_ok, "Imported trunks collide while textured fronds stay visual-only")
 	var first_trunk := island.get_node("PalmTree").find_child("Tree_0_Trunk_Body", true, false) as StaticBody3D
 	var second_trunk := island.get_node("PalmTree2").find_child("Tree_0_Trunk_Body", true, false) as StaticBody3D
