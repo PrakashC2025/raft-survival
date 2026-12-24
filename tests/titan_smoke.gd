@@ -84,7 +84,11 @@ func run() -> void:
 	var lowest := INF
 	for leg in foe.visual.legs: lowest = minf(lowest,leg[2].global_position.y-foe.global_position.y)
 	check(lowest>-.1 and lowest<1.2*foe.size,"Its feet are on the ground (%.2f)"%lowest)
-	check(foe.head_at().y-foe.global_position.y>4.6*foe.size,"It towers over the survivor (%.1f m)"%(foe.head_at().y-foe.global_position.y))
+	# A crab carries its head low: measure the whole body.
+	var top := 0.0
+	for part in foe.visual.parts:
+		if part.mesh!=null: top = maxf(top,(part.global_transform*part.mesh.get_aabb()).end.y-foe.global_position.y)
+	check(top>4.0,"It towers over the survivor (%.1f m)"%top)
 	# ---- every blow is shown before it lands, and can be left
 	stats.enabled = true;stats.reset()
 	foe.set_physics_process(false)

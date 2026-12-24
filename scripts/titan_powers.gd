@@ -93,7 +93,10 @@ func circle(at: Vector3, radius: float, wait: float) -> void:
 		if entry.left<pick.left: pick = entry
 	pick.left = wait;pick.time = maxf(wait,.05)
 	var node := pick.node as MeshInstance3D
-	node.global_transform = Transform3D(Basis.from_scale(Vector3(radius,1,radius)),at+Vector3.UP*.14);node.visible = true
+	# It lies on the slope, not in it.
+	var hit := _wall(at+Vector3.UP*2.0,at+Vector3.DOWN*2.0);var up := Vector3.UP if hit.is_empty() or Vector3(hit.normal).y<.7 else Vector3(hit.normal)
+	var side := up.cross(Vector3.BACK).normalized()
+	node.global_transform = Transform3D(Basis(side*radius,up,side.cross(up)*radius),(at if hit.is_empty() else Vector3(hit.position))+up*.16);node.visible = true
 	node.set_instance_shader_parameter("fill",0.0);node.set_instance_shader_parameter("shown",1.0)
 
 func _throw(from: Vector3, goal: Vector3, seconds: float, kind: String) -> void:

@@ -320,7 +320,7 @@ func _frame_fight(delta: float) -> void:
 				var eye: Vector3 = player.camera.global_position
 				var top: Vector3 = enemy.head_at()+Vector3.UP*1.3*enemy.size
 				var rise := atan2(top.y-eye.y,maxf(2.0,Vector2(top.x-eye.x,top.z-eye.z).length()))
-				tilt = .035;lift = clampf(rise-deg_to_rad(player.camera.fov*.5-5.0)-tilt,0.0,.50)
+				tilt = .035;lift = clampf(maxf(rise*.32,rise-deg_to_rad(player.camera.fov*.5-9.0)-tilt),0.0,.55)
 			player.cam_pivot.rotation.x = lerpf(pitch,clampf(tilt,-.40,.75),rate)
 	_lens(delta,lift,wide)
 	_last_yaw = player.rotation.y

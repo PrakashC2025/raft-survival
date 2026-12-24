@@ -452,7 +452,7 @@ def chart_unwrap(low):
     bm.to_mesh(low.data); bm.free()
     print(low.name, "charts", island, flush=True)
 
-def build(asset, pieces, out_dir, size=2048, scale=1.0, glow=False, charts=False, reach=None):
+def build(asset, pieces, out_dir, size=2048, scale=1.0, glow=False, charts=False, reach=None, share=None):
     """Meshes, unwraps, bakes and returns {piece name: low object}."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     SCALE[0] = scale
@@ -525,7 +525,8 @@ def build(asset, pieces, out_dir, size=2048, scale=1.0, glow=False, charts=False
     reach = reach or max(p.step for p in pieces) * 5
     bake = scene.render.bake; bake.use_selected_to_active = True; bake.cage_extrusion = reach; bake.max_ray_distance = reach * 2.4; bake.margin = 10
     for which in ["albedo", "orm", "normal"] + (["glow"] if glow else []):
-        image = bpy.data.images.new(which, size, size, float_buffer=False)
+        wide = int(size * (share or {}).get(which, 1))      # some maps need less detail
+        image = bpy.data.images.new(which, wide, wide, float_buffer=False)
         image.colorspace_settings.name = "sRGB" if which in ("albedo", "glow") else "Non-Color"
         slot.image = image
         for use in users.values(): use(which)
