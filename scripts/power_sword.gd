@@ -180,6 +180,43 @@ func _nearest(body: Node3D, chest: Vector3, ahead: Vector3) -> Vector3:
 	return body.global_position
 
 # -------------------------------------------------------------------- pose
+const PALM := Vector3(-.01,.015,-.11)        # middle of the closed hand, in the arm model
+const SHOULDER := Vector3(.30,-.52,.12)      # below and beside the eyes
+var _upper: MeshInstance3D
+
+## First person: the arm always runs from the handle back to the shoulder, so a
+## wide cut never shows where the forearm model ends.
+func place_arm(hand_item: Node3D) -> void:
+	var arm := hand_item.get_node_or_null("HumanHand") as Node3D
+	if arm==null: return
+	var view: Camera3D = player.camera
+	var palm := hand_item.to_global(Vector3(0,-.03,-.13))
+	var back := (view.to_global(SHOULDER)-palm).normalized()
+	var sword := hand_item.global_basis.orthonormalized()*Basis.from_euler(Vector3(.55,.22,0))
+	var up := (-sword.z)*1.0+hand_item.global_basis.y.normalized()*.5
+	up -= back*up.dot(back)
+	if up.length()<.05: up = view.global_basis.x.cross(back)
+	up = up.normalized()
+	var size := hand_item.global_basis.get_scale().x
+	var turn := Basis(up.cross(back),up,back).scaled(Vector3.ONE*size)
+	arm.global_transform = Transform3D(turn,palm-turn*PALM)
+	if not is_instance_valid(_upper) or _upper.get_parent()!=arm:
+		_upper = MeshInstance3D.new();_upper.name = "UpperArm"
+		var tube := CylinderMesh.new();tube.top_radius = .072;tube.bottom_radius = .050;tube.height = .72;tube.radial_segments = 14;tube.rings = 1
+		_upper.mesh = tube;_upper.rotation.x = PI*.5;_upper.position = Vector3(0,0,.66)
+		_upper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_upper.set_meta("first_person_hand",true);arm.add_child(_upper)
+	_upper.material_override = _sleeve(player.get_node("ExoSuit").active())
+
+static var _sleeves := {}
+static func _sleeve(suited: bool) -> StandardMaterial3D:
+	if not _sleeves.has(suited):
+		var made := StandardMaterial3D.new()
+		made.albedo_color = Color(.42,.035,.03) if suited else Color(.10,.105,.11)
+		made.metallic = .7 if suited else 0.0;made.roughness = .36 if suited else .95
+		_sleeves[suited] = made
+	return _sleeves[suited]
+
 ## Hands, chest and blade for this moment (survival_action.gd asks for it).
 func pose() -> Dictionary:
 	var hand := REST_HAND.lerp(GUARD_HAND,_guard)

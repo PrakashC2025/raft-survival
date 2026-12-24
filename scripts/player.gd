@@ -2496,6 +2496,7 @@ func _update_hand_item() -> void:
 	# Remove any old visuals
 	for c in _hand_item.get_children():
 		(c as Node3D).visible = false
+		c.name = "Dropped"            # frees the name: the next hand must be found as HumanHand
 		c.queue_free()
 	_hand_item.position = Vector3.ZERO
 	_hand_item.rotation = Vector3.ZERO
@@ -2524,6 +2525,8 @@ func _update_hand_item() -> void:
 		var sea:=active_item in preload("res://scripts/weapon_visual.gd").SEA
 		weapon.position=preload("res://scripts/firearms.gd").GRIP[active_item] if gun else (Vector3(0,-.012,-.06) if sea else Vector3(0,-.02,-.24))
 		if active_item=="Exo Suit": weapon.name="HeldSuit"
+		if active_item=="Power Sword":        # the handle passes through the closed hand
+			weapon.position=Vector3(0,-.03,-.13);weapon.rotation=Vector3(.55,.22,0)
 		_hand_item.add_child(weapon);return
 	if active_item in ["WindGenerator","ElectricLamp"]:
 		var recovered:=preload("res://scripts/resource_visual.gd").create(active_item)
@@ -2860,6 +2863,7 @@ func _update_hand_sway(_delta: float) -> void:
 		else:
 			_hand_item.position+=action_pose.view_pos
 			_hand_item.rotation+=action_pose.view_rot
+	if active_item=="Power Sword": get_node("PowerSword").call("place_arm",_hand_item)
 	if _rope_launcher != null and is_instance_valid(_rope_launcher):
 		_rope_launcher.get_node("LoadedHook").visible = not rope_system.is_active()
 	if _third_person_launcher != null and is_instance_valid(_third_person_launcher):

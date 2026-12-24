@@ -369,7 +369,7 @@ static func _glove(hand: Node3D, on: bool) -> void:
 		_glove_paint = StandardMaterial3D.new()
 		_glove_paint.albedo_color = Color(.30,.055,.045);_glove_paint.metallic = .75;_glove_paint.roughness = .34
 	for part in hand.find_children("*","MeshInstance3D",true,false):
-		if part.name!="Gauntlet": (part as MeshInstance3D).material_override = _glove_paint if on else null
+		if not part.name in ["Gauntlet","UpperArm"]: (part as MeshInstance3D).material_override = _glove_paint if on else null
 
 ## First person: the free left hand comes up to fire.
 func _left_palm() -> void:

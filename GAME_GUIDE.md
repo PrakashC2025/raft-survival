@@ -1974,3 +1974,15 @@ A phone tester saw only a blank screen after the opening film in 1.3.0. The fail
 `survival_machine.gd` had looked for part names that its models do not have since 17 December. Now the wind turbine's rotor turns into the wind and its four charge marks show, a wall or roof in the wind stops charging, and LED lamps glow and cast light. A faulty machine opens the repair menu (`equipment_repairs.gd`). One Wood keeps the still going for forty seconds and two waters. Power still flows only through a laid cable, at most 12 m. The first mission counts `build:Bonfire`; it had asked for a Campfire that cannot be built. Saves with the old counters `build:Campfire` and `electric_water` are carried over.
 
 Island palms leave the view before their island does, and grove trees keep 1.8 m from the palms.
+
+Machine labels are small (font 20, pixel size 0.0028) and sit just above the machine.
+
+## Sea, saving, hands and test switches (1.3.2)
+
+- **Sea.** `ocean.gd` `wave_height` is 1.0 with peaked medium swell. `get_height()` repeats the shader's vertex formula, so change both together. `shelter(at)` calms the water near islands and `sea_scale` eases the whole sea up in a storm and down again (0.15 per second).
+- **Rain below ground.** `rain_system.gd` `_below_ground()` treats a bunker or the laboratory like being under water: no drops, splashes or lens water, and the rain sound falls by 40 dB.
+- **Eating seen from outside.** `survival_action.gd` `_wrist_for_mouth()` places the right wrist so the edge of the food (or cup) meets the lips; it uses the head bone, so it follows any pose.
+- **Sword in first person.** `power_sword.gd` `place_arm()` runs every frame after the pose: the forearm always points from the handle to the shoulder, with an upper arm behind it. `_update_hand_item()` renames old visuals before freeing them, otherwise the new hand is not called `HumanHand` and the suit's gauntlet is missing.
+- **Saving.** Autosave writes the file on a worker, a paused or closed app flushes at once.
+- **Settings > Bosses** is a test page that calls any boss on the island the survivor stands on.
+- **Boss bodies.** All six bosses use their own baked model (`models/armoury/boss_*`). Stonekeeper's blade uses the `blade` instance parameter of `titan_machine.gdshader`.
