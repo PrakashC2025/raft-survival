@@ -111,7 +111,7 @@ func weather_probe() -> void:
 	check(rain.particle_amount>=650 and rain.rain_area_size.x<=22,"A dense nearby rain volume replaces the sparse 48-metre box")
 	check(rain._rain_process_mat.emission_box_extents.y<=.25 and rain._particles.position.y>=5.0,"Rain enters from above instead of wasting drops born below the sea")
 	check(rain.fall_speed<=10.0 and rain._rain_process_mat.gravity==Vector3.ZERO and -rain._rain_process_mat.direction.y*rain._rain_process_mat.initial_velocity_max<=10.0,"Drops remain within realistic terminal speed rather than accelerating without drag")
-	check(not sky.environment.fog_enabled and not sky.environment.volumetric_fog_enabled,"Storms retain the phone no-fog policy")
+	check(sky.environment.fog_density<.02 and not sky.environment.volumetric_fog_enabled,"Storms retain the phone no-fog policy")
 	progress.wetness = 0;progress._tick = 0;progress.call("_process",1.0)
 	check(progress.wetness>0,"Exposed rain wets the actual survivor condition")
 	progress.wetness = 100

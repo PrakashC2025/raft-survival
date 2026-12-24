@@ -131,7 +131,7 @@ func meals_and_persistence() -> void:
 	var state: Dictionary=box.save_survival_state();box.contents[0]={};box.restore_survival_state(state)
 	check(box.contents[0].count==1 and service.transfer(true,0,false,slot),"Storage restoration and retrieval preserve the wrapped meal")
 	service.close_menu();service.equip_owned("Wrapped Cooked Meat");action.stop();stats.load_state({"health":60,"hunger":10,"thirst":10})
-	check(service.use_item("Wrapped Cooked Meat") and stats.health==69 and stats.hunger==44,"Eating a stored wrapped meal retains the cooked-food nutrition")
+	check(service.use_item("Wrapped Cooked Meat") and stats.health==69 and stats.hunger==46,"Eating a stored wrapped meal retains the cooked-food nutrition")
 	pose(.145);check(action._sound.stream.resource_path.ends_with("unpack.wav"),"Eating a foil parcel starts with an unwrapping sound")
 	pose(.305);check(not action._food_first.get_node("PeelingFoil").visible and action._sound.stream.resource_path.contains("bite"),"Foil peels away before eating and the bite sound")
 	await shot("eating-wrapped-meal");action.stop()

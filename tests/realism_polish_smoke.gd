@@ -57,7 +57,7 @@ func _run() -> void:
 	fixture("Foundation",Vector3(2,0,0));fixture("Foundation",Vector3(2,0,2));fixture("Foundation",Vector3(4,0,2));fixture("Foundation",Vector3(6,0,2))
 	var deck:=fixture("Foundation",Vector3(4,0,4));var deck2:=fixture("Foundation",Vector3(6,0,4));await frames()
 	var pool: Array=load("res://scripts/debris_spawner.gd").get_script_constant_map()["ITEM_POOL"]
-	check(pool.has("WindGenerator") and not pool.has("ElectricLamp") and pool.has("Solar Torch"),"Weathered generator and portable torch replace new lamps in debris")
+	check(not pool.has("WindGenerator") and pool.has("ElectricLamp") and pool.has("Solar Torch"),"Small worn electronics wash up while turbines must be built")
 	var bag_snapshot: Array=inv.slots.duplicate(true)
 	for slot in inv.SLOT_COUNT:inv.slots[slot]={"item":"Stone","count":inv.MAX_STACK}
 	inv.call("_recompute");inv.changed.emit()
@@ -86,7 +86,7 @@ func _run() -> void:
 	check(generator!=null and lamp!=null,"Both recovered machines install on foundations")
 	if generator==null or lamp==null:quit(1);return
 	check(int(inv.call("total","WindGenerator"))==0 and int(inv.call("total","ElectricLamp"))==0 and int(inv.call("total","Metal"))==metal,"Installation consumes kits once without spending extra metal")
-	generator.set_process(false);lamp.set_process(false);generator.charge=10;lamp.automatic_night=false;lamp.call("advance",1.0)
+	generator.set_process(false);lamp.set_process(false);generator.charge=10;lamp.automatic_night=false;lamp.wired_source=generator.machine_id;lamp.led_battery=50.0;lamp.enabled=true;lamp.set_meta("light_allowed",true);lamp.call("advance",1.0)
 	check(lamp._light.visible and generator.charge<10 and lamp._bulb_material.emission_energy_multiplier>0,"Installed generator powers the LED lens and nearby light")
 	var saved: Array=player.call("_serialize_built_pieces");var kit_saves: Array=[]
 	for entry in saved:
@@ -136,8 +136,8 @@ func _run() -> void:
 		clock.call("_process",0.0);atmosphere.call("_process",1.0)
 		camera.global_position=raft.to_global(Vector3(0,2,-2));camera.look_at(camera.global_position+Vector3(-5,2,-20))
 		await shot("sky-"+variant)
-	check(not current_scene.get_node("Sky3D").environment.fog_enabled,"Mobile sky variety keeps global fog disabled")
-	check(not dome.sky_material.get_shader_parameter("cumulus_visible"),"Mobile sky retains its cheap cloud path")
+	check(not current_scene.get_node("Sky3D").environment.volumetric_fog_enabled and current_scene.get_node("Sky3D").environment.fog_density<.01,"Mobile sky variety keeps only thin distance haze")
+	check(current_scene.find_child("MobilePerformance",true,false)==null or not current_scene.find_child("MobilePerformance",true,false)._mobile or not dome.sky_material.get_shader_parameter("cumulus_visible"),"Mobile sky retains its cheap cloud path")
 	current_scene.get_node("OceanAmbience").call("stop_environment")
 	current_scene.queue_free();await frames(20)
 	print("REALISM POLISH SMOKE: %d checks, %d failures"%[checks,failures]);quit(0 if failures==0 else 1)

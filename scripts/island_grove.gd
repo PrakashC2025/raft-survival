@@ -36,6 +36,17 @@ func save_state() -> Dictionary:
 				for fruit in record.get("fruits",[]): fruit["e"] = float(fruit["e"])+_away
 			state[key] = record
 	return state
+## Two trees never share one spot: a point beside an island palm moves away from it.
+func _clear_of_palms(island: Node3D, point: Vector2) -> Vector2:
+	for palm in island.get_children():
+		if not palm is Node3D or not str(palm.name).begins_with("Palm"): continue
+		var place := Vector2((palm as Node3D).position.x, (palm as Node3D).position.z)
+		if point.distance_to(place) >= 1.8: continue
+		var away := point-place
+		if away.length() < 0.05: away = Vector2.RIGHT
+		point = place+away.normalized()*1.8
+	return point
+
 func _plant() -> void:
 	var island := get_parent() as Node3D
 	var setup := island.get_node_or_null("IslandSetup")
@@ -51,7 +62,7 @@ func _plant() -> void:
 		if index < 4 and saved.get(key,{}).get("removed",false):
 			_planted.append(key)
 			continue
-		var point: Vector2 = POINTS[index]
+		var point: Vector2 = _clear_of_palms(island, POINTS[index])
 		var from := island.to_global(Vector3(point.x,16,point.y))
 		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,from+Vector3.DOWN*40,1))
 		if hit.is_empty() or Vector3(hit.position).y < 0.42:

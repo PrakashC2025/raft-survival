@@ -60,7 +60,7 @@ func _run() -> void:
 		var hit:=player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at,at+Vector3.DOWN*50,1,exclude))
 		check(not hit.is_empty() and absf(Vector3(hit.position).y-float(island.call("height_at",Vector2(22,0))))<.35,str(island.name)+" collision matches its visible terrain")
 	check(volcano.get_node("CraterLava").material_override.shader.resource_path.ends_with("volcanic_lava.gdshader"),"Crater uses animated emissive lava")
-	check(volcano.call("is_lava",Vector3(0,15,0)) and not volcano.call("is_lava",Vector3(20,3,0)),"Lava damages only its actual pool/channel")
+	check(volcano.call("is_lava",Vector3(0,volcano.LAVA_LEVEL,0)) and not volcano.call("is_lava",Vector3(20,3,0)),"Lava damages only its actual pool/channel")
 	check(winter.get_node("Spruce6/ResourceVisual/SnowyNeedles").mesh==winter.get_node("Spruce7/ResourceVisual/SnowyNeedles").mesh,"Snowy trees share one wind animated mesh")
 	var meadow:=current_scene.get_node("SpringIsle")
 	var fixed:=get_nodes_in_group("biome_resource").filter(func(node:Node):return volcano.is_ancestor_of(node) or winter.is_ancestor_of(node) or meadow.is_ancestor_of(node))
@@ -184,12 +184,12 @@ func _run() -> void:
 	tools.cooldown=0;check(tools.call("use"),"The same reusable anchor can be raised")
 	tools.call("advance",.6);tools.call("advance",.4)
 	check(not raft.anchored,"Raising the anchor releases navigation")
-	player.global_position=volcano.global_position+Vector3(0,15,0);tools.cooldown=0;equip("Paddle")
+	player.global_position=volcano.to_global(Vector3(0,volcano.LAVA_LEVEL+1,0));tools.cooldown=0;equip("Paddle")
 	check(not tools.call("can_use"),"Standing on island land cannot propel a nearby raft")
 	var stats:=root.get_node("Stats");stats.health=100;stats.enabled=true
 	volcano._tick=0;volcano.call("_process",.5)
 	check(stats.health==95 and volcano._status.text.contains("LAVA"),"Actual lava contact damages health and warns the player")
-	player.global_position=winter.to_global(Vector3(22,winter.call("height_at",Vector2(22,0))+1,0));winter.winter_exposure=179.8;winter._tick=0
+	player.global_position=winter.to_global(Vector3(12,winter.call("height_at",Vector2(12,0))+1,0));winter.winter_exposure=179.8;winter._tick=0
 	winter.call("_process",.5)
 	check(stats.health<95 and winter._status.text.contains("COLD"),"Prolonged winter exposure warns and slowly damages health")
 	equip("Burning Torch");progress.torch_fuel=50;var cold_before:float=winter.winter_exposure;winter._tick=0;winter.call("_process",.5)

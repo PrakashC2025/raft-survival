@@ -179,7 +179,7 @@ func _run() -> void:
 		check(RULES.RECIPES.has(dish) and ART.food_texture(dish)!=null,"Camp recipe has real ingredients, values and original dish picture: "+dish)
 		for ingredient in RULES.RECIPES[dish].ingredients:if not inv.call("has",ingredient,3):inv.call("add",ingredient,3)
 	fire.burning=true;service.open_cooking(fire);await frames()
-	check(service.ui._rows.size()==26 and service.ui._fire_button.text=="PUT OUT FIRE","Camp Kitchen has twenty-six recipes and working fire controls")
+	check(service.ui._rows.size()==RULES.RECIPES.size() and service.ui._fire_button.text=="PUT OUT FIRE","Camp Kitchen has twenty-six recipes and working fire controls")
 	check(service.ui._rows[0].button.custom_minimum_size.y>=48 and service.ui._rows[0].ingredients.text.contains(" / "),"Cooking cards show owned/required ingredients and large touch buttons")
 	service.ui._filter_recipes("SOUPS & STEWS")
 	check(not service.ui._rows[0].card.visible and service.ui._rows[-1].card.visible,"Category tabs select real soups and hide grill recipes")

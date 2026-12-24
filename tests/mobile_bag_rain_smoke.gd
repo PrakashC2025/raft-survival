@@ -257,6 +257,7 @@ func _run() -> void:
 	player.set_process(false); player.set_physics_process(false); raft.set_physics_process(false)
 	player.build_mode = false; player.is_swimming = false
 	hud = player.get_node("CanvasLayer/SurvivalHUD")
+	player.get_node("SurvivalProgression").events["chart"] = 1  # the MAP button comes with the chart
 	var controls := player.get_node("CanvasLayer/MobileControls")
 	controls.force_show = true; controls.call("_update_visibility"); controls.call("_sync_mode")
 	hud.visible = true; hud.call("_compute_layout")
@@ -351,7 +352,7 @@ func _run() -> void:
 	await large_house_probe()
 	var release:=str(ProjectSettings.get_setting("application/config/version"))
 	check(not release.is_empty(), "The project displays its release for APK identification")
-	var preset := ConfigFile.new(); preset.load("C:/GodotProjects/raft-survival/export_presets.cfg")
+	var preset := ConfigFile.new(); preset.load("res://export_presets.cfg")
 	check(int(preset.get_value("preset.0.options","version/code",0)) >= 13 and str(preset.get_value("preset.0.options","version/name","")) == release, "Android version code/name distinguish the upcoming update from old APKs")
 	current_scene.get_node("OceanAmbience").call("stop_environment")
 	current_scene.queue_free(); await frames(25)

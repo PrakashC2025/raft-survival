@@ -114,9 +114,9 @@ func run() -> void:
 	check(player._find_editable_target(net)==net,"The built net can enter the existing edit and remove flow")
 	check(net.in_water(),"The hanging basket reaches the ocean")
 	var school:=current_scene.get_node("RaftFish");school.set_process(false);school._fish[0].global_position=net.to_global(Vector3(0,-.6,0))
-	net.advance(35);check(net.fish==1 and not school._fish[0].visible,"The net catches a nearby swimming fish after its wait")
+	net.advance(35);check(net.fish==2 and not school._fish[0].visible,"The net catches a nearby swimming fish after its wait")
 	var fish_before: int=inv.total("Fish");net.interact_survival(player)
-	check(net.fish==0 and inv.total("Fish")==fish_before+1,"Collecting transfers the actual catch into the bag")
+	check(net.fish==0 and inv.total("Fish")==fish_before+2,"Collecting transfers the actual catch into the bag")
 	net.fish=1;player.active_item="ElectricLamp";player.aim_valid=true;player.aim_collider=net;player.aim_point=net.global_position;player.aim_distance=1.0
 	check(player.interaction_caption()=="COLLECT FISH","A held LED keeps the useful collection action available")
 	net.fish=2;net.seconds=12;var net_state: Dictionary=net.save_survival_state();net.fish=0;net.restore_survival_state(net_state)
@@ -134,8 +134,8 @@ func run() -> void:
 	await picture("Torch","hand_torch")
 	var hud:=player.get_node("CanvasLayer/SurvivalHUD");hud.toggle_crafting();await frames()
 	var menu: Control=hud._craft_menu
-	check(menu.cards.size()==inv.ITEM_RECIPES.size() and not menu.cards.has("Roof") and not menu.cards.has("Wall") and menu._list.get_v_scroll_bar().max_value>menu._list.size.y,"All products are in one vertical scrolling list")
-	menu.select_item("Barrel");await frames();check(menu._build.text=="Build" and menu._cancel.text=="Cancel","Selected product shows Build and Cancel")
+	check(inv.ITEM_RECIPES.keys().all(func(item):return menu.cards.has(item)) and menu._list.get_v_scroll_bar().max_value>menu._list.size.y,"All products are in one vertical scrolling list")
+	menu.select_item("Barrel");await frames();check(menu._build.text=="Make item" and menu._cancel.text=="Cancel","Selected product shows Make and Cancel")
 	await shot("salvage-craft-desktop")
 	root.size=Vector2i(390,844);await frames(12);menu._fit();await frames()
 	check(menu._compact and not menu._list.visible and menu._detail.visible,"Phone opens a readable product detail view")

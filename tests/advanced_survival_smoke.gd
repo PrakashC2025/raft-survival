@@ -82,7 +82,7 @@ func _run() -> void:
 	player.call("select_hotbar_slot",0)
 	root.get_node("Stats").set("hunger",25.0)
 	player.call("_handle_selected_item_use")
-	check(root.get_node("Stats").hunger == 59 and not inv.call("has","Cooked Meat",1),"Eating the final equipped meat portion refreshes safely and restores configured hunger")
+	check(root.get_node("Stats").hunger == 25+load("res://scripts/food_rules.gd").RECIPES["Cooked Meat"].effects[0] and not inv.call("has","Cooked Meat",1),"Eating the final equipped meat portion refreshes safely and restores configured hunger")
 	var radio: Node = machines.RescueRadio
 	radio.wired_source=generator.machine_id
 	progress.call("record","build:RescueRadio")
@@ -94,6 +94,7 @@ func _run() -> void:
 	check(radio.transmissions == 1 and generator.charge == 5 and progress.level == 6,"Charged radio transmits SOS and finishes chapter sequence")
 	var lamp: Node = machines.ElectricLamp
 	current_scene.get_node("Sky3D/TimeOfDay").set("current_time",22.0)
+	player.get_node("SurvivalServices").call("_limit_lights")
 	lamp.call("advance",1.0)
 	check(lamp.get("_light").visible,"Automatic powered lamp illuminates the camp at night")
 	lamp.call("interact_survival",player)
@@ -131,17 +132,18 @@ func _run() -> void:
 	progress.call("restore_state",saved_progress)
 	check(progress.level == 6 and progress.diving_tank,"Levels, mission counters and diving equipment restore")
 	var camera := player.get_node("CamPivot/SpringArm3D/Camera3D") as Camera3D
-	player.position = Vector3(1200,10,1200)
+	player.position = Vector3(1200,-6,1200)
 	camera.global_position = Vector3(1200,-4,1200)
 	progress.oxygen = 50
 	progress.call("_process",1.0)
-	check(progress.oxygen == 51 and progress.air_tank_seconds==179,"Tank supplies underwater breath and drains its limited air")
+	check(progress.oxygen == 51 and progress.air_tank_seconds==89,"Tank supplies underwater breath and drains its limited air")
 	progress.diving_tank = false
 	progress.oxygen = 1
 	var stats := root.get_node("Stats")
 	var health_before := float(stats.health)
 	progress.call("_process",1.0)
 	check(progress.oxygen == 0 and stats.health < health_before,"Staying submerged without air damages health")
+	player.position.y = 10
 	camera.global_position.y = 10
 	progress.call("_process",1.0)
 	check(progress.oxygen > 0,"Surfacing restores air")
@@ -158,6 +160,8 @@ func _run() -> void:
 	await frames(2)
 	check(boar.respawn > 0 and not boar.visible,"Hunted animal dies once and starts bounded recovery")
 	var loot := false
+	for body in get_nodes_in_group("animal_carcass"):
+		loot = loot or body.contents.any(func(entry): return entry.get("item","") == "Raw Meat")
 	for drop in get_nodes_in_group("debris"):
 		if drop.get("item_name") == "Raw Meat":
 			loot = true
@@ -235,6 +239,7 @@ func _run() -> void:
 		support_tile.global_transform = player.call("_compute_foundation_transform",Vector2i(cell_x,0))
 		support_tile.add_to_group("build_surface")
 		player.call("_grid_register",Vector2i(cell_x,0),support_tile)
+	inv.unlock_all = true
 	for index in range(11,16):
 		var foundation := built.get_node("Foundation_AdvancedFixture_"+str((index-10)*2)) as Node3D
 		await frames(2)

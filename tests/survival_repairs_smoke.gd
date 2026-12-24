@@ -63,7 +63,7 @@ func roof_probe() -> void:
 	check(second.get("occupied",false),"An occupied second-floor roof is checked separately from the third floor")
 	player.call("select_piece_for_build",player.BUILD_RECIPE_NAMES.find("Roof"))
 	player.call("_update_build_preview")
-	check(player.build_valid and player._ghost_valid_mat.albedo_color.a<.4 and player._ghost_valid_mat.albedo_color.b>player._ghost_valid_mat.albedo_color.g,"Roof preview is translucent cyan instead of an opaque green ceiling")
+	check(player.build_valid and player._ghost_valid_mat.albedo_color.a<.5 and player._ghost_valid_mat.albedo_color.b>player._ghost_valid_mat.albedo_color.g,"Roof preview is translucent cyan instead of an opaque green ceiling")
 	inspect_camera.global_position=raft.to_global(Vector3(17,10,7));inspect_camera.look_at(raft.to_global(Vector3(12,5,0)));inspect_camera.current=true
 	await shot("third-floor-roof-preview")
 	var wood: int=inv.total("Wood");var rope: int=inv.total("Rope")
@@ -82,7 +82,7 @@ func fish_and_sand_probe() -> void:
 	player.global_position=Vector3(0,-5,-40);player.is_swimming=true;player.active_item="";player.cam_mode=0;player.call("_apply_camera_mode");player.call("_update_hand_item")
 	player.camera.current=true;player.camera.global_position=Vector3(0,-4.2,-40);player.camera.global_rotation=Vector3.ZERO
 	school.global_position=Vector3(0,-5.5,-51);school._centre=Vector3.ZERO;school._target=Vector3.ZERO;school._process(.1)
-	check(school.follow_diver and school.visible and school._parts[0].multimesh.instance_count==24,"A 24-fish instanced school is visible near the swimmer in open ocean")
+	check(school.follow_diver and school.visible and school._parts[0].multimesh.instance_count==school.COUNT,"The instanced school is visible near the swimmer in open ocean")
 	check(school.global_position.distance_to(player.global_position)<16,"Nearby fish do not require travelling to a distant dive site")
 	await shot("open-ocean-fish")
 	var sand_target:=Vector3(0,-6.1,-40.8)

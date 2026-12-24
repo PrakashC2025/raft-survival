@@ -86,6 +86,7 @@ func _run() -> void:
 	check(quantity_label.text.contains("5") and menu._build.text=="Make ×5","Stable details show the selected batch and totals")
 	check(menu._build.get_global_rect().end.y<root.get_visible_rect().size.y,"Craft actions remain visible")
 	await shot("craft")
+	while not menu._swipe.tap_allowed():await process_frame
 	menu._cancel.pressed.emit();await frames(3)
 	check(menu.selected.is_empty() and menu._list.visible,"Cancel returns to the scrollable product list")
 	hud._close_crafting();await frames()

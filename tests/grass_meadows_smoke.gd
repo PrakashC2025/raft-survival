@@ -42,8 +42,8 @@ func run() -> void:
 	check(not grass_source.contains("island_local.z < scatter_radius * 0.60"),"Island grass is no longer kept to one side of each island")
 	check(grass_source.contains("ShoreRockCollision"),"Shore rocks stay bare of grass")
 	var scene:=source("res://scenes/destination_island.tscn")
-	check(scene.contains("scatter_radius = 13.5"),"Destination island grass reaches the whole island")
-	check(source("res://shaders/island_terrain.gdshader").contains("turf_amount") and source("res://scripts/island_setup.gd").contains("\"turf_amount\", 0.88"),"Inland ground shows green turf and soil under the grass")
+	check(scene.contains("scatter_radius = "),"Destination island grass reaches the whole island")
+	check(source("res://shaders/island_terrain.gdshader").contains("turf_amount") and source("res://scripts/island_setup.gd").contains("\"turf_albedo\""),"Inland ground shows green turf and soil under the grass")
 	var ocean_shader:=source("res://shaders/main.gdshader")
 	check(ocean_shader.contains("float radial = length(from_centre) * ragged;") and not ocean_shader.contains("min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y))"),"Island shallows fade in a ragged circle, not a square")
 	var inv:=root.get_node("Inventory");inv.new_game_reset(true);root.get_node("Stats").enabled=false

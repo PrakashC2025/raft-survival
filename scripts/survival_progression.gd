@@ -8,7 +8,7 @@ const UNLOCKS := {"WaterPurifier": 2, "WindGenerator": 3, "ElectricLamp": 3,
 const OLD_ORDER := ["MAKE CAMP","SAFE WATER","HARNESS THE WIND","POWERED CAMP","SEND A SIGNAL","OCEAN SURVIVOR","THE DROWNED ISLANDS",
 	"REEF HUNTER","SHIPWRIGHT","VOICES ON THE RADIO","BOAR COUNTRY","THE RADIO PART","JAWS OF FAR COVE","THE LIGHTHOUSE","HOLD THE LINE","THE TRUTH"]
 const CHAPTERS := [
-	["MAKE CAMP", "Craft a fishing rod and spear; build a campfire.", {"craft:Fishing Rod": 1, "craft:Spear": 1, "build:Campfire": 1}],
+	["MAKE CAMP", "Craft a fishing rod and spear; build a campfire.", {"craft:Fishing Rod": 1, "craft:Spear": 1, "build:Bonfire": 1}],
 	["SAFE WATER", "Build a Water Purifier; collect two distilled waters.", {"build:WaterPurifier": 1, "purify": 2}],
 	["HARNESS THE WIND", "Build a Wind Generator; generate power.", {"build:WindGenerator": 1, "power": 1}],
 	["POWERED CAMP", "Build an Electric Purifier; collect two powered waters.", {"build:ElectricPurifier": 1, "electric_purify": 2}],
@@ -370,6 +370,9 @@ func restore_state(data: Dictionary) -> void:
 	if stored is Dictionary:
 		for key in stored:
 			events[str(key)] = clampi(int(stored[key]), 0, 10000)
+	# Two counters had other names for a while.
+	for renamed: Array in [["electric_water","electric_purify"],["build:Campfire","build:Bonfire"]]:
+		if events.has(renamed[0]): events[renamed[1]] = maxi(int(events.get(renamed[1],0)),int(events[renamed[0]]))
 	diving_tank = bool(data.get("diving_tank", false))
 	air_tank_seconds = clampf(float(data.get("air_tank_seconds", AIR_CAPACITY if diving_tank else 0.0)), 0, AIR_CAPACITY)
 	tank_used = bool(data.get("tank_used", diving_tank))

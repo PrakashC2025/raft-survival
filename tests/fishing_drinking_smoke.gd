@@ -89,7 +89,7 @@ func _run() -> void:
 	check(player.call("get_fishing_rod_tip").y>equipment._catch_visual.global_position.y+.18,"Raised rod tip supports the hanging fish from above")
 	player.call("_write_save","main");check(inv.call("load_game") and bool(inv.loaded_meta.get("fishing_catch",false)),"Pending catch is preserved in the existing save metadata")
 	service.call("equip_owned","Fishing Rod")
-	take();pose(.39)
+	take();pose(.30)
 	check(player._fishing_catch and int(inv.call("total","Fish"))==0 and not action._pickup_third.visible,"Reach animation cannot collect before unhooking contact")
 	pose(.405)
 	check(not player._fishing_catch and int(inv.call("total","Fish"))==1 and not equipment._catch_visual.visible and action._pickup_third.visible,"One fish moves from line to left hand at visible contact")

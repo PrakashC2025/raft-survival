@@ -6,7 +6,7 @@ extends Node
 const TASKS := [
 	{"id":"drift","event":"collect_debris","need":8,"text":"Collect drifting salvage","reward":{"Screw":3,"Rope":3}},
 	{"id":"fish","event":"catch_fish","need":2,"text":"Catch fish with your rod","reward":{"Clean Water Can":1},"after":"craft:Fishing Rod"},
-	{"id":"cooked","event":"eat_cooked","need":1,"text":"Eat a cooked meal","reward":{"Bandage":1},"after":"build:Campfire"},
+	{"id":"cooked","event":"eat_cooked","need":1,"text":"Eat a cooked meal","reward":{"Bandage":1},"after":"build:Bonfire"},
 	{"id":"water","event":"drink_safe","need":2,"text":"Drink clean water","reward":{"Tumbler":1,"Plastic":4},"after":"purify"},
 	{"id":"dive","event":"dive_seconds","need":40,"text":"Explore underwater","reward":{"Sponge":2,"Metal":4},"level":3},
 	{"id":"spear","event":"hunt:Fish","need":2,"text":"Spear fish underwater","reward":{"Medkit":1},"level":4},

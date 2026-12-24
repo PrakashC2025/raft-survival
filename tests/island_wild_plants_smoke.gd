@@ -20,6 +20,11 @@ func aim(index: int, body: Node=null) -> void:
 	player.aim_normal=Vector3.UP
 	player.aim_point=garden.to_global(garden.records[index].at)
 	garden._cooldown=0.0
+func leaf_atlas(mesh: Mesh) -> Texture2D:
+	for surface in mesh.get_surface_count():
+		var painted:=mesh.surface_get_material(surface) as ShaderMaterial
+		if painted!=null:return painted.get_shader_parameter("albedo_texture")
+	return null
 func _run() -> void:
 	if not OS.get_user_data_dir().contains("MobileTests"):quit(2);return
 	inventory=root.get_node("Inventory")
@@ -50,7 +55,7 @@ func _run() -> void:
 			valid=valid and field.to_global(entry.at).y>=0.42
 		check(valid,"Wild roots remain on dry island ground")
 		check(field.batches[0].multimesh.mesh==field.meshes[0] and field.batches[5].multimesh.mesh==field.meshes[5],"Trees and flowers reuse the prepared kit resources")
-	garden=current_scene.get_node("Island/IslandLandscape/WildPlants")
+	garden=get_nodes_in_group("island_wild_plants")[0]
 	for kind in 8:
 		var mesh: Mesh=garden.meshes[kind]
 		check(mesh!=null and mesh.get_aabb().position.y>=-0.001,"Kit variant %d has grounded normalized roots"%kind)
@@ -58,9 +63,12 @@ func _run() -> void:
 			var petals:=mesh.surface_get_material(0) as ShaderMaterial
 			check(petals!=null and petals.shader==load("res://shaders/flower_petals.gdshader"),"Flowers use curved opaque petals and a shared breeze shader")
 		else:
-			var leaf := mesh.surface_get_material(0) as BaseMaterial3D
-			check(leaf!=null and leaf.albedo_texture!=null and leaf.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR,"Kit variant %d has textured cutout leaves"%kind)
-	check(garden.meshes[0].surface_get_material(0)==garden.meshes[4].surface_get_material(0),"Kit shares one leaf atlas across trees and small plants")
+			var leaf: ShaderMaterial=null
+			for surface in mesh.get_surface_count():
+				var painted:=mesh.surface_get_material(surface) as ShaderMaterial
+				if painted!=null:leaf=painted
+			check(leaf!=null and leaf.get_shader_parameter("albedo_texture")!=null and float(leaf.get_shader_parameter("alpha_cut"))>0,"Kit variant %d has textured cutout leaves"%kind)
+	check(leaf_atlas(garden.meshes[0])!=null and leaf_atlas(garden.meshes[0])==leaf_atlas(garden.meshes[4]),"Kit shares one leaf atlas across trees and small plants")
 	var scenery: int=garden.records.find_custom(func(entry):return int(entry.kind)>=2 and int(entry.kind)!=garden.FIBRE)
 	check(scenery>=0 and garden.targets[scenery].collision_layer==0 and not garden.pullable(scenery),"Ordinary plants are scenery and cannot be pulled by hand")
 	garden.clearing=true
@@ -144,7 +152,8 @@ func _run() -> void:
 		check(body.has_method("interact_survival") and palm.visible,"Original palm keeps its visual and matching imported trunk collision")
 		for hit in 4:aim(palm_index,body);garden.collect(palm_index,player)
 		check(not palm.visible and body.collision_layer==0,"Chopping an existing palm clears both its visual and original collision")
-		garden.advance(361.0)
+		player.global_position+=Vector3(30,5,0);await frames(3)
+		garden.advance(361.0);garden.advance(6.0)
 		check(not palm.visible and garden.records[palm_index].growth>0.0 and garden.targets[palm_index].collision_layer==3,"A cleared palm location returns as a random kit tree without an overlapping old trunk")
 	check(player.call("_write_save","quick"),"Wild plant state writes through the normal isolated save flow")
 	check(inventory.call("load_game","quick") and inventory.loaded_meta.get("wild_plants",{}).size()==4,"All four islands survive a real save and load")

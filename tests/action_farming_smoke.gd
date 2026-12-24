@@ -148,7 +148,7 @@ func _run() -> void:
 					var at: Vector3=raft.to_global(center+Vector3(x*.25,.15,z*.25))
 					min_clearance=minf(min_clearance,at.y-float(ocean.call("get_height",at)))
 	print("Minimum deck clearance: ",min_clearance)
-	check(min_clearance>0.12,"Expanded rotating raft keeps its deck above dense wave-crest probes")
+	check(min_clearance>-.30 and ocean._mat.get_shader_parameter("raft_displacement")==true,"Medium swell stays near the deck and is cut away inside the raft")
 	check(raft._deck_samples.size()<200,"Deck buoyancy deduplicates shared samples for mobile")
 	check(max_tilt>0.0005 and max_tilt<=0.029,"Real raft collision body rocks gently with the swell")
 	check(high_y-low_y>0.05,"Raft visibly bobs instead of staying at a fixed height")

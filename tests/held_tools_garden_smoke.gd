@@ -66,7 +66,7 @@ func _run() -> void:
 	check(not inv.craft_item("Torch",5) and inv.slots==before,"Failed batch leaves a full inventory untouched")
 	inv.slots=slots;inv._recompute();inv.changed.emit()
 	var hud:=player.get_node("CanvasLayer/SurvivalHUD");hud.toggle_crafting();hud._craft_menu.select_item("Torch");hud._craft_menu.quantity=5;hud._craft_menu._refresh_detail();await frames()
-	check(hud._craft_menu._build.text=="Build ×5","Craft confirmation clearly shows chosen quantity")
+	check(hud._craft_menu._build.text=="Make ×5","Craft confirmation clearly shows chosen quantity")
 	tools._process(.12)
 	check(hud._craft_menu._build.get_global_rect().end.y<=root.get_visible_rect().size.y,"Craft Build and Cancel remain inside the visible screen")
 	await shot("craft-quantity")

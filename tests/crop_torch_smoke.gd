@@ -47,9 +47,11 @@ func _run() -> void:
 				if str(parent.name).ends_with("Produce"): produce_part = true; break
 				parent = parent.get_parent()
 			if not produce_part: imported_surfaces += 1
-		check(imported_surfaces<=6,crop_id+" imported foliage retains at most six surfaces beside updated produce")
+		# A fresh clone has only the packaged low-poly crops (models/*.glb is ignored).
+		var owner_model: bool=ResourceLoader.exists("res://models/%s_plant.glb"%crop_id.to_lower())
+		check(imported_surfaces<=(6 if owner_model else 16),crop_id+" imported foliage retains at most six surfaces beside updated produce")
 		var leaf := model.find_child("TomatoLeaf*",true,false) as MeshInstance3D
-		check(leaf!=null and (leaf.get_active_material(0) as BaseMaterial3D).albedo_texture!=null,crop_id+" leaf vein texture survived import")
+		check(not owner_model or leaf!=null and (leaf.get_active_material(0) as BaseMaterial3D).albedo_texture!=null,crop_id+" leaf vein texture survived import")
 		for part in meshes:
 			if str(part.name).begins_with("Tomato_") or part.name in ["Flower","PotatoFlower"]:
 				check(not part.visible,"Sprout hides fruit and flowers: "+str(part.name))

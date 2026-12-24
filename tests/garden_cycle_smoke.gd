@@ -71,7 +71,7 @@ func run() -> void:
 	player=get_first_node_in_group("player");raft=get_first_node_in_group("raft");built=raft.get_node("BuiltPieces");await frames(150)
 	player.set_process(false);player.set_physics_process(false);raft.set_physics_process(false);raft.rotation=Vector3.ZERO
 	var spawner:=current_scene.get_node("DebrisSpawner");spawner.set_process(false)
-	check(player.BUILD_RECIPE_NAMES.size()==24 and player.BUILD_RECIPE_NAMES[23]=="SeedDryingTray","Drying tray appends without shifting existing building indexes")
+	check(player.BUILD_RECIPE_NAMES.size()>=24 and player.BUILD_RECIPE_NAMES[23]=="SeedDryingTray","Drying tray appends without shifting existing building indexes")
 	check(not spawner.SALVAGE_POOL.any(func(item):return str(item).ends_with(" Seed") or str(item).ends_with(" Seeds")),"Loose ocean salvage contains fruit, but no common planting packets")
 	for index in ITEMS.NEW_CROPS.size():
 		var crop: String=ITEMS.NEW_CROPS[index];var dry:="Dry "+crop+" Seeds"
@@ -147,7 +147,7 @@ func run() -> void:
 		root.size=Vector2i(390,844);await frames();inv.add("Cucumber",1);player.active_item="Cucumber";player._update_hand_item();prep.use("Cucumber");await shot("garden-seed-preparation-mobile");prep.close()
 		prep.start("Cucumber");var animation:=player.get_node("SurvivalAction");animation.set_process(false);animation.elapsed=2.1;animation._process(0);await shot("garden-cutting-animation-mobile");prep.pending.clear();animation.stop()
 	var hud:=player.get_node("CanvasLayer/SurvivalHUD");hud.toggle_crafting();await frames();hud._craft_menu.select_item("SeedDryingTray");await frames()
-	check(hud._craft_menu.cards.has("SeedDryingTray") and hud._craft_menu._build.text=="Build","The scrollable craft menu exposes the seed tray and confirmation")
+	check(hud._craft_menu.cards.has("SeedDryingTray") and hud._craft_menu._build.text=="Place","The scrollable craft menu exposes the seed tray and confirmation")
 	await shot("garden-seed-tray-craft-mobile");hud._close_crafting()
 	current_scene.get_node("OceanAmbience").stop_environment();current_scene.queue_free();current_scene=null;player=null;raft=null;built=null;inv=null;beds.clear();await frames(8)
 	print("GARDEN CYCLE: %d checks, %d failures"%[checks,failures]);quit(1 if failures else 0)

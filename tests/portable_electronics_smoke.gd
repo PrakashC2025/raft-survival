@@ -52,7 +52,7 @@ func _run() -> void:
 	check(not tools.zoomed and player.camera.fov==original_fov,"Changing items releases binocular zoom")
 	tools.call("toggle_power");tools.call("_process",0.0)
 	check(tools.beam.visible and tools.beam is SpotLight3D and tools.beam.spot_range==32.0,"Solar flashlight gives a real forward light beam")
-	check(load("res://scripts/contact_audio.gd").BANK.casing.has(tools._audio.stream),"Flashlight switch plays a preloaded recorded casing contact")
+	check(load("res://scripts/contact_audio.gd").ACTION.switch.has(tools._audio.stream),"Flashlight switch plays a preloaded recorded casing contact")
 	tools.call("toggle_power");tools.call("_process",0.0)
 	check(not tools.beam.visible,"Flashlight switches fully off")
 	hold("Walkie Talkie")
@@ -96,7 +96,7 @@ func _run() -> void:
 	tools.charge["Walkie Talkie"]=100.0
 	tools.call("toggle_power");tools.call("use")
 	check(tools._reply>0.0 and tools._radio_cooldown>0,"Radio sends a signal and schedules a received reply")
-	check(tools._audio.stream==load("res://scripts/survival_audio.gd").electronic_stream("radio_send"),"Transmission plays radio chirps and static")
+	check(load("res://scripts/contact_audio.gd").ACTION.radio_send.has(tools._audio.stream),"Transmission plays radio chirps and static")
 	tools.call("_process",2.5)
 	check(tools._reply==0.0 and tools._audio.stream==load("res://scripts/survival_audio.gd").electronic_stream("radio_receive"),"Radio receives an audible location response")
 	var screen:=player._hand_item.find_child("RadioScreen",true,false) as Label3D
