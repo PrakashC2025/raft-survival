@@ -3,7 +3,7 @@ const SURFACES := preload("res://scripts/object_materials.gd")
 const PICKUP := preload("res://scenes/food_pickup.tscn")
 const CONTACT:=preload("res://scripts/contact_audio.gd")
 const DATA:=preload("res://scripts/animal_data.gd")
-const MODELS := {"Boar": "res://models/wild_boar.glb", "Crab": "res://models/shore_crab.glb", "Turtle": "res://models/sea_turtle.glb"}
+const RIG:=preload("res://scripts/animal_rig.gd")
 var species := "Crab"
 var animal_id := ""
 var home := Vector3.ZERO
@@ -18,17 +18,11 @@ var _time := 0.0
 var _sample := 0.15
 var _legs: Array[Dictionary] = []
 var _model: Node3D
-var _torso: Node3D
-var _torso_rest := 0.0
-var _ears: Array[Node3D] = []
+var _rig: RefCounted
+var _near:=true
 var _player: Node3D
 var _swimming:=false
 var _projectile_hit:=false
-var _tail: Node3D
-var _tail_middle: Node3D
-var _tail_tip: Node3D
-var _animation: AnimationPlayer
-var _playing_clip:=""
 var _combat_audio: AudioStreamPlayer3D
 # Steering: decisions set the wishes, every physics frame eases toward them.
 var _heading := 0.0
@@ -90,29 +84,12 @@ func _ready() -> void:
 	if species=="Crocodile":
 		var box:=BoxShape3D.new();box.size=Vector3(.8,.55,2.7);collision.shape=box;collision.position=Vector3(0,.25,.12)
 	add_child(collision)
-	var fallback:=preload("res://scripts/model_fallback.gd")
-	_model = fallback.scene("res://models/hunting_crocodile.glb").instantiate() as Node3D if species=="Crocodile" else (load(MODELS[species]) as PackedScene).instantiate() as Node3D
-	if species=="Boar":_model.free();_model=fallback.scene("res://models/hunting_boar.glb").instantiate() as Node3D
+	_model=RIG.create(species)
 	add_child(_model)
 	for node in _model.find_children("*", "MeshInstance3D", true, false):
-		if species=="Crocodile":
-			var skin:=ShaderMaterial.new();skin.shader=preload("res://shaders/hunting_real_croc.gdshader")
-			skin.set_shader_parameter("skin_photo",preload("res://models/hunting_crocodile_Image_7.png"))
-			skin.set_shader_parameter("source_details",preload("res://models/hunting_crocodile_croc_diffuse.png"))
-			(node as MeshInstance3D).material_override=skin
-		elif species=="Boar" and node.name.begins_with("SmoothFullBoarBody"):
-			(node as MeshInstance3D).material_override=preload("res://scripts/hunting_materials.gd").skin("Boar")
 		(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if species in ["Boar","Crocodile"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(node as MeshInstance3D).visibility_range_end = 65
 		(node as MeshInstance3D).material_overlay = night_outline()
-	_tail=_model.find_child("TailFin",true,false) as Node3D
-	_tail_middle=_model.find_child("TailMiddle",true,false) as Node3D
-	_tail_tip=_model.find_child("TailTip",true,false) as Node3D
-	_animation=_model.find_child("AnimationPlayer",true,false) as AnimationPlayer
-	if _animation!=null:
-		_animation.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		for clip in ["Idle","Walk","Swim"]:
-			if _animation.has_animation(clip):_animation.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
 	_rng.seed=hash(animal_id) if not animal_id.is_empty() else randi()
 	_size=_rng.randf_range(.92,1.1);_temper=_rng.randf_range(.9,1.1);_phase=_rng.randf()*TAU
 	_stride_phase=_rng.randf();_time=_rng.randf()*20.0;_left=_rng.randf_range(.5,4.0);_frame=_rng.randi()%3
@@ -130,49 +107,12 @@ func _contact_sound(attacking: bool) -> void:
 	_combat_audio.pitch_scale=.62 if species=="Crocodile" else .83
 	_combat_audio.play()
 
-## Finds the legs, how long they are and where they swing from. Without a
-## skeleton the rest of the body hangs from one "torso" node, so it can breathe,
-## nod and lean while the feet stay where they are planted.
+## The skeleton, and one marker on each sole where the foot really is.
 func _build_rig() -> void:
-	var found:=_model.find_children("Leg_*","Node3D",true,false)
-	var lowest_pivot:=INF
-	for index in found.size():
-		var node:=found[index] as Node3D
-		var box:=_bounds(node)
-		var pivot:=node.position
-		# A leg without its own joint swings about the top of its mesh.
-		if pivot.length()<.001:pivot=Vector3(box.get_center().x,box.end.y,box.get_center().z)
-		var diagonal:=(pivot.x<0.0)!=(pivot.z<0.02)
-		var offset:=.5 if diagonal else 0.0
-		if species=="Crab":offset=.5 if (index%4+index/4)%2==1 else 0.0
-		var side:=-1.0 if pivot.x<0.0 else 1.0
-		var reach:=maxf(.04,pivot.y-box.position.y)
-		var tip:=Vector3(pivot.x,box.position.y,pivot.z)
-		if species in ["Crab","Turtle"]:tip.x=box.position.x if side<0 else box.end.x
-		if species=="Turtle":reach=maxf(.1,box.size.x)
-		_legs.append({"node":node,"rest":node.transform,"pivot":pivot,"reach":reach,"tip":tip,"offset":offset,"side":side,"front":pivot.z<0.0,"ground":0.0,"goal":0.0,"knee":node.get_node_or_null("Knee")})
-		lowest_pivot=minf(lowest_pivot,pivot.y)
-	for ear in _model.find_children("Ear_*","Node3D",true,false):_ears.append(ear)
-	if _animation!=null:return
-	_torso_rest=lowest_pivot if lowest_pivot<INF else .15
-	_torso=Node3D.new();_torso.name="Torso";_torso.position.y=_torso_rest
-	var parts:=_model.get_children()
-	_model.add_child(_torso)
-	for part in parts:
-		if part is Node3D and not str(part.name).begins_with("Leg_"):
-			_model.remove_child(part);_torso.add_child(part);(part as Node3D).position.y-=_torso_rest
-
-## Mesh bounds of a part in the space of the model that holds it.
-func _bounds(node: Node3D) -> AABB:
-	var result:=AABB();var found:=false
-	var meshes:=node.find_children("*","MeshInstance3D",true,false)
-	if node is MeshInstance3D:meshes.append(node)
-	for mesh in meshes:
-		var at: Transform3D=(mesh as Node3D).transform;var above:=(mesh as Node).get_parent()
-		while above!=_model:at=(above as Node3D).transform*at;above=above.get_parent()
-		var box: AABB=at*(mesh as MeshInstance3D).get_aabb()
-		result=result.merge(box) if found else box;found=true
-	return result
+	_rig=RIG.new(_model,species)
+	for leg in _rig.legs:
+		var mark:=Marker3D.new();mark.position=leg.sole;_model.add_child(mark)
+		_legs.append({"node":mark,"rest":Transform3D.IDENTITY,"tip":Vector3.ZERO,"offset":leg.offset})
 
 func _physics_process(delta: float) -> void:
 	_time += delta
@@ -398,105 +338,140 @@ func _plant(delta: float,distance: float) -> void:
 	var local:=global_basis.inverse()*_floor_normal
 	var tilt:=Basis(Quaternion(Vector3.UP,local.normalized()))
 	_model.transform=Transform3D(tilt.scaled_local(Vector3.ONE*_size),Vector3(0,_floor_offset,0))
-	# Feet close to the camera also follow bumps the slope alone misses.
-	if distance>196.0 or _swimming or _frame%3!=0:return
-	for leg in _legs:
-		var foot: Vector3=_model.global_transform*(leg.tip as Vector3)
-		var under:=_cast(foot+Vector3.UP*.35,foot+Vector3.DOWN*.4)
-		leg.goal=0.0 if under.is_empty() else clampf((Vector3(under.position).y-foot.y)/_size,-.12,.12)
+	# One short ray per footfall is cheap; very far animals do without it.
+	_near=distance<=900.0
+
+## Ground height under a foot that is just touching down.
+func _floor_at(point: Vector3) -> float:
+	var under:=_cast(point+Vector3.UP*.35,point+Vector3.DOWN*.45)
+	return point.y if under.is_empty() else Vector3(under.position).y
 
 func _animate_motion(delta: float,distance: float=0.0) -> void:
 	if delta<=0.0:return
 	var moved:=_flat(_last_at,global_position);_last_at=global_position
-	if moved>1.5:moved=0.0
+	if moved>1.5:moved=0.0;_rig.release()
 	_ground_speed=lerpf(_ground_speed,moved/delta,1.0-exp(-delta*14.0))
 	_plant(delta,distance)
-	if _animation!=null:
-		var clip:="Attack" if _bite>1.6 else (("Swim" if _animation.has_animation("Swim") else "Walk") if _swimming and species=="Crocodile" else ("Walk" if _ground_speed>.05 or absf(_yaw_rate)>.4 else "Idle"))
-		if _animation.has_animation(clip):
-			if clip!=_playing_clip:_animation.play(clip,.2);_playing_clip=clip
-			_animation.speed_scale=clampf(_ground_speed/(float(DATA.TABLE[species].clip)*_size),.35,4.5) if clip=="Walk" else _temper
-			_animation.advance(delta)
-		return
-	_pose_legs(delta,moved)
 	_pose_body(delta)
+	_pose_legs(delta,moved)
 
-## One full leg cycle per stride of ground covered: the planted foot moves back
-## exactly as fast as the body moves forward, so it does not slide.
+## One full leg cycle per stride of ground covered. Feet that are down stay on
+## their spot in the world (see AnimalRig.walk), so they cannot slide.
 func _pose_legs(delta: float,moved: float) -> void:
 	var row: Dictionary=DATA.TABLE[species]
 	var walk:=float(row.walk)
-	var pace:=clampf((_ground_speed-walk)/(float(row.run)-walk),0.0,1.0)
+	var pace:=clampf((_ground_speed-walk*1.15)/(float(row.run)-walk*1.15),0.0,1.0)
 	# Eased, so a change of pace never makes a planted foot jump.
-	_stride=move_toward(_stride,lerpf(float(row.stride),float(row.run_stride),pace)*clampf(_ground_speed/walk,.45,1.0),delta*.5) if _stride>0.0 else float(row.stride)*.45
-	var stride:=_stride
-	_stride_phase=fposmod(_stride_phase+(moved/_size+absf(_yaw_rate)*delta*.1)/stride,1.0)
+	_stride=move_toward(_stride,lerpf(float(row.stride),float(row.run_stride),pace)*clampf(_ground_speed/walk,.45,1.0),delta*.8) if _stride>0.0 else float(row.stride)*.45
+	var reach: float={"Boar":.3,"Crocodile":.55,"Crab":.2,"Turtle":.25}[species]
+	_stride_phase=fposmod(_stride_phase+(moved/_size+absf(_yaw_rate)*delta*reach)/_stride,1.0)
 	_move_blend=move_toward(_move_blend,1.0 if _ground_speed>.04 or absf(_yaw_rate)>.35 else 0.0,delta*5.0)
-	var lift:=float(row.lift)
-	var travel:=Vector3.FORWARD.rotated(Vector3.UP,-_side_turn())
-	for index in _legs.size():
-		var leg: Dictionary=_legs[index]
-		var cycle:=fposmod(_stride_phase+float(leg.offset),1.0)
-		var ahead:=stride*(.25-cycle);var up:=0.0
-		if cycle>=.5:
-			var swing:=(cycle-.5)*2.0
-			ahead=lerpf(-stride*.25,stride*.25,smoothstep(0.0,1.0,swing));up=sin(swing*PI)*lift
-		ahead*=_move_blend;up*=_move_blend
-		leg.ground=move_toward(float(leg.ground),float(leg.goal),delta*.8)
-		var reach:=float(leg.reach)
-		var turn:=Basis.IDENTITY
-		var shift:=Vector3(0,up+float(leg.ground),0)
+	if species=="Crocodile" and _swimming:
+		# Legs trail along the flanks; the tail does the work.
+		_rig.release()
+		for index in 4:
+			var side:=-1.0 if index%2==0 else 1.0
+			_rig.turn("leg%d_a"%index,0,side*(1.25 if index<2 else -1.3),side*.12)
+			_rig.turn("leg%d_b"%index,0,side*(.3 if index<2 else -.1));_rig.turn("leg%d_c"%index,0)
+	else:
+		var travel:=Vector3.FORWARD.rotated(Vector3.UP,-_side_turn())*clampf(_ground_speed/(walk*.6),0.0,1.0)
+		_rig.walk(_stride_phase,_stride,pace,_move_blend,travel,float(row.lift),delta,_floor_at if _near else Callable())
 		# A boar paws the ground while it makes up its mind.
-		var pawing: bool=state=="alert" and species=="Boar" and leg.front and leg.side>0.0
-		if pawing:
+		if state=="alert" and species=="Boar" and _move_blend<.5:
 			var scrape:=sin(_time*9.0)
-			ahead=scrape*.09;shift.y+=maxf(0.0,cos(_time*9.0))*.07
-		if species=="Crab":
-			shift+=travel*ahead
-		elif species=="Turtle":
-			turn=Basis(Vector3.UP,float(leg.side)*asin(clampf(ahead/reach,-.7,.7)))
-		else:
-			var angle:=asin(clampf(ahead/reach,-.8,.8))
-			shift.y-=reach*(1.0-cos(angle))
-			if species=="Crocodile" and _swimming:angle=-1.0;shift=Vector3.ZERO
-			turn=Basis(Vector3.RIGHT,angle)
-		var node:=leg.node as Node3D
-		var pivot: Vector3=leg.pivot
-		node.transform=Transform3D(turn,pivot-turn*pivot+shift)*(leg.rest as Transform3D)
-		var knee:=leg.knee as Node3D
-		if knee!=null:knee.rotation.x=-maxf(0.0,up/lift)*.55
+			_rig.release();_rig.solve(1,(_rig.legs[1].sole as Vector3)+Vector3(0,maxf(0.0,cos(_time*9.0))*.08,scrape*.11),maxf(0.0,-scrape)*.8)
+	for index in _legs.size():
+		(_legs[index].node as Node3D).position=_rig.legs[index].at
+		_legs[index].offset=_rig.legs[index].offset
 
 ## Breathing, grazing, looking about, leaning into turns, lunging and flinching.
 func _pose_body(delta: float) -> void:
 	var running:=clampf(_ground_speed/float(DATA.TABLE[species].run),0.0,1.0)
 	var resting:=state=="idle" and _ground_speed<.05
+	var graze:=resting and _idle_kind=="graze"
 	var nod:=0.0;var look:=0.0
-	if resting and _idle_kind=="graze":nod=-.13+sin(_time*5.0+_phase)*.012
-	elif resting and _idle_kind=="look":look=sin(_time*.9+_phase)*.16+sin(_time*2.3)*.03
-	if state=="alert":nod={"Boar":-.09,"Crab":.3,"Turtle":.08}.get(species,.05) as float
-	if species=="Turtle" and state=="idle":nod*=.3
-	_pitch=lerpf(_pitch,nod,1.0-exp(-delta*4.0))
-	_look=lerpf(_look,look,1.0-exp(-delta*3.0))
-	var lunge:=sin(clampf((2.0-_bite)/.4,0.0,1.0)*PI) if _bite>1.6 else 0.0
-	var breath:=sin(_time*TAU*lerpf(.3,1.5,running)*_temper+_phase)*.018
-	var beat:=_stride_phase*TAU*2.0
-	var sway:=sin(_time*3.8+_phase)*.07 if _swimming else 0.0
-	var roll:=clampf(_yaw_rate*_ground_speed*.045,-.12,.12)+sin(_flinch*30.0)*_flinch*.5
-	if species=="Crab":roll+=sin(beat*.5)*.02*_move_blend
-	var turn:=Basis.from_euler(Vector3(_pitch+sin(beat)*.035*running*_move_blend+lunge*.12,_look+sway,roll))
-	var tall:=1.0+breath
-	_torso.transform=Transform3D(turn.scaled_local(Vector3(1.0+breath*.5,tall,1.0)),Vector3(0,_torso_rest+absf(sin(beat*.5))*.018*running,-lunge*.18))
-	for index in _ears.size():
-		# A quick flick now and then, never both ears together.
-		var flick:=pow(maxf(0.0,sin(_time*1.3+_phase+index*2.1)),30.0)
-		_ears[index].rotation.x=flick*.4
-	if _tail!=null:
-		var amplitude:=.23 if _swimming else .055
-		_tail.rotation.y=sin(_time*3.8+_phase)*amplitude
-		if _tail_middle!=null:_tail_middle.rotation.y=sin(_time*3.8+_phase-.7)*amplitude*.9
-		if _tail_tip!=null:_tail_tip.rotation.y=sin(_time*3.8+_phase-1.4)*amplitude*.8
-	var jaw:=_torso.get_node_or_null("UpperJaw") as Node3D
-	if jaw!=null:jaw.rotation.x=lerp_angle(jaw.rotation.x,-.30 if _bite>1.6 else 0.0,1-exp(-delta*14))
+	if graze:nod=-1.0
+	elif resting and _idle_kind=="look":look=sin(_time*.9+_phase)*.55+sin(_time*2.3)*.08
+	if state in ["alert","charge"] and is_instance_valid(_player):
+		# The head stays on whoever it is watching.
+		var to:=_model.global_transform.affine_inverse()*_player.global_position
+		look=clampf(atan2(-to.x,-to.z),-.7,.7)
+	_pitch=lerpf(_pitch,nod,1.0-exp(-delta*3.0))
+	_look=lerpf(_look,look,1.0-exp(-delta*4.0))
+	var close:=0.0
+	if state=="charge" and is_instance_valid(_player):close=clampf(2.0-global_position.distance_to(_player.global_position)*.5,0.0,1.0)
+	# `attack` runs 0..1 through one strike.
+	var attack:=clampf((2.0-_bite)/.6,0.0,1.0) if _bite>1.4 else 0.0
+	var strike:=sin(attack*PI)
+	var lunge:=sin(minf(attack*1.5,1.0)*PI)
+	var breath:=sin(_time*TAU*lerpf(.3,1.5,running)*_temper+_phase)
+	var beat:=_stride_phase*TAU
+	var moving:=_move_blend
+	var jolt:=sin(_flinch*30.0)*_flinch
+	var roll:=clampf(-_yaw_rate*_ground_speed*.04,-.1,.1)+jolt*.4
+	var flick:=pow(maxf(0.0,sin(_time*1.3+_phase)),30.0)
+	match species:
+		"Boar":
+			var gallop:=clampf((running-.35)*2.0,0.0,1.0)*moving
+			_rig.shift("hips",Vector3(0,-.018+breath*.004+sin(beat*2.0)*.010*moving*(1.0-gallop)+sin(beat+1.0)*.035*gallop,-lunge*.16))
+			_rig.turn("hips",sin(beat)*.085*gallop,jolt*.15,roll+sin(beat)*.02*moving*(1.0-gallop))
+			_rig.turn("spine",-sin(beat)*.07*gallop,clampf(_yaw_rate*.06,-.1,.1),0)
+			_rig.turn("chest",-sin(beat)*.04*gallop+breath*.006,clampf(_yaw_rate*.06,-.1,.1),0)
+			# Head down to root or threaten, tossed up with the tusks to strike.
+			var low: float=maxf(-_pitch,0.0)
+			var threat:=(.6 if state=="alert" else 0.0)+close
+			var root_about:=sin(_time*4.3+_phase)*low
+			_rig.turn("neck",-.42*low-.20*threat+strike*.45+sin(beat*2.0+1.0)*.035*moving,_look*.5+root_about*.07,0)
+			_rig.turn("head",-.38*low-.10*threat+strike*.35+sin(_time*11.0)*.025*low+breath*.012,_look*.5+root_about*.1,jolt*.6)
+			_rig.turn("jaw",-maxf(0.0,sin(_time*8.0))*.09*low-strike*.3-(.12 if _flinch>0.0 else 0.0))
+			_rig.turn("ear_l",flick*.5-threat*.35,0,_flinch)
+			_rig.turn("ear_r",pow(maxf(0.0,sin(_time*1.7+_phase+2.0)),30.0)*.5-threat*.35,0,-_flinch)
+			var raised:=1.0 if state in ["charge","flee","alert"] else 0.0
+			_rig.turn("tail1",-1.0*raised,sin(_time*(9.0 if state!="idle" else 2.4)+_phase)*(.25+flick*.6))
+			_rig.turn("tail2",-.3*raised,sin(_time*5.0+_phase-1.0)*.2)
+		"Crocodile":
+			var swim:=1.0 if _swimming else 0.0
+			# Belly on the ground while it rests, high-walking when it goes.
+			var down:=(1.0-moving)*(1.0-swim)*(1.0 if state in ["idle","return","wander"] else .3)
+			var sway:=sin(beat)*moving*(1.0-swim)
+			var wave:=_time*(5.2 if _ground_speed>.05 else 1.8)+_phase
+			_rig.shift("hips",Vector3(sway*.018,-.042*down+breath*.004+sin(beat*2.0)*.006*moving,-lunge*.2))
+			_rig.turn("hips",0,sway*.09+sin(wave)*.05*swim+jolt*.2,roll)
+			_rig.turn("spine",0,-sway*.11+clampf(_yaw_rate*.1,-.18,.18))
+			_rig.turn("chest",breath*.008,-sway*.07+clampf(_yaw_rate*.1,-.18,.18))
+			var gape:=maxf(close,strike)
+			# Resting crocodiles bask with the mouth open.
+			var bask:=smoothstep(.55,.8,sin(_time*.11+_phase))*down if resting else 0.0
+			_rig.turn("neck",.10*gape+(.06 if state=="alert" else 0.0),_look*.35+strike*sin(attack*9.0)*.3)
+			_rig.turn("head",.12*gape+.10*bask+sin(_time*.7+_phase)*.015,_look*.35+strike*sin(attack*11.0)*.35,strike*.3+jolt*.5)
+			var snap:=smoothstep(.45,.6,attack)
+			_rig.turn("jaw",-maxf(close*.6,.7*(1.0-snap) if attack>0.0 else 0.0)-bask*.4-(.15 if state=="alert" else 0.0)-(.2 if _flinch>0.0 else 0.0))
+			var curl:=clampf(_yaw_rate*.12,-.2,.2)
+			var strength:=.34 if _swimming else (.16*moving+.02)
+			var tail_phase:=wave if _swimming else (beat-1.2 if moving>.5 else _time*.9+_phase)
+			_rig.spine_wave(["tail1","tail2","tail3","tail4"],[.45,.7,.95,1.2],tail_phase,strength,-curl,.8)
+		"Crab":
+			var up:=(1.0 if state in ["alert","charge"] else 0.0)+(.8 if state=="flee" else 0.0)
+			up=minf(up,1.0)
+			_rig.shift("hips",Vector3(0,breath*.002+absf(sin(beat))*.006*moving+up*.012,0))
+			_rig.turn("hips",up*.14,jolt,sin(beat)*.03*moving+jolt*.6)
+			for side in [["l",-1.0],["r",1.0]]:
+				var s: float=side[1]
+				# Feeding: the claws pick at the sand and lift to the mouth in turn.
+				var pick:=maxf(0.0,sin(_time*3.0+_phase+s*1.6)) if graze else 0.0
+				_rig.turn("claw_%s_a"%side[0],up*.55-pick*.12,s*(up*.35-pick*.2))
+				_rig.turn("claw_%s_b"%side[0],up*.25+pick*.2,-s*pick*.3)
+				_rig.turn("claw_%s_d"%side[0],0,0,-s*(up*.45+absf(sin(_time*13.0))*strike*.5+pick*.25))
+				_rig.turn("eye_%s"%side[0],flick*-.5,s*sin(_time*1.1+_phase)*.12,0)
+		"Turtle":
+			var hide:=clampf((alarm if state=="flee" else 0.0),0.0,1.0)
+			_rig.shift("hips",Vector3(0,absf(sin(beat))*.008*moving+breath*.002,0))
+			_rig.turn("hips",0,sin(beat)*.05*moving,sin(beat)*.04*moving+jolt*.3)
+			_rig.shift("neck",Vector3(0,0,hide*.08))
+			_rig.turn("neck",.25*(1.0 if state=="alert" else 0.0)-.3*maxf(-_pitch,0.0),_look*.5)
+			_rig.turn("head",.15*maxf(-_pitch,0.0)*sin(_time*6.0),_look*.5)
+			_rig.turn("jaw",-maxf(0.0,sin(_time*6.0))*.12*maxf(-_pitch,0.0))
+			_rig.turn("tail",0,sin(_time*1.5+_phase)*.2)
 
 ## A suit power hit from `from`: knocks the animal back and, if it is strong
 ## enough, kills an ordinary one at once (a big one takes two).

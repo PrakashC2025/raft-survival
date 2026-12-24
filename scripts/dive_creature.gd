@@ -1,6 +1,8 @@
 extends CharacterBody3D
 const TERRAIN := preload("res://scripts/underwater_terrain.gd")
 const DATA := preload("res://scripts/animal_data.gd")
+const RIG := preload("res://scripts/animal_rig.gd")
+const FISH := preload("res://scripts/fish_visual.gd")
 var species := "Fish"
 var creature_id := ""
 var health := 20.0
@@ -13,10 +15,11 @@ var _alarm := 0.0
 var _tick := 0.0
 var _player: Node3D
 var _model: Node3D
-var _legs: Array[Node] = []
-var _tail: Node3D
+var _rig: RefCounted
+var _body: MeshInstance3D
+var _stride_phase:=0.0
+var _turn_rate:=0.0
 var _desired_velocity:=Vector3.ZERO
-var _leg_rest: Array[Vector3]=[]
 var _size:=1.0
 var _phase:=0.0
 var _beat:=0.0
@@ -31,15 +34,21 @@ func _ready() -> void:
 	collision_layer=2;collision_mask=1
 	health=maximum_health()
 	var collider:=CollisionShape3D.new();var sphere:=SphereShape3D.new();sphere.radius=.32 if species=="Fish" else (.60 if species=="Ray" else (.38 if species=="Turtle" else .24));collider.shape=sphere;add_child(collider)
-	_model=preload("res://scripts/fish_visual.gd").create(.445,true) if species=="Fish" else (preload("res://models/sea_turtle.glb") if species=="Turtle" else preload("res://models/shore_crab.glb")).instantiate() as Node3D
-	if species=="Ray":_model.free();_model=preload("res://scripts/sea_fauna_visual.gd").ray()
-	if species=="Grouper":_model.free();_model=preload("res://scripts/fish_visual.gd").create(.445,true)
-	if species=="Octopus":_model.free();_model=preload("res://scripts/hunting_visual.gd").octopus()
-	_model.scale=Vector3.ONE*(1.3 if species=="Fish" else 1.2);add_child(_model)
-	if species=="Grouper":_model.scale=Vector3(2.4,2.8,2.8)
-	_tail=_model.find_child("TailFin",true,false) as Node3D
-	_legs=_model.find_children("Leg_*","Node3D",true,false)
-	for leg in _legs:_leg_rest.append((leg as Node3D).rotation)
+	if species=="Fish":
+		_model=FISH.create(.445,true);_model.scale=Vector3.ONE*1.3;add_child(_model)
+		_body=_model.get_child(0) as MeshInstance3D
+	else:
+		# The model hangs in its own node so that size, lean and dive tilt stay
+		# apart from the skeleton's own root.
+		_model=Node3D.new();add_child(_model)
+		var skinned:=RIG.create(species);_model.add_child(skinned)
+		_rig=RIG.new(skinned,species)
+		match species:
+			# Walkers stand on the sea floor, under their collision ball.
+			"Crab":skinned.position.y=-.2;skinned.rotation.y=PI*.5;_model.scale=Vector3.ONE*1.2
+			"Octopus":skinned.position.y=-.2;_model.scale=Vector3.ONE
+			"Turtle":skinned.position.y=-.11;_model.scale=Vector3.ONE*.95
+			"Ray":_model.scale=Vector3.ONE*1.1
 	for part in _model.find_children("*","MeshInstance3D",true,false):
 		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;part.visibility_range_end=110
 		part.material_overlay=preload("res://scripts/survival_animal.gd").night_outline()
@@ -48,6 +57,66 @@ func _ready() -> void:
 	_rng.seed=hash(creature_id) if not creature_id.is_empty() else randi()
 	_size=_rng.randf_range(.88,1.14);_model.scale*=_size
 	_phase=_rng.randf()*TAU;_time=_rng.randf()*20.0;_beat=_phase;_next_pause=_rng.randf_range(2.0,9.0)
+
+## Swimming and walking poses; the beat follows the speed.
+func _pose(delta: float,pace: float,turned: float) -> void:
+	if species=="Fish":
+		if _body!=null:_body.set_instance_shader_parameter("beat_phase",_beat)
+		return
+	var bend:=clampf(-turned*.1,-.16,.16)
+	match species:
+		"Grouper":
+			_rig.spine_wave(["spine1","spine2","fluke"],[.09,.17,.30],_beat,clampf(.3+pace*.7,.3,1.2),bend)
+			_rig.turn("head",0,-sin(_beat+1.0)*.03-bend)
+			# Gulping water through the big mouth.
+			_rig.turn("jaw",-maxf(0.0,sin(_time*2.4+_phase))*.16-(.35 if _alarm>5.0 else 0.0))
+			var scull:=sin(_time*5.0+_phase)*(1.0-clampf(pace,0.0,.8))
+			_rig.turn("fin_l",0,.25+scull*.3,0);_rig.turn("fin_r",0,-.25+scull*.3,0)
+		"Ray":
+			var swell:=clampf(.55+pace*.5,.5,1.2)
+			for side in [["l",-1.0],["r",1.0]]:
+				for part in 3:
+					_rig.turn("wing_%s%d"%[side[0],part+1],0,0,float(side[1])*sin(_beat*.55-part*.75)*(.13+part*.09)*swell-bend*.3)
+			_rig.shift("hips",Vector3(0,-sin(_beat*.55)*.03*swell,0))
+			_rig.spine_wave(["tail1","tail2","tail3"],[.05,.08,.1],_beat*.3,1.0,bend)
+		"Turtle":
+			var stroke:=_beat*.5
+			for index in 4:
+				var side:=-1.0 if index%2==0 else 1.0
+				if index<2:
+					# Front flippers fly: down and back, then feathered forward and up.
+					_rig.turn("leg%d_a"%index,cos(stroke)*.3,side*sin(stroke+1.2)*.25,side*sin(stroke)*.55)
+					_rig.turn("leg%d_b"%index,cos(stroke-.8)*.25,0,side*sin(stroke-.9)*.35)
+				else:
+					_rig.turn("leg%d_a"%index,0,side*(-.35+bend*side*2.0),side*sin(stroke+2.0)*.15)
+					_rig.turn("leg%d_b"%index,0,0,side*sin(stroke+1.2)*.12)
+			_rig.turn("neck",sin(stroke+.5)*.05,-bend*2.0);_rig.turn("jaw",-maxf(0.0,sin(_time*1.3+_phase))*.08)
+			_rig.shift("hips",Vector3(0,-sin(stroke)*.015,0))
+		"Crab":
+			var moving:=clampf(pace/.2,0.0,1.0)
+			_stride_phase=fposmod(_stride_phase+pace*delta/maxf(.12*_model.scale.x,.05),1.0)
+			_rig.walk(_stride_phase,.12,0.0,moving,Vector3.RIGHT,.03,delta)
+			var up:=1.0 if _alarm>0 else 0.0
+			for side in [["l",-1.0],["r",1.0]]:
+				var s: float=side[1]
+				var pick:=maxf(0.0,sin(_time*3.0+_phase+s*1.6))*(1.0-moving)*(1.0-up)
+				_rig.turn("claw_%s_a"%side[0],up*.6-pick*.12,s*(up*.35-pick*.2))
+				_rig.turn("claw_%s_b"%side[0],up*.25+pick*.2,-s*pick*.3)
+				_rig.turn("claw_%s_d"%side[0],0,0,-s*(up*.45+pick*.25))
+				_rig.turn("eye_%s"%side[0],0,s*sin(_time*1.1+_phase)*.12,0)
+		"Octopus":
+			var moving:=clampf(pace/.25,0.0,1.0)
+			var breath:=sin(_time*1.8+_phase)
+			_rig.swell("mantle",Vector3(1.0+breath*.05,1.0+breath*.03,1.0+breath*.05))
+			_rig.turn("mantle",-.25*moving+breath*.03,sin(_time*.6)*.1,0)
+			_rig.shift("hips",Vector3(0,absf(sin(_time*3.0+_phase))*.02*moving,0))
+			for index in 8:
+				# Each arm curls on its own, faster and deeper while crawling.
+				var wave:=_time*(1.3+moving*2.4)-index*2.4
+				var reach:=.6+moving*.6
+				_rig.turn("arm%d_a"%index,maxf(0.0,sin(wave))*.10*moving,sin(wave)*.10*reach)
+				_rig.turn("arm%d_b"%index,maxf(0.0,sin(wave-1.0))*.16*moving,sin(wave-1.1)*.22*reach)
+				_rig.turn("arm%d_c"%index,maxf(0.0,sin(wave-2.0))*.25,sin(wave-2.2)*.45*reach)
 
 ## A suit power hit: one kills an ordinary creature, a big one takes two.
 func take_power(amount: float,from: Vector3) -> void:
@@ -67,17 +136,11 @@ func _physics_process(delta: float) -> void:
 	var pace:=velocity.length()
 	# The beat follows the speed, so a fleeing fish really works its tail.
 	_beat=fposmod(_beat+delta*(4.0+pace*5.0),TAU*64.0)
-	if _tail!=null:_tail.rotation.y=sin(_beat)*(.14+minf(pace,2.0)*.05)
 	var walker:=species in ["Crab","Octopus"]
-	var moving:=clampf(pace/.25,0.0,1.0)
-	for index in _legs.size():
-		var leg:=_legs[index] as Node3D
-		if species in ["Ray","Turtle"]:leg.rotation.z=sin(_beat*.45)*.28*(-1 if index%2==0 else 1)
-		elif species=="Octopus":
-			var phase:=_time*1.7-index*.8
-			leg.rotation=_leg_rest[index]+Vector3(sin(phase)*.11,sin(phase*.8)*.09,cos(phase)*.045)
-		else:leg.rotation.x=sin(_beat*1.6+index*PI)*.28*moving
-	if species=="Octopus":_model.scale.y=1.2*_size*(1+sin(_time*1.8+_phase)*.03)
+	var turned:=_turn_rate
+	_turn_rate=0.0
+	# Beyond 25 m the pose only refreshes every third frame.
+	if global_position.distance_squared_to(_player.global_position)<625.0 or Engine.get_physics_frames()%3==0:_pose(delta,pace,turned)
 	_tick+=delta
 	if _tick>=.1:
 		_steer();_tick=0
@@ -105,6 +168,7 @@ func _physics_process(delta: float) -> void:
 	if pace>.08:
 		var before:=rotation.y
 		rotation.y=lerp_angle(rotation.y,DATA.heading_of(velocity),1-exp(-delta*4))
+		_turn_rate=angle_difference(before,rotation.y)/maxf(delta,.001)
 		if not walker:
 			var ease:=1-exp(-delta*3)
 			# Lean into the turn and nose up or down with the climb.

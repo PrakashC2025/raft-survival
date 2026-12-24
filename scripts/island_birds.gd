@@ -1,8 +1,7 @@
 extends Node3D
-## Original CC0 gull GLB, wing animation and bounded huntable population.
-const GULL: PackedScene = preload("res://models/coastal_gull.glb")
+## Skinned gulls with a jointed wing stroke, and a bounded huntable population.
+const RIG := preload("res://scripts/animal_rig.gd")
 const PICKUP: PackedScene = preload("res://scenes/food_pickup.tscn")
-@export_file("*.glb") var sketchfab_bird_model := ""
 @export_range(1, 8, 1) var bird_count := 4
 @export var orbit_radius := 10.0
 @export var flight_height := 8.5
@@ -29,9 +28,6 @@ func _ready() -> void:
 		if island is Node3D and (island as Node3D).global_position.distance_to(global_position) > 30:
 			_destinations.append((island as Node3D).global_position)
 	if _destinations.is_empty(): _destinations.append(global_position+Vector3(180,0,-130))
-	var packed := GULL
-	if not sketchfab_bird_model.is_empty() and ResourceLoader.exists(sketchfab_bird_model):
-		packed = load(sketchfab_bird_model) as PackedScene
 	_call_audio = AudioStreamPlayer3D.new()
 	_call_audio.name = "GullCall"
 	_call_audio.unit_size = 14.0
@@ -43,7 +39,7 @@ func _ready() -> void:
 		bird.name = "IslandBird_%02d" % i
 		bird.add_to_group("no_collision")
 		add_child(bird)
-		var model := packed.instantiate() as Node3D
+		var model := RIG.create("Bird")
 		bird.add_child(model)
 		for candidate in model.find_children("*", "MeshInstance3D", true, false):
 			(candidate as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -59,8 +55,7 @@ func _ready() -> void:
 		shape.shape = sphere
 		target.add_child(shape)
 		bird.add_child(target)
-		_birds.append({"root": bird, "target": target, "left": model.find_child("WingLeft", true, false),
-			"right": model.find_child("WingRight", true, false), "phase": TAU * float(i) / float(maxi(bird_count, 1)),
+		_birds.append({"root": bird, "target": target, "rig": RIG.new(model, "Bird"), "phase": TAU * float(i) / float(maxi(bird_count, 1)),
 			"radius": orbit_radius + i % 2 * 2.0, "speed": 0.10 + i % 3 * 0.018,
 			"height": flight_height + i % 2 * 1.2, "state": "flying", "cooldown": 0.0, "fall_speed": 0.0,
 			"origin": global_position, "travel": 0.0, "bank": 0.0, "flap": randf()*TAU})
@@ -94,6 +89,7 @@ func _physics_process(delta: float) -> void:
 				data["state"] = "flying"
 				bird.visible = true
 				(data["target"] as Area3D).collision_layer = 2
+				for wing in ["neck","head","tail","wing_l1","wing_l2","wing_l3","wing_r1","wing_r2","wing_r3"]:(data.rig as RefCounted).turn(wing,0.0)
 			continue
 		if data["state"] == "falling":
 			data["fall_speed"] = float(data["fall_speed"]) + 9.8 * delta
@@ -102,7 +98,9 @@ func _physics_process(delta: float) -> void:
 			var ray := PhysicsRayQueryParameters3D.create(before, after + Vector3.DOWN * 0.12, 1)
 			var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 			bird.global_position = after
-			bird.rotation.z += delta * 2.0
+			bird.rotation.z += delta * 5.0
+			bird.rotation.x = move_toward(bird.rotation.x, -.9, delta * 2.0)
+			(data.rig as RefCounted).limp(.8)
 			if not hit.is_empty() or after.y <= 0.1:
 				var at: Vector3 = hit["position"] if not hit.is_empty() else Vector3(after.x, 0.15, after.z)
 				var actor:=get_tree().get_first_node_in_group("player")
@@ -132,12 +130,11 @@ func _physics_process(delta: float) -> void:
 		bird.rotation = Vector3(asin(clampf(tangent.y,-.6,.6))*.6, yaw, float(data.bank)+sin(phase * 2.0) * 0.04)
 		# Wing beats come in bursts with glides between, faster when climbing.
 		var burst := smoothstep(-.25,.35,sin(_time*.9+float(data["phase"])*3.0)+tangent.y*3.0)
-		data.flap = fposmod(float(data.flap)+delta*(5.6+maxf(0.0,tangent.y)*5.0),TAU)
-		var flap := lerpf(.09,sin(float(data.flap))*.48,burst)
-		if data["left"] != null:
-			(data["left"] as Node3D).rotation.z = flap
-		if data["right"] != null:
-			(data["right"] as Node3D).rotation.z = -flap
+		data.flap = fposmod(float(data.flap)+delta*(15.0+maxf(0.0,tangent.y)*14.0),TAU)
+		# Far birds are a few pixels: pose them every third frame.
+		var viewer := get_viewport().get_camera_3d()
+		if viewer == null or viewer.global_position.distance_squared_to(pos) < 2500.0 or Engine.get_physics_frames()%3 == 0:
+			(data.rig as RefCounted).flap(float(data.flap), burst)
 
 func flight_position(data: Dictionary, at_time: float) -> Vector3:
 	if migrating:

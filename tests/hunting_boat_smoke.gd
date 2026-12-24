@@ -111,15 +111,15 @@ func predator_probe() -> void:
 		if root.get_node("Stats").health<100:break
 	check(root.get_node("Stats").health==90,"A close boar attack damages health once")
 	boar.call("_physics_process",.16);check(root.get_node("Stats").health==90,"Boar bite cooldown prevents damage every frame")
-	check(boar._animation!=null and boar._animation.has_animation("Walk") and boar._animation.get_animation("Walk").loop_mode==Animation.LOOP_LINEAR,"The full boar has a looping skeletal walk")
-	check(boar._model.find_child("PhotographedBoarHead",true,false)!=null and boar._model.find_child("SmoothFullBoarBody",true,false)!=null,"The detailed scanned boar head is attached to a complete animated body")
+	check(boar._rig!=null and boar._rig.skeleton.get_bone_count()>20 and boar._rig.legs.size()==4,"The full boar walks on a jointed skeleton with four legs")
+	check(boar._model.find_children("*","MeshInstance3D",true,false).size()==1 and boar._rig.has_bone("jaw") and boar._rig.has_bone("head"),"Head, jaw and body are one continuous skinned mesh")
 	var island_boar:=wildlife.animals.filter(func(a):return a.species=="Boar")[0] as Node3D
 	camera.global_position=island_boar.global_position+Vector3(2.5,1.5,2.5);camera.look_at(island_boar.global_position+Vector3.UP*.6);camera.current=true
 	player.get_node("CanvasLayer").hide();await shot("boar");player.get_node("CanvasLayer").show()
 	var croc: CharacterBody3D=load("res://scripts/survival_animal.gd").new();croc.species="Crocodile";current_scene.add_child(croc);croc.position=Vector3(244,1.2,-80);croc.home=croc.position;croc.set_physics_process(false)
 	player.global_position=croc.global_position+Vector3(0,.8,-1);croc.call("_physics_process",.16)
 	check(root.get_node("Stats").health==76 and croc.health==90,"A crocodile retains its distinct health and close bite in rain")
-	check(croc._animation!=null and croc._animation.has_animation("Attack") and croc._animation.get_animation("Walk").loop_mode==Animation.LOOP_LINEAR,"The crocodile has actual skeletal bite and looping locomotion clips")
+	check(croc._rig!=null and croc._rig.has_bone("jaw") and croc._rig.has_bone("tail4") and croc._rig.legs.size()==4,"The crocodile has a jaw, a jointed tail and four legs on one skeleton")
 	var coastal_croc:=wildlife.animals.filter(func(a):return a.species=="Crocodile")[0] as Node3D
 	for view in 16:
 		var from:=coastal_croc.global_position+Vector3(cos(view*TAU/16)*3.2,1.8,sin(view*TAU/16)*3.2)

@@ -7,6 +7,8 @@ uniform vec4 body_colour : source_color = vec4(1.0);
 uniform float daylight = 1.0;
 // True for a single fish node: its world position picks its own swim rhythm.
 uniform bool single_fish = false;
+// A lone fish passes its own tail beat, which follows its speed.
+instance uniform float beat_phase = -1.0;
 varying vec3 sea_point;
 varying float back;
 varying flat float fish_seed;
@@ -16,10 +18,11 @@ void vertex(){
 	fish_seed = single_fish ? fract(dot(floor(MODEL_MATRIX[3].xyz * 4.0), vec3(.137, .071, .213))) * 40.0 : float(INSTANCE_ID);
 	float tail = smoothstep(-.14, .30, VERTEX.z);
 	float speed = 6.5 + fract(fish_seed * .37) * 2.5;
-	float wave = sin(TIME * speed + fish_seed * .73 - VERTEX.z * 13.0);
+	float beat = beat_phase < 0.0 ? TIME * speed + fish_seed * .73 : beat_phase * 1.6;
+	float wave = sin(beat - VERTEX.z * 13.0);
 	VERTEX.x += wave * (.004 + tail * tail * .042);
 	// The head swings a little the other way, as a real fish's does.
-	VERTEX.x -= sin(TIME * speed + fish_seed * .73) * .006 * (1.0 - tail);
+	VERTEX.x -= sin(beat) * .006 * (1.0 - tail);
 	sea_point=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
 	back = (MODEL_NORMAL_MATRIX*NORMAL).y;
 }

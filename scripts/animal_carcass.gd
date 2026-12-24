@@ -11,7 +11,13 @@ var _fall_from:=Vector3.ZERO
 var _fall_turn:=0.0
 var _rest:=Transform3D.IDENTITY
 const FALL_TIME:=.7
-const MODELS:={"Boar":"hunting_boar","Crocodile":"hunting_crocodile","Crab":"shore_crab","Turtle":"sea_turtle","Bird":"coastal_gull","Fish":"coastal_fish","Grouper":"coastal_fish","Ray":"coastal_fish","Octopus":"shore_crab","Shark":"reef_shark"}
+const RIG:=preload("res://scripts/animal_rig.gd")
+const FISH:=preload("res://scripts/fish_visual.gd")
+## Species that leave a whole body behind.
+const MODELS:={"Boar":"boar","Crocodile":"crocodile","Crab":"crab","Turtle":"turtle","Bird":"gull","Fish":"fish","Grouper":"grouper","Ray":"ray","Octopus":"octopus","Shark":"shark"}
+## How each body lies: size, roll onto its side, and the offset that rests it on the ground.
+const LIE:={"Boar":[1.0,PI/2,Vector3(.6,.22,0)],"Crocodile":[1.0,.1,Vector3(0,.03,0)],"Crab":[1.1,.06,Vector3(0,.012,0)],"Turtle":[.8,.05,Vector3(0,.0,0)],"Bird":[.9,.18,Vector3(0,.06,0)],"Grouper":[1.0,PI/2,Vector3(0,.17,0)],"Ray":[.6,.04,Vector3(0,.04,0)],"Octopus":[.8,.1,Vector3(0,.0,0)],"Shark":[.9,.55,Vector3(0,.46,0)]}
+var _rig: RefCounted
 
 func _ready() -> void:
 	loot_bag=true;capacity=30;contents.resize(capacity)
@@ -25,25 +31,14 @@ func _ready() -> void:
 
 static func make_visual(kind: String) -> Node3D:
 	var root:=Node3D.new();root.name="Hunted"+kind
-	var path: String="res://models/"+str(MODELS.get(kind,"raw_meat"))+".glb"
-	var model: Node3D=preload("res://scripts/model_fallback.gd").scene(path).instantiate();root.add_child(model)
-	if kind in ["Ray","Octopus"]:
-		root.remove_child(model);model.free();model=preload("res://scripts/sea_fauna_visual.gd").ray() if kind=="Ray" else preload("res://scripts/hunting_visual.gd").octopus();root.add_child(model)
-	for animation in model.find_children("*","AnimationPlayer",true,false):
-		animation.stop();animation.active=false
-	if kind=="Boar":model.rotation.z=PI/2;model.position.y=.27
-	elif kind=="Crocodile":
-		for mesh in model.find_children("*","MeshInstance3D",true,false):
-			var skin:=ShaderMaterial.new();skin.shader=preload("res://shaders/hunting_real_croc.gdshader");skin.set_shader_parameter("skin_photo",preload("res://models/hunting_crocodile_Image_7.png"));skin.set_shader_parameter("source_details",preload("res://models/hunting_crocodile_croc_diffuse.png"));mesh.material_override=skin
-	else:
-		# Fit small game to a carryable body without changing its source resource.
-		var bounds:=AABB();var found:=false
-		for mesh in model.find_children("*","MeshInstance3D",true,false):
-			var mesh_transform: Transform3D=mesh.transform;var ancestor:=mesh.get_parent()
-			while ancestor!=model:mesh_transform=(ancestor as Node3D).transform*mesh_transform;ancestor=ancestor.get_parent()
-			var box: AABB=mesh_transform*mesh.get_aabb();bounds=bounds.merge(box) if found else box;found=true
-		var display_length: float={"Shark":2.2,"Grouper":1.1,"Ray":.9,"Turtle":.75}.get(kind,.65)
-		var fit:=display_length/maxf(bounds.size.length(),.01);model.scale=Vector3.ONE*fit;model.position=-bounds.get_center()*fit+Vector3.UP*.18;model.rotation.z=.6
+	if kind=="Fish":
+		var fish:=FISH.create(.65);fish.rotation.x=PI/2;fish.position.y=.06;root.add_child(fish);return root
+	if not LIE.has(kind):
+		root.add_child(preload("res://scripts/model_fallback.gd").scene("res://models/raw_meat.glb").instantiate());return root
+	var model:=RIG.create(kind);root.add_child(model)
+	var lie: Array=LIE[kind]
+	model.scale=Vector3.ONE*float(lie[0]);model.rotation.z=float(lie[1]);model.position=lie[2]
+	RIG.new(model,kind).limp(1.0)
 	return root
 
 func interaction_caption() -> String:return "HUNTED "+species.to_upper()
@@ -58,6 +53,7 @@ func play_fall(at: Vector3,yaw: float,push: Vector3) -> void:
 		var goal:=global_position+push
 		var ground:=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(goal+Vector3.UP*1.2,goal+Vector3.DOWN*1.5,1))
 		if not ground.is_empty() and absf(Vector3(ground.position).y-at.y)<.8:global_position=Vector3(ground.position)+Vector3.UP*.02
+	_rig=RIG.new(model,species) if LIE.has(species) else null
 	_rest=model.transform;_fall=0.0;_fall_from=to_local(at);_fall_turn=model.rotation.z
 	_pose_fall()
 
@@ -67,6 +63,8 @@ func _pose_fall() -> void:
 	var drop:=t*t
 	model.transform=_rest
 	model.rotation.z=_fall_turn*drop
+	# The legs buckle and the neck drops as it goes over.
+	if _rig!=null:_rig.limp(smoothstep(0.0,.9,t))
 	# Slides out of the hit with a small hop, then thumps down once.
 	model.position=_fall_from.lerp(_rest.origin,1.0-(1.0-t)*(1.0-t))+Vector3.UP*(sin(t*PI)*.16+(maxf(0.0,sin((t-.8)*5.0*PI))*.03 if t>.8 else 0.0))
 

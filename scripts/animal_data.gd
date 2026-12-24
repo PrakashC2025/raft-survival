@@ -6,8 +6,8 @@ extends RefCounted
 ## Speeds in m/s, turn in radians per second, stride = metres per full leg cycle.
 const TABLE:={
 	"Boar":{"lift":.07,"health":60.0,"power":2,"walk":.75,"run":2.8,"accel":3.2,"turn":2.4,"stride":.5,"run_stride":.95,"leash":22.0,"roam":10.0,"clip":.7},
-	"Crocodile":{"lift":.05,"health":90.0,"power":2,"walk":.6,"run":3.2,"accel":2.6,"turn":1.7,"stride":.32,"run_stride":.6,"leash":20.0,"roam":9.0,"clip":.6},
-	"Crab":{"lift":.025,"health":30.0,"power":1,"walk":.3,"run":.9,"accel":4.0,"turn":4.0,"stride":.07,"run_stride":.11,"leash":7.0,"roam":4.5,"clip":.45},
+	"Crocodile":{"lift":.05,"health":90.0,"power":2,"walk":.6,"run":3.2,"accel":2.6,"turn":1.7,"stride":.55,"run_stride":.85,"leash":20.0,"roam":9.0,"clip":.6},
+	"Crab":{"lift":.025,"health":30.0,"power":1,"walk":.3,"run":.9,"accel":4.0,"turn":4.0,"stride":.1,"run_stride":.14,"leash":7.0,"roam":4.5,"clip":.45},
 	"Turtle":{"lift":.02,"health":30.0,"power":1,"walk":.18,"run":.4,"accel":.7,"turn":1.1,"stride":.22,"run_stride":.3,"leash":7.0,"roam":5.0,"clip":.2},
 	"Fish":{"health":20.0,"power":1},
 	"Grouper":{"health":40.0,"power":2},

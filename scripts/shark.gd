@@ -1,6 +1,6 @@
 extends CharacterBody3D
-const OBJECT_MATERIALS := preload("res://scripts/object_materials.gd")
-## Lightweight low-poly ocean predator. Mostly it only circles a swimmer at a
+const RIG := preload("res://scripts/animal_rig.gd")
+## Lightweight ocean predator. Mostly it only circles a swimmer at a
 ## distance and leaves. A real attack is rare, clearly announced (fin, circling
 ## closer, splashes) and can be broken off with a hit. RaftDefense can also send
 ## one shark to gnaw at an outer raft foundation while the survivor is aboard.
@@ -24,9 +24,9 @@ var _ocean: Ocean = null
 var _home := Vector3.ZERO
 var _time := 0.0
 var _bite_timer := 0.0
-var _body_material: ShaderMaterial
-var _was_flashing := false
-var _tail_fin: Node3D
+var _rig: RefCounted
+var _gape := 0.0
+var _frame := 0
 var _hit_flash := 0.0
 var _encounter := 0.0
 var _encounter_cooldown := 240.0
@@ -52,7 +52,6 @@ var _raft_time := 0.0
 var _raft_bites := 0
 var _raft_goal := Vector3.ZERO
 var _raft_speed := 0.0
-static var _skin: ShaderMaterial
 const RAFT_WARNING := 6.0
 const RAFT_MAX_BITES := 3
 const RAFT_MAX_TIME := 50.0
@@ -69,8 +68,13 @@ func _ready() -> void:
 	_visit_cooldown = _rng.randf_range(25,70)
 	_size = _rng.randf_range(.9,1.12);_phase = _rng.randf()*TAU
 	_heading = _rng.randf_range(-PI,PI);_orbit = _phase
-	_build_visual()
-	_visual = get_node("SharkVisual") as Node3D
+	_visual = RIG.create("Shark")
+	_visual.name = "SharkVisual"
+	add_child(_visual)
+	for part in _visual.find_children("*","MeshInstance3D",true,false):
+		(part as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		(part as MeshInstance3D).material_overlay = preload("res://scripts/survival_animal.gd").night_outline()
+	_rig = RIG.new(_visual,"Shark")
 	_visual.scale = Vector3.ONE*_size
 	_splash_audio = AudioStreamPlayer3D.new();_splash_audio.unit_size = 8;_splash_audio.max_distance = 40;add_child(_splash_audio)
 
@@ -88,6 +92,9 @@ func _physics_process(delta: float) -> void:
 		_dying -= delta
 		_visual.rotation.z = move_toward(_visual.rotation.z, PI, delta*3.0)
 		global_position.y -= delta*.6
+		_phase += delta*7.0
+		_rig.spine_wave(["spine1","spine2","spine3","fluke"],[.05,.09,.13,.18],_phase,clampf(_dying-.6,0.0,1.0))
+		_rig.turn("jaw",-.3)
 		if _dying <= 0.0: queue_free()
 		return
 	_encounter = maxf(0.0, _encounter - delta)
@@ -97,10 +104,6 @@ func _physics_process(delta: float) -> void:
 	_flee = maxf(0.0, _flee - delta)
 	_bite_timer = maxf(0.0, _bite_timer - delta)
 	_hit_flash = maxf(0.0, _hit_flash - delta)
-	var flashing := _hit_flash > 0.0
-	if _body_material != null and flashing != _was_flashing:
-		_body_material.set_shader_parameter("base_color", Color(0.9, 0.48, 0.35) if flashing else Color(0.22, 0.31, 0.34))
-		_was_flashing = flashing
 
 	var chasing := false
 	var surfaced := false
@@ -200,9 +203,28 @@ func _swim(delta: float, player: Node3D, target: Vector3, speed: float, turn_lim
 	var ease := 1.0-exp(-delta*5.0)
 	_visual.rotation.z = lerpf(_visual.rotation.z,clampf(_yaw_rate*_speed*.09,-.45,.45),ease)
 	_visual.rotation.x = lerpf(_visual.rotation.x,atan2(vertical,maxf(1.0,_speed)),ease)
-	_visual.rotation.y = sin(_phase)*.05
-	if _tail_fin != null:
-		_tail_fin.rotation.y = -sin(_phase+.8) * 0.28
+	_frame += 1
+	var far := global_position.distance_squared_to(player.global_position) > 900.0
+	if not far or _frame%3 == 0:
+		_pose(delta*(3.0 if far else 1.0),player,chasing)
+
+## The swimming wave grows toward the tail, the body curves into a turn, the
+## head steers against it and the jaws open as it closes on a swimmer.
+func _pose(delta: float, player: Node3D, chasing: bool) -> void:
+	var strength := clampf(.3+_speed*.22,.3,1.25)
+	var bend := clampf(-_yaw_rate*.07,-.14,.14)
+	_rig.spine_wave(["spine1","spine2","spine3","fluke"],[.055,.10,.17,.26],_phase,strength,bend)
+	var close := 0.0
+	if chasing: close = clampf((6.0-global_position.distance_to(player.global_position))/3.0,0.0,1.0)
+	# Just after a bite the jaws snap once or twice before shutting.
+	if _bite_timer > 5.0: close = absf(sin((6.0-_bite_timer)*14.0))
+	_gape = lerpf(_gape,close,1.0-exp(-delta*12.0))
+	var jolt := sin(_hit_flash*50.0)*_hit_flash
+	_rig.turn("hips",0.0,-sin(_phase+.6)*.022*strength+jolt,jolt*.8)
+	_rig.turn("head",.22*_gape,-sin(_phase+1.1)*.03*strength-bend*1.4+jolt)
+	_rig.turn("jaw",-.62*_gape-.04*maxf(0.0,sin(_time*2.1)))
+	for side in [["l",-1.0],["r",1.0]]:
+		_rig.turn("fin_%s"%side[0],0.0,0.0,float(side[1])*clampf(_yaw_rate*float(side[1])*.2,-.2,.2)-float(side[1])*.12*_gape)
 
 func _tell(player: Node3D, text: String) -> void:
 	if player.has_method("_hud_toast"): player.call("_hud_toast",text)
@@ -342,89 +364,3 @@ func can_attack(player: Node3D) -> bool:
 func _clear_bite(player: Node3D) -> bool:
 	var query := PhysicsRayQueryParameters3D.create(global_position,player.global_position,1,[get_rid(),player.get_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
-
-func _build_visual() -> void:
-	if ResourceLoader.exists("res://models/reef_shark.glb"):
-		var imported := (load("res://models/reef_shark.glb") as PackedScene).instantiate() as Node3D
-		imported.name = "SharkVisual"
-		add_child(imported)
-		_tail_fin = imported.find_child("TailFin",true,false) as Node3D
-		if _skin==null:_skin=ShaderMaterial.new();_skin.shader=preload("res://shaders/shark_skin.gdshader")
-		for node in imported.find_children("*","MeshInstance3D",true,false):
-			(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var original:Material=node.get_active_material(0)
-			if original is BaseMaterial3D and (original as BaseMaterial3D).albedo_color.v<.07:continue
-			(node as MeshInstance3D).material_override = _skin
-		return
-	var visual := Node3D.new()
-	visual.name = "SharkVisual"
-	add_child(visual)
-	_body_material = OBJECT_MATERIALS.make(OBJECT_MATERIALS.Kind.FOOD, Color(0.22, 0.31, 0.34), 0.36).duplicate() as ShaderMaterial
-	var belly_material := _material(Color(0.76, 0.81, 0.81), 0.64)
-	var eye_material := _material(Color(0.018, 0.026, 0.035), 0.18)
-
-	var body := SphereMesh.new()
-	body.radius = 0.78
-	body.height = 2.45
-	body.radial_segments = 20
-	body.rings = 10
-	_add_mesh(visual, "Body", body, _body_material, Vector3(0.0, 0.0, 0.0), Vector3(0.58, 0.48, 1.55))
-	var belly := SphereMesh.new()
-	belly.radius = 0.67
-	belly.height = 2.2
-	belly.radial_segments = 10
-	belly.rings = 4
-	_add_mesh(visual, "Belly", belly, belly_material, Vector3(0.0, -0.22, 0.02), Vector3(0.48, 0.19, 1.28))
-
-	var fin := CylinderMesh.new()
-	fin.top_radius = 0.015
-	fin.bottom_radius = 0.33
-	fin.height = 0.83
-	fin.radial_segments = 5
-	fin.rings = 1
-	_add_mesh(visual, "DorsalFin", fin, _body_material, Vector3(0.0, 0.53, 0.05), Vector3.ONE)
-	var rear_fin := CylinderMesh.new()
-	rear_fin.top_radius = 0.015
-	rear_fin.bottom_radius = 0.28
-	rear_fin.height = 0.82
-	rear_fin.radial_segments = 5
-	rear_fin.rings = 1
-	_tail_fin = Node3D.new()
-	_tail_fin.name = "TailFin"
-	_tail_fin.position = Vector3(0.0, 0.0, 1.65)
-	visual.add_child(_tail_fin)
-	_add_mesh(_tail_fin, "UpperTail", rear_fin, _body_material, Vector3(0.0, 0.3, 0.0), Vector3(1.0, 0.74, 0.68))
-	_add_mesh(_tail_fin, "LowerTail", rear_fin, _body_material, Vector3(0.0, -0.28, 0.0), Vector3(1.0, 0.62, 0.65), Vector3(PI, 0.0, 0.0))
-
-	var pectoral := CylinderMesh.new()
-	pectoral.top_radius = 0.01
-	pectoral.bottom_radius = 0.23
-	pectoral.height = 0.92
-	pectoral.radial_segments = 4
-	pectoral.rings = 1
-	_add_mesh(visual, "LeftFin", pectoral, _body_material, Vector3(-0.43, -0.2, 0.24), Vector3(0.8, 0.48, 1.0), Vector3(0.0, 0.0, -1.0))
-	_add_mesh(visual, "RightFin", pectoral, _body_material, Vector3(0.43, -0.2, 0.24), Vector3(0.8, 0.48, 1.0), Vector3(0.0, 0.0, 1.0))
-
-	var eye := SphereMesh.new()
-	eye.radius = 0.075
-	eye.height = 0.15
-	eye.radial_segments = 8
-	eye.rings = 4
-	_add_mesh(visual, "LeftEye", eye, eye_material, Vector3(-0.29, 0.12, -0.64), Vector3.ONE)
-	_add_mesh(visual, "RightEye", eye, eye_material, Vector3(0.29, 0.12, -0.64), Vector3.ONE)
-
-func _add_mesh(parent: Node3D, node_name: String, mesh: Mesh, material: Material,
-		at: Vector3, mesh_scale: Vector3, mesh_rotation: Vector3 = Vector3.ZERO) -> void:
-	var instance := MeshInstance3D.new()
-	instance.name = node_name
-	instance.mesh = mesh
-	instance.material_override = material
-	instance.material_overlay = preload("res://scripts/survival_animal.gd").night_outline()
-	instance.position = at
-	instance.scale = mesh_scale
-	instance.rotation = mesh_rotation
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(instance)
-
-func _material(color: Color, roughness: float) -> Material:
-	return OBJECT_MATERIALS.make(OBJECT_MATERIALS.Kind.FOOD, color, roughness)
