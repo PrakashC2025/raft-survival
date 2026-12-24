@@ -51,8 +51,8 @@ static func surface(hit: Dictionary, guns: Node) -> String:
 
 ## `size` 1 is a palm blast; the Arc Cannon and the shockwave are about 2.
 func burst(kind: String, hit: Dictionary, at: Vector3, size: float) -> void:
-	effects.flare_light(at+Vector3.UP*.4,BLUE,6.0*size,.45)
-	effects.ring(at,.2,3.2*size,.32,Color(.5,.85,1,.8))
+	effects.flare_light(at+Vector3.UP*.4,BLUE,11.0*size,.45)
+	effects.ring(at,.2,5.0*size,.32,Color(.5,.85,1,.8))
 	var normal: Vector3 = hit.get("normal",Vector3.UP)
 	match kind:
 		"water":
@@ -63,21 +63,22 @@ func burst(kind: String, hit: Dictionary, at: Vector3, size: float) -> void:
 			effects.flare_light(at+Vector3.DOWN*.8,Color(.3,.85,1),9.0*size,.6)
 			_hurt(at,2.6*size,30.0*size)
 		"ground":
-			effects.surfaces.pit(at,normal,1.15*size)
-			effects.explosion(at+normal*.2,.85*size)
+			effects.surfaces.pit(at,normal,1.5*size)
+			effects.explosion(at+normal*.5,1.9*size)
+			effects.dust(at,2.0*size)
 			var turn := randf()*TAU
-			for step in 2+int(size>1.4):
-				var side := Vector3(cos(turn+step*2.1),0,sin(turn+step*2.1))*size*1.25
-				ignite(_ground(at+side),.55+.3*size)
-			burn_grass(at,2.0*size)
+			for step in 3+2*int(size>1.4):
+				var side := Vector3(cos(turn+step*2.1),0,sin(turn+step*2.1))*size*1.7
+				ignite(_ground(at+side),.9+.5*size)
+			burn_grass(at,2.8*size)
 		"wood":
-			effects.explosion(at,.55*size)
+			effects.explosion(at,.95*size)
 			ignite(at+normal*.05,.6)
 			effects.scorch(at,normal,hit.collider,2.2*size)
 		"stone":
 			effects.sparks(at,normal,24,Color(1,.72,.35))
 			effects.dust(at,1.3*size)
-			effects.explosion(at+normal*.15,.5*size)
+			effects.explosion(at+normal*.15,.95*size)
 			effects.scorch(at,normal,hit.collider,2.4*size)
 			effects.surfaces.sand(at,normal,900.0*size,Color(.42,.42,.44),false)
 		"flesh": effects.explosion(at,.4*size)

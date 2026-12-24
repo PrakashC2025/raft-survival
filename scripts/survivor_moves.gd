@@ -2,7 +2,7 @@ extends Node
 ## Plain human things: sitting down, carrying a log on the shoulder, digging
 ## with bare hands, and the "smart move" that puts the right tool in the hand.
 const CONTACT := preload("res://scripts/contact_audio.gd")
-const LOG_AT := Vector3(.25,.60,.02)
+const LOG_AT := Vector3(.29,.44,.02)
 var player: CharacterBody3D
 var sitting := false
 var seat := 0.0                      # 0 standing, 1 seated
