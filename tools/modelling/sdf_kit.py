@@ -527,7 +527,7 @@ def build(asset, pieces, out_dir, size=2048, scale=1.0, glow=False, charts=False
         image.colorspace_settings.name = "sRGB" if which in ("albedo", "glow") else "Non-Color"
         slot.image = image
         for use in users.values(): use(which)
-        scene.cycles.samples = 12 if which in ("orm", "albedo") else 4
+        scene.cycles.samples = 3
         for index, (high, low) in enumerate(zip(highs, lows.values())):
             bpy.ops.object.select_all(action="DESELECT"); high.select_set(True); low.select_set(True); bpy.context.view_layer.objects.active = low
             bake.use_clear = index == 0

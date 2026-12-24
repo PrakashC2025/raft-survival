@@ -778,15 +778,23 @@ func _kick_sand(sprinting: bool, splash: bool = false) -> void:
 			emitter.initial_velocity_min = 0.35
 			emitter.initial_velocity_max = 0.9
 			emitter.gravity = Vector3(0, -6.0, 0)
-			emitter.scale_amount_min = 0.5
+			emitter.scale_amount_min = 0.25
 			emitter.scale_amount_max = 1.0
 			var grain := QuadMesh.new()
-			grain.size = Vector2(0.035, 0.035)
+			grain.size = Vector2(0.05, 0.05)
 			var material := StandardMaterial3D.new()
 			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			material.vertex_color_use_as_albedo = true
+			# A soft round fleck of sand or water, never a square card.
+			var soft := GradientTexture2D.new()
+			soft.width = 16; soft.height = 16
+			soft.fill = GradientTexture2D.FILL_RADIAL
+			soft.fill_from = Vector2(.5,.5); soft.fill_to = Vector2(.5,.02)
+			soft.gradient = Gradient.new()
+			soft.gradient.set_color(0, Color.WHITE); soft.gradient.set_color(1, Color(1,1,1,0))
+			material.albedo_texture = soft
 			grain.material = material
 			emitter.mesh = grain
 			var fade := Gradient.new()
@@ -799,7 +807,10 @@ func _kick_sand(sprinting: bool, splash: bool = false) -> void:
 	puff.color = Color(0.86, 0.95, 1.0) if splash else Color(0.80, 0.70, 0.52)
 	puff.amount = 14 if (sprinting or splash) else 8
 	puff.initial_velocity_max = 1.3 if (sprinting or splash) else 0.9
-	puff.global_position = global_position + Vector3.UP * 0.04 - global_transform.basis.z * 0.12
+	# At the shoe that has just come down, not at the waist.
+	var shoes := _footing()
+	puff.global_position = (shoes[0] if not shoes.is_empty() else global_position + Vector3.DOWN * 0.95) + Vector3.UP * 0.03
+	if splash and is_instance_valid(ocean): puff.global_position.y = maxf(puff.global_position.y, float(ocean.call("get_height", global_position)))
 	puff.restart()
 
 
@@ -819,7 +830,17 @@ func _stamp_sand_footprint() -> void:
 	var travel := Vector3(velocity.x, 0.0, velocity.z)
 	if travel.length_squared() < 0.05:
 		travel = -global_transform.basis.z
-	_footprint_manager.call("stamp", hit["position"], hit["normal"], travel)
+	# The print lies exactly under the shoe that has just come down.
+	var shoes := _footing()
+	if shoes.is_empty() or (shoes[0] as Vector3).distance_to(hit["position"]) > 0.9:
+		_footprint_manager.call("stamp", hit["position"], hit["normal"], travel)
+	else:
+		_footprint_manager.call("stamp", shoes[0], hit["normal"], shoes[1], false)
+
+func _footing() -> Array:
+	var rig := _survivor_animator.get_parent().find_child("Skeleton3D",true,false) as Skeleton3D if _survivor_animator != null else null
+	var pose := rig.get_node_or_null("HeldArmPose") if rig != null else null
+	return pose.feet.planted() if pose != null else []
 
 
 # ============================================================

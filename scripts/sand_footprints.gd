@@ -16,7 +16,7 @@ var _alternate_side := false
 
 func _ready() -> void:
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(0.28, 0.48)
+	plane.size = Vector2(0.27, 0.33)
 	plane.subdivide_width = 1
 	plane.subdivide_depth = 1
 	for i in range(POOL_SIZE):
@@ -36,7 +36,7 @@ func _ready() -> void:
 		_ages.append(-1.0)
 
 
-func stamp(world_position: Vector3, surface_normal: Vector3, travel_direction: Vector3) -> void:
+func stamp(world_position: Vector3, surface_normal: Vector3, travel_direction: Vector3, spread := true) -> void:
 	if _decals.is_empty():
 		return
 	var normal := surface_normal.normalized()
@@ -57,7 +57,7 @@ func stamp(world_position: Vector3, surface_normal: Vector3, travel_direction: V
 	_next_index = (_next_index + 1) % POOL_SIZE
 	decal.global_transform = Transform3D(
 		Basis(right, normal, forward),
-		world_position + normal * 0.018 + right * side * 0.085
+		world_position + normal * 0.012 + (right * side * 0.085 if spread else forward * 0.075)
 	)
 	decal.visible = true
 	_ages[_decals.find(decal)] = 0.0

@@ -9,11 +9,15 @@ var _thumb_bones: Array[int]=[]
 var _spine := -1
 var _cached := false
 
+const TWO_HANDED := ["Fishing Rod","Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Harpoon Gun","Net Gun"]
+var _loose := 0.0
+var feet := preload("res://scripts/feet_ground.gd").new()
 const EXTRA := preload("res://scripts/suit_pose.gd")
 func _process_modification() -> void:
 	var rig := get_skeleton()
 	var free := rig!=null and player!=null and wrist>=0 and int(player.get("cam_mode"))>=1 and not is_instance_valid(player.get("boat_vehicle"))
 	if free: EXTRA.body(self,rig,player)
+	if rig!=null and player!=null and player.is_inside_tree() and not is_instance_valid(player.get("boat_vehicle")): feet.place(self,rig,player)
 	# A tucked roll keeps both hands at the shins, unless the blade is cutting.
 	var dodge := player.get_node_or_null("Dodge") if free else null
 	if dodge==null or not dodge.rolling() or player.get_node("PowerSword").striking(): _pose_hands()
@@ -69,10 +73,20 @@ func _pose_hands() -> void:
 		rig.set_bone_pose_rotation(_spine,Quaternion.from_euler(pose.torso)*torso)
 	var aim := (player.get("camera") as Camera3D).global_basis.orthonormalized()
 	var target := player.global_transform*Vector3(0.30,0.18,0.0)-aim.z*0.32
+	# A tool that is not in use hangs from a loose arm that swings with the
+	# steps; the arm comes up when it works or aims.
+	var item := str(player.get("active_item"))
+	var tense := acting or bool(player.get("rope_gun_selected")) or item in TWO_HANDED or item in ["Solar Torch","Torch","Burning Torch","Binoculars","Walkie Talkie"] \
+		or bool(player.get_node("SurvivalEquipment").aiming) or bool(player.is_swimming) or bool(player.build_mode)
+	_loose = move_toward(_loose,0.0 if tense else 1.0,get_process_delta_time()*(7.0 if tense else 2.2))
+	if _loose>0.0:
+		var hanging := rig.global_transform*rig.get_bone_global_pose(wrist).origin
+		hanging += player.global_basis*(Vector3(.05,.13,-.14) if player._gait_speed<4.0 else Vector3(.07,-.06,-.12))
+		target = target.lerp(hanging,smoothstep(0.0,1.0,_loose)*.88)
 	if acting:
 		target=target.lerp(player.global_transform*pose.right,pose.weight)
 	_solve(rig,upper,lower,wrist,target,1.0)
-	if acting or str(player.get("active_item")) in ["Fishing Rod","Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Harpoon Gun","Net Gun"]:
+	if acting or str(player.get("active_item")) in TWO_HANDED:
 		var left_target: Vector3=player.global_transform*(pose.left if acting else Vector3(-0.12,0.13,-0.39))
 		_solve(rig,rig.find_bone("UpperArm.L"),rig.find_bone("LowerArm.L"),rig.find_bone("Wrist.L"),left_target,-1.0)
 	if acting and str(action.get("kind"))=="drink":
@@ -87,7 +101,7 @@ func _pose_hands() -> void:
 				rig.set_bone_global_pose(wrist,hand_pose)
 	# Apply fingers after the upper/lower-arm global overrides; local pose edits
 	# made before those overrides were lost in the rendered skin.
-	var left_grip := acting or str(player.get("active_item")) in ["Fishing Rod","Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Harpoon Gun","Net Gun"]
+	var left_grip := acting or str(player.get("active_item")) in TWO_HANDED
 	var left_curl := curl
 	if acting and str(action.get("kind"))=="take_fish":
 		left_curl=.85*smoothstep(.26,.40,float(action.get("elapsed"))/float(action.get("duration")))
