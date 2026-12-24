@@ -212,8 +212,9 @@ func _previous_height(ocean: Node3D, at: Vector3) -> float:
 	var h := 0.0
 	for wave in ocean._WAVES:
 		var direction: Vector2=wave[0]
-		h+=float(wave[2])*sin(pw.dot(direction)*float(wave[1])+tt*float(wave[3]))
-	return ocean.global_position.y+h*env*float(ocean.wave_height)*.33
+		var s := sin(pw.dot(direction)*float(wave[1])+tt*float(wave[3]))
+		h+=float(wave[2])*(s+.32*s*s-.16)
+	return ocean.global_position.y+h*env*ocean.shelter(p)*float(ocean.wave_height)*.33
 
 func _verify_crest_cache(raft: Node3D, ocean: Node3D) -> void:
 	raft._refresh_deck_samples()

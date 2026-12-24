@@ -15,6 +15,7 @@ uniform float twilight_factor = 0.0;
 uniform float wave_height = 0.68; // kept in sync with the ocean material
 uniform float wave_speed = 0.52;
 uniform float wave_time = 0.0;
+uniform float shelter = 1.0;     // lee of an island, from ocean.gd
 uniform float ocean_y = 0.0;    // world Y of the ocean node (wave origin)
 
 varying vec2 fo_uv;   // u = around perimeter (0..1), v = height (0 bottom..1 top)
@@ -39,6 +40,7 @@ const float L2_S = 1.10;
 const float L3_S = 1.55;
 const float L4_S = 1.90;
 
+float peaked(float phase) { float s = sin(phase); return s + 0.32 * s * s - 0.16; }
 void vertex() {
 	f_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	fo_uv = UV;
@@ -54,11 +56,11 @@ void fragment() {
  6.0*sin(dot(p,vec2(0.21,0.98))*0.020+t*0.10+2.1)+3.2*sin(dot(p,vec2(0.85,-0.53))*0.048+t*0.16+4.2));
  p+=warp;
  float envelope=0.75+0.25*sin(dot(p,vec2(-0.31,0.95))*0.011+t*0.06)*sin(dot(p,vec2(0.90,-0.44))*0.026+t*0.10);
-	float h = L1_A * sin(dot(L1_DIR, p) * L1_F + t * L1_S)
-		+ L2_A * sin(dot(L2_DIR, p) * L2_F + t * L2_S)
-		+ L3_A * sin(dot(L3_DIR, p) * L3_F + t * L3_S)
-		+ L4_A * sin(dot(L4_DIR, p) * L4_F + t * L4_S);
-	float water_y = h * envelope * wave_height * 0.33;
+	float h = L1_A * peaked(dot(L1_DIR, p) * L1_F + t * L1_S)
+		+ L2_A * peaked(dot(L2_DIR, p) * L2_F + t * L2_S)
+		+ L3_A * peaked(dot(L3_DIR, p) * L3_F + t * L3_S)
+		+ L4_A * peaked(dot(L4_DIR, p) * L4_F + t * L4_S);
+	float water_y = h * envelope * shelter * wave_height * 0.33;
 
 	// How far the wave surface is from the hull-bottom contact line:
 	// foam swells as water rises into the band under the hull and fades out

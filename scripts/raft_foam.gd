@@ -45,6 +45,7 @@ func _sync_uniforms() -> void:
 	_mat.set_shader_parameter("plane_y", global_position.y + Y_TOP)
 	if is_instance_valid(_ocean):
 		_mat.set_shader_parameter("ocean_y", _ocean.global_position.y)
+		_mat.set_shader_parameter("shelter",_ocean.shelter(Vector2(global_position.x,global_position.z)))
 	if _ocean_mat != null:
 		_mat.set_shader_parameter("wave_time",_ocean_mat.get_shader_parameter("wave_time"))
 		_mat.set_shader_parameter("night_factor",

@@ -51,8 +51,8 @@ var _surface_background_color := Color.BLACK
 # Surface fog values restored when the camera leaves the water.
 var _surface_fog := {}
 
-@export var wave_height := 0.50
-@export var wave_speed := 0.52
+@export var wave_height := 1.0     # medium swell on open water
+@export var wave_speed := 0.80
 var _time := 0.0
 var _sky3d: Node = null
 var _sky: Node = null
@@ -92,7 +92,7 @@ func _ready() -> void:
 	# Displaced water must never project a moving wave silhouette onto a deck.
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Shader-displaced waves need bounds beyond the flat CPU mesh.
-	extra_cull_margin = maxf(extra_cull_margin, absf(wave_height)*0.75+0.05)
+	extra_cull_margin = maxf(extra_cull_margin, absf(wave_height)*1.1+0.05)
 	ignore_occlusion_culling = true
 	# The broad, slow ocean swells do not need a 160x160 grid on a phone.
 	# Keep enough tessellation for a smooth silhouette while cutting roughly
@@ -456,7 +456,7 @@ func get_deck_crest(origin: Vector3, deck_basis: Basis, points: PackedVector3Arr
 	return crest
 
 func get_wave_slope_bound() -> float:
-	return absf(wave_height)*0.5
+	return absf(wave_height)*0.68
 
 func _sample_wave(p: Vector2, tt: float) -> float:
 	var phase1 := p.dot(_M1_DIR)*_M1_F+tt*_M1_S
@@ -464,11 +464,23 @@ func _sample_wave(p: Vector2, tt: float) -> float:
 	var pw := p+Vector2(_M_AMP*sin(phase1)+_M_AMP2*sin(phase2),
 			_M_AMP*sin(phase1+2.1)+_M_AMP2*sin(phase2+4.2))
 	var env := 0.75 + 0.25 * sin(pw.dot(_E1_DIR) * _E1_F + tt * _E1_S) * sin(pw.dot(_E2_DIR) * _E2_F + tt * _E2_S)
-	var h := sin(pw.dot(Vector2(1.0,0.15))*0.18+tt*0.80)
-	h += 0.75*sin(pw.dot(Vector2(-0.4,0.92))*0.33+tt*1.10)
-	h += 0.55*sin(pw.dot(Vector2(0.8,-0.5))*0.59+tt*1.55)
-	h += 0.28*sin(pw.dot(Vector2(-0.75,-0.65))*0.95+tt*1.90)
-	return h*env
+	var a := sin(pw.dot(Vector2(1.0,0.15))*0.18+tt*0.80)
+	var b := sin(pw.dot(Vector2(-0.4,0.92))*0.33+tt*1.10)
+	var c := sin(pw.dot(Vector2(0.8,-0.5))*0.59+tt*1.55)
+	var d := sin(pw.dot(Vector2(-0.75,-0.65))*0.95+tt*1.90)
+	# Peaked crests, long troughs: the same shape as peaked() in the shader.
+	var h := a+0.32*a*a-0.16+0.75*(b+0.32*b*b-0.16)+0.55*(c+0.32*c*c-0.16)+0.28*(d+0.32*d*d-0.16)
+	return h*env*shelter(p)
+
+## Waves lose height over an island's shallows (shelter() in the shader).
+func shelter(at: Vector2) -> float:
+	var open_sea := 1.0
+	for zone in _shore_zones:
+		if zone.z<1.0: continue
+		var away := at.distance_squared_to(Vector2(zone.x,zone.y))
+		if away>zone.z*zone.z*2.56: continue
+		open_sea = minf(open_sea,0.26+0.74*smoothstep(0.60,1.60,sqrt(away)/zone.z))
+	return open_sea
 
 func _update_deck_displacement(delta: float) -> void:
 	if _mat == null: return
@@ -548,14 +560,10 @@ func _push_sky_reflection() -> void:
 	if sky_mat == null:
 		return
 	if not _sky_reflection_bound:
-		var day: Variant = sky_mat.get_shader_parameter("afternoon_panorama")
-		var morning: Variant = sky_mat.get_shader_parameter("morning_panorama")
-		var evening: Variant = sky_mat.get_shader_parameter("evening_panorama")
-		if not day is Texture2D:
-			return
-		_mat.set_shader_parameter("sky_day_pano", day)
-		_mat.set_shader_parameter("sky_morning_pano", morning if morning is Texture2D else day)
-		_mat.set_shader_parameter("sky_evening_pano", evening if evening is Texture2D else day)
+		# Small blurred copies: rough water never mirrors the outline of a cloud.
+		_mat.set_shader_parameter("sky_day_pano", preload("res://textures/sky/day_mirror.png"))
+		_mat.set_shader_parameter("sky_morning_pano", preload("res://textures/sky/morning_mirror.png"))
+		_mat.set_shader_parameter("sky_evening_pano", preload("res://textures/sky/evening_mirror.png"))
 		_sky_reflection_bound = true
 	_mat.set_shader_parameter("pano_day_blend", _shader_float(sky_mat, "daylight_panorama_blend"))
 	_mat.set_shader_parameter("pano_morning_blend", _shader_float(sky_mat, "morning_panorama_blend"))

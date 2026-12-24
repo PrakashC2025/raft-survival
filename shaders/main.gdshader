@@ -195,6 +195,20 @@ vec3 water_noise(vec2 p) {
 		du.x * (b-a+k*u.y), du.y * (c-a+k*u.x));
 }
 
+// Peaked crests and long flat troughs (Stokes' second-order wave), its slope,
+// and the lee of an island: waves lose height over the shallows, so beaches,
+// camps and landings stay calm. All three are mirrored in ocean.gd.
+float peaked(float phase) { float s = sin(phase); return s + 0.32 * s * s - 0.16; }
+float peaked_slope(float phase) { return cos(phase) * (1.0 + 0.64 * sin(phase)); }
+float shelter(vec2 at) {
+	float open_sea = 1.0;
+	for (int i = 0; i < 8; i++) {
+		if (island_shores[i].z < 1.0) { continue; }
+		open_sea = min(open_sea, 0.26 + 0.74 * smoothstep(0.60, 1.60, distance(at, island_shores[i].xy) / island_shores[i].z));
+	}
+	return open_sea;
+}
+
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_pos = wp;
@@ -207,26 +221,27 @@ void vertex() {
 	vec2 pw = p + warp;
 	float env = 0.75 + 0.25 * sin(dot(E1_DIR, pw) * E1_F + t * E1_S)
 		* sin(dot(E2_DIR, pw) * E2_F + t * E2_S);
-	float h = env * (L1_A * sin(dot(L1_DIR, pw) * L1_F + t * L1_S)
-		+ L2_A * sin(dot(L2_DIR, pw) * L2_F + t * L2_S)
-		+ L3_A * sin(dot(L3_DIR, pw) * L3_F + t * L3_S)
-		+ L4_A * sin(dot(L4_DIR, pw) * L4_F + t * L4_S));
+	env *= shelter(p);
+	float h = env * (L1_A * peaked(dot(L1_DIR, pw) * L1_F + t * L1_S)
+		+ L2_A * peaked(dot(L2_DIR, pw) * L2_F + t * L2_S)
+		+ L3_A * peaked(dot(L3_DIR, pw) * L3_F + t * L3_S)
+		+ L4_A * peaked(dot(L4_DIR, pw) * L4_F + t * L4_S));
 	VERTEX.y += h * wave_height * 0.33;
 	world_pos.y += h * wave_height * 0.33;
-	wave_crest = clamp(h / (WAVE_SUM * max(env, 0.3)), -1.0, 1.0);
+	wave_crest = clamp(h / (WAVE_SUM * max(env, 0.2)), -1.0, 1.0);
 	// Per-vertex wave normal from the analytic slope of the same formula so
 	// glints follow the wave shapes (never a flat dark plane). The envelope
 	// and meander vary far more slowly than the waves, so the slope keeps the
 	// plain plane-wave derivative evaluated at the warped position.
 	float amp = wave_height * 0.33;
-	float dhdx = amp * env * (L1_A * L1_F * L1_DIR.x * cos(dot(L1_DIR, pw) * L1_F + t * L1_S)
-		+ L2_A * L2_F * L2_DIR.x * cos(dot(L2_DIR, pw) * L2_F + t * L2_S)
-		+ L3_A * L3_F * L3_DIR.x * cos(dot(L3_DIR, pw) * L3_F + t * L3_S)
-		+ L4_A * L4_F * L4_DIR.x * cos(dot(L4_DIR, pw) * L4_F + t * L4_S));
-	float dhdz = amp * env * (L1_A * L1_F * L1_DIR.y * cos(dot(L1_DIR, pw) * L1_F + t * L1_S)
-		+ L2_A * L2_F * L2_DIR.y * cos(dot(L2_DIR, pw) * L2_F + t * L2_S)
-		+ L3_A * L3_F * L3_DIR.y * cos(dot(L3_DIR, pw) * L3_F + t * L3_S)
-		+ L4_A * L4_F * L4_DIR.y * cos(dot(L4_DIR, pw) * L4_F + t * L4_S));
+	float dhdx = amp * env * (L1_A * L1_F * L1_DIR.x * peaked_slope(dot(L1_DIR, pw) * L1_F + t * L1_S)
+		+ L2_A * L2_F * L2_DIR.x * peaked_slope(dot(L2_DIR, pw) * L2_F + t * L2_S)
+		+ L3_A * L3_F * L3_DIR.x * peaked_slope(dot(L3_DIR, pw) * L3_F + t * L3_S)
+		+ L4_A * L4_F * L4_DIR.x * peaked_slope(dot(L4_DIR, pw) * L4_F + t * L4_S));
+	float dhdz = amp * env * (L1_A * L1_F * L1_DIR.y * peaked_slope(dot(L1_DIR, pw) * L1_F + t * L1_S)
+		+ L2_A * L2_F * L2_DIR.y * peaked_slope(dot(L2_DIR, pw) * L2_F + t * L2_S)
+		+ L3_A * L3_F * L3_DIR.y * peaked_slope(dot(L3_DIR, pw) * L3_F + t * L3_S)
+		+ L4_A * L4_F * L4_DIR.y * peaked_slope(dot(L4_DIR, pw) * L4_F + t * L4_S));
 	vec3 local_n = normalize(vec3(-dhdx, 1.0, -dhdz));
 	NORMAL = local_n;
 	wnormal = normalize((MODEL_MATRIX * vec4(local_n, 0.0)).xyz);
@@ -336,9 +351,12 @@ void fragment() {
 	// Their screen footprint suppresses distant glitter without extra passes.
 	float detail_lod = 1.0-smoothstep(0.06,0.45,length(fwidth(p*0.8)));
 	vec3 ripple = water_noise(p * 1.7 + vec2(t * 0.24, -t * 0.18));
-	vec2 normal_a = texture(wave_normals, p * 0.028 + vec2(t * 0.003,-t * 0.002)).xy * 2.0 - 1.0;
-	vec2 normal_b = texture(wave_normals, vec2(p.y,-p.x) * 0.085 + vec2(-t * 0.007,t * 0.006)).xy * 2.0 - 1.0;
-	vec2 ripple_slope = normal_a * 0.19 + normal_b * 0.075;
+	// Wind sea in three sizes: metre-long wavelets carry most of the slope, so
+	// the mirror breaks into short dashes instead of large camouflage patches.
+	vec2 normal_a = texture(wave_normals, p * 0.071 + vec2(t * 0.011,-t * 0.008)).xy * 2.0 - 1.0;
+	vec2 normal_b = texture(wave_normals, vec2(p.y,-p.x) * 0.193 + vec2(-t * 0.026,t * 0.021)).xy * 2.0 - 1.0;
+	vec2 normal_c = texture(wave_normals, vec2(p.x + p.y,p.y - p.x) * 0.37 + vec2(t * 0.05,t * 0.037)).xy * 2.0 - 1.0;
+	vec2 ripple_slope = normal_a * 0.10 + normal_b * 0.13 + normal_c * 0.10 * detail_lod;
 	// Broader, irregular wave faces survive farther into the sea. Pixel-footprint
 	// filtering removes distant glitter aliasing without flattening nearby swells.
 	vec2 swell_uv = p*0.19+vec2(-t*0.10,t*0.07);
@@ -357,9 +375,10 @@ void fragment() {
 		impact.xy *= 1.0 - smoothstep(60.0, 110.0, dist);
 		n = normalize(vec3(n.x - impact.x, n.y, n.z - impact.y));
 	}
-	n = normalize(vec3(n.x - ripple_slope.x*mix(0.16,1.25,fine)*detail_lod,
-		n.y, n.z - ripple_slope.y*mix(0.16,1.25,fine)*detail_lod));
-	ndv = max(dot(n, tocam), 0.0);
+	ripple_slope *= mix(0.55, 1.15, fine) * mix(0.70, 1.0, detail_lod);
+	n = normalize(vec3(n.x - ripple_slope.x, n.y, n.z - ripple_slope.y));
+	// A wavelet seen from behind shows its neighbour, not a flat bright patch.
+	ndv = sqrt(pow(dot(n, tocam), 2.0) + 0.0016);
 	float micro_w = (ripple.x - 0.5) * fine * 0.20;
 
 	// Irregular high-frequency breakup shared by glitter and whitecaps. It is a
@@ -434,7 +453,7 @@ void fragment() {
 	reflected_zenith = mix(reflected_zenith, vec3(0.040, 0.085, 0.15), night_factor);
 	reflected_horizon = mix(reflected_horizon,mix(vec3(0.16,0.19,0.21),vec3(0.025,0.04,0.06),night_factor),storm_amount);
 	reflected_zenith = mix(reflected_zenith,mix(vec3(0.09,0.11,0.14),vec3(0.012,0.023,0.04),night_factor),storm_amount);
-	vec3 reflection = mix(reflected_horizon, reflected_zenith, smoothstep(0.02, 0.85, max(r.y, 0.0)));
+	vec3 reflection = mix(reflected_horizon, reflected_zenith, smoothstep(0.0, 0.85, abs(r.y)));
 	// A low sun paints the sea under it: reflected rays that head toward the
 	// sun's side of the sky pick up its warm horizon glow (sunset path).
 	vec3 sun_flat = normalize(vec3(sun_dir.x, 0.0, sun_dir.z) + vec3(0.0001, 0.0, 0.0));
@@ -450,23 +469,24 @@ void fragment() {
 		// into marbled blotches, real chop smears it into wave-aligned streaks.
 		vec3 n_sky = normalize(vec3(n.x * 0.85, n.y, n.z * 0.85));
 		vec3 rs = reflect(-tocam, n_sky);
-		vec3 rd = normalize(vec3(rs.x, max(rs.y, 0.035), rs.z));
+		vec3 rd = normalize(vec3(rs.x, abs(rs.y) + 0.035, rs.z));
 		float lon = 0.5 + atan(rd.z, rd.x) * 0.15915494;
 		vec2 sky_uv = vec2(fract(lon + pano_cloud_x * 0.012 * smoothstep(0.045, 0.20, rd.y)), acos(clamp(rd.y, -1.0, 1.0)) * 0.31830989);
-		float sky_lod = 2.0 + (1.0 - fine) * 1.5;
+		// Every pixel of rough water mirrors a wide patch of sky: a soft image,
+		// never the sharp outline of one cloud.
+		float sky_lod = 0.0;
 		vec3 photo = textureLod(sky_day_pano, sky_uv, sky_lod).rgb;
 		if (pano_morning_blend > 0.001) photo = mix(photo, textureLod(sky_morning_pano, sky_uv, sky_lod).rgb, pano_morning_blend);
 		if (pano_evening_blend > 0.001) photo = mix(photo, textureLod(sky_evening_pano, sky_uv, sky_lod).rgb, pano_evening_blend);
 		// Water reflects a little darker than the sky itself (Fresnel ~0.6-1.0 at
 		// grazing views is applied below by the reflection mix).
-		// Matte slate sea: the sky photo shows as broken grey streaks, not a mirror.
-		photo = mix(photo, vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.92, 1.0, 1.04), 0.5);
-		reflection = mix(reflection, photo * 0.42, photo_mix * 0.5);
+				photo = mix(photo, vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.92, 1.0, 1.04), 0.10) * vec3(0.86, 1.0, 1.10);
+		reflection = mix(reflection, photo * 0.62, photo_mix * 0.75);
 	} else {
 		float cloud = water_noise(r.xz / max(r.y + 0.4, 0.2) * 2.2 + vec2(t * 0.012, 0.0)).x;
 		reflection += smoothstep(0.48, 0.78, cloud) * vec3(0.14, 0.15, 0.14) * (1.0 - night_factor);
 	}
-	base = mix(base, reflection, (0.06 + fres * 0.55) * mix(1.0,0.35,night_factor));
+	base = mix(base, reflection, (0.05 + fres * 0.80) * mix(1.0,0.35,night_factor));
 	// Dark troughs retain depth beneath brighter moving reflective facets.
 	base *= mix(0.82,1.03,smoothstep(-0.7,0.6,crest));
 	float refl_up = r.y;
@@ -497,7 +517,7 @@ void fragment() {
 	base = mix(base, crest_col, face_mix * 0.40);
 	// Swell faces turned away from the light fall into shade, the cue that
 	// lets the eye read wave shapes on open water.
-	float away = smoothstep(0.0, 0.18, -dot(normalize(vec3(n.x, 0.0, n.z) * 6.0 + vec3(0.0, 0.001, 0.0)), normalize(vec3(sun_n.x, 0.0, sun_n.z) + vec3(0.0001, 0.0, 0.0))) * length(n.xz) * 6.0);
+	float away = smoothstep(0.0, 0.42, -dot(n.xz, normalize(sun_n.xz + vec2(0.0001, 0.0))));
 	base *= 1.0 - away * 0.22 * (1.0 - horizon_k * 0.8) * (1.0 - night_factor * 0.6);
 
 	// Night dims the whole water body only gently (the deep/horizon mixes above

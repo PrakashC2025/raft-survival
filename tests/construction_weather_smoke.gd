@@ -143,7 +143,7 @@ func _run() -> void:
 	for x in range(80):
 		var height: float=ocean.call("get_height",Vector3(x*1.5,0,5))
 		low=minf(low,height); high=maxf(high,height)
-	check(high-low>0.30 and high-low<1.5 and ocean.wave_height<0.75,"Calm sea retains low visible swells without the former tall waves")
+	check(high-low>0.30 and high-low<2.2 and ocean.wave_height<=1.05,"A calm day has a medium swell, never tall waves")
 	# Several sample points: one point can sit near a node of the wave sum.
 	var probes:=[Vector3(11,0,9),Vector3(-7,0,4),Vector3(3,0,-12)]
 	var before_heights:=[]
