@@ -22,6 +22,17 @@ static func palm_point(rig: Skeleton3D, wrist_bone: int, knuckle_bone: int) -> V
 	var tip := (rig.global_transform*rig.get_bone_global_pose(knuckle_bone)).origin
 	# The survivor rig's fingers curl toward the wrist bone's +Z: that is the palm.
 	return hand.origin.lerp(tip,PALM_ALONG)+hand.basis.z.normalized()*PALM_DEPTH
+static func ensure_pose(rig: Skeleton3D, player: Node) -> Node:
+	var pose := rig.get_node_or_null("HeldArmPose")
+	if pose == null:
+		pose = load("res://scripts/held_arm_pose.gd").new()
+		pose.name = "HeldArmPose"
+		pose.set("player",player)
+		pose.set("upper",rig.find_bone("UpperArm.R"))
+		pose.set("lower",rig.find_bone("LowerArm.R"))
+		pose.set("wrist",rig.find_bone("Wrist.R"))
+		rig.add_child(pose)
+	return pose
 static func attach(weapon: Node3D, body: Node3D) -> void:
 	var follower := load("res://scripts/rope_hand_grip.gd").new() as Node3D
 	follower.name = "AnimatedHandGrip"
@@ -33,15 +44,7 @@ static func attach(weapon: Node3D, body: Node3D) -> void:
 		if bone < 0: continue
 		follower.set("skeleton",rig)
 		follower.set("wrist",bone)
-		var pose := rig.get_node_or_null("HeldArmPose")
-		if pose == null:
-			pose = load("res://scripts/held_arm_pose.gd").new()
-			pose.name = "HeldArmPose"
-			pose.set("player",body.get_parent())
-			pose.set("upper",rig.find_bone("UpperArm.R"))
-			pose.set("lower",rig.find_bone("LowerArm.R"))
-			pose.set("wrist",bone)
-			rig.add_child(pose)
+		var pose := ensure_pose(rig,body.get_parent())
 		pose.connect("modification_processed",Callable(follower,"_process").bind(0.0))
 		var hand_basis := (rig.global_transform*rig.get_bone_global_pose(bone)).basis.orthonormalized()
 		follower.set("grip_basis",hand_basis.inverse()*body.global_basis.orthonormalized())

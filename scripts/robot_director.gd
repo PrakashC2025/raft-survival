@@ -331,6 +331,17 @@ func fire_bolt(robot: Node3D, from: Vector3, motion: Vector3, damage: float) -> 
 func hurt_player(from: Vector3, damage: float, zone: String = "body") -> void:
 	if Stats.health<=0.0 or scene_playing(): return
 	_fight_quiet = 0.0
+	var dodge := player.get_node_or_null("Dodge")
+	if dodge!=null and dodge.safe():
+		dodge.evade()
+		return
+	var sword := player.get_node_or_null("PowerSword")
+	if sword!=null and sword.guarding():
+		var to := (from-player.global_position)*Vector3(1,0,1)
+		if to.length()<.3 or sword._facing().angle_to(to)<1.2:
+			damage *= .25
+			player.call("play_world_sfx",CONTACT.pick("armor_hit"),-1.0)
+			effects.sparks(player.global_position+Vector3.UP*.4+sword._facing()*.5,sword._facing(),12,Color(1,.9,.7))
 	var suit := player.get_node_or_null("ExoSuit")
 	var reaches: float = suit.call("absorb",damage) if suit!=null else damage
 	if reaches>=Stats.health and _light_ward(): return

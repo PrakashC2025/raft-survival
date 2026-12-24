@@ -1,0 +1,185 @@
+extends Node
+## The big charged blade. USE swings: three cuts that flow into each other,
+## each stronger than the last. USE while rolling is a spinning roll strike.
+## Holding AIM raises the flat of the blade and turns most of a frontal hit.
+const ITEM := "Power Sword"
+const CONTACT := preload("res://scripts/contact_audio.gd")
+const REACH := 2.6
+## time, moment the edge lands, damage, forward push, from/to: hand place and
+## blade direction (euler, relative to the body; the blade points along -Z).
+const CUTS := [
+	{"time":.50,"at":.44,"damage":46.0,"push":2.2,"from":[Vector3(.42,.50,-.02),Vector3(1.15,-1.15,0)],"to":[Vector3(-.22,-.02,-.46),Vector3(-.42,1.20,0)],"twist":.55},
+	{"time":.46,"at":.44,"damage":50.0,"push":2.0,"from":[Vector3(-.30,.26,-.24),Vector3(.30,1.75,0)],"to":[Vector3(.44,.10,-.36),Vector3(-.10,-1.45,0)],"twist":-.60},
+	{"time":.66,"at":.52,"damage":92.0,"push":4.2,"from":[Vector3(.08,.66,.04),Vector3(2.25,0,0)],"to":[Vector3(.03,-.12,-.55),Vector3(-.70,0,0)],"twist":0.0},
+]
+const ROLL_CUT := {"time":.52,"at":.40,"damage":85.0,"push":6.0,"from":[Vector3(.42,.16,.06),Vector3(.05,-2.0,0)],"to":[Vector3(-.34,.10,-.38),Vector3(-.05,2.0,0)],"twist":.8}
+const REST_HAND := Vector3(.24,.00,-.36)
+const REST_TURN := Vector3(.62,.42,0)
+const GUARD_HAND := Vector3(.20,.24,-.42)
+const GUARD_TURN := Vector3(.55,1.15,0)
+var player: CharacterBody3D
+var cut: Dictionary = {}
+var clock := 0.0
+var combo := 0
+var swings := 0
+var _landed := false
+var _next := false
+var _idle := 9.0
+var _guard := 0.0
+var _trail: MeshInstance3D
+var _ribbon: Array = []
+
+func _ready() -> void:
+	player = get_parent() as CharacterBody3D
+	_trail = MeshInstance3D.new()
+	_trail.mesh = ImmediateMesh.new()
+	_trail.top_level = true
+	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_trail.extra_cull_margin = 4.0
+	var ink := StandardMaterial3D.new()
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ink.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	ink.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ink.vertex_color_use_as_albedo = true
+	_trail.material_override = ink
+	add_child(_trail)
+
+func held() -> bool: return str(player.get("active_item"))==ITEM and Inventory.has(ITEM,1)
+func striking() -> bool: return not cut.is_empty()
+func guarding() -> bool: return held() and not striking() and bool(player.get_node("SurvivalEquipment").aiming)
+func _blocked() -> bool: return not held() or bool(player.get_node("Firearms").call("blocked"))
+
+## USE. A press during a cut is remembered, so the next one follows on.
+func swing() -> bool:
+	if _blocked(): return false
+	if striking():
+		_next = clock/float(cut.time)>.30
+		return false
+	var dodge := player.get_node_or_null("Dodge")
+	if dodge!=null and dodge.rolling(): _begin(ROLL_CUT)
+	else:
+		combo = 0 if _idle>.75 else (combo+1)%CUTS.size()
+		_begin(CUTS[combo])
+	return true
+
+func _begin(move: Dictionary) -> void:
+	cut = move
+	clock = 0.0
+	swings += 1
+	_landed = false;_next = false
+	_ribbon.clear()
+	var ahead := _facing()
+	player.velocity += ahead*float(move.push)
+	player.call("play_world_sfx",CONTACT.pick("swing"),-3.0)
+
+func _facing() -> Vector3:
+	var ahead := -(player.camera as Camera3D).global_basis.z
+	ahead.y = 0.0
+	return ahead.normalized() if ahead.length_squared()>.01 else -player.global_basis.z
+
+func _physics_process(delta: float) -> void:
+	_guard = move_toward(_guard,1.0 if guarding() else 0.0,delta*6.0)
+	if cut.is_empty(): _idle += delta;return
+	if not held(): cut = {};return
+	clock += delta
+	_idle = 0.0
+	var t := clock/float(cut.time)
+	if not _landed and t>=float(cut.at): _landed = true;_land()
+	if t<1.0: return
+	cut = {}
+	if _next or Input.is_action_pressed("interact"): swing()
+
+func _land() -> void:
+	var director := player.get_node_or_null("RobotDirector")
+	var effects: Node = director.effects if director!=null else null
+	var ahead := _facing()
+	var chest := player.global_position+Vector3.UP*.35
+	if effects!=null: effects.clear_bolts(chest+ahead*1.4,1.9)
+	var space := player.get_world_3d().direct_space_state
+	var shape := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 1.35
+	shape.shape = ball
+	shape.transform.origin = chest+ahead*(REACH-1.35)
+	shape.collision_mask = 3
+	shape.collide_with_areas = true
+	shape.exclude = [player.get_rid()]
+	var struck := {}
+	var strong := false
+	for found in space.intersect_shape(shape,24):
+		var body := found.collider as Node3D
+		if body==null: continue
+		var target: Node = body
+		while target!=null and not (target.has_method("take_hit") or target.has_method("take_power") or target.has_method("shake_tree") or target.is_in_group("breakable_cover")): target = target.get_parent()
+		if target==null: continue
+		# A machine built of many plates is struck once, on its nearest plate.
+		var whole: Node = target.get("titan") if target.get("titan") is Node else target
+		if struck.has(whole): continue
+		# The edge must have a clear path: no cuts through walls.
+		var at := _nearest(body,chest,ahead)
+		var ray := PhysicsRayQueryParameters3D.create(chest,at,1,[player.get_rid()])
+		var wall := space.intersect_ray(ray)
+		if not wall.is_empty() and wall.collider!=body and not target.is_ancestor_of(wall.collider as Node) and (wall.position as Vector3).distance_to(at)>.25: continue
+		struck[whole] = true
+		var damage := float(cut.damage)
+		if target.has_method("take_hit"):
+			target.call("take_hit",damage,at,player);strong = true
+			if effects!=null: effects.sparks(at,-ahead,14,Color(.75,.92,1))
+		elif target.has_method("take_power"): target.call("take_power",damage,player.global_position)
+		elif target.has_method("shake_tree"):
+			target.call("shake_tree",damage*1.5,player.global_position)
+			if effects!=null and effects.surfaces!=null: effects.surfaces.wood(at,-ahead,60.0)
+		else: target.call("shatter",at,damage*1.6,player.global_position)
+		player.call("play_world_sfx",CONTACT.pick("metal" if target.has_method("take_hit") else "wood"),-2.0,at)
+	if director!=null and not struck.is_empty():
+		director.shake(.42 if strong and float(cut.damage)>80.0 else .22)
+		if strong and float(cut.damage)>80.0: director.slow(.35,.10)
+	if director!=null and director.has_method("noise"): director.noise()
+
+func _nearest(body: Node3D, chest: Vector3, ahead: Vector3) -> Vector3:
+	var space := player.get_world_3d().direct_space_state
+	for way in [ahead,(body.global_position-chest).normalized(),(ahead+Vector3.UP*.5).normalized(),(ahead+Vector3.DOWN*.4).normalized()]:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(chest,chest+way*(REACH+.3),3,[player.get_rid()]))
+		if not hit.is_empty() and hit.collider==body: return hit.position
+	return body.global_position
+
+# -------------------------------------------------------------------- pose
+## Hands, chest and blade for this moment (survival_action.gd asks for it).
+func pose() -> Dictionary:
+	var hand := REST_HAND.lerp(GUARD_HAND,_guard)
+	var turn := REST_TURN.lerp(GUARD_TURN,_guard)
+	var twist := 0.0
+	if striking():
+		var t := clock/float(cut.time)
+		var lift := smoothstep(0.0,.24,t)
+		var blow := pow(clampf((t-.24)/(float(cut.at)+.10-.24),0.0,1.0),1.7)
+		var back := smoothstep(.74,1.0,t)
+		hand = hand.lerp(cut.from[0],lift).lerp(cut.to[0],blow).lerp(REST_HAND,back)
+		turn = turn.lerp(cut.from[1],lift).lerp(cut.to[1],blow).lerp(REST_TURN,back)
+		twist = float(cut.twist)*(-lift+2.0*blow)*(1.0-back)*.6
+	var blade := Basis.from_euler(turn)
+	var one := {"right":hand,"left":hand+blade*Vector3(0,0,.115),"weight":1.0,"torso":Vector3(0,twist,0),"view_pos":Vector3.ZERO,"view_rot":turn}
+	one.view_pos = (hand-REST_HAND)*Vector3(.75,.75,.55)+Vector3(-.06,-.02,-.06)
+	return one
+
+## A bright ribbon follows the outer half of the blade while it cuts.
+func _process(_delta: float) -> void:
+	var ink := _trail.mesh as ImmediateMesh
+	ink.clear_surfaces()
+	var t := clock/float(cut.time) if striking() else 1.0
+	if not striking() or t<.22 or t>.80:
+		if not _ribbon.is_empty(): _ribbon.pop_front()
+	else:
+		var holder: Node = player.get("_hand_item") if int(player.cam_mode)==0 else player.get_node("SurvivalAction").get("_held")
+		var tip := holder.find_child("Tip",true,false) as Node3D if is_instance_valid(holder) else null
+		if tip!=null:
+			_ribbon.append([tip.global_position,tip.global_position.lerp((tip.get_parent() as Node3D).global_position,.55)])
+			if _ribbon.size()>16: _ribbon.pop_front()
+	if _ribbon.size()<2: return
+	ink.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for index in _ribbon.size():
+		var age := float(index)/(_ribbon.size()-1)
+		ink.surface_set_color(Color(.45,.85,1.0,.75*age*age));ink.surface_add_vertex(_ribbon[index][0])
+		ink.surface_set_color(Color(.10,.35,.9,0.0));ink.surface_add_vertex(_ribbon[index][1])
+	ink.surface_end()

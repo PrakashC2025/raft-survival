@@ -5,7 +5,7 @@ extends RefCounted
 const ARMOURY := preload("res://scripts/armoury.gd")
 const KIT := preload("res://scripts/machine_kit.gd")
 const GUNS := ["Salvage Pistol","Scrap Rifle","Arc Cannon"]
-const ITEMS := ["Salvage Pistol","Scrap Rifle","Arc Cannon","Ammo Clip","Power Cell","Robot Scrap","Suit Core","Exo Suit","Guard Frame","Guard Legs","Guard Cannon","Guard Mind"]
+const ITEMS := ["Power Sword","Salvage Pistol","Scrap Rifle","Arc Cannon","Ammo Clip","Power Cell","Robot Scrap","Suit Core","Exo Suit","Guard Frame","Guard Legs","Guard Cannon","Guard Mind"]
 const BLACK := Color(.028,.03,.033)
 const GUNMETAL := Color(.10,.11,.12)
 const STEEL := Color(.30,.32,.34)
@@ -34,6 +34,9 @@ static func create(item: String) -> Node3D:
 			ARMOURY.node(root,"arc","Slide",Vector3(0,.075,-.40),"Slide")
 			ARMOURY.node(root,"arc","Magazine",Vector3(0,.0,-.145),"Magazine")
 			_muzzle(root,Vector3(0,.075,-.66))
+		"Power Sword":
+			ARMOURY.node(root,"sword","Frame",Vector3.ZERO,"Frame")
+			var tip := Marker3D.new();tip.name = "Tip";tip.position = Vector3(0,0,-1.32);root.add_child(tip)
 		"Ammo Clip": KIT.node(root,_bullets(),Vector3.ZERO,"Frame")
 		"Power Cell": ARMOURY.node(root,"arc","Magazine",Vector3.ZERO,"Frame")
 		"Robot Scrap": KIT.node(root,_scrap(),Vector3.ZERO,"Frame")

@@ -311,8 +311,10 @@ func _ready() -> void:
 	var land:=preload("res://scripts/land_builder.gd").new();land.name="LandBuilder";add_child(land)
 	var story:=preload("res://scripts/story_missions.gd").new();story.name="StoryMissions";add_child(story)
 	var suit:=preload("res://scripts/exo_suit.gd").new();suit.name="ExoSuit";add_child(suit)
+	for part in [["dodge","Dodge"],["power_sword","PowerSword"],["suit_powers","SuitPowers"]]:
+		var power: Node=load("res://scripts/%s.gd"%part[0]).new();power.name=part[1];add_child(power)
 	var guns:=preload("res://scripts/firearms.gd").new();guns.name="Firearms";add_child(guns)
-	var combat_hud:=preload("res://scripts/combat_hud.gd").new();combat_hud.name="CombatHUD";$CanvasLayer.add_child(combat_hud);$CanvasLayer.move_child(combat_hud,0)
+	var combat_hud:=preload("res://scripts/combat_hud.gd").new();combat_hud.name="CombatHUD";$CanvasLayer.add_child(preload("res://scripts/weapon_wheel.gd").new());$CanvasLayer.add_child(combat_hud);$CanvasLayer.move_child(combat_hud,0)
 	var lens:=preload("res://scripts/nova_lens.gd").new();lens.name="NovaLens";$CanvasLayer.add_child(lens);$CanvasLayer.move_child(lens,0)
 	var director:=preload("res://scripts/robot_director.gd").new();director.name="RobotDirector";add_child(director)
 	add_child(preload("res://scripts/robot_workshop.gd").new())
@@ -1125,6 +1127,8 @@ func movement_owns_hands() -> bool:
 	var cargo:=get_node_or_null("HuntingCargo")
 	if cargo!=null and is_instance_valid(cargo.held):return true
 	if is_instance_valid(boat_vehicle):return not boat_consumption_active()
+	var suit:=get_node("ExoSuit")
+	if suit.active() and (suit.flying or get_node("SuitPowers").arm_weight(1.0)>0.0): return suit.hands_free()
 	if not is_swimming and is_on_floor(): return false
 	if build_mode or is_instance_valid(_editing): return false
 	if _action != null and not str(_action.get("kind")).is_empty(): return false
@@ -1140,6 +1144,15 @@ func _get_movement_direction(input_dir: Vector2) -> Vector3:
 	return (right * input_dir.x + forward * input_dir.y).limit_length(1.0)
 
 func _update_land(delta: float, direction: Vector3, sprinting: bool) -> void:
+	var dodge:=get_node("Dodge");var suit:=get_node("ExoSuit")
+	if dodge.rolling():
+		velocity.x=dodge.way.x*dodge.speed();velocity.z=dodge.way.z*dodge.speed();velocity.y-=GRAVITY*delta
+		return
+	if suit.flying:
+		var pace: float=suit.RUSH_SPEED if sprinting else suit.FLY_SPEED
+		var drift:=Vector2(velocity.x,velocity.z).move_toward(Vector2(direction.x,direction.z)*pace,(22.0 if direction.length_squared()>.02 else 15.0)*delta)
+		velocity=Vector3(drift.x,velocity.y-GRAVITY*delta,drift.y)
+		return
 	if is_instance_valid(get_node("HuntingCargo").held):sprinting=false;direction*=.65
 	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
 	if get_node("SurvivalProgression").stamina < 10:
@@ -1275,7 +1288,7 @@ func _handle_pickup() -> void:
 	if _aimed_lamp()!=null and active_item in ["Torch","Burning Torch"]:
 		_aimed_lamp().call("interact_survival",self);return
 	# SHOOT is dedicated to the selected bow; CLIMB has its own touch button.
-	if active_item in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Exo Suit","Bandage", "Diving Tank", "Torch","Burning Torch","Medkit","Can","Tumbler","Solar Torch","Binoculars","Walkie Talkie","WindGenerator","ElectricLamp","Wire"] and (active_item!="ElectricLamp" or _held_led_target()==null):
+	if active_item in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Exo Suit","Bandage", "Diving Tank", "Torch","Burning Torch","Medkit","Can","Tumbler","Solar Torch","Binoculars","Walkie Talkie","WindGenerator","ElectricLamp","Wire"] and (active_item!="ElectricLamp" or _held_led_target()==null):
 		_handle_selected_item_use()
 		return
 	# Boarding the raft from the water takes priority over pickups: when the
@@ -1388,6 +1401,9 @@ func _handle_selected_item_use() -> void:
 	match active_item:
 		"Salvage Pistol","Scrap Rifle","Arc Cannon":
 			get_node("Firearms").call("pull_trigger")
+			return
+		"Power Sword":
+			get_node("PowerSword").call("swing")
 			return
 		"Stone":
 			_climber.throw_stone()
@@ -1839,7 +1855,7 @@ func _poll_gameplay_actions() -> void:
 		_poll_edit_actions()
 		return
 	# E double-click: pickup a piece for editing (works in and out of build mode).
-	if Input.is_action_just_pressed("interact") and active_item not in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon"]:
+	if Input.is_action_just_pressed("interact") and active_item not in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword"]:
 		_handle_double_click_edit()
 		if _editing != null:
 			_update_edit_follow()
@@ -2126,6 +2142,7 @@ func _write_save(slot: String) -> bool:
 	meta["treasure_hunt"] = get_node("TreasureHunt").call("save_state")
 	meta["firearms"] = get_node("Firearms").call("save_state")
 	meta["exo_suit"] = get_node("ExoSuit").call("save_state")
+	meta["suit_power"] = get_node("SuitPowers").chosen
 	meta["sea_tasks"] = get_node("SeaTasks").call("save_state")
 	meta["robots"] = get_node("RobotDirector").call("save_state")
 	meta["guard"] = get_node("RobotWorkshop").call("save_state")
@@ -2853,6 +2870,7 @@ func interaction_caption() -> String:
 	if active_item in preload("res://scripts/weapon_visual.gd").GUNS:
 		return str(get_node("Firearms").call("caption"))
 	if active_item.begins_with("Guard "):return get_node("RobotWorkshop").caption(active_item)
+	if active_item == "Power Sword": return "" if is_swimming else "SWING"
 	if active_item == "Exo Suit":
 		return "TAKE OFF" if get_node("ExoSuit").worn else "SUIT UP"
 	if _is_sand_surface_hit():
@@ -2931,7 +2949,7 @@ func can_interact_now() -> bool:
 	if active_item.begins_with("Guard "):return Inventory.has(active_item,1)
 	if active_item == "Bow" or active_item == "Exo Suit":
 		return true
-	if active_item in preload("res://scripts/weapon_visual.gd").GUNS:
+	if active_item in preload("res://scripts/weapon_visual.gd").GUNS or active_item == "Power Sword":
 		return not is_swimming
 	if active_item == "Life Vest" and Inventory.has("Life Vest", 1) and not life_vest_equipped:
 		return true
@@ -7143,6 +7161,9 @@ func _update_head_bob(delta: float) -> void:
 	var target := Vector3(sin(_head_bob_phase)*0.007,-cos(_head_bob_phase*2)*0.012,0)*weight
 	_head_bob_offset = _head_bob_offset.lerp(target,1.0-exp(-delta*12.0))
 	camera.position = _head_bob_offset
+	# First person ducks through a dodge instead of spinning the view.
+	var dodge := get_node("Dodge")
+	if cam_mode == CAM_FPS and dodge.rolling() and not dodge.flying: camera.position.y -= sin(dodge.progress()*PI)*.55
 
 func _update_swim_splash() -> void:
 	var sea := _get_ocean()

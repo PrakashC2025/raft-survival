@@ -53,7 +53,7 @@ static func node(parent: Node3D, asset: String, part: String, at: Vector3, label
 	var made := MeshInstance3D.new()
 	made.name = label
 	made.mesh = mesh(asset,part)
-	if asset in ["pistol","rifle","arc","suit","gauntlet"]: made.material_override = material(asset)
+	if asset in ["pistol","rifle","arc","suit","gauntlet","sword"]: made.material_override = material(asset)
 	made.position = at
 	parent.add_child(made)
 	return made

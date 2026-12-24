@@ -54,7 +54,11 @@ var _btn_aim: Button
 var _btn_dive: Button
 var _btn_rope: Button
 var _btn_reload: Button
-var _btn_blast: Button
+var _btn_blast: Button      # fires the suit power chosen on the wheel
+var _btn_dodge: Button
+var _btn_wheel: Button
+var _btn_fire2: Button      # second trigger for the left thumb
+var _fight_state: Array = []
 var _btn_recall: Button
 var _btn_edit: Button
 var _btn_climb: Button
@@ -224,6 +228,9 @@ func _input(event: InputEvent) -> void:
 	if _input_blocked():
 		reset_input()
 		return
+	var wheel := _wheel()
+	if wheel != null and wheel.open and (event is InputEventScreenTouch or event is InputEventScreenDrag) and (event.index != _move_id or _move_id == -1):
+		return  # the weapon wheel reads every finger but the walking one
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			if _hud_node() != null and _hud_node().claims_touch(event.position):
@@ -255,7 +262,7 @@ func _input(event: InputEvent) -> void:
 		if _button_touches.has(event.index):
 			var held: Button = _button_touches[event.index]
 			var actor:=_get_player()
-			if held==_btn_use and held.is_visible_in_tree() and actor!=null and actor.get("active_item") in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon"]:
+			if held.is_visible_in_tree() and actor!=null and (held==_btn_blast or held in [_btn_use,_btn_fire2] and _bow_equipped):
 				# A held SHOOT finger can aim by dragging, then release to fire.
 				_update_look(event.relative)
 				get_viewport().set_input_as_handled()
@@ -441,6 +448,9 @@ func _build_buttons() -> void:
 	_btn_reload = _make_button("reload")
 	_btn_blast = _make_button("blast")
 	_btn_dive = _make_button("down")
+	_btn_dodge = _make_button("dodge")
+	_btn_wheel = _make_button("wheel")
+	_btn_fire2 = _make_button("shoot")
 	_btn_edit = _make_button("pencil")
 	_btn_climb = _make_button("climb")
 	_btn_build = _make_button("hammer")
@@ -452,7 +462,7 @@ func _build_buttons() -> void:
 	_btn_cam = _make_button("cam")
 	_btn_leave = _make_button("back")
 
-	_all_buttons = [_btn_jump, _btn_rope, _btn_recall, _btn_run, _btn_use, _btn_aim, _btn_reload, _btn_blast, _btn_dive,
+	_all_buttons = [_btn_jump, _btn_rope, _btn_recall, _btn_run, _btn_use, _btn_aim, _btn_reload, _btn_blast, _btn_dodge, _btn_wheel, _btn_fire2, _btn_dive,
 			_btn_climb, _btn_edit, _btn_build, _btn_place, _btn_rotate, _btn_next,
 			_btn_remove, _btn_help, _btn_cam, _btn_leave]
 
@@ -484,7 +494,14 @@ func _build_buttons() -> void:
 	_btn_use.button_up.connect(_release_action.bind("interact"))
 	_btn_aim.pressed.connect(_on_aim_pressed)
 	_btn_reload.pressed.connect(func() -> void: _combat_call("Firearms","start_reload"))
-	_btn_blast.pressed.connect(func() -> void: _combat_call("ExoSuit","blast"))
+	_btn_blast.button_down.connect(func() -> void: _combat_call("SuitPowers","press"))
+	_btn_blast.button_up.connect(func() -> void:
+		var p := _get_player()
+		if p != null: p.get_node("SuitPowers").call("release"))
+	_btn_dodge.button_down.connect(func() -> void: _combat_call("Dodge","start"))
+	_btn_fire2.button_down.connect(_on_use_down)
+	_btn_fire2.button_up.connect(_release_action.bind("interact"))
+	_btn_wheel.button_down.connect(_open_wheel)
 	_btn_edit.pressed.connect(_on_edit_pressed)
 	_btn_climb.pressed.connect(_on_climb_pressed)
 	_btn_help.pressed.connect(_toggle_help)
@@ -527,6 +544,21 @@ func _on_use_down() -> void:
 func _combat_call(node: String, method: String) -> void:
 	var p := _get_player()
 	if visible and p != null and not _input_blocked(): p.get_node(node).call(method)
+
+func _wheel() -> Node:
+	var p := _get_player()
+	return p.get_node_or_null("CanvasLayer/WeaponWheel") if p != null else null
+
+## The finger that opened the wheel now belongs to it; the other thumb keeps
+## walking.
+func _open_wheel() -> void:
+	var wheel := _wheel()
+	if wheel == null or not visible or _input_blocked(): return
+	var finger := -1
+	for index in _button_touches: if _button_touches[index] == _btn_wheel: finger = int(index)
+	if not wheel.call("show_wheel",finger,_move_id): return
+	for index in _button_touches.keys(): _release_touch_button(int(index),false)
+	_look_id = -1
 
 func _press_action(action: StringName) -> void:
 	if visible and not _input_blocked():
@@ -628,7 +660,7 @@ func _sync_mode() -> void:
 	var use_caption := str(p.call("interaction_caption")) if p != null and p.has_method("interaction_caption") else "USE"
 	var moving := _move_id != -1
 	var rope_equipped: bool = p != null and p.get("rope_gun_selected") == true and not boating and not carrying and not cargo_busy and rope != null and rope.can_cast_from_raft()
-	var bow_equipped: bool = p != null and p.get("active_item") in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon"] and not boating and not carrying and not cargo_busy and use_caption not in ["CARRY / CUT","RECOVER CARGO","OPEN BOTTLE"] and str(p.get_node("TitanRider").call("caption")).is_empty()
+	var bow_equipped: bool = p != null and p.get("active_item") in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword"] and not boating and not carrying and not cargo_busy and use_caption not in ["CARRY / CUT","RECOVER CARGO","OPEN BOTTLE"] and str(p.get_node("TitanRider").call("caption")).is_empty()
 	var can_build: bool = mode != "normal"
 	if p != null:
 		var raft := get_tree().get_first_node_in_group("raft") as Node3D
@@ -637,10 +669,17 @@ func _sync_mode() -> void:
 	if boating or carrying or cargo_busy:can_build=false;can_climb=false;can_edit=false
 	var can_reload: bool = p != null and bow_equipped and bool(p.get_node("Firearms").call("can_reload"))
 	var can_blast: bool = p != null and not boating and not carrying and bool(p.get_node("ExoSuit").call("active"))
-	if can_reload == _btn_reload.visible and can_blast == _btn_blast.visible and mode == _mode and rope_busy == _rope_busy and swimming == _swimming \
+	var flying: bool = can_blast and p.get_node("ExoSuit").flying
+	var fists: bool = p != null and not boating and not carrying and not cargo_busy and not swimming and not (climber != null and climber.active)
+	var fight: bool = fists and (can_blast or bow_equipped or bool(p.get_node("RobotDirector").call("fighting")))
+	var wheel: bool = fists and _wheel() != null and (can_blast or bow_equipped or bool(p.get_node("RobotDirector").call("fighting")) or not _wheel().call("owned").is_empty())
+	var trigger2: bool = bow_equipped and p.get("active_item") not in ["Bow","Spear"] and not swimming
+	var fight_state := [flying,fight,wheel,trigger2,p.get_node("SuitPowers").chosen if can_blast else ""]
+	if fight_state == _fight_state and can_reload == _btn_reload.visible and can_blast == _btn_blast.visible and mode == _mode and rope_busy == _rope_busy and swimming == _swimming \
 			and can_edit == _can_edit and can_interact == _can_interact and can_climb == _can_climb and tree_climb == _tree_climb \
 			and moving == _moving and rope_equipped == _rope_equipped and bow_equipped == _bow_equipped and can_build == _can_build and use_caption == _use_caption and boating==_boating:
 		return
+	_fight_state = fight_state
 	_use_caption = use_caption
 	_moving = moving
 	_rope_equipped = rope_equipped
@@ -657,7 +696,10 @@ func _sync_mode() -> void:
 
 	var normal: bool = mode == "normal"
 	_btn_reload.visible = normal and can_reload
-	_btn_blast.visible = normal and can_blast
+	_btn_blast.visible = normal and can_blast and not swimming
+	_btn_dodge.visible = normal and fight
+	_btn_wheel.visible = normal and wheel
+	_btn_fire2.visible = normal and trigger2
 	_btn_jump.visible = normal and not boating
 	_btn_leave.visible = normal and boating and use_caption!="LEAVE BOAT"
 	_btn_run.visible = normal and moving and not boating
@@ -665,7 +707,8 @@ func _sync_mode() -> void:
 	# an interactable (debris / door / usable piece) — same logic as the E key.
 	_btn_use.visible = normal and can_interact and not (can_climb and not tree_climb) and use_caption not in ["GROWING","READY",""]
 	_btn_aim.visible = normal and bow_equipped
-	_btn_dive.visible = normal and swimming
+	_btn_dive.visible = normal and (swimming or flying)
+	_place_dodge()
 	# CLIMB appears ONLY while swimming right next to the raft/foundation
 	# (same test as the E key) — never on land, never in open water.
 	_btn_climb.visible = normal and (can_climb or tree_climb)
@@ -766,6 +809,14 @@ func _layout() -> void:
 	_btn_reload.size = Vector2.ONE * secondary
 	_btn_blast.position = Vector2(inner_left - gap - secondary, _btn_aim.position.y)
 	_btn_blast.size = Vector2.ONE * secondary
+	_btn_dodge.size = Vector2.ONE * utility
+	_place_dodge()
+	# The left hand has its own pair above the joystick: the weapon wheel by the
+	# edge and a second trigger, so firing never means letting go of the view.
+	_btn_wheel.size = Vector2.ONE * secondary
+	_btn_wheel.position = Vector2(maxf(margin,_dock.x-jr-gap*.5),_dock.y-jr-gap-secondary)
+	_btn_fire2.size = Vector2.ONE * secondary
+	_btn_fire2.position = _btn_wheel.position + Vector2(secondary+gap,0)
 	# Build mode reuses the same thumb spots: PLACE where CAST is, ROT where USE is.
 	_btn_place.position = _btn_rope.position
 	_btn_place.size = _btn_rope.size
@@ -785,6 +836,11 @@ func _layout() -> void:
 	_btn_cam.position = Vector2(utility_x - utility * 2.0 - gap * 2.0, utility_y)
 	_btn_cam.size = Vector2.ONE * utility
 	queue_redraw()
+
+
+## DODGE has DIVE's corner beside USE, and moves up while DIVE is needed.
+func _place_dodge() -> void:
+	_btn_dodge.position = _btn_dive.position - Vector2(0,_btn_dodge.size.y+6.0 if _btn_dive.visible else 0.0)
 
 
 # ============================================================
@@ -880,11 +936,13 @@ func _button_caption(b: Button) -> String:
 		var p := _get_player()
 		var equipment := p.get_node_or_null("SurvivalEquipment") if p != null else null
 		return "UN-AIM" if equipment != null and equipment.get("aiming") else "AIM"
+	if b == _btn_blast: return {"Palm Blast":"PALM","Wrist Guns":"GUNS","Missiles":"MISSILES","Chest Beam":"BEAM","Shockwave":"SHOCK"}.get(str(_get_player().get_node("SuitPowers").chosen),"POWER") if _get_player() != null else "POWER"
+	if b == _btn_fire2 and _get_player() != null and _get_player().get("active_item") == "Power Sword": return "SWING"
 	if b == _btn_use:
 		var player := _get_player()
 		if player != null and player.has_method("interaction_caption"):
 			return str(player.call("interaction_caption"))
-	var captions := {"jump": "JUMP", "run": "RUN", "hand": "USE", "down": "DIVE", "reload": "RELOAD", "blast": "BLAST", "hook": "CAST", "back": "RETURN", "climb": "CLIMB", "hammer": "BUILD", "x": "CANCEL", "check": "PLACE", "rot": "ROTATE", "next": "NEXT", "pencil": "EDIT", "trash": "REMOVE", "help": "HELP", "cam": "VIEW"}
+	var captions := {"jump": "JUMP", "run": "RUN", "hand": "USE", "down": "DOWN" if _fight_state.size() > 0 and _fight_state[0] else "DIVE", "dodge": "DODGE", "wheel": "WEAPONS", "shoot": "FIRE", "reload": "RELOAD", "blast": "BLAST", "hook": "CAST", "back": "RETURN", "climb": "CLIMB", "hammer": "BUILD", "x": "CANCEL", "check": "PLACE", "rot": "ROTATE", "next": "NEXT", "pencil": "EDIT", "trash": "REMOVE", "help": "HELP", "cam": "VIEW"}
 	return str(captions.get(_button_icon_kind(b), "USE"))
 
 
@@ -907,11 +965,22 @@ func _draw_icon_glyph(b: Button, center: Vector2, r: float, col: Color) -> void:
 			draw_colored_polygon(PackedVector2Array([tip+Vector2(-r*.34,-r*.10),tip+Vector2(r*.16,-r*.30),tip+Vector2(r*.10,r*.24)]),col)
 			for shell in 3:draw_line(center+Vector2((shell-1)*r*.22,-r*.20),center+Vector2((shell-1)*r*.22,r*.24),col,maxf(w*.5,2.0),true)
 		"blast":
-			draw_circle(center,r*.24,col)
-			for ring in 2:draw_arc(center,r*(.50+ring*.30),0,TAU,28,Color(col,.9-ring*.4),maxf(w*.45,1.5),true)
+			var powers := _get_player().get_node("SuitPowers") if _get_player() != null else null
+			if powers != null:
+				preload("res://scripts/weapon_wheel.gd").power_icon(self,powers.chosen,center,r*.95,Color(.62,.92,1.0,col.a))
+		"dodge":
+			# A tumbling figure: a curled body and the arc it rolls along.
+			draw_arc(center,r*.72,-PI*.92,PI*.12,26,col,maxf(w*.55,2.0),true)
+			var nose := center+Vector2.from_angle(PI*.12)*r*.72
+			draw_colored_polygon(PackedVector2Array([nose+Vector2(-r*.30,-r*.08),nose+Vector2(r*.22,-r*.12),nose+Vector2(-r*.02,r*.34)]),col)
+			draw_circle(center+Vector2(-r*.10,-r*.06),r*.17,col)
+			draw_arc(center+Vector2(0,r*.16),r*.30,-PI*.9,PI*.55,18,col,maxf(w*.8,3.0),true)
+		"wheel":
+			for part in 6: draw_arc(center,r*.72,part*TAU/6.0+.10,(part+1)*TAU/6.0-.10,8,col if part!=5 else Color(1,.82,.45,col.a),maxf(w*1.1,3.5),true)
+			draw_circle(center,r*.20,col)
 		"shoot":
 			var armed := str(_player.get("active_item")) if is_instance_valid(_player) else "Bow"
-			Icons.item_icon(self, armed if armed in ["Spear","Salvage Pistol","Scrap Rifle","Arc Cannon"] else "Bow", center, r * 1.35)
+			Icons.item_icon(self, armed if armed in ["Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword"] else "Bow", center, r * 1.35)
 		"jump":
 			Icons.jump(self, center, r, w*0.65, col)
 		"door":

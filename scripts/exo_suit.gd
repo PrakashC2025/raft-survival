@@ -1,7 +1,8 @@
 extends Node
 ## The armour the survivor builds from AEON's own machines. While worn it takes
-## most of a hit out of its battery, holding JUMP in the air fires the back
-## jets, and BLAST (G) throws nearby robots back and wipes out their bolts.
+## most of a hit out of its battery. Holding JUMP in the air starts the jets in
+## the boots and palms; the suit then hovers by itself, JUMP climbs, DIVE sinks
+## and touching the ground ends the flight. Its weapons are in suit_powers.gd.
 const CONTACT := preload("res://scripts/contact_audio.gd")
 const ARMOURY := preload("res://scripts/armoury.gd")
 const KIT := preload("res://scripts/machine_kit.gd")
@@ -9,16 +10,25 @@ const ITEM := "Exo Suit"
 const ABSORB := .65
 const BLAST_COST := 35.0
 const BLAST_REACH := 9.0
+const CEILING := 26.0                # medium height above the sea
+const FLY_SPEED := 9.0
+const RUSH_SPEED := 14.0
 var player: CharacterBody3D
 var worn := false
 var energy := 100.0
-var jetting := false
+var jetting := false                 # jets pushing hard (climbing)
+var flying := false                  # airborne on the jets, hovering or not
+var clock := 0.0
+var lift := 0.0                      # 0..1 blend into the flying pose
+var rush := 0.0                      # 0 hovering .. 1 full speed
+var lean := 0.0
+var bank := 0.0
 var blast_wait := 0.0
 var _quiet := 0.0
 var _air := 0.0
 var _rig: Skeleton3D
 var _body: MeshInstance3D            # the skinned suit on the survivor's rig
-var _back: Node3D                    # jet flames, carried by the chest bone
+var _back: Node3D                    # jet flames under the boots and palms
 var _covered: Array[MeshInstance3D] = []
 var _gauntlet: MeshInstance3D
 var _jet: AudioStreamPlayer
@@ -37,6 +47,10 @@ func _ready() -> void:
 
 func active() -> bool: return worn and Inventory.has(ITEM,1)
 
+## Anything but a weapon is put away while the hands fly or fire.
+const WEAPONS := ["Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Bow","Spear","Harpoon Gun","Net Gun"]
+func hands_free() -> bool: return str(player.get("active_item")) not in WEAPONS
+
 func toggle() -> void:
 	if not Inventory.has(ITEM,1): return
 	worn = not worn
@@ -44,7 +58,7 @@ func toggle() -> void:
 		_build()
 		player.call("play_world_sfx",CONTACT.pick("suit_on"),-4.0)
 		player.call("play_action","install",1.1)
-		player.call("_hud_toast","EXO SUIT ONLINE · HOLD JUMP TO FLY · BLAST HITS NEARBY ROBOTS",4.0)
+		player.call("_hud_toast","EXO SUIT ONLINE · HOLD JUMP TO FLY · POWER FIRES FROM YOUR HANDS",4.0)
 	else: player.call("_hud_toast","EXO SUIT OFF",2.0)
 	player.call("_queue_save")
 
@@ -85,8 +99,11 @@ func blast() -> bool:
 		if robot.species!="Warden": robot.velocity += to.normalized()*16.0
 	return true
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_G: blast()
+## Power used by a weapon or the jets. With endless testing supplies the
+## battery never falls so low that the suit stops.
+func spend(amount: float) -> void:
+	_quiet = 0.0
+	energy = maxf(45.0 if Inventory.unlimited and energy>=45.0 else 0.0,energy-amount)
 
 func _physics_process(delta: float) -> void:
 	blast_wait = maxf(0.0,blast_wait-delta)
@@ -95,21 +112,43 @@ func _physics_process(delta: float) -> void:
 	if worn and not on and bool(player.restoration_complete): worn = false
 	if on and not is_instance_valid(_body) and ARMOURY.has("suit"): _build()
 	if on!=_dressed: _dress(on)
-	var was := jetting
+	clock += delta
+	var was := flying
 	jetting = false
-	if on and not _blocked() and not player.is_swimming:
-		_air = 0.0 if player.is_on_floor() else _air+delta
-		var sea := get_tree().get_first_node_in_group("ocean")
-		var ceiling := (float(sea.call("get_height",player.global_position)) if sea!=null else 0.0)+16.0
-		if _air>.24 and Input.is_action_pressed("jump") and energy>1.0:
-			jetting = true
-			_quiet = 0.0
-			energy = maxf(0.0,energy-19.0*delta)
-			player.velocity.y = move_toward(player.velocity.y,4.4 if player.global_position.y<ceiling else -.5,36.0*delta)
-	if jetting!=was:
-		if jetting: _jet.play()
+	_air = 0.0 if player.is_on_floor() else _air+delta
+	if not on or _blocked() or player.is_swimming or player.is_on_floor() or energy<=1.0 or player.get_node("TreeClimber").active or player.get_node("TitanRider").active: flying = false
+	elif _air>.24 and Input.is_action_pressed("jump"): flying = true
+	if flying: _steer(delta)
+	else:
+		rush = move_toward(rush,0.0,delta*3.0);lean = lerpf(lean,0.0,1.0-exp(-7.0*delta));bank = lerpf(bank,0.0,1.0-exp(-7.0*delta))
+	lift = move_toward(lift,1.0 if flying else 0.0,delta*(4.5 if flying else 6.5))
+	if flying!=was:
+		if flying: _jet.play();player.call("play_world_sfx",CONTACT.pick("blast"),-12.0)
 		else: _jet.stop()
+	if flying: _jet.volume_db = lerpf(-19.0,-10.0,maxf(rush,1.0 if jetting else 0.0));_jet.pitch_scale = 1.0+.28*rush+(.12 if jetting else 0.0)
 	if on and _quiet>2.5: energy = minf(100.0,energy+12.0*delta)
+	if on and flying and _quiet>1.2: energy = minf(100.0,energy+2.0*delta)
+
+func _steer(delta: float) -> void:
+	var sea := get_tree().get_first_node_in_group("ocean")
+	var water := float(sea.call("get_height",player.global_position)) if sea!=null else 0.0
+	var climb := Input.is_action_pressed("jump")
+	var sink := Input.is_action_pressed("move_down")
+	var goal := 0.0
+	if climb: goal = 5.2
+	elif sink: goal = -5.0
+	var high := player.global_position.y-water-CEILING
+	if high>-3.0: goal = minf(goal,-high*1.4)
+	jetting = climb and high<0.0
+	# player.gd takes gravity off afterwards: hold against it here.
+	player.velocity.y = move_toward(player.velocity.y,goal,26.0*delta)+float(player.GRAVITY)*delta
+	var use := (9.0 if jetting else 2.5)+3.5*rush
+	energy = maxf(45.0 if Inventory.unlimited and energy>=45.0 else 0.0,energy-use*delta)
+	var local := player.global_basis.inverse()*player.velocity
+	var flat := Vector2(local.x,local.z)
+	rush = lerpf(rush,smoothstep(3.0,RUSH_SPEED*.85,flat.length()),1.0-exp(-4.0*delta))
+	lean = lerpf(lean,clampf(-local.z/RUSH_SPEED,-.35,1.0)*1.12+.05,1.0-exp(-4.5*delta))
+	bank = lerpf(bank,clampf(local.x/RUSH_SPEED,-1,1)*.75,1.0-exp(-4.5*delta))
 
 # ------------------------------------------------------------------ visual
 func _build() -> void:
@@ -123,16 +162,36 @@ func _build() -> void:
 	_body = ARMOURY.wear(_rig)
 	if _body==null: return
 	_body.visible = false
-	var kit := KIT.new()
-	kit.lathe(PackedVector2Array([Vector2(.020,0),Vector2(.027,.05),Vector2(.014,.24),Vector2(0,.36)]),Vector3.ZERO,Color(.25,.75,1),0,Vector3(PI,0,0),12,true)
-	var flame := KIT.cached("jet_flame")
-	if flame==null: flame = kit.finish("jet_flame")
+	# One flame: a white-hot heart inside a longer blue one, pointing down -Y.
+	var flame := KIT.cached("suit_flame")
+	if flame==null:
+		var kit := KIT.new()
+		kit.lathe(PackedVector2Array([Vector2(.019,0),Vector2(.031,.05),Vector2(.021,.22),Vector2(.008,.40),Vector2(0,.50)]),Vector3.ZERO,Color(.10,.42,1.0),0,Vector3(PI,0,0),12,true)
+		kit.lathe(PackedVector2Array([Vector2(.012,-.004),Vector2(.017,.03),Vector2(.009,.13),Vector2(0,.22)]),Vector3.ZERO,Color(.80,.95,1.0),0,Vector3(PI,0,0),10,true)
+		flame = kit.finish("suit_flame")
 	_back = Node3D.new()
 	_back.name = "SuitJets"
 	_back.top_level = true
 	player.add_child(_back)
-	for side in [-1.0,1.0]: _flames.append(KIT.node(_back,flame,Vector3(side*.088,.02,.150),"Flame%d"%int(side)))
+	_flames.clear()
+	for label in ["FootR","FootL","PalmR","PalmL"]:
+		var made: MeshInstance3D = KIT.node(_back,flame,Vector3.ZERO,label)
+		made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var halo := MeshInstance3D.new();var quad := QuadMesh.new();quad.size = Vector2.ONE*.34
+		halo.mesh = quad;halo.material_override = _halo();halo.position.y = -.05;halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		made.add_child(halo);_flames.append(made)
+	_glow = OmniLight3D.new();_glow.light_color = Color(.45,.78,1.0);_glow.omni_range = 5.0;_glow.shadow_enabled = false;_glow.visible = false
+	_back.add_child(_glow)
 	_rig.skeleton_updated.connect(_follow)
+	preload("res://scripts/rope_hand_grip.gd").ensure_pose(_rig,player)
+
+var _glow: OmniLight3D
+static var _halo_paint: StandardMaterial3D
+static func _halo() -> StandardMaterial3D:
+	if _halo_paint==null:
+		_halo_paint = preload("res://scripts/combat_effects.gd")._halo_material().duplicate()
+		_halo_paint.albedo_color = Color(.30,.68,1.0,.55)
+	return _halo_paint
 
 ## The suit is a complete body, so everything under it is simply not drawn.
 func _dress(on: bool) -> void:
@@ -145,14 +204,55 @@ func _dress(on: bool) -> void:
 func covered() -> bool:
 	return is_instance_valid(_body) and _body.visible and _covered.all(func(part: MeshInstance3D) -> bool: return not part.visible)
 
-## Runs after animation, so the jets sit on the final pose of the back.
+## Runs after animation and posing, so the flames sit on the final boots and
+## palms and point where each one really faces.
+## The final pose exists only during this call, so what others need is kept.
+var palm_at := {1.0:Vector3.INF,-1.0:Vector3.INF}
+var palm_way := {1.0:Vector3.DOWN,-1.0:Vector3.DOWN}
+var boot_at := {1.0:Vector3.INF,-1.0:Vector3.INF}
+var chest_at := Vector3.INF
+var head_way := Vector3.UP
 func _follow() -> void:
-	if not is_instance_valid(_back): return
-	_back.visible = jetting and int(player.cam_mode)>=1
+	if not is_instance_valid(_back) or not worn: return
+	for side in [1.0,-1.0]:
+		var mark := "R" if side>0 else "L"
+		var wrist := _rig.find_bone("Wrist."+mark)
+		palm_at[side] = preload("res://scripts/rope_hand_grip.gd").palm_point(_rig,wrist,_rig.find_bone("Middle1."+mark))
+		palm_way[side] = (_rig.global_transform*_rig.get_bone_global_pose(wrist)).basis.z.normalized()
+		boot_at[side] = (_rig.global_transform*_rig.get_bone_global_pose(_rig.find_bone("Foot."+mark))).origin
+	chest_at = (_rig.global_transform*_rig.get_bone_global_pose(_rig.find_bone("Chest"))).origin
+	head_way = ((_rig.global_transform*_rig.get_bone_global_pose(_rig.find_bone("Head"))).origin-(_rig.global_transform*_rig.get_bone_global_pose(_rig.find_bone("Hips"))).origin).normalized()
+	_back.visible = lift>.05 and int(player.cam_mode)>=1
 	if not _back.visible: return
-	var facing := (player.get_node("Body") as Node3D).global_basis.orthonormalized()
-	_back.global_transform = Transform3D(facing,(_rig.global_transform*_rig.get_bone_global_pose(_rig.find_bone("Chest"))).origin)
-	for flame in _flames: flame.scale = Vector3(1,randf_range(.7,1.25),1)
+	var hold := not hands_free()
+	var powers := player.get_node_or_null("SuitPowers")
+	for index in 4:
+		var side := 1.0 if index%2==0 else -1.0
+		var mark := "R" if side>0 else "L"
+		var flame := _flames[index]
+		var at: Vector3
+		var way: Vector3
+		var size := lift*(.80+.55*rush+(.45 if jetting else 0.0))
+		if index<2:
+			var knee := (_rig.global_transform*_rig.get_bone_global_pose(_rig.find_bone("LowerLeg."+mark))).origin
+			var foot: Vector3 = boot_at[side]
+			way = (foot-knee).normalized();at = foot+way*.085
+		else:
+			at = palm_at[side];way = palm_way[side]
+			at += way*.018
+			size *= .62
+			var firing: float = powers.arm_weight(side) if powers!=null else 0.0
+			size *= 1.0-firing
+			if hold: size = 0.0
+		flame.visible = size>.03
+		if not flame.visible: continue
+		var y := -way
+		var x := y.cross(Vector3.FORWARD if absf(y.z)<.9 else Vector3.RIGHT).normalized()
+		var wide := size*randf_range(.92,1.08)
+		flame.global_transform = Transform3D(Basis(x*wide,y*size*randf_range(.78,1.22),x.cross(y)*wide),at)
+	_glow.visible = true
+	_glow.global_position = _flames[0].global_position.lerp(_flames[1].global_position,.5)
+	_glow.light_energy = lift*(1.1+.5*rush)*randf_range(.85,1.1)
 
 func _process(_delta: float) -> void:
 	# First person: the gauntlet rides on the player's own forearm.

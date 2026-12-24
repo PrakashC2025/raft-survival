@@ -1,5 +1,6 @@
-"""Salvage Pistol, Scrap Rifle and Arc Cannon. Grip at the origin, barrel -Z.
-Usage: python guns.py <pistol|rifle|arc> <output folder> [texture size]"""
+"""Salvage Pistol, Scrap Rifle, Arc Cannon and Power Sword. Grip at the origin,
+barrel or blade along -Z.
+Usage: python guns.py <pistol|rifle|arc|sword> <output folder> [texture size]"""
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from sdf_kit import *
@@ -170,6 +171,42 @@ def arc():
         a=i/3*2*math.pi; coil.append(rod((math.cos(a)*.0185,math.sin(a)*.0185,.10),(math.cos(a)*.0185,math.sin(a)*.0185,-.17),.0024,mat="steel"))
     return [Piece("Frame",p,step=.00095,faces=8800), Piece("Slide",coil,step=.0009,faces=2200), Piece("Magazine",cell_parts(),step=.0007,faces=1100)], 1.5
 
+def sword():
+    """A two-hand blade cut from machine armour, with a charged channel."""
+    p=[]
+    # Blade: broad diamond section, single clipped point, two lightening cuts.
+    outline=[(-.135,-.050),(-.200,-.058),(-.330,-.046),(-1.120,-.050),(-1.190,-.040),(-1.330,.030),(-1.300,.040),(-1.150,.047),(-.330,.045),(-.205,.056),(-.135,.050)]
+    blade=side(outline,.0088,mat="steel",r=.0010)
+    for s in (-1,1):
+        # Ground edges: planes that thin the plate toward both cutting edges.
+        blade.cut(box((.010,.030,1.02),(s*.0112,.0490,-.80),r=.0002,turn=(0,0,s*.30)),box((.010,.030,1.02),(s*.0112,-.0530,-.80),r=.0002,turn=(0,0,-s*.30)),soft=.0004)
+        blade.cut(side([(-.190,-.012),(-1.080,-.010),(-1.130,.000),(-1.080,.010),(-.190,.012)],.0050,at=(s*.0095,0,0),r=.0015))
+        for i in range(5): blade.cut(box((.004,.0022,.030),(s*.0090,-.026,-.300-.055*i),r=.0004,turn=(.5,0,0)),soft=.0003)
+    for i in range(3): blade.cut(side([(-.245-.062*i,.020),(-.275-.062*i,.020),(-.285-.062*i,.034),(-.255-.062*i,.034)],.03,r=.003))
+    p.append(blade)
+    p.append(side([(-.180,-.0075),(-1.070,-.0065),(-1.108,.000),(-1.070,.0065),(-.180,.0075)],.0062,mat="cyan_glow",r=.0015))
+    # Collar that clamps the blade, then a swept guard with armour cheeks.
+    collar=side([(-.090,-.044),(-.170,-.052),(-.215,-.034),(-.235,.000),(-.215,.034),(-.170,.052),(-.090,.044)],.0170,mat="gunmetal",r=.0040)
+    for s in (-1,1):
+        collar.cut(side([(-.110,-.020),(-.175,-.024),(-.200,.000),(-.175,.024),(-.110,.020)],.0040,at=(s*.0180,0,0),r=.002))
+        p += [screw((s*.0172,.036,-.112),.0052,(s,0,0)),screw((s*.0172,-.036,-.112),.0052,(s,0,0)),screw((s*.0172,.036,-.168),.0044,(s,0,0),"steel",True),screw((s*.0172,-.036,-.168),.0044,(s,0,0),"steel",True)]
+        p.append(lathe([(.0125,0),(.0125,.0028),(.0100,.0046),(0,.0054)],(s*.0145,0,-.140),"cyan_glow",turn=(0,0,-s*math.pi/2)))
+        p.append(ringed([(.0122,0),(.0165,.0010),(.0165,.0046),(.0122,.0056)],(s*.0150,0,-.140),"brass",turn=(0,0,-s*math.pi/2)))
+    p.append(collar)
+    guard=side([(-.070,-.030),(-.066,-.120),(-.100,-.158),(-.116,-.150),(-.100,-.110),(-.098,.000),(-.100,.110),(-.116,.150),(-.100,.158),(-.066,.120),(-.070,.030)],.0135,mat="gunmetal",r=.0045); p.append(guard)
+    for s in (-1,1):
+        for f in (-1,1):
+            p.append(side([(-.074,f*.034),(-.072,f*.112),(-.094,f*.136),(-.092,f*.100),(-.092,f*.034)],.0030,at=(s*.0148,0,0),mat="red",r=.0014))
+            p.append(screw((s*.0172,f*.050,-.082),.0034,(s,0,0),"brass"))
+    # Grip: wrapped core between two rings, and a weighted pommel.
+    p.append(rod((0,0,-.070),(0,0,.172),.0140,mat="dark"))
+    for i in range(22): p.append(torus(.0138,.0040,(0,0,-.050+.0098*i),"cloth","z",turn=(.16*(-1)**i,0,0)))
+    p.append(ringed([(.0130,0),(.0205,.002),(.0205,.014),(.0130,.016)],(0,0,-.066),"brass","z"))
+    p.append(ringed([(.0130,0),(.0200,.002),(.0200,.012),(.0130,.014)],(0,0,.164),"brass","z"))
+    p.append(lathe([(.012,0),(.021,.006),(.026,.022),(.022,.044),(.010,.054),(0,.055)],(0,0,.176),"gunmetal","z"))
+    p.append(ringed([(.0235,0),(.0275,.002),(.0275,.007),(.0235,.009)],(0,0,.194),"cyan_glow","z"))
+    return [Piece("Frame",p,step=.00095,faces=5600)], 2.0
+
 def cell_parts():
     q=[rod((0,-.056,0),(0,.056,0),.0245,mat="cyan_glow",flat=True)]
     for y,sgn in ((-.068,-1),(.068,1)):
@@ -184,6 +221,6 @@ def cell_parts():
 
 if __name__ == "__main__":
     which, out = sys.argv[1], sys.argv[2]
-    pieces, scale = {"pistol":pistol,"rifle":rifle,"arc":arc}[which]()
+    pieces, scale = {"pistol":pistol,"rifle":rifle,"arc":arc,"sword":sword}[which]()
     lows = build(which, pieces, out, int(sys.argv[3]) if len(sys.argv) > 3 else 2048, scale, True)
     export(which, lows, out)

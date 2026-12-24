@@ -641,7 +641,7 @@ func _sync_held() -> void:
 
 func _item_grip(item: String) -> Vector3:
 	if item in preload("res://scripts/survival_tool_visual.gd").ITEMS:return Vector3.ZERO
-	if item in preload("res://scripts/weapon_visual.gd").GUNS:return Vector3.ZERO
+	if item in preload("res://scripts/weapon_visual.gd").GUNS or item=="Power Sword":return Vector3.ZERO
 	match item:
 		"Fishing Rod":return Vector3(0,0.02,0.015)
 		"Water":return Vector3(0,-0.005,-0.20)
@@ -675,6 +675,7 @@ func sample_pose() -> Dictionary:
 		var trigger_hand: Vector3=player.to_local(shoulder+sights*(Vector3(.13,-.02,-.50+push) if pistol else Vector3(.17,-.07,-.30+push)))
 		var support_hand: Vector3=player.to_local(shoulder+sights*((Vector3(.06,-.05,-.47+push) if pistol else Vector3(.07,-.05,-.62+push))+Vector3(-.10,-.24,.18)*swap))
 		return {"right":trigger_hand,"left":support_hand,"weight":1.0,"torso":Vector3.ZERO,"view_pos":Vector3.ZERO,"view_rot":Vector3.ZERO}
+	if kind.is_empty() and str(player.get("active_item"))=="Power Sword": return player.get_node("PowerSword").pose()
 	if kind.is_empty() and str(player.get("active_item"))=="Bow":
 		var draw: float=player.get_node("SurvivalEquipment").get_draw_fraction()
 		var aim_basis: Basis=(player.get("camera") as Camera3D).global_basis.orthonormalized()

@@ -1,0 +1,328 @@
+extends Node
+## The Exo Suit's weapons. One POWER button (G) fires the chosen one; the weapon
+## wheel changes it. Everything leaves from the suit itself: palms, wrists,
+## shoulders or chest, and stops at walls and at the sea like any other shot.
+const CONTACT := preload("res://scripts/contact_audio.gd")
+const ORDER := ["Palm Blast","Wrist Guns","Missiles","Chest Beam","Shockwave"]
+const POWERS := {
+	"Palm Blast":{"damage":48.0,"cost":5.0,"wait":.40,"range":60.0,"splash":1.6,"note":"48 damage from each palm"},
+	"Wrist Guns":{"damage":15.0,"cost":.8,"wait":.095,"range":75.0,"note":"15 a round, both hands"},
+	"Missiles":{"damage":58.0,"cost":24.0,"wait":2.8,"range":90.0,"splash":2.6,"note":"4 homing, 58 each"},
+	"Chest Beam":{"damage":24.0,"cost":34.0,"wait":4.0,"range":48.0,"note":"240 over one second"},
+	"Shockwave":{"damage":60.0,"cost":35.0,"wait":1.2,"range":9.0,"note":"60 to all within 9 m"},
+}
+const COLOR := Color(.35,.80,1.0)
+const BEAM_TIME := 1.0
+var player: CharacterBody3D
+var suit: Node
+var chosen := "Palm Blast"
+var trigger := false
+var wait := 0.0
+var shots := 0
+var beam_left := 0.0
+var _side := 1.0
+var _arm := {1.0:0.0,-1.0:0.0}
+var _kick := {1.0:0.0,-1.0:0.0}
+var _beam_step := 0.0
+var _beam: MeshInstance3D
+var _beam_core: MeshInstance3D
+var _key := false
+var _missiles: Array[Dictionary] = []
+var _salvo: Array = []
+
+func _ready() -> void:
+	player = get_parent() as CharacterBody3D
+	suit = player.get_node("ExoSuit")
+	var saved: Variant = Inventory.loaded_meta.get("suit_power","")
+	if saved is String and POWERS.has(saved): chosen = saved
+
+func _effects() -> Node:
+	var director := player.get_node_or_null("RobotDirector")
+	return director.effects if director!=null else null
+
+func choose(power: String) -> void:
+	if not POWERS.has(power) or power==chosen: return
+	chosen = power;trigger = false
+	wait = maxf(wait,.15)
+	player.call("play_world_sfx",CONTACT.pick("switch"),-10.0)
+	player.call("_queue_save")
+
+func can_fire() -> bool:
+	return suit.active() and not suit._blocked() and not player.is_swimming and wait<=0.0 and beam_left<=0.0 and suit.energy>=float(POWERS[chosen].cost) \
+		and not player.build_mode and not is_instance_valid(player.get_node("HuntingCargo").held)
+
+func press() -> void:
+	if not suit.active(): return
+	trigger = true
+	if chosen=="Shockwave": suit.blast();trigger = false
+	elif suit.energy<float(POWERS[chosen].cost) and wait<=0.0: player.call("_hud_toast","SUIT POWER LOW · IT REFILLS BY ITSELF",1.4)
+func release() -> void: trigger = false
+
+func arm_weight(side: float) -> float:
+	return clampf(float(_arm[side])*5.0,0.0,1.0)
+func recoil(side: float) -> float: return float(_kick[side])
+func charge() -> float:
+	var full := float(POWERS[chosen].wait)
+	return 1.0-clampf((suit.blast_wait if chosen=="Shockwave" else wait)/full,0,1)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and not event.echo and event.physical_keycode==KEY_G:
+		_key = event.pressed
+		if event.pressed: press()
+		else: release()
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]: trigger = false
+
+func _physics_process(delta: float) -> void:
+	wait = maxf(0.0,wait-delta)
+	for side in [1.0,-1.0]:
+		_arm[side] = maxf(0.0,float(_arm[side])-delta)
+		_kick[side] = lerpf(float(_kick[side]),0.0,1.0-exp(-9.0*delta))
+	_fly_missiles(delta)
+	_launch(delta)
+	if beam_left>0.0: _run_beam(delta)
+	if trigger and can_fire(): fire()
+
+## A held weapon keeps its hands; then only the free left palm fires.
+func _next_side() -> float:
+	if not suit.hands_free(): _side = -1.0
+	else: _side = -_side
+	return _side
+
+func fire() -> bool:
+	if not can_fire(): return false
+	var data: Dictionary = POWERS[chosen]
+	if chosen=="Shockwave": return suit.blast()
+	suit.spend(float(data.cost))
+	wait = float(data.wait)
+	shots += 1
+	match chosen:
+		"Palm Blast": _palm(data)
+		"Wrist Guns": _wrist(data)
+		"Missiles": _salvo = [0.0,.09,.18,.27]
+		"Chest Beam":
+			beam_left = BEAM_TIME;_beam_step = 0.0
+			player.call("play_world_sfx",CONTACT.pick("arc"),0.0)
+			player.call("play_world_sfx",CONTACT.pick("robot_charge"),-6.0)
+	var director := player.get_node_or_null("RobotDirector")
+	if director!=null: director.noise()
+	return true
+
+# ------------------------------------------------------------------- places
+func palm(side: float) -> Vector3:
+	var aim: Vector3 = -(player.camera as Camera3D).global_basis.z
+	if int(player.cam_mode)==0:
+		return (player.camera as Camera3D).to_global(Vector3(.27*side,-.20,-.62))
+	var at: Vector3 = suit.palm_at[side]
+	if at.is_finite() and at.distance_to(player.global_position)<2.0: return at+aim*.05
+	return player.global_position+Vector3.UP*.4+player.global_basis.x*side*.3+aim*.5
+
+func _chest() -> Vector3:
+	if int(player.cam_mode)==0: return (player.camera as Camera3D).to_global(Vector3(0,-.34,-.30))
+	var aim := -(player.get_node("Body") as Node3D).global_basis.z.normalized()
+	return suit.chest_at+aim*.17 if suit.chest_at.is_finite() else player.global_position+Vector3.UP*.35
+
+func _shoulder(side: float) -> Vector3:
+	return player.global_position+Vector3.UP*.55+player.global_basis.x*side*.24+player.global_basis.z*.12
+
+## Where the reticle's shot really ends, seen from `from`.
+func _trace(reach: float, spread: float = 0.0) -> Dictionary:
+	var guns := player.get_node("Firearms")
+	var shot: Dictionary = guns.trace(guns.aim_ray(spread),reach)
+	var effects := _effects()
+	if effects!=null and effects.surfaces!=null:
+		var wet: Dictionary = effects.surfaces.water_entry(shot.chest,shot.end)
+		if not wet.is_empty():
+			effects.surfaces.splash(wet.position,Vector3.DOWN*8.0,.26)
+			return {"end":wet.position,"hit":{},"chest":shot.chest}
+	return shot
+
+## One rule for everything a power can touch.
+func strike(target: Node, amount: float, at: Vector3, normal: Vector3) -> bool:
+	var node := target
+	while node!=null and not (node.has_method("take_hit") or node.has_method("take_power") or node.has_method("shake_tree") or node.is_in_group("breakable_cover") or node.is_in_group("huntable_bird")): node = node.get_parent()
+	if node==null: return false
+	if node.has_method("take_hit"): node.call("take_hit",amount,at,player)
+	elif node.has_method("take_power"): node.call("take_power",amount,player.global_position)
+	elif node.is_in_group("huntable_bird"): node.get_meta("flock").call("hit_bird",int(node.get_meta("bird_index")))
+	elif node.has_method("shake_tree"):
+		node.call("shake_tree",amount,player.global_position)
+		var effects := _effects()
+		if effects!=null and effects.surfaces!=null: effects.surfaces.wood(at,normal,60.0)
+	else: node.call("shatter",at,amount,player.global_position)
+	return node.has_method("take_hit")
+
+func _burst(at: Vector3, radius: float, damage: float, direct: Node) -> void:
+	for robot in get_tree().get_nodes_in_group("robot"):
+		if robot==direct or robot.dying or robot.has_method("is_titan"): continue
+		if robot.chest().distance_to(at)<radius+.6: robot.take_hit(damage,robot.chest(),player)
+	for beast in get_tree().get_nodes_in_group("huntable_animal"):
+		if beast is Node3D and beast!=direct and beast.has_method("take_power") and (beast as Node3D).global_position.distance_to(at)<radius+.4: beast.take_power(damage,player.global_position)
+
+# ------------------------------------------------------------------- powers
+func _palm(data: Dictionary) -> void:
+	var side := _next_side()
+	_arm[side] = .62;_kick[side] = 1.0
+	var shot := _trace(float(data.range))
+	var from := palm(side)
+	var end: Vector3 = shot.end
+	var effects := _effects()
+	if effects!=null:
+		effects.tracer(from,end,Color(.25,.70,1.0,.85),.20,.17)
+		effects.tracer(from,end,Color(.85,.97,1.0,.95),.075,.13)
+		effects.flare_light(from,COLOR,3.4,.13)
+		effects.ring(from,.05,.42,.16,Color(.5,.88,1,.8))
+		effects.sparks(end,shot.hit.get("normal",Vector3.UP),12,Color(.6,.88,1))
+		if not shot.hit.is_empty():
+			effects.scorch(end,shot.hit.normal,shot.hit.collider,2.0)
+			effects.ring(end,.1,float(data.splash),.22,Color(.4,.82,1,.7))
+			effects.flare_light(end,COLOR,3.0,.12)
+	player.call("play_world_sfx",CONTACT.pick("blast"),-4.0)
+	if not shot.hit.is_empty():
+		strike(shot.hit.collider,float(data.damage),end,shot.hit.normal)
+		_burst(end,float(data.splash),float(data.damage)*.4,shot.hit.collider)
+	if suit.flying: player.velocity -= (end-from).normalized()*.8
+
+func _wrist(data: Dictionary) -> void:
+	var side := _next_side()
+	_arm[side] = .45;_kick[side] = .35
+	var shot := _trace(float(data.range),.011)
+	var from := palm(side)-Vector3.UP*.03
+	var effects := _effects()
+	if effects!=null:
+		effects.tracer(from,shot.end,Color(.65,.90,1.0,.85),.032,.06)
+		if shots%2==0: effects.flare_light(from,Color(.7,.9,1),1.7,.05)
+	player.call("play_world_sfx",CONTACT.pick("rifle"),-12.0)
+	if not shot.hit.is_empty():
+		var far: float = (shot.chest as Vector3).distance_to(shot.end)
+		var metal := strike(shot.hit.collider,float(data.damage)*lerpf(1.0,.55,smoothstep(30.0,float(data.range),far)),shot.end,shot.hit.normal)
+		if effects!=null:
+			effects.sparks(shot.end,shot.hit.normal,7 if metal else 4,Color.WHITE)
+			if not metal: effects.scorch(shot.end,shot.hit.normal,shot.hit.collider)
+
+func _run_beam(delta: float) -> void:
+	beam_left -= delta
+	if beam_left<=0.0 or not suit.active() or suit._blocked():
+		beam_left = 0.0
+		if is_instance_valid(_beam): _beam.visible = false
+		return
+	var data: Dictionary = POWERS["Chest Beam"]
+	var shot := _trace(float(data.range))
+	var from := _chest()
+	_show_beam(from,shot.end)
+	_beam_step -= delta
+	if _beam_step>0.0: return
+	_beam_step += .1
+	var effects := _effects()
+	if effects!=null:
+		effects.flare_light(shot.end,COLOR,4.2,.14)
+		effects.sparks(shot.end,shot.hit.get("normal",Vector3.UP),9,Color(.75,.93,1))
+		if not shot.hit.is_empty(): effects.scorch(shot.end,shot.hit.normal,shot.hit.collider,1.6)
+	var director := player.get_node_or_null("RobotDirector")
+	if director!=null: director.shake(.24)
+	if not shot.hit.is_empty(): strike(shot.hit.collider,float(data.damage),shot.end,shot.hit.normal)
+
+func _show_beam(from: Vector3, to: Vector3) -> void:
+	if not is_instance_valid(_beam):
+		var tube := CylinderMesh.new()
+		tube.top_radius = 1.0;tube.bottom_radius = 1.0;tube.height = 1.0;tube.radial_segments = 12;tube.rings = 1;tube.cap_top = false;tube.cap_bottom = false
+		_beam = MeshInstance3D.new();_beam.mesh = tube
+		_beam.material_override = preload("res://scripts/combat_effects.gd").glow(Color(.20,.62,1.0,.55))
+		_beam_core = MeshInstance3D.new();_beam_core.mesh = tube;_beam_core.scale = Vector3(.42,1,.42)
+		_beam_core.material_override = preload("res://scripts/combat_effects.gd").glow(Color(.92,.98,1.0),false)
+		for part in [_beam,_beam_core]: part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_beam.top_level = true;_beam.add_child(_beam_core);add_child(_beam)
+	var length := from.distance_to(to)
+	_beam.visible = length>.3
+	if not _beam.visible: return
+	var up := (to-from)/length
+	var side := up.cross(Vector3.UP if absf(up.y)<.97 else Vector3.RIGHT).normalized()
+	var wide := .085*(1.0+.16*sin(beam_left*70.0))*smoothstep(0.0,.10,beam_left)*smoothstep(0.0,.08,BEAM_TIME-beam_left)
+	_beam.global_transform = Transform3D(Basis(side*maxf(wide,.002),up*length,side.cross(up)*maxf(wide,.002)),(from+to)*.5)
+
+# ----------------------------------------------------------------- missiles
+func _targets() -> Array:
+	var camera := player.camera as Camera3D
+	var found := []
+	for robot in get_tree().get_nodes_in_group("robot"):
+		if robot.dying: continue
+		var to: Vector3 = robot.chest()-camera.global_position
+		if to.length()<float(POWERS.Missiles.range) and (-camera.global_basis.z).angle_to(to)<.62: found.append([to.length(),robot])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0]<b[0])
+	return found.map(func(entry: Array) -> Node: return entry[1])
+
+func _launch(delta: float) -> void:
+	if _salvo.is_empty(): return
+	for index in range(_salvo.size()-1,-1,-1):
+		_salvo[index] -= delta
+		if _salvo[index]>0.0: continue
+		_salvo.remove_at(index)
+		if not suit.active(): continue
+		var targets := _targets()
+		var number := 3-_salvo.size()
+		var side := 1.0 if number%2==0 else -1.0
+		var aim := -(player.camera as Camera3D).global_basis.z.normalized()
+		var guns := player.get_node("Firearms")
+		var entry := _take_missile()
+		entry.target = targets[number%targets.size()] if not targets.is_empty() else null
+		entry.goal = guns.trace(guns.aim_ray(0.0),float(POWERS.Missiles.range)).end
+		entry.velocity = (Vector3.UP*.75+player.global_basis.x*side*.40+aim*.75).normalized()*9.0
+		entry.left = 4.0;entry.live = true
+		entry.node.global_position = _shoulder(side)
+		entry.node.visible = true;entry.trail.global_position = entry.node.global_position;entry.trail.emitting = true
+		player.call("play_world_sfx",CONTACT.pick("thruster"),-5.0)
+		var effects := _effects()
+		if effects!=null: effects.flare_light(entry.node.global_position,Color(1,.7,.4),2.4,.12);effects.dust(entry.node.global_position,.35)
+
+func _take_missile() -> Dictionary:
+	for entry in _missiles:
+		if not entry.live: return entry
+	var kit := preload("res://scripts/combat_effects.gd")
+	var node := MeshInstance3D.new()
+	node.mesh = kit._missile_mesh();node.top_level = true;node.scale = Vector3.ONE*.7
+	var fire := MeshInstance3D.new();var quad := QuadMesh.new();quad.size = Vector2.ONE*.62
+	fire.mesh = quad;fire.material_override = kit._halo_material();fire.position.z = .34;node.add_child(fire)
+	add_child(node)
+	var trail: CPUParticles3D = _effects()._cloud(kit.SMOKE,false,.30,20,.9,[Color(.95,.95,.98,0),Color(.85,.88,.92,.5),Color(.8,.8,.82,.2),Color(.8,.8,.8,0)],Vector2(.4,1.6))
+	trail.one_shot = false;trail.explosiveness = 0.0;trail.emitting = false
+	var entry := {"node":node,"trail":trail,"live":false}
+	_missiles.append(entry)
+	return entry
+
+func _fly_missiles(delta: float) -> void:
+	for entry in _missiles:
+		if not entry.live: continue
+		var node := entry.node as Node3D
+		var from := node.global_position
+		entry.left -= delta
+		var goal: Vector3 = entry.goal
+		if is_instance_valid(entry.target) and not entry.target.dying: goal = entry.target.chest()
+		var way: Vector3 = entry.velocity.normalized()
+		var to := (goal-from).normalized()
+		var angle := way.angle_to(to)
+		if angle>.001: way = way.slerp(to,minf(1.0,(2.2+maxf(0.0,4.0-float(entry.left))*5.0)*delta/angle)).normalized()
+		entry.velocity = way*minf(34.0,entry.velocity.length()+42.0*delta)
+		var next: Vector3 = from+entry.velocity*delta
+		var query := PhysicsRayQueryParameters3D.create(from,next,3,[player.get_rid()])
+		query.collide_with_areas = true
+		var hit := player.get_world_3d().direct_space_state.intersect_ray(query)
+		var effects := _effects()
+		var wet: Dictionary = effects.surfaces.water_entry(from,next) if effects!=null and effects.surfaces!=null and next.y<1.2 else {}
+		if hit.is_empty() and wet.is_empty() and entry.left>0.0 and from.distance_to(goal)>.7:
+			node.global_position = next
+			node.global_basis = Basis.looking_at(way,Vector3.UP if absf(way.y)<.98 else Vector3.RIGHT).scaled(Vector3.ONE*.7)
+			entry.trail.global_position = next-way*.25
+			continue
+		entry.live = false
+		node.visible = false;entry.trail.emitting = false
+		var at: Vector3 = hit.position if not hit.is_empty() else (wet.position if not wet.is_empty() else from)
+		if effects!=null:
+			if not wet.is_empty(): effects.surfaces.splash(at,Vector3.DOWN*11.0,.42)
+			else: effects.explosion(at,.75)
+		player.call("play_world_sfx",CONTACT.pick("explosion"),-3.0,at)
+		var struck: Node = hit.get("collider") as Node if not hit.is_empty() else null
+		if struck==null and is_instance_valid(entry.target) and not entry.target.dying and entry.target.chest().distance_to(at)<1.5: struck = entry.target
+		var data: Dictionary = POWERS.Missiles
+		if struck!=null: strike(struck,float(data.damage),at,hit.get("normal",Vector3.UP))
+		_burst(at,float(data.splash),float(data.damage)*.45,struck)

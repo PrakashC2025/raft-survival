@@ -51,6 +51,8 @@ func aiming() -> bool:
 	return equipment!=null and bool(equipment.aiming)
 
 func blocked() -> bool:
+	var dodge := player.get_node_or_null("Dodge")
+	if dodge!=null and dodge.rolling() and not str(player.get("active_item"))=="Power Sword": return true
 	if get_tree().paused or GameSettings.is_open or Stats.health<=0.0 or not bool(player.restoration_complete): return true
 	if player.build_mode or is_instance_valid(player.get("_editing")) or is_instance_valid(player.boat_vehicle) or player.is_swimming: return true
 	var hud := player.get_node_or_null("CanvasLayer/SurvivalHUD")
@@ -180,6 +182,29 @@ func muzzle() -> Node3D:
 	if int(player.cam_mode)!=0: holder = player.get_node("SurvivalAction").get("_held")
 	return holder.find_child("Muzzle",true,false) as Node3D if is_instance_valid(holder) else null
 
+## Follows an aim ray to what it really meets: range, bodies and walls. The
+## suit's powers use the same rule.
+func trace(ray: Dictionary, reach: float) -> Dictionary:
+	var from: Vector3 = ray.from
+	var direction: Vector3 = ray.direction
+	# In third person start past the survivor, so nothing behind them is hit.
+	if int(player.cam_mode)!=0: from += direction*maxf(0.0,(player.global_position-from).dot(direction))
+	var query := PhysicsRayQueryParameters3D.create(from,from+direction*reach,3,[player.get_rid()])
+	query.collide_with_areas = true
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(query)
+	var end: Vector3 = hit.position if not hit.is_empty() else from+direction*reach
+	# The reticle can see past a corner the barrel is behind. Test the bullet's
+	# own path too, from the survivor's chest, so nothing is shot through walls.
+	var chest := player.global_position+Vector3.UP*.45
+	var path := PhysicsRayQueryParameters3D.create(chest,chest.lerp(end,.985),1,[player.get_rid()])
+	var wall := player.get_world_3d().direct_space_state.intersect_ray(path)
+	if not wall.is_empty(): hit = wall;end = wall.position
+	return {"hit":hit,"end":end,"chest":chest}
+
+## A bullet slows in the air: full strength near, weaker toward its range.
+static func reach_left(distance: float, reach: float) -> float:
+	return lerpf(1.0,.42,smoothstep(reach*.25,reach,distance))
+
 func fire() -> bool:
 	var item := gun()
 	if item.is_empty() or rounds(item)<=0 or cooldown>0.0: return false
@@ -191,24 +216,14 @@ func fire() -> bool:
 	bloom = minf(1.0,bloom+.16)
 	var spread := lerpf(float(data.hip)*(.55+bloom),float(data.aim)*(.5+bloom),_aim_blend)
 	var ray := aim_ray(spread)
-	var from: Vector3 = ray.from
-	var direction: Vector3 = ray.direction
-	# In third person start past the survivor, so nothing behind them is hit.
-	if int(player.cam_mode)!=0: from += direction*maxf(0.0,(player.global_position-from).dot(direction))
-	var reach := float(data.range)
-	var query := PhysicsRayQueryParameters3D.create(from,from+direction*reach,3,[player.get_rid()])
-	query.collide_with_areas = true
-	var hit := player.get_world_3d().direct_space_state.intersect_ray(query)
-	var end: Vector3 = hit.position if not hit.is_empty() else from+direction*reach
-	# The reticle can see past a corner the barrel is behind. Test the bullet's
-	# own path too, from the survivor's chest, so nothing is shot through walls.
-	var chest := player.global_position+Vector3.UP*.45
-	var path := PhysicsRayQueryParameters3D.create(chest,chest.lerp(end,.985),1,[player.get_rid()])
-	var wall := player.get_world_3d().direct_space_state.intersect_ray(path)
-	if not wall.is_empty(): hit = wall;end = wall.position
+	var shot := trace(ray,float(data.range))
+	var hit: Dictionary = shot.hit
+	var end: Vector3 = shot.end
+	var chest: Vector3 = shot.chest
 	var director := player.get_node_or_null("RobotDirector")
 	var effects: Node = director.effects if director!=null else null
 	var damage := float(data.damage)
+	if data.has("mass"): damage *= reach_left(chest.distance_to(end),float(data.range))
 	# Water between the gun and the target: drag eats the bullet's energy.
 	var surfaces: Node = effects.surfaces if is_instance_valid(effects) else null
 	if surfaces!=null:
@@ -263,8 +278,8 @@ func _strike(hit: Dictionary, damage: float, effects: Node, travel: Vector3, dat
 	if trunk!=null and trunk.call("shake_tree",damage,player.global_position):
 		if is_instance_valid(effects):
 			effects.surfaces.wood(at,hit.normal,.5*float(data.get("mass",.05))*pow(float(data.get("speed",300.0)),2.0))
-			effects.scorch(at,hit.normal,hit.collider)
-			effects.surfaces.leaves(trunk.call("crown_point"),6,Color(.22,.38,.14),1.1)
+			effects.scorch(at,hit.normal,hit.collider,clampf(damage/16.0,.5,1.4))
+			effects.surfaces.leaves(trunk.call("crown_point"),clampi(roundi(damage*.35),1,8),Color(.22,.38,.14),1.1)
 		return
 	if is_instance_valid(effects) and effects.surfaces!=null and _is_sand(hit):
 		effects.surfaces.sand(at,(hit.normal as Vector3-travel*.25).normalized(),.5*float(data.get("mass",.05))*pow(float(data.get("speed",300.0)),2.0))
