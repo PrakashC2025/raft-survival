@@ -131,6 +131,7 @@ func _physics_process(delta: float) -> void:
 					target.call("take_projectile_damage",30.0,player)
 				elif target.has_method("take_damage"):
 					target.call("take_damage", 30.0, player)
+				else: point_hits(hit)
 				node.queue_free()
 				_arrows.remove_at(i)
 				continue
@@ -346,3 +347,15 @@ func _exit_tree() -> void:
 	for arrow in _arrows:
 		if is_instance_valid(arrow["node"]):
 			arrow["node"].queue_free()
+
+## A hard point meets something that is not alive: sparks off rock and metal,
+## chips from wood, a puff of earth from the ground.
+func point_hits(hit: Dictionary) -> void:
+	var effects: Node=player.get_node("RobotDirector").effects
+	if hit.is_empty() or not is_instance_valid(effects) or effects.surfaces==null:return
+	match effects.plasma().surface(hit,player.get_node("Firearms")):
+		"stone","metal":
+			effects.sparks(hit.position,hit.normal,14,Color(1,.72,.32));effects.scorch(hit.position,hit.normal,hit.collider,.5)
+			player.call("play_world_sfx",preload("res://scripts/contact_audio.gd").pick("metal"),-6.0,hit.position)
+		"wood","built":effects.surfaces.wood(hit.position,hit.normal,120.0);effects.scorch(hit.position,hit.normal,hit.collider,.4)
+		"ground":effects.surfaces.sand(hit.position,hit.normal,160.0,Color(.45,.36,.24),false)

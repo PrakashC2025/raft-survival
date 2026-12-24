@@ -25,6 +25,8 @@ var swings := 0
 var _landed := false
 var _next := false
 var _idle := 9.0
+const EDGE_LEAST := .70
+var edge := 1.0                      # sharpness: rock takes a little, a pause gives it back
 var _stuck := 0.0                    # seconds the blade still sits in the wood
 var _guard := 0.0
 var _trail: MeshInstance3D
@@ -81,7 +83,10 @@ func _facing() -> Vector3:
 
 func _physics_process(delta: float) -> void:
 	_guard = move_toward(_guard,1.0 if guarding() else 0.0,delta*6.0)
-	if cut.is_empty(): _idle += delta;return
+	if cut.is_empty():
+		_idle += delta
+		if _idle>8.0: edge = minf(1.0,edge+delta*.01)   # honed while it hangs at the side
+		return
 	if not held(): cut = {};return
 	_idle = 0.0
 	if _stuck>0.0: _stuck -= delta;return
@@ -124,7 +129,7 @@ func _land() -> void:
 		var wall := space.intersect_ray(ray)
 		if not wall.is_empty() and wall.collider!=body and not target.is_ancestor_of(wall.collider as Node) and (wall.position as Vector3).distance_to(at)>.25: continue
 		struck[whole] = true
-		var damage := float(cut.damage)
+		var damage := float(cut.damage)*edge
 		if target.has_method("take_hit"):
 			target.call("take_hit",damage,at,player);strong = true
 			if effects!=null: effects.sparks(at,-ahead,14,Color(.75,.92,1))
@@ -158,6 +163,7 @@ func _land() -> void:
 ## Steel on rock: a shower of sparks, a chip and a dark mark, and the arm jars.
 func _on_stone(at: Vector3, normal: Vector3, body: Node, effects: Node) -> void:
 	_stuck = .05
+	edge = maxf(EDGE_LEAST,edge-.004)     # about 75 blows on bare rock to go dull
 	player.velocity -= _facing()*1.6
 	player.call("play_world_sfx",CONTACT.pick("metal"),-1.0,at)
 	if effects==null: return

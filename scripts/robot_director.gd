@@ -136,7 +136,7 @@ func _process(delta: float) -> void:
 	if _blocked(): return
 	stand_down = maxf(0.0,stand_down-step)
 	for robot in robots():
-		if robot.cage.has_volume(): continue
+		if robot.get("cage") is AABB and robot.cage.has_volume(): continue
 		if robot.species=="Skimmer" and robot._age>170.0: robot.leave()
 		elif robot.species!="Skimmer" and not (robot.has_method("is_titan") and player.get_node("TitanRider").active) and robot.global_position.distance_to(player.global_position)>95.0: robot.queue_free()
 	if _under_ground(): return

@@ -38,6 +38,7 @@ func _physics_process(delta: float) -> void:
 		var target:=hit.collider as Node
 		if target.has_method("take_projectile_damage"):target.call("take_projectile_damage",damage,actor)
 		elif target.has_method("take_damage"):target.call("take_damage",damage,actor)
+		elif is_instance_valid(actor) and actor.has_node("SurvivalEquipment"):actor.get_node("SurvivalEquipment").point_hits(hit)
 		settle()
 	else:
 		global_position=after
