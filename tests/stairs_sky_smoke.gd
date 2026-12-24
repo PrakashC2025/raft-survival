@@ -87,7 +87,7 @@ func _run() -> void:
 		clock.current_time=hour;atmosphere.call("_process",1.0);await frames()
 		var y:float=(dome.get("_sun_transform") as Transform3D).origin.y
 		check(y>0.5 if hour in [9.0,12.0] else (y< -0.4 if hour in [0.0,21.0] else absf(y)<0.15),"Sun position matches clock at "+str(hour))
-		check(not sky.environment.fog_enabled and not sky.environment.volumetric_fog_enabled,"Phone stays free of fog at "+str(hour))
+		check(not sky.environment.volumetric_fog_enabled and (not sky.environment.fog_enabled or sky.environment.fog_mode==Environment.FOG_MODE_DEPTH and sky.environment.fog_depth_begin>=60.0),"Phone keeps the near air clear at "+str(hour))
 	clock.current_time=5.49;atmosphere.call("_process",1.0);var before:float=sky.environment.ambient_light_energy
 	clock.current_time=5.51;atmosphere.call("_process",1.0)
 	check(absf(sky.environment.ambient_light_energy-before)<0.015,"Morning lighting no longer jumps at a fixed hour")

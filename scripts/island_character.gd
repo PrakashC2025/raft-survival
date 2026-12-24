@@ -459,7 +459,7 @@ static func coral_material() -> StandardMaterial3D:
 	if _materials.has("coral"): return _materials.coral
 	var material := StandardMaterial3D.new()
 	material.albedo_texture = preload("res://textures/island/rock_diff.jpg")
-	material.albedo_color = Color(.66,.70,.70)
+	material.albedo_color = Color(.80,.83,.82)
 	material.uv1_triplanar = true
 	material.uv1_scale = Vector3.ONE*.8
 	material.normal_enabled = true

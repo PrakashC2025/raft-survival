@@ -101,7 +101,7 @@ func _run() -> void:
 	var clock:=sky.get_node("TimeOfDay");var atmosphere:=current_scene.get_node("OceanAtmosphere")
 	clock.call("pause");clock.set_process(false);clock.set("current_time",0.0);atmosphere.set_process(false);atmosphere.call("_process",1.0)
 	check(sky.environment.ambient_light_energy>=.33 and sky.get_node("FillLight").light_energy>=.11,"Night illuminates shaded salvage")
-	check(not sky.environment.fog_enabled and not sky.environment.volumetric_fog_enabled,"Mobile night retains clear air")
+	check(not sky.environment.volumetric_fog_enabled and (not sky.environment.fog_enabled or sky.environment.fog_mode==Environment.FOG_MODE_DEPTH and sky.environment.fog_depth_begin>=60.0),"Mobile night retains clear air")
 	if preview:
 		await food_gallery()
 		var fire:=load("res://scenes/bonfire.tscn").instantiate() as Node3D

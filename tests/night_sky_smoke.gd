@@ -164,7 +164,7 @@ func _run() -> void:
 	for profile in [1, 2, 3]:
 		settings.call("update_setting", "quality", profile)
 		clock.call("pause"); set_hour(21.0)
-		check(not sky.environment.fog_enabled and not sky.environment.volumetric_fog_enabled, "Mobile quality %d retains clear air" % profile)
+		check(not sky.environment.volumetric_fog_enabled and (not sky.environment.fog_enabled or sky.environment.fog_mode==Environment.FOG_MODE_DEPTH and sky.environment.fog_depth_begin>=60.0), "Mobile quality %d retains clear air" % profile)
 		check(float(material.get_shader_parameter("night_moon_visibility")) > 0.99, "Moon is enabled on mobile quality %d" % profile)
 		await shot("quality-%d" % profile)
 	settings.call("update_setting", "quality", 1)

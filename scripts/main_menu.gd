@@ -690,6 +690,7 @@ func _poll_game_load() -> void:
 		return
 	var prepared: Resource = resources[0]
 	if prepared is PackedScene:
+		preload("res://scripts/prop_warmup.gd").warm_written()
 		_packed_game = prepared
 		_load_progress = 1.0
 		queue_redraw()
