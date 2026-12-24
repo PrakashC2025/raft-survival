@@ -530,7 +530,7 @@ def build(asset, pieces, out_dir, size=2048, scale=1.0, glow=False, charts=False
         image.colorspace_settings.name = "sRGB" if which in ("albedo", "glow") else "Non-Color"
         slot.image = image
         for use in users.values(): use(which)
-        scene.cycles.samples = 12 if which in ("orm", "albedo") else 4
+        scene.cycles.samples = 3      # the shadow and bevel nodes take many samples themselves
         for index, (high, low) in enumerate(zip(highs, lows.values())):
             # Only this pair is in the scene: far less memory, and much faster.
             for other in highs + list(lows.values()): other.hide_render = other is not high and other is not low
