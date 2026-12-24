@@ -5,8 +5,8 @@ extends Control
 const Icons := preload("res://scripts/ui_icons.gd")
 const CONTACT := preload("res://scripts/contact_audio.gd")
 const WEAPONS := ["Power Sword","Salvage Pistol","Scrap Rifle","Arc Cannon","Spear","Bow","Harpoon Gun","Net Gun"]
-const SHORT := {"Power Sword":"SWORD","Salvage Pistol":"PISTOL","Scrap Rifle":"RIFLE","Arc Cannon":"ARC","Spear":"SPEAR","Bow":"BOW","Harpoon Gun":"HARPOON","Net Gun":"NET GUN","":"HANDS"}
-const NOTES := {"Power Sword":"46 / 50 / 92 · AIM blocks","Salvage Pistol":"18 a shot · 80 m","Scrap Rifle":"19 a shot · fast","Arc Cannon":"125 · hits a group","Spear":"Throw or stab","Bow":"Quiet, for hunting","Harpoon Gun":"For under water","Net Gun":"Pulls fish in","":"Put the weapon away"}
+const SHORT := {"Power Sword":"SWORD","Salvage Pistol":"PISTOL","Scrap Rifle":"RIFLE","Arc Cannon":"ARC","Spear":"SPEAR","Bow":"BOW","Harpoon Gun":"HARPOON","Net Gun":"NET GUN","Axe":"AXE","Shovel":"SHOVEL","Pickaxe":"PICKAXE","Fishing Rod":"ROD","Binoculars":"LOOK","":"HANDS"}
+const NOTES := {"Power Sword":"46 / 50 / 92 · AIM blocks","Salvage Pistol":"18 a shot · 80 m","Scrap Rifle":"19 a shot · fast","Arc Cannon":"125 · hits a group","Spear":"Throw or stab","Bow":"Quiet, for hunting","Harpoon Gun":"For under water","Net Gun":"Pulls fish in","Axe":"Trees and logs","Shovel":"Digs pits","Pickaxe":"Rock and ore","Fishing Rod":"Cast from land or raft","Binoculars":"5x to 40x","":"Put the weapon away"}
 const SLOW := .06
 const CYAN := Color(.36,.86,1.0)
 const GOLD := Color(1.0,.82,.45)
@@ -36,6 +36,21 @@ func _exit_tree() -> void:
 func owned() -> Array:
 	return WEAPONS.filter(func(item: String) -> bool: return Inventory.has(item,1))
 
+## Smart order: what this place calls for comes first. Under water that is the
+## harpoon, net and spear; by the shore the rod; on land the digging and cutting
+## tools join the weapons.
+const TOOLS := ["Axe","Shovel","Pickaxe","Fishing Rod","Binoculars"]
+func for_place() -> Array:
+	var here := owned()
+	var tools := TOOLS.filter(func(item: String) -> bool: return Inventory.has(item,1))
+	if player.is_swimming:
+		var wet := ["Harpoon Gun","Net Gun","Spear"].filter(func(item: String) -> bool: return item in here)
+		return wet+here.filter(func(item: String) -> bool: return item not in wet)
+	var fight: bool = player.get_node("RobotDirector").fighting()
+	here = here.filter(func(item: String) -> bool: return item not in ["Harpoon Gun","Net Gun"])
+	if fight: return here
+	return tools+here
+
 func can_open() -> bool:
 	if not is_instance_valid(player) or player.build_mode or is_instance_valid(player.boat_vehicle) or Stats.health<=0.0: return false
 	if get_tree().paused or GameSettings.is_open or not bool(player.restoration_complete): return false
@@ -46,7 +61,7 @@ func can_open() -> bool:
 func show_wheel(finger: int = -1, walking: int = -1) -> bool:
 	if open or not can_open(): return false
 	entries.clear()
-	var weapons := owned()
+	var weapons := for_place()
 	weapons.append("")
 	var suit: bool = player.get_node("ExoSuit").active()
 	# Angles run clockwise from the top of each half.

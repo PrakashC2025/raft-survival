@@ -5,6 +5,8 @@ const GRIP := preload("res://scripts/rope_hand_grip.gd")
 const ART := preload("res://scripts/machine_visual.gd")
 const MAT := preload("res://scripts/object_materials.gd")
 const FOOD := preload("res://scripts/survival_item_visual.gd")
+const RITUAL := preload("res://scripts/eating_ritual.gd")
+var _ritual := ""
 const FOLEY := {"bite": preload("res://audio/action_bite.wav"), "sip": preload("res://audio/contact/drink_sip.wav"),
 	"water":preload("res://audio/action_stir.wav"), "earth":preload("res://audio/contact/sand2.wav"), "anchor":preload("res://audio/contact/cloth.wav"),
 	"stir": preload("res://audio/action_stir.wav")}
@@ -181,6 +183,7 @@ func play(action: String, seconds: float, at: Vector3, food_item: String="") -> 
 	_label.text=LABELS[action];_bar.value=0;_panel.show()
 	if not get_tree().get_nodes_in_group("titan").is_empty():_panel.hide()   # the giant's own bar is enough
 	_clear_tools()
+	_ritual=""
 	_cues_played=0;_cue_times.clear();_cue_sounds.clear();_cue_sound=""
 	match action:
 		"board_boat","leave_boat":_cue_times.assign([.18,.55,.82]);_cue_sounds.assign(["water","wood","cloth"])
@@ -487,6 +490,9 @@ func _make_consumption(item: String) -> void:
 	var hand:=preload("res://models/first_person_arm.scn").instantiate() as Node3D
 	MAT.apply_model(hand,MAT.Kind.SKIN);hand.position=Vector3(.01,-.045,-.02);_view_tool.add_child(hand)
 	_food_first=FOOD.create(item);_food_first.position=Vector3(0,-.01,-.22);_view_tool.add_child(_food_first)
+	if kind=="eat" and RITUAL.handles(item):
+		_ritual=item
+		for food in [_food_first,_food_third]:RITUAL.attach(food,item)
 	if kind=="eat":
 		# Palm turned up under the food with the fingers curling round it, so
 		# the bowl or the piece of food rests in the hand, not on the knuckles.
@@ -548,7 +554,10 @@ func _advance_feedback() -> void:
 		var bites:=0
 		for index in _cues_played:
 			if index<_cue_sounds.size() and _cue_sounds[index]=="bite":bites+=1
-		var food_scale:=1.0-.16*float(bites)
+		if not _ritual.is_empty():
+			for food in [_food_first,_food_third]:
+				if is_instance_valid(food):RITUAL.pose(food,_ritual,clampf((progress-.05)/.20,0.0,1.0),bites)
+		var food_scale:=1.0-(.16 if _ritual.is_empty() else 0.0)*float(bites)
 		for food in [_food_first,_food_third]:
 			if is_instance_valid(food):food.scale=Vector3.ONE*food_scale
 	if kind in ["eat","drink"]:

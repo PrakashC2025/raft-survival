@@ -1932,3 +1932,19 @@ A phone tester saw only a blank screen after the opening film in 1.3.0. The fail
 - **Trees.** Every choppable tree falls after 130 damage (two palm blasts), including the island palms and canopy trees, which ignored shots before (`wild_plant_target.gd` `shake_tree()`). Wood that does not fit the bag is left in a bag beside the stump.
 - **Health bars.** `combat_hud.gd` `BEAST_TOP` lists the animals that get a red bar: Boar, Crocodile and Shark, within 60 m and in plain view. Fish, crabs, turtles and birds show none but can still be killed. Robots and bosses keep their own bars.
 - **Night.** `shaders/night_outline.gdshader` gives all animals a faint moonlit edge driven by `night_glow`; it adds nothing by day.
+
+## Reactions, smart moves and daily life (1.3.2)
+
+- `plasma_blast.gd` (through `combat_effects.plasma()`): palm, missiles, chest beam end, shockwave and Arc Cannon react by surface. Ground: crater, fireball, burning patches (6.5 s, hurt animals), mown grass. Water: tall column, steam, light below the surface. Stone: sparks, splinters, dark mark. Wood: fire and char. Metal: sparks. Flesh and built pieces: smaller bursts.
+- `island_wild_plants.mow()` cuts grass and small plants (sword, plasma). They grow again after 150 s and only once the survivor is 25 m beyond the island.
+- Pits (`blast_craters.gd`) stay 180 s and close only unseen. Pits with something built in them, and holes dug by hand or shovel, never close. Session only.
+- Sword: thin trees fall in one cut, others in two; the blade stops briefly in wood; stone gives sparks, a mark and a recoil.
+- Suit: 90% absorb, 45% damage left with an empty battery, bites 8%. RUN goes FAST FLY (26 m/s), SONIC (46 m/s), SLOW. Wind streaks in `combat_hud.gd`.
+- Animals bite only within reach in height; animals and sea creatures return only when the survivor is 90 m from their home.
+- Touch: all firing and hitting is on the right. AIM and WEAPONS are on the left. SIT (key Z) takes RUN's place while standing still.
+- `survivor_moves.gd`: sitting, carrying logs, digging by hand, taking the right tool. `tree_log.gd`: every felled trunk leaves a log; the axe cuts it where it is aimed; pieces under 0.95 m go in the bag as Wood. Logs are not saved (at most 16).
+- `sky_watch.gd`: from day 6 AEON's wing passes now and then and leaves a watching drone. Both can be shot; the wing leaves salvage.
+- Binoculars: 5x, 10x, 20x, 40x, then lower. Net gun: gathers the group round the first fish, up to 12.
+- Land building offers the next open roof cell or floor edge when nothing is aimed at exactly; at night the plan carries a lamp.
+- `eating_ritual.gd`: banana is peeled; jackfruit, coconut, mango, papaya, guava and custard apple are opened first.
+- The weapon wheel adds tools and orders them by place (water, land, fight).

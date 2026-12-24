@@ -127,6 +127,7 @@ func advance(delta: float) -> void:
 			elif player.get_node("LandBuilder").dig_well(Vector3(pending.at)):
 				player.call("_hud_toast","WATER SEEPS IN · A WELL NEAR THE SEA")
 			elif Inventory.try_exchange({},{item:3}):
+				player.get_node("SurvivorMoves").dig(Vector3(pending.at),player.aim_normal,.30)
 				Inventory.notify_pickup(item,3);player.call("_hud_toast",item.to_upper()+" +3")
 			else:player.call("_hud_toast","BAG FULL")
 		"Paddle":

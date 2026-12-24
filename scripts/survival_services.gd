@@ -105,7 +105,7 @@ func use_item(item: String) -> bool:
 		var journal:=player.get_node("SurvivalProgression")
 		if drinking and int(values[2])>=0:journal.call("record","drink_safe")
 		elif not drinking and int(values[2])>0 and not RULES.RAW.has(item):journal.call("record","eat_cooked")
-		player.get_node("SurvivalAction").call("play","drink" if drinking else "eat",2.8 if drinking else 2.6,Vector3.ZERO,item)
+		player.get_node("SurvivalAction").call("play","drink" if drinking else "eat",2.8 if drinking else (3.6 if preload("res://scripts/eating_ritual.gd").handles(item) else 2.6),Vector3.ZERO,item)
 		if item=="Ocean Water Tumbler":player.call("_hud_toast","RAW SEAWATER · -8 HEALTH · BOIL YOUR NEXT CUP")
 		elif item in ["Fish","Raw Meat","Raw Crab","Raw Bird"]:player.call("_hud_toast","RAW FOOD · %d HEALTH · COOK YOUR NEXT MEAL"%int(values[2]))
 		player.call("_queue_save")

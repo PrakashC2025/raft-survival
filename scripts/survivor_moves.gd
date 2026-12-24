@@ -7,14 +7,11 @@ var player: CharacterBody3D
 var sitting := false
 var seat := 0.0                      # 0 standing, 1 seated
 var held: StaticBody3D
-var _pivot_y := 0.0
 var _step := 0.0
-var _depth := {}
 
 func _ready() -> void:
 	name = "SurvivorMoves"
 	player = get_parent() as CharacterBody3D
-	_pivot_y = (player.get_node("CamPivot") as Node3D).position.y
 	if not InputMap.has_action("sit"):
 		InputMap.add_action("sit")
 		var key := InputEventKey.new();key.physical_keycode = KEY_Z;InputMap.action_add_event("sit",key)
@@ -69,13 +66,14 @@ func dig(at: Vector3, normal: Vector3, how_much: float = .16) -> Dictionary:
 	return director.effects.surfaces.scoop(at,normal,how_much)
 
 func _process(delta: float) -> void:
+	if is_instance_valid(player.get("_ghost_lamp")) and player._ghost_lamp.visible and not player.build_mode: player._ghost_lamp.hide()
 	if Input.is_action_just_pressed("sit") and not get_tree().paused: toggle_sit()
 	if sitting:
 		var moving := Input.get_vector("move_left","move_right","move_forward","move_back").length()>.2
 		if moving or Input.is_action_just_pressed("jump") or not can_sit(): sitting = false
 	var before := seat
 	seat = move_toward(seat,1.0 if sitting else 0.0,delta*2.4)
-	if seat!=before: (player.get_node("CamPivot") as Node3D).position.y = _pivot_y-.62*smoothstep(0,1,seat)
+	if seat!=before: player.get_node("CamPivot").set_meta("seat_offset",Vector3(0,-.62*smoothstep(0,1,seat),0))
 	if not carrying(): held = null;return
 	if player.is_swimming or Stats.health<=0.0 or is_instance_valid(player.boat_vehicle): put_down();return
 	# It rides the shoulder and gives a little with every step.

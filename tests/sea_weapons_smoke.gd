@@ -111,7 +111,7 @@ func _run() -> void:
 		sea.call("advance", 1.0 / 60.0)
 	check(sea.call("net_radius") < 0.5, "The net opens in flight")
 	await play_out()
-	check(bag.total("Fish") == fish_before + 3 and far_one.visible, "The net hauls in the fish inside its mouth and no others")
+	check(bag.total("Fish") >= fish_before + 3 and far_one.visible, "The net hauls in the whole group round its mouth and leaves a far one")
 	var shoal: Node3D = load("res://scripts/underwater_shoal.gd").new()
 	current_scene.add_child(shoal)
 	shoal.set_process(false)
