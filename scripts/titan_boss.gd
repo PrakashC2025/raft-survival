@@ -1,10 +1,15 @@
 extends Node3D
-## A stone titan and the fight against it, in three acts:
-##  1 KNEE ARMOUR   break the plates on both knees, then hook a leg and pull
-##  2 SHOULDER SEALS climb its back (titan_rider.gd) and break the two seals
-##  3 BURNING CORE  hook the hatch open and strike the core before it shuts
-## Every blow it deals is shown first: a raised arm, a ring on the ground, a
-## line of dust. Each island's titan has its own moves (titan_kinds.gd).
+## One of AEON's colossal machines and the fight against it, in three acts:
+##  1 KNEE ARMOUR    break the plates on both knees, then hook a leg and pull
+##  2 SHOULDER LOCKS climb its back (titan_rider.gd) and break the two locks
+##  3 POWER CORE     get the hatch open and strike the core before it shuts
+## Two of them stand up again between the acts (spec().rises), one vents its own
+## hatch (spec().vents). Every blow is shown first: a raised arm, a circle on the
+## ground, a sweep of light. The moves it shares with the others are here, what
+## its own hardware does is in titan_powers.gd. As its health drops it gets
+## faster and brings out more (tier). It raises a guard that turns shots from the
+## front, needs a moment to recover after a big attack, and breaks down for a
+## second or two when it is hurt a lot in a short time.
 signal destroyed(titan: Node3D)
 const KINDS := preload("res://scripts/titan_kinds.gd").KINDS
 const VISUAL := preload("res://scripts/titan_visual.gd")
@@ -12,9 +17,13 @@ const PART := preload("res://scripts/titan_part.gd")
 const CONTACT := preload("res://scripts/contact_audio.gd")
 const HATCH_TIME := 7.5
 const HOOK_REACH := 17.0
+const POWERS := preload("res://scripts/titan_powers.gd")
 const PHASES := {"armour":["KNEE ARMOUR","Break both knee plates. Then hook a leg and pull it down."],
-	"seals":["SHOULDER SEALS","It is on its knees. Climb its back and break both seals."],
-	"core":["BURNING CORE","Hook the hatch open, then strike the core before it shuts."]}
+	"seals":["SHOULDER LOCKS","It is down. Climb its back and break both locks."],
+	"core":["POWER CORE","Hook the hatch open, then strike the core before it shuts."]}
+## Blows for when the survivor stands close.
+const CLOSE := ["slam","sweep","claw","spin","gore","vent","nova","saw","combo","bash"]
+const GUARD_ARC := 1.22        # 70 degrees either side of its front
 var species := "Reefback"
 var player: CharacterBody3D
 var director: Node
@@ -66,6 +75,22 @@ var arrival: Node3D           # titan_arrival.gd, while it is still on its way
 var _spike_skin: Material
 var _tree: Node3D             # the tree it means to pull up
 static var _spike_mesh: Mesh
+var powers: Node3D
+var tier := 0                 # 0 calm, 1 angry, 2 furious
+var brace := 0.0              # what holds it up after it has risen again
+var risen := false
+var _next := "seals"          # the act that follows when it falls
+var _bite := 0.0              # pause between bites of a lasting weapon
+var _pressure := 0.0          # damage taken in the last moments
+var _glitch_wait := 4.0
+var _glitch_time := 1.4
+var _open_time := 1.2
+var _guard_wait := 5.0
+var _said_blocked := 0.0
+var _chain := 0
+var _cable := false
+var _vent_wait := 4.0
+var _blind: Array[RID] = []
 
 static func create(kind: String) -> Node3D:
 	var made: Node3D = load("res://scripts/titan_boss.gd").new();made.species = kind;return made
@@ -76,8 +101,11 @@ func arrive() -> void:
 func arriving() -> bool: return is_instance_valid(arrival) and not arrival.done
 func is_titan() -> bool: return true
 func stone_bodies() -> Array[RID]: return _rids
-func charging() -> bool: return act in ["slam","sweep","charge","line","tree"] and _t<.9
+func charging() -> bool: return (act in ["slam","sweep","charge","line","tree"] or POWERS.WORDS.has(act)) and _t<.9
 func leave() -> void: pass
+func quick() -> float: return float(spec().pace)*(1.0+.15*tier)
+func blind_rids() -> Array[RID]: return _blind
+func weary() -> bool: return act in ["reel","glitch","recover"]
 func rider() -> Node: return player.get_node("TitanRider")
 
 func _ready() -> void:
@@ -88,18 +116,22 @@ func _ready() -> void:
 	_seal_full = int(spec().seal);seals = [_seal_full,_seal_full]
 	_core_full = float(spec().core);core_left = _core_full
 	visual = VISUAL.new();visual.scale = Vector3.ONE*size;add_child(visual)
-	visual.build(spec())
+	visual.build(species,spec())
 	_pose = VISUAL.kneel();visual.pose(_pose)
 	for index in 2:
-		_body("knee%d"%index,visual.knees[index],Vector3(0,0,-.45),Vector3(.95,1.15,.55),2)
-		_body("seal%d"%index,visual.seals[index],Vector3(0,.02,0),Vector3(1.05,.40,1.05),2)
-		_body("shin",visual.legs[index][1],Vector3(0,-.95,0),Vector3(.95,1.9,.95),3)
-		_body("thigh",visual.legs[index][0],Vector3(0,-.9,0),Vector3(1.0,1.6,1.0),2)
-		_body("foot",visual.legs[index][2],Vector3(0,-.20,-.25),Vector3(1.0,.42,1.5),3)
-		_body("arm",visual.arms[index][1],Vector3(0,-.9,0),Vector3(1.0,2.0,1.0),2)
-	_body("torso",visual.torso,Vector3(0,1.5,.0),Vector3(3.0,2.9,1.5),2)
-	_body("head",visual.head,Vector3(0,.5,-.1),Vector3(1.0,1.1,1.1),2)
-	_body("core",visual.core,Vector3.ZERO,Vector3(1.1,1.1,1.0),0)
+		var mirror := index==0
+		_body("knee%d"%index,visual.knees[index],"Knee",2,false,AABB(Vector3(-.48,-.58,-.72),Vector3(.96,1.16,.55)))
+		_body("seal%d"%index,visual.seals[index],"Seal",2,false,AABB(Vector3(-.52,-.2,-.52),Vector3(1.05,.44,1.05)))
+		_body("shin",visual.legs[index][1],"Shin",3,mirror);_body("thigh",visual.legs[index][0],"Thigh",2,mirror);_body("foot",visual.legs[index][2],"Foot",3,mirror)
+		_body("arm",visual.arms[index][1],"ForeL" if mirror and VISUAL.mesh(species,"ForeL")!=null else "ForeR",2,mirror)
+	for leg in visual.extra: _body("shin",leg[1],"Shin",3);_body("thigh",leg[0],"Thigh",2);_body("foot",leg[2],"Foot",3)
+	# A body that hangs low is solid: nobody walks through its hull.
+	var wide: float = visual.frame.shoulder.x
+	_body("torso",visual.torso,"",3 if species=="Reefback" else 2,false,AABB(Vector3(-wide,.05,-1.05),Vector3(wide*2.0,3.0,2.05)))
+	_body("head",visual.head,"",2,false,AABB(Vector3(-.6,-.2,-.9),Vector3(1.2,1.4,1.4)))
+	_body("core",visual.core,"",0,false,AABB(Vector3(-.55,-.55,-.5),Vector3(1.1,1.1,1.0)))
+	_blind = _rids.duplicate();_blind.append(player.get_rid())
+	powers = POWERS.new();add_child(powers);powers.setup(self)
 	_light = OmniLight3D.new();_light.light_color = (spec().fire as Color).lerp(Color(1.0,.86,.70),.5);_light.omni_range = 5.0*size;_light.light_energy = 1.4;_light.shadow_enabled = false
 	visual.torso.add_child(_light);_light.position = Vector3(0,1.3,-1.6)
 	_rope = MeshInstance3D.new();_rope.top_level = true;_rope.visible = false
@@ -108,10 +140,15 @@ func _ready() -> void:
 	var fibre := StandardMaterial3D.new();fibre.albedo_color = Color(.50,.38,.22);fibre.roughness = .95;_rope.material_override = fibre
 	add_child(_rope)
 
-func _body(part: String, bone: Node3D, at: Vector3, box: Vector3, layer: int) -> void:
+## A box round a part, taken from the part itself unless one is given.
+func _body(part: String, bone: Node3D, from: String, layer: int, mirror: bool = false, room: AABB = AABB()) -> void:
 	var made := PART.new();made.name = "Hit_"+part;made.titan = self;made.part = part;made.species = species;made.sync_to_physics = false
 	made.collision_layer = layer;made.collision_mask = 0
-	var shape := CollisionShape3D.new();var cube := BoxShape3D.new();cube.size = box;shape.shape = cube;shape.position = at
+	var mesh := VISUAL.mesh(species,from) if not from.is_empty() else null
+	if mesh!=null: room = mesh.get_aabb();room = AABB(room.position+room.size*.05,room.size*.90)
+	elif room.size==Vector3.ZERO: room = AABB(Vector3(-.45,-1.7,-.45),Vector3(.9,1.6,.9))
+	if mirror: room.position.x = -room.end.x
+	var shape := CollisionShape3D.new();var cube := BoxShape3D.new();cube.size = room.size;shape.shape = cube;shape.position = room.get_center()
 	made.add_child(shape);bone.add_child(made);made.position = Vector3.ZERO
 	if part.begins_with("knee") or part.begins_with("seal") or part=="core": made.add_to_group("huntable_animal")
 	_bodies[part] = made;_stones.append(made);_rids.append(made.get_rid())
@@ -120,7 +157,7 @@ func _body(part: String, bone: Node3D, at: Vector3, box: Vector3, layer: int) ->
 func knee_point(index: int) -> Vector3: return (visual.knees[index] as Node3D).to_global(Vector3(0,.02,-.62))
 func seal_point(index: int) -> Vector3: return visual.seals[index].to_global(Vector3(0,.12,0))
 func core_point() -> Vector3: return visual.core.global_position
-func knees_broken() -> bool: return knees[0]<=0.0 and knees[1]<=0.0
+func knees_broken() -> bool: return knees[0]<=0.0 and knees[1]<=0.0 and brace<=0.0
 func seals_broken() -> bool: return seals[0]<=0 and seals[1]<=0
 
 func weak_points() -> Array[Vector3]:
@@ -128,7 +165,7 @@ func weak_points() -> Array[Vector3]:
 	match phase:
 		"armour":
 			for index in 2:
-				if knees[index]>0.0: out.append(knee_point(index))
+				if knees[index]>0.0 or brace>0.0: out.append(knee_point(index))
 			if out.is_empty(): out.append(visual.legs[0][2].global_position);out.append(visual.legs[1][2].global_position)
 		"seals":
 			for index in 2:
@@ -146,7 +183,7 @@ func chest() -> Vector3:
 
 func bar() -> Array:
 	match phase:
-		"armour": return [clampf(knees[0]/knee_full,0,1),clampf(knees[1]/knee_full,0,1)]
+		"armour": return [clampf(brace/(knee_full*.7),0,1)] if risen else [clampf(knees[0]/knee_full,0,1),clampf(knees[1]/knee_full,0,1)]
 		"seals": return [float(seals[0])/_seal_full,float(seals[1])/_seal_full]
 	var out: Array = []
 	for index in int(_core_full): out.append(clampf(core_left-index,0,1))
@@ -154,15 +191,15 @@ func bar() -> Array:
 
 func state_text() -> String:
 	match phase:
-		"armour": return "HOOK THE LEG" if knees_broken() else "STAGGERED" if act=="reel" else ""
+		"armour": return "HOOK THE LEG" if knees_broken() else "STAGGERED" if act=="reel" else "MALFUNCTION" if act=="glitch" else "OPEN" if act=="recover" else "GUARD UP" if act=="guard" else ""
 		"seals": return "ON ITS BACK" if rider().active else "CLIMB ITS BACK"
-	return "HATCH OPEN" if hatch>0.0 else "HATCH CLOSED"
+	return "HATCH OPEN" if hatch>0.0 else "PRESSURE RISING" if spec().get("vents",false) else "HATCH CLOSED"
 
 # -------------------------------------------------------------------- damage
 func take_hit(amount: float, at: Vector3, source: Node = null) -> bool:
 	var best := "";var near := INF
 	for index in 2:
-		if phase=="armour" and knees[index]>0.0 and at.distance_to(knee_point(index))<near: near = at.distance_to(knee_point(index));best = "knee%d"%index
+		if phase=="armour" and (knees[index]>0.0 or brace>0.0) and at.distance_to(knee_point(index))<near: near = at.distance_to(knee_point(index));best = "knee%d"%index
 	if phase=="core" and hatch>0.0: best = "core"
 	return strike(best,amount,at,source)
 func take_projectile_damage(amount: float, source: Node = null) -> void: take_hit(amount,chest(),source)
@@ -174,13 +211,24 @@ func strike(part: String, amount: float, at: Vector3, source: Node = null) -> bo
 	var helper := source!=null and source!=player      # friends wear it down; the last blow is the survivor's
 	if part.begins_with("knee") and phase=="armour":
 		var index := int(part.right(1))
-		if knees[index]<=0.0: return false
-		var worth := amount*(2.0 if act=="reel" else 1.0)
-		if helper: worth = minf(worth,knees[index]-knee_full*.12)
+		if knees[index]<=0.0 and brace<=0.0: return false
+		var from := source.global_position if source is Node3D else player.global_position
+		var front := _in_front(from)
+		if act=="guard" and front: _block(at);return false
+		var worth := amount*(2.0 if act=="reel" else 1.6 if act=="glitch" else 1.35 if act=="recover" or act=="guard" else 1.0)
+		var left := brace if knees[index]<=0.0 else knees[index]
+		if helper: worth = minf(worth,left-knee_full*.12)
 		if worth<=0.0: return false
-		knees[index] -= worth;_flash = 1.0
-		_report(worth,act=="reel",at)
+		_flash = 1.0;_pressure += worth
+		_report(worth,weary() or act=="guard",at)
+		if knees[index]<=0.0:
+			brace -= worth
+			if brace<=0.0: _joints_gone(at)
+			return true
+		knees[index] -= worth
 		if knees[index]<=0.0: _break_knee(index)
+		elif _pressure>knee_full*.34 and _glitch_wait<=0.0 and act in ["walk","guard","recover"] or _pressure>knee_full*.60 and _glitch_wait<=0.0 and not act in ["wake","hooked","reel","glitch"] and not powers.held: _glitch()
+		_temper()
 		return true
 	if part.begins_with("seal") and phase=="seals" and rider().active:
 		return false              # only a hand on its back can break a seal: seal_blow()
@@ -189,13 +237,57 @@ func strike(part: String, amount: float, at: Vector3, source: Node = null) -> bo
 		if helper: share = minf(share,core_left-.35)
 		if share<=0.0: return false
 		_core_blow(share,at);return true
-	director.player.call("play_world_sfx",CONTACT.pick("stone"),-9.0,at)
+	director.player.call("play_world_sfx",CONTACT.pick("robot_hit"),-9.0,at)
 	return false
+
+## Its raised arm or shield stands between the shot and the machine.
+func _in_front(from: Vector3) -> bool:
+	var to := from-global_position
+	return absf(angle_difference(rotation.y,atan2(-to.x,-to.z)))<GUARD_ARC
+func _block(at: Vector3) -> void:
+	var out := (player.global_position-at).normalized()
+	director.effects.sparks(at,out,14,Color(1.0,.86,.55));director.effects.flare_light(at,Color(1,.8,.5),2.0,.08)
+	player.call("play_world_sfx",CONTACT.pick("boss_clang"),0.0,at)
+	if _age-_said_blocked>2.2: _said_blocked = _age;_say("BLOCKED","GO ROUND IT OR WAIT",1.2)
+
+## 1.0 whole, 0.0 finished: which act it is in and how far that act has come.
+func vigour() -> float:
+	match phase:
+		"armour": return (.30 if _next=="core" else .42)+.10*brace/maxf(1.0,knee_full*.7) if risen else .5+.25*(maxf(0,knees[0])+maxf(0,knees[1]))/knee_full
+		"seals": return .30+.10*(maxi(0,seals[0])+maxi(0,seals[1]))/_seal_full
+	return .30*core_left/_core_full
+
+## Hurt enough, it speeds up and brings out weapons it had held back.
+func _temper() -> void:
+	var now := 0 if vigour()>.80 else 1 if vigour()>.58 else 2
+	if now<=tier: return
+	tier = now
+	_say("IT IS ANGRY" if tier==1 else "IT IS FURIOUS","NEW ATTACKS · FASTER",2.0)
+	player.call("play_world_sfx",CONTACT.pick("boss_roar"),3.0,head_at());director.shake(.5)
+
+## Too much at once: its systems stutter and it stands open.
+func _glitch(seconds: float = 0.0) -> void:
+	_pressure = 0.0;_glitch_wait = 11.0;_glitch_time = seconds if seconds>0.0 else randf_range(1.3,1.9)
+	_start("glitch");_say("SYSTEM FAULT","STRIKE NOW · MORE DAMAGE",1.6)
+	player.call("play_world_sfx",CONTACT.pick("boss_glitch"),3.0,head_at())
+
+func _joints_gone(at: Vector3) -> void:
+	brace = 0.0;_crumble(at,5,.30);director.explosion(at,.7);director.shake(.6);director.slow(.35,.5)
+	_say("ITS LEGS GIVE WAY","HOOK A LEG AND PULL",2.2);_start("reel")
+
+## Back on its feet between two acts; only its leg joints hold it now.
+func _rise(after: String) -> void:
+	_next = after;risen = true;brace = knee_full*.7;phase = "armour";_guard_wait = 6.0
+	rider().leap_clear();_start("rise")
+	for index in 2: (_bodies["knee%d"%index] as CollisionObject3D).collision_layer = 2
+	if director.hud()!=null: director.hud().card("IT RISES AGAIN","Shoot the open leg joints, then hook a leg once more.")
+	player.call("play_world_sfx",CONTACT.pick("boss_roar"),4.0,head_at())
+	_temper()
 
 func _report(amount: float, critical: bool, at: Vector3) -> void:
 	health = 1.0
 	director.noise()
-	director.player.call("play_world_sfx",CONTACT.pick("critical" if critical else "stone"),-6.0,at)
+	director.player.call("play_world_sfx",CONTACT.pick("critical" if critical else "robot_hit"),-5.0,at)
 	if director.hud()!=null: director.hud().hit(self,amount,critical,false)
 
 func _break_knee(index: int) -> void:
@@ -227,8 +319,12 @@ func seal_blow(index: int) -> void:
 	if seals[index]>0: return
 	visual.seals[index].visible = false
 	_crumble(at,6,.30);director.explosion(at,.6);director.slow(.35,.6);_buck_wait = minf(_buck_wait,2.4)
-	if seals_broken(): _enter("core")
-	else: _say("SEAL BROKEN","ONE LEFT",1.8)
+	var rises := str(spec().get("rises",""))
+	if seals_broken():
+		if rises=="core": _rise("core")
+		else: _enter("core")
+	elif rises=="seals": _rise("seals")
+	else: _say("LOCK BROKEN","ONE LEFT",1.8)
 
 func can_open() -> bool: return phase=="core" and hatch<=0.0 and not dying
 func open_hatch() -> void:
@@ -243,7 +339,7 @@ func core_strike() -> void:
 	if phase=="core" and hatch>0.0: _core_blow(1.0,core_point())
 func _core_blow(worth: float, at: Vector3) -> void:
 	core_left -= worth;_flash = 1.0
-	_report(worth*100.0,true,at)
+	_report(worth*100.0,true,at);_temper()
 	director.effects.sparks(at,visual.torso.global_basis.z.normalized(),12,spec().fire)
 	if worth>=.9:
 		director.effects.ring(at,.3,3.2*size,.4,Color(spec().fire,.8));director.effects.flare_light(at,spec().fire,4.0,.3);director.shake(.6);director.slow(.3,.45)
@@ -253,57 +349,81 @@ func _core_blow(worth: float, at: Vector3) -> void:
 func _say(title: String, sub: String, seconds: float = 2.2) -> void:
 	if director.hud()!=null: director.hud().warn(title,sub,seconds)
 func _card(next: String) -> void:
-	if director.hud()!=null: director.hud().card(PHASES[next][0],PHASES[next][1])
+	var words: String = PHASES[next][1]
+	if next=="core" and spec().get("vents",false): words = "Pressure throws its hatch open by itself. Be there, and strike the core."
+	if director.hud()!=null: director.hud().card(PHASES[next][0],words)
 
 func _enter(next: String) -> void:
-	phase = next;_t = 0.0
-	_card(next)
+	phase = next;_t = 0.0;risen = false
+	powers.end();_card(next);_temper()
 	if next=="seals": player.call("_hud_toast","CLIMB: stand by its side and press USE",4.0)
 
 func _start(next: String) -> void:
-	act = next;_t = 0.0;_done = 0
+	var was := act
+	act = next;_t = 0.0;_done = 0;_bite = 0.0
+	if _cable: cable(Vector3.INF,Vector3.INF)
+	if POWERS.WORDS.has(was) or powers.held: powers.end()
+	if POWERS.WORDS.has(next):
+		powers.begin(next);_say(POWERS.WORDS[next][0],POWERS.WORDS[next][1],POWERS.WORDS[next][2])
 	_aim = player.global_position
 	_side = -1.0 if to_local(player.global_position).x<0.0 else 1.0
 	match next:
 		"slam": _say("OVERHEAD SLAM","JUMP AS IT LANDS",1.2)
 		"sweep": _say("SWEEP","STEP BACK OR JUMP",1.1)
 		"tree": _say("IT WANTS THAT TREE","GET BEHIND A WALL",1.8)
-		"throw": _say("STONE THROW","LEAVE THE CIRCLE",1.3)
+		"throw": _say("WRECKAGE","LEAVE THE CIRCLE",1.3)
 		"burst": _say("THE GROUND BREAKS","KEEP MOVING",1.4)
 		"line": _say("FISSURE","STEP ASIDE",1.2)
 		"charge": _say("IT WILL CHARGE","MAKE IT HIT A WALL",1.4)
+		"guard": _say("GUARD UP","GO ROUND IT OR WAIT",1.6);player.call("play_world_sfx",CONTACT.pick("boss_hydraulic"),2.0,global_position+Vector3.UP*3.0)
 	if next in ["slam","throw","tree","charge","line","burst","sweep"]:
-		player.call("play_world_sfx",CONTACT.pick("robot_charge"),-1.0,head_at())
+		player.call("play_world_sfx",CONTACT.pick("boss_hydraulic"),1.0,head_at())
 
 func head_at() -> Vector3: return visual.head.global_position
 
+## Everything it may use now: more once it is hurt.
+func arsenal() -> Array:
+	var out: Array = (spec().moves as Array).duplicate()
+	for index in mini(tier,(spec().fury as Array).size()): out.append_array(spec().fury[index])
+	return out
+
 func _choose() -> void:
 	var far := Vector2(player.global_position.x-global_position.x,player.global_position.z-global_position.z).length()
-	var list: Array = ["slam","sweep"] if far<6.2*size else (spec().moves as Array).duplicate()
-	if far>=6.2*size and list.size()==1: list.append("slam")
+	var near := far<6.2*size;var all := arsenal()
+	if _guard_wait<=0.0 and _pressure>knee_full*.10 and _last!="guard" and far<26.0:
+		_guard_wait = randf_range(9.0,13.0);_last = "guard";_start("guard");return
+	var list := all.filter(func(move: String) -> bool: return CLOSE.has(move)==near)
+	if near: list.append_array(["slam","sweep"])
+	elif list.size()<3: list.append("throw")
+	if near and randf()<.35: list = all.filter(func(move: String) -> bool: return not CLOSE.has(move) and move not in ["charge","leap"])
 	list.erase(_last)
+	if list.has("drones") and get_tree().get_nodes_in_group("boss_drone").size()>0: list.erase("drones")
 	if list.has("tree"):
 		_tree = _find_tree()
 		if _tree==null: list.erase("tree")
 	if list.is_empty(): list.append("slam")
 	_last = list[randi()%list.size()]
-	_start(_last)
+	_chain = 0;_start(_last)
 
 func _physics_process(delta: float) -> void:
 	delta = minf(delta,.1)
 	_age += delta;_t += delta
 	_flash = maxf(0.0,_flash-delta*4.0)
+	_pressure = maxf(0.0,_pressure-knee_full*.075*delta);_glitch_wait -= delta;_guard_wait -= delta
 	if not is_instance_valid(player) or not is_instance_valid(director): queue_free();return
 	_fly_rocks(delta);_grow_spikes(delta);_run_marks(delta)
 	if dying: _collapse(delta);return
 	if director.scene_playing() and act!="wake": _apply(VISUAL.stand() if phase=="armour" else VISUAL.kneel(),3.0,delta);return
+	visual.run_tools(delta)
 	if phase=="armour": _fight(delta)
 	else: _kneeling(delta)
 	_glow(delta);_draw_rope()
 
 func _glow(delta: float) -> void:
 	var goal := 1.0+.25*sin(_age*2.3)+(1.6 if charging() else 0.0)+(.8 if phase=="core" else 0.0)
-	_heat = lerpf(_heat,goal,1.0-exp(-4.0*delta))
+	if act=="glitch": _heat = randf_range(.05,1.9) if randf()<.45 else _heat       # its lights stutter
+	elif act=="recover": goal *= .45
+	_heat = lerpf(_heat,goal+tier*.18,1.0-exp(-4.0*delta))
 	_light.light_energy = .9*_heat
 	for part in visual.parts:
 		part.set_instance_shader_parameter("hit_flash",_flash);part.set_instance_shader_parameter("heat",_heat)
@@ -313,7 +433,7 @@ func _glow(delta: float) -> void:
 	_open = move_toward(_open,open,delta*(2.6 if open>0.0 else 4.5))
 	visual.lid.rotation.x = -2.05*smoothstep(0,1,_open)
 	if before>0.0 and _open==0.0:
-		player.call("play_world_sfx",CONTACT.pick("stone"),2.0,visual.lid.global_position);director.shake(.5)
+		player.call("play_world_sfx",CONTACT.pick("boss_clang"),2.0,visual.lid.global_position);director.shake(.5)
 		(_bodies.core as CollisionObject3D).collision_layer = 0;_buck_wait = minf(_buck_wait,1.6)
 
 func _apply(goal: Dictionary, rate: float, delta: float) -> void:
@@ -346,13 +466,13 @@ func _advance(way: Vector3, speed: float, delta: float) -> bool:
 
 func _step(pose: Dictionary, speed: float, delta: float) -> void:
 	if speed<=0.0: return
-	var stride := 2.6*size
+	var stride: float = 2.6*size*visual._limb
 	_gait += speed*delta/stride
 	var foot := int(_gait)%2
 	if foot!=_foot:
 		_foot = foot
 		var at: Vector3 = visual.legs[foot][2].global_position+Vector3.DOWN*.3*size
-		director.effects.dust(at,1.1*size);player.call("play_world_sfx",CONTACT.pick("stone"),1.0,at)
+		director.effects.dust(at,1.1*size);player.call("play_world_sfx",CONTACT.pick("boss_step"),2.0,at)
 		director.shake(clampf(3.2*size/maxf(3.0,at.distance_to(player.global_position)),0,.45))
 	for index in 2:
 		var p := fposmod(_gait+index,2.0)
@@ -366,7 +486,7 @@ func _fight(delta: float) -> void:
 	var pose := VISUAL.stand()
 	var body := player.global_position
 	var far := Vector2(body.x-global_position.x,body.z-global_position.z).length()
-	var pace := float(spec().pace)
+	var pace := quick()
 	var rate := 5.0
 	match act:
 		"wake":
@@ -386,12 +506,12 @@ func _fight(delta: float) -> void:
 			pose.hip.y += .05*sin(_age*1.6);pose.look = Vector3(.22,clampf(angle_difference(rotation.y,atan2(-way.x,-way.z)),-.6,.6),0)
 			if _rest<=0.0 and Stats.health>0.0 and far<34.0: _choose()
 		"slam":
-			if _t<1.15/pace: _face(body,1.4,delta);pose.hands = [Vector3(-.75,7.6,-.7),Vector3(.75,7.6,-.7)];pose.back = Vector3(.12,0,0);_aim = global_position-global_basis.z*3.9*size;rate = 4.5
+			if _t<1.15/pace: _face(body,1.4,delta);pose.hands = [Vector3(-.75,7.6,-.7),Vector3(.75,7.6,-.7)];pose.back = Vector3(.12,0,0);_aim = global_position-global_basis.z*visual.reach*size;rate = 4.5
 			else:
 				rate = 17.0
 				pose.hands = [Vector3(-.75,.85,-3.8),Vector3(.75,.85,-3.8)];pose.back = Vector3(-.75,0,0);pose.hip = Vector3(0,3.1,.2);pose.look = Vector3(.5,0,0)
 				if _done==0 and _t>1.15/pace+.18: _done = 1;_shockwave(_aim,5.6*size,17.0)
-			if _t>1.15/pace+1.35: _calm(1.7)
+			if _t>1.15/pace+.85: _recover(1.1)
 		"sweep":
 			var arm := 0 if _side<0 else 1
 			if _t<.85/pace:
@@ -415,6 +535,29 @@ func _fight(delta: float) -> void:
 				pose.hands[1] = Vector3(.6,4.4,-3.4);pose.back = Vector3(-.5,.5,0);rate = 16.0
 				if _done==1: _done = 2;_hurl()
 			if _t>2.7: _calm(1.3)
+		"guard":
+			# Shield or forearms in front of the knees; it turns slower than you walk.
+			_face(body,.42,delta);pose.hip.y = 3.35;pose.back = Vector3(-.50,0,0);pose.look = Vector3(.05,0,0);rate = 7.0
+			pose.hands = [Vector3(-.35,2.5,-2.9),Vector3(1.0,2.3,-2.6)] if species!="Stonekeeper" else [Vector3(.05,2.7,-3.0),Vector3(3.0,3.4,.6)]
+			if _t>3.4:
+				if spec().get("counter","")!="" and far<8.0*size: _start(str(spec().counter))
+				else: _calm(.5)
+		"glitch":
+			var jerk := Vector3(randf_range(-1,1),randf_range(-1,1),randf_range(-1,1))*(.16 if int(_t*14.0)%3!=0 else .0)
+			pose.hip = Vector3(.12,3.45,.2)+jerk;pose.lean = Vector3(-.1,0,jerk.x);pose.back = Vector3(-.55,jerk.y*1.4,jerk.z);pose.look = Vector3(.5,jerk.x*3.0,jerk.y*2.0)
+			pose.hands = [Vector3(-2.2,1.7,-1.4)+jerk*2.0,Vector3(2.2,1.9,-1.2)-jerk*2.0];rate = 16.0
+			if int(_t*7.0)!=int((_t-delta)*7.0):
+				var from: Vector3 = [head_at(),visual.arms[0][1].global_position,visual.arms[1][0].global_position,visual.torso.to_global(Vector3(0,1.2,-1.0))][randi()%4]
+				director.effects.sparks(from,Vector3(randf_range(-1,1),.5,randf_range(-1,1)).normalized(),10,Color(.75,.9,1.0));director.effects.flare_light(from,Color(.6,.8,1.0),3.0,.09)
+			if _t>_glitch_time: _calm(.7)
+		"recover":
+			pose.hip.y = 3.45+.05*sin(_t*6.0);pose.back = Vector3(-.60,0,0);pose.look = Vector3(.50,0,0);pose.hands = [Vector3(-2.1,1.8,-1.7),Vector3(2.1,1.8,-1.7)];rate = 5.0
+			if _t>_open_time: _calm(.6)
+		"rise":
+			rate = 2.6
+			if _t<.5: pose = VISUAL.kneel()
+			if _done==0 and _t>.6: _done = 1;director.shake(.7);director.effects.dust(global_position,3.0*size)
+			if _t>2.4: _calm(.6)
 		"tree":
 			# Walks to the tree, pulls it up by the roots, lifts it and hurls it.
 			if _done==0:
@@ -442,7 +585,7 @@ func _fight(delta: float) -> void:
 				_done += 1
 				_mark(body+player.velocity*Vector3(1,0,1)*.35,1.75,.85,"spike",13.0)
 				if _done==1: director.shake(.6);director.effects.dust(global_position-global_basis.z*2.6*size,1.8*size)
-			if _t>4.3: _calm(1.6)
+			if _t>4.1: _recover(1.0)
 		"line":
 			if _t<1.0: _face(body,1.6,delta);pose.hands = [Vector3(-1.6,3.0,-1.0),Vector3(1.1,7.4,.2)];_aim = body
 			else:
@@ -463,7 +606,9 @@ func _fight(delta: float) -> void:
 				var nose := global_position+way*2.0*size
 				if _done==0 and Vector2(body.x-nose.x,body.z-nose.z).length()<2.0*size and absf(body.y-global_position.y)<3.0: _done = 1;_hit_player(18.0,way*9.0+Vector3.UP*4.0)
 				if _smash_cover(nose+Vector3.UP,2.0*size)>0: _start("reel");_say("IT HIT THE WALL","STRIKE THE KNEES · DOUBLE DAMAGE",2.4);director.shake(1.0);return
-				if not moved or _t>3.2: _calm(1.6)
+				if not moved or _t>3.2:
+					if tier>0 and _chain==0 and _done==0: _chain = 1;_start("charge")
+					else: _recover(1.3)
 		"reel":
 			pose.hip = Vector3(sin(_t*5.0)*.25,3.2,.3);pose.lean = Vector3(-.2,0,sin(_t*5.0)*.10);pose.back = Vector3(-.65,0,0);pose.look = Vector3(-.3,sin(_t*7.0)*.3,0)
 			pose.hands = [Vector3(-1.9,1.6,-1.8),Vector3(1.9,1.6,-1.8)];rate = 7.0
@@ -477,11 +622,19 @@ func _fight(delta: float) -> void:
 					for side in [-1.0,1.0]: director.effects.dust(to_global(Vector3(side*1.9,.3,-2.4)*size),3.0*size)
 					director.effects.ring(global_position+Vector3.UP*.2,1.0,8.0*size,.7,Color(.8,.7,.55,.6))
 					player.call("play_world_sfx",CONTACT.pick("explosion"),1.0,global_position)
-				if _t>1.9: _swat = 9.0;_enter("seals");act = "kneel"
+				if _t>1.9: _swat = 9.0;_enter(_next);act = "kneel"
+		_:
+			if POWERS.WORDS.has(act):
+				rate = powers.run(act,_t,delta,pose)
+				if not POWERS.WORDS.has(act): return        # it ended or changed on this frame
 	_apply(pose,rate,delta)
 
 func _calm(rest: float) -> void:
-	_start("walk");_rest = rest*randf_range(.85,1.25)/float(spec().pace)
+	_start("walk");_rest = rest*randf_range(.85,1.25)/quick()
+
+## The price of a big attack: it needs a moment, and stands open meanwhile.
+func _recover(seconds: float) -> void:
+	_open_time = seconds;_start("recover")
 
 # ------------------------------------------------------- down on its knees
 func bucking() -> bool: return _buck>0.0
@@ -507,6 +660,15 @@ func _kneeling(delta: float) -> void:
 		if _swat<1.0: pose.hands[1] = Vector3(1.9,3.6,-2.8);rate = 5.0
 		if _swat<=0.0 and Stats.health>0.0:
 			_swat = 6.5;_mark(player.global_position,1.7,.9,"spike",11.0);director.shake(.4)
+	# This one cannot hold the pressure of its own furnace.
+	if phase=="core" and spec().get("vents",false) and hatch<=0.0 and _open<=0.0:
+		_vent_wait -= delta
+		if _vent_wait<1.2:
+			pose.hip.y += .04*sin(_age*40.0)
+			if int(_vent_wait*8.0)!=int((_vent_wait+delta)*8.0): director.effects.dust(visual.lid.global_position,.8)
+		if _vent_wait<=0.0:
+			_vent_wait = 5.0;hatch = 5.0;(_bodies.core as CollisionObject3D).collision_layer = 2
+			player.call("play_world_sfx",CONTACT.pick("boss_steam"),4.0,visual.lid.global_position);director.effects.dust(visual.lid.global_position,2.0);director.shake(.5);_say("THE HATCH BLOWS OPEN","STRIKE THE CORE",1.6)
 	_apply(pose,rate,delta)
 
 # ------------------------------------------------------------ blows it deals
@@ -535,7 +697,7 @@ func _mark(at: Vector3, radius: float, wait: float, kind: String, damage: float)
 	var y := _ground(at)
 	if y==-INF: return
 	var spot := Vector3(at.x,y,at.z)
-	director.effects.ring(spot+Vector3.UP*.12,radius*1.05,radius*.35,wait,Color(spec().fire,1.0))
+	powers.circle(spot,radius,wait)
 	_marks.append({"at":spot,"radius":radius,"wait":wait,"kind":kind,"damage":damage})
 
 func _run_marks(delta: float) -> void:
@@ -544,13 +706,14 @@ func _run_marks(delta: float) -> void:
 		if entry.wait>0.0: continue
 		_marks.remove_at(index)
 		var at: Vector3 = entry.at
-		_erupt(at,entry.radius)
+		if entry.kind=="missile": director.effects.tracer(at+Vector3.UP*16.0,at,Color(1,.7,.4),.16,.10);director.explosion(at+Vector3.UP*.3,entry.radius*.62);_smash_cover(at,entry.radius*.7);director.shake(clampf(4.0/maxf(4.0,at.distance_to(player.global_position)),0,.5))
+		else: _erupt(at,entry.radius)
 		var flat := Vector2(player.global_position.x-at.x,player.global_position.z-at.z).length()
 		if not dying and flat<entry.radius and absf(player.global_position.y-at.y)<2.6 and not rider().active: _hit_player(entry.damage,Vector3.UP*5.5+(player.global_position-at).normalized()*2.5)
 
 func _erupt(at: Vector3, radius: float) -> void:
 	var fx: Node = director.effects
-	player.call("play_world_sfx",CONTACT.pick("stone") if spec().burst!="water" else CONTACT.pick_action("entry"),0.0,at)
+	player.call("play_world_sfx",CONTACT.pick("boss_clang") if spec().burst!="water" else CONTACT.pick_action("entry"),0.0,at)
 	director.shake(clampf(3.0/maxf(3.0,at.distance_to(player.global_position)),0,.5))
 	match str(spec().burst):
 		"water": fx.surfaces.splash(at,Vector3.DOWN*12.0,radius*.55,false,5.0);fx.dust(at,radius*.8);return
@@ -572,7 +735,7 @@ func _shard() -> Material:
 	if _spike_skin!=null: return _spike_skin
 	var made := ShaderMaterial.new();made.shader = preload("res://shaders/titan_spike.gdshader")
 	made.set_shader_parameter("stone_map",preload("res://textures/island/rock_diff.jpg"))
-	var look: Array = {"ice":[Color(.80,.93,1.0),Color(.03,.10,.16),.14],"root":[Color(.42,.29,.16),Color.BLACK,.95],"fire":[Color(.34,.30,.29),Color(1.0,.27,.04),.85]}.get(str(spec().burst),[spec().stone,Color.BLACK,.92])
+	var look: Array = {"ice":[Color(.80,.93,1.0),Color(.03,.10,.16),.14],"steel":[Color(.30,.32,.33),Color.BLACK,.45],"power":[Color(.12,.12,.14),Color(1.0,.10,.06),.40],"fire":[Color(.34,.30,.29),Color(1.0,.27,.04),.85]}.get(str(spec().burst),[spec().cover,Color.BLACK,.92])
 	made.set_shader_parameter("tint",look[0]);made.set_shader_parameter("glow",look[1]);made.set_shader_parameter("rough",look[2])
 	_spike_skin = made
 	return made
@@ -586,7 +749,7 @@ func _grow_spikes(delta: float) -> void:
 		if entry.age>1.75: node.queue_free();_spikes.remove_at(index)
 
 func _lift_rock() -> void:
-	var rock := MeshInstance3D.new();rock.mesh = VISUAL.mesh("Boulder");rock.material_override = visual.material;rock.top_level = true;rock.scale = Vector3.ONE*size*1.25
+	var rock := MeshInstance3D.new();rock.mesh = VISUAL.mesh(species,"Debris");rock.material_override = visual.material;rock.top_level = true;rock.scale = Vector3.ONE*size*1.5
 	add_child(rock);_rocks.append({"node":rock,"held":true,"velocity":Vector3.ZERO,"spin":Vector3(randf(),randf(),randf())*5.0,"at":Vector3.ZERO,"left":9.0})
 	director.effects.dust(visual.arms[1][2].global_position,1.6*size)
 
@@ -610,7 +773,7 @@ func _uproot(tree: Node3D) -> void:
 	var wood: Node3D = tree.uproot();node.add_child(wood)
 	wood.scale = Vector3.ONE*ratio;wood.position = Vector3.DOWN*tall*.38;wood.rotation = Vector3.ZERO
 	# A ball of earth comes up with the roots.
-	var soil := MeshInstance3D.new();soil.mesh = VISUAL.mesh("Boulder");soil.material_override = _shard() if spec().burst=="root" else visual.material
+	var soil := MeshInstance3D.new();soil.mesh = VISUAL.mesh(species,"Debris");soil.material_override = _shard() if spec().burst=="steel" else visual.material
 	soil.scale = Vector3.ONE*.85;soil.position = wood.position;node.add_child(soil)
 	_rocks.append({"node":node,"held":true,"tree":true,"tall":tall,"tint":tree.leaf_tint,"velocity":Vector3.ZERO,"spin":Vector3(-4.6,0,0),"at":Vector3.ZERO,"left":9.0})
 	director.effects.dust(at,2.4*size);director.effects.surfaces.leaves(at+Vector3.UP*tall*.6,24,tree.leaf_tint,2.0);_crumble(at+Vector3.UP*.3,4,.18);director.shake(.6)
@@ -681,7 +844,7 @@ func _tree_lands(rock: Dictionary, at: Vector3) -> void:
 func _crumble(at: Vector3, count: int, big: float) -> void:
 	for index in count:
 		if _rubble.size()>34: return
-		var node := MeshInstance3D.new();node.mesh = VISUAL.mesh("Boulder");node.material_override = visual.material;node.top_level = true;add_child(node)
+		var node := MeshInstance3D.new();node.mesh = VISUAL.mesh(species,"Debris");node.material_override = visual.material;node.top_level = true;add_child(node)
 		node.global_position = at+Vector3(randf_range(-.4,.4),randf_range(-.2,.4),randf_range(-.4,.4))*size;node.scale = Vector3.ONE*big*size*randf_range(.5,1.2);node.rotation = Vector3(randf(),randf(),randf())*TAU
 		_rubble.append({"node":node,"velocity":Vector3(randf_range(-3,3),randf_range(1.5,5),randf_range(-3,3)),"spin":Vector3(randf_range(-6,6),randf_range(-6,6),0),"floor":-INF,"age":0.0})
 
@@ -700,8 +863,13 @@ func _process(delta: float) -> void:
 			if absf(piece.velocity.y)<1.4: piece["rest"] = true
 			else: piece.velocity = Vector3(piece.velocity.x*.5,-piece.velocity.y*.26,piece.velocity.z*.5);piece.spin *= .4
 
+## The grapple's own cable, from its claw to wherever the hook is.
+func cable(from: Vector3, to: Vector3) -> void:
+	_cable = from.is_finite();_rope.visible = _cable
+	if _cable: _stretch(from,to,3.0)
+
 func _draw_rope() -> void:
-	if not _rope.visible: return
+	if not _rope.visible or _cable: return
 	if not is_instance_valid(_rope_to) or (_rope_to==visual.lid and hatch<=0.0): _rope.visible = false;return
 	var from := player.global_position+Vector3.UP*.35-player.global_basis.z*.3
 	var to := _rope_to.to_global(Vector3(0,-.85,.3)) if _rope_to==visual.lid else _rope_to.global_position
@@ -709,13 +877,19 @@ func _draw_rope() -> void:
 	if line.length()<.05: return
 	# The hook takes a moment to cross the gap.
 	if phase=="armour": line *= clampf(_t/.35,.05,1.0)
+	_stretch(from,from+line,1.0)
+
+func _stretch(from: Vector3, to: Vector3, thick: float) -> void:
+	var line := to-from
+	if line.length()<.05: return
 	var y := line.normalized();var x := y.cross(Vector3.UP if absf(y.y)<.95 else Vector3.RIGHT).normalized()
-	_rope.global_transform = Transform3D(Basis(x,y*line.length(),x.cross(y)),from+line*.5)
+	_rope.global_transform = Transform3D(Basis(x*thick,y*line.length(),x.cross(y)*thick),from+line*.5)
 
 # --------------------------------------------------------------- its end
 func _die() -> void:
 	if dying: return
-	dying = true;_t = 0.0;_done = 0;_rope.visible = false
+	dying = true;_t = 0.0;_done = 0;_rope.visible = false;powers.end();powers.hide_all()
+	for scout in get_tree().get_nodes_in_group("boss_drone"): scout.leave()
 	remove_from_group("huntable_animal")
 	for body in _stones: (body as CollisionObject3D).collision_layer = 0;(body as Node).remove_from_group("huntable_animal")
 	director.slow(.22,1.6);director.shake(1.0)
@@ -724,7 +898,7 @@ func _die() -> void:
 	director.titan_down(self)
 	destroyed.emit(self)
 
-## The fire goes out, the joints let go, and it is only stone again.
+## The lights go out, the joints let go, and it is only scrap again.
 func _collapse(delta: float) -> void:
 	_heat = move_toward(_heat,0.0,delta*.9);_light.light_energy = _heat
 	for part in visual.parts:

@@ -36,32 +36,32 @@ FRAMES = {
     # Fast charger: tall sprung heels, body slung forward behind the horns.
     "Drifthorn": frame_of(thigh=1.75, shin=1.75, sole=1.02, upper=1.65, fore=1.75, fist=(.95, .95), hip=(.58, -.1, 0), shoulder=(1.55, 2.30, -.1), head=(0, 2.95, -.55), waist=.35,
         stand=dict(hip=(0, 3.75, .75), lean=(-.12, 0, 0), back=(-.62, 0, 0), look=(.55, 0, 0), feet=((-.95, 0, .35), (.95, 0, .05)), hands=((-2.25, 2.35, -2.0), (2.25, 2.35, -2.0)), knee=(.25, .15, -1)),
-        kneel=dict(hip=(0, 2.0, 1.5), back=(-.66, 0, 0), look=(.55, 0, 0), feet=((-.85, .05, 2.9), (.85, .05, 2.9)), tiptoe=-.25)),
+        kneel=dict(hip=(0, 2.20, 1.5), back=(-.66, 0, 0), look=(.55, 0, 0), feet=((-.85, .10, 2.28), (.85, .10, 2.28)), hands=((-1.75, .74, -2.55), (1.75, .74, -2.55)), tiptoe=-.10)),
     # Furnace on two short legs: wide, low and heavy.
     "Cindermaw": frame_of(thigh=1.45, shin=1.45, sole=.45, upper=1.75, fore=1.70, fist=(1.30, 1.95), hip=(.95, -.05, 0), shoulder=(2.15, 2.45, 0), head=(0, 2.55, -1.12), waist=.40,
         stand=dict(hip=(0, 3.12, .1), lean=(-.03, 0, 0), back=(-.20, 0, 0), look=(.10, 0, 0), feet=((-1.35, 0, .10), (1.35, 0, -.15)), hands=((-2.95, 2.55, -1.35), (2.95, 2.65, -1.25))),
-        kneel=dict(hip=(0, 1.75, 1.25), feet=((-1.2, .30, 2.6), (1.2, .30, 2.6)), hands=((-2.3, 1.45, -2.45), (2.3, 1.6, -2.35)))),
+        kneel=dict(hip=(0, 2.14, 1.25), feet=((-1.2, .60, 3.41), (1.2, .60, 3.41)), hands=((-2.3, 1.19, -2.45), (2.3, 1.17, -2.35)), tiptoe=-.57)),
     # White arctic gun platform: racks above the shoulders, radiator mane.
     "Frostmane": frame_of(thigh=2.0, shin=2.0, sole=.45, upper=1.80, fore=1.80, fist=(1.05, 1.75), hip=(.80, -.15, 0), shoulder=(1.95, 2.45, 0), head=(0, 2.85, -.80), waist=.45,
         stand=dict(hip=(0, 4.22, .1), feet=((-1.15, 0, .15), (1.15, 0, -.15)), hands=((-2.65, 3.45, -1.45), (2.65, 3.55, -1.65)), knee=(.35, .10, -1)),
-        kneel=dict(hip=(0, 2.15, 1.4), feet=((-1.0, .38, 3.2), (1.0, .38, 3.2)), hands=((-2.0, 1.05, -2.55), (2.05, 1.65, -2.35)))),
+        kneel=dict(hip=(0, 2.45, 1.4), feet=((-1.0, .58, 2.25), (1.0, .58, 2.25)), hands=((-2.0, .87, -2.55), (2.05, 1.33, -2.35)), tiptoe=-.48)),
     # Forest harvester: long thin legs, long arms with saw and grapple.
     "Rootking": frame_of(thigh=2.55, shin=2.55, sole=.40, upper=2.25, fore=2.25, fist=(1.55, 1.55), hip=(.62, -.15, 0), shoulder=(1.62, 2.55, 0), head=(0, 3.05, -.55), waist=.65,
         stand=dict(hip=(0, 5.05, .1), lean=(-.05, 0, 0), back=(-.26, 0, 0), look=(.25, 0, 0), feet=((-1.2, 0, .2), (1.2, 0, -.2)), hands=((-2.75, 3.75, -1.75), (2.75, 3.75, -1.75)), knee=(.35, .10, -1)),
-        kneel=dict(hip=(0, 2.55, 1.6), feet=((-1.0, .34, 4.1), (1.0, .34, 4.1)), hands=((-1.9, 1.5, -2.75), (1.9, 1.5, -2.75)))),
+        kneel=dict(hip=(0, 3.31, 1.6), feet=((-1.0, .83, 4.1), (1.0, .83, 4.1)), hands=((-1.9, 1.44, -2.75), (1.9, 1.70, -2.75)), tiptoe=-.80)),
     # AEON's guardian: upright, crowned, shield and energy blade.
     "Stonekeeper": frame_of(thigh=2.1, shin=2.05, sole=.45, upper=1.95, fore=1.90, fist=(.95, .95), hip=(.68, -.15, 0), shoulder=(1.85, 2.45, 0), head=(0, 3.02, -.42), waist=.55,
         stand=dict(hip=(0, 4.38, .1), lean=(-.02, 0, 0), back=(-.12, 0, 0), look=(.10, 0, 0), feet=((-1.05, 0, .15), (1.05, 0, -.15)), hands=((-2.15, 3.95, -1.85), (2.65, 3.55, -1.25)), knee=(.30, .10, -1)),
-        kneel=dict(hip=(0, 2.25, 1.45), feet=((-.9, .38, 3.4), (.9, .38, 3.4)), hands=((-1.9, .95, -2.65), (1.9, .95, -2.65)))),
+        kneel=dict(hip=(0, 2.89, 1.45), feet=((-.9, .85, 2.99), (.9, .85, 2.99)), hands=((-1.9, 1.10, -2.65), (1.9, .98, -2.65)), tiptoe=-1.12)),
 }
 # primary, secondary, accent, preview light, preview size
 PAINT = {
-    "Reefback": ((.055, .215, .225), (.30, .30, .27), (.62, .17, .02), (.10, .75, 1.0), .98),
-    "Drifthorn": ((.50, .315, .085), (.075, .075, .08), (.45, .045, .02), (1.0, .55, .10), 1.0),
+    "Reefback": ((.040, .145, .165), (.30, .30, .27), (.62, .17, .02), (.10, .75, 1.0), .98),
+    "Drifthorn": ((.36, .245, .105), (.075, .075, .08), (.45, .045, .02), (1.0, .55, .10), 1.0),
     "Cindermaw": ((.125, .125, .13), (.42, .085, .025), (.62, .36, .02), (1.0, .30, .05), 1.10),
     "Frostmane": ((.62, .65, .67), (.13, .16, .20), (.03, .16, .42), (.45, .82, 1.0), 1.14),
-    "Rootking": ((.075, .165, .055), (.16, .15, .13), (.62, .40, .03), (.55, 1.0, .20), 1.10),
-    "Stonekeeper": ((.105, .110, .125), (.50, .335, .12), (.28, .02, .025), (1.0, .16, .10), 1.32),
+    "Rootking": ((.060, .095, .040), (.16, .15, .13), (.62, .40, .03), (.55, 1.0, .20), 1.10),
+    "Stonekeeper": ((.050, .053, .062), (.46, .30, .10), (.28, .02, .025), (1.0, .16, .10), 1.32),
 }
 def paints(kind):
     a, b, c = PAINT[kind][:3]
@@ -89,6 +89,14 @@ def deck(k, kind, wide=1.0):
     k.stencil(NUMBER[kind], .30, (-.98 + .0, 2.52, 1.055), (0, .16, 1))
     k.stencil("AEON", .20, (.92, 2.52, 1.055), (0, .16, 1))
     return hull
+
+def belly(k, w=1.0, front=-.62, mat="p1"):
+    """Ribbed waist and the skirts that close the hull's lower corners."""
+    for i in range(4): k.add(lathe([(.62 - .035 * i, -.09), (.70 - .035 * i, -.05), (.70 - .035 * i, .05), (.62 - .035 * i, .09)], (0, .10 - .17 * i, .06), "joint" if i % 2 else "dark", squash=(1.12 * w, .82)))
+    for s in BOTH:
+        k.plate(flip([(-.42, .40), (.42, .40), (.42, .02), (.10, -.44), (-.42, -.44)], s), .14, (s * .72 * w, .52, front), (s * .16, -.10, -1), mat=mat, trim="p2", lip=.08, bolts=.030)
+        k.plate(flip([(-.46, .46), (.46, .46), (.34, -.40), (-.34, -.40)], s), .13, (s * 1.17 * w, .46, .05), (s, -.22, 0), mat="p2", lip=.08, bolts=.030)
+        k.piston((s * .52 * w, .10, -.42), (s * .40 * w, -.52, -.34), .075)
 
 def lid(kind):
     """Hinged at its upper edge: the origin is the hinge, the face looks +Z."""
@@ -207,7 +215,7 @@ def keeper():
     k.eye((0, 2.28, -1.06), f, .17)
     k.lamp(.05, .42, (0, 1.80, -1.08), f, bezel=.02)
     for i in range(3): k.plate(taper(1.02 - .10 * i, .94 - .10 * i, .34, .10), .16, (0, 1.36 - .37 * i, -.72 + .03 * i), (0, -.10, -1), mat="p1", trim="p2", trim_by=.03, lip=.06, bolts=.024)
-    P["Torso"] = k.parts
+    belly(k); P["Torso"] = k.parts
     k = Mech(); k.block((1.5, .62, 1.05), (0, -.02, .05), "dark", r=.12); k.drum((0, .30, .05), .46, .5, axis="y")
     for s in BOTH: k.drum((s * .68, -.15, 0), .34, .34); k.plate(taper(.62, .46, .92, .12, .20), .12, (s * .40, -.52, -.62), (s * .15, .18, -1), trim="p2", lip=.08, bolts=.030); k.plate(taper(.86, .66, 1.05, .14, .22), .13, (s * 1.02, -.42, .06), (s, .22, 0), trim="p2", lip=.08, bolts=.032); k.plate(taper(.58, .44, .80, .12), .12, (s * .38, -.40, .68), (0, .15, 1), trim="p2", lip=.08, bolts=.03)
     k.plate([(-.26, .30), (.26, .30), (.30, -.2), (0, -.80), (-.30, -.2)], .16, (0, -.10, -.72), f, mat="p2", lip=.07, bolts=.0); k.eye((0, .02, -.82), f, .12)
@@ -225,8 +233,9 @@ def keeper():
         k.add(box((.045, tall * .42, .05), np.array((0, 1.20 + tall * .30, -.03)) + d * (.535 + tall * .10), "lamp", .008, face(d + V(0, -.22, 0))))
     P["Head"] = k.parts
     k = Mech(); k.drum((0, 0, 0), .50, .62); beam(k, 1.95, .82, outer=True)
-    for i in range(3): k.plate([(-.62 + .05 * i, .28), (.62 - .05 * i, .28), (.70 - .05 * i, -.12), (.40, -.40), (-.40, -.40), (-.70 + .05 * i, -.12)], .15, (.62 + .10 * i - .04 * i * i, .42 - .40 * i, 0), (1, .75 - .32 * i, 0), mat="p1", trim="p2", bow=.28, lip=.10, bolts=.034)
-    k.plate([(-.34, .20), (.34, .20), (.12, .62), (-.12, .62)], .10, (.55, .72, 0), (1, .25, 0), mat="p2", lip=.05, bolts=0)
+    for i in range(3): k.plate([(-.78 + .07 * i, .32), (.78 - .07 * i, .32), (.88 - .07 * i, -.12), (.50, -.46), (-.50, -.46), (-.88 + .07 * i, -.12)], .17, (.58 + .14 * i - .05 * i * i, .50 - .42 * i, 0), (1, .95 - .40 * i, 0), mat="p1", trim="p2", bow=.24, lip=.11, bolts=.040)
+    for q in BOTH: k.block((.30, .30, .16), (.42, .28, q * .50), "p2", r=.05)
+    k.plate([(-.46, -.30), (.46, -.30), (.34, .16), (0, .52), (-.34, .16)], .13, (.52, .92, 0), (1, .28, 0), mat="p2", lip=.08, bolts=.03); k.block((.42, .34, .5), (.34, .66, 0), "dark", r=.06)
     P["UpperArm"] = k.parts
     def fore(shield):
         k = Mech(); k.drum((0, 0, 0), .40, .66); beam(k, 1.90, .78, front=not shield)
@@ -254,7 +263,7 @@ def keeper():
         return k.parts
     P["HandL"], P["HandR"] = hand(False), hand(True)
     d = np.array((0, -.75, -.66)); d /= np.linalg.norm(d); m = np.stack([V(1, 0, 0), -d, np.cross(V(1, 0, 0), -d)], 1); at = np.array((0, -.62, -.30)) + d * 1.05
-    k = Mech(); k.add(Solid(lambda Q: _blade(Q), (-.07, -3.3, -.24), (.07, .05, .24), "lamp", at, m)); P["Blade"] = k.parts
+    k = Mech(); k.add(Solid(lambda Q: _blade(Q), (-.09, -3.3, -.30), (.09, .05, .30), "lamp", at, m)); P["Blade"] = k.parts
     k = Mech(); k.drum((0, 0, 0), .40, .62); beam(k, 2.10, .96); k.plate(taper(.80, .58, 1.10, .16, .2), .13, (.50, -.85, .0), (1, .05, 0), trim="p2", lip=.09); P["Thigh"] = k.parts
     k = Mech(); k.drum((0, 0, 0), .42, .70); beam(k, 2.05, .86, front=False)
     k.plate([(-.34, .62), (.34, .62), (.46, .25), (.34, -.62), (.16, -.80), (-.16, -.80), (-.34, -.62), (-.46, .25)], .18, (0, -1.12, -.42), (0, -.04, -1), trim="p2", bow=.30, lip=.10, splits=(((0, .62), (0, -.8)),)); k.lamp(.05, .5, (0, -1.0, -.53), f, bezel=.02)
@@ -263,7 +272,7 @@ def keeper():
     P["Knee"] = knee_plate(kind); return P
 def _blade(P):
     """Diamond section, narrowing to a point; hilt end at y = 0, tip downward."""
-    t = np.clip(-P[..., 1] / 3.25, 0, 1); w = np.where(t < .86, .20 - .05 * t, .157 * (1 - t) / .14)
+    t = np.clip(-P[..., 1] / 3.25, 0, 1); w = np.where(t < .84, .27 - .06 * t, .2196 * (1 - t) / .16)
     side_ = (np.abs(P[..., 0]) * 3.4 + np.abs(P[..., 2]) - w) * .28
     return np.maximum(side_, np.maximum(P[..., 1], -3.25 - P[..., 1])).astype(np.float32)
 
@@ -345,7 +354,7 @@ def arctic():
         k.plate(cut_rect(1.2, .66, .12), .08, at + m @ V(s * .63, .0, .05), m @ V(s, 0, 0), m @ V(0, 1, 0), mat="p1", lip=.07, bolts=.030); k.stencil("44", .34, at + m @ V(s * .675, 0, .05), m @ V(s, 0, 0), m @ V(0, 1, 0), mat="p3"); k.lamp(.8, .05, at + m @ V(0, -.42, -.80), m @ V(0, 0, -1), m @ V(0, 1, 0), bezel=.02)
     k.add(ringed([(.24, 0), (.42, 0), (.42, .12), (.36, .18), (.24, .18)], (0, 1.72, -1.02), "p2", "z")); k.eye((0, 1.72, -1.12), f, .23)
     for i in range(3): k.plate(taper(1.05 - .08 * i, .98 - .08 * i, .30, .08), .15, (0, 1.12 - .33 * i, -.76), (0, -.1, -1), mat="p2" if i % 2 else "p1", lip=.06, bolts=.024)
-    k.plate(taper(1.3, 1.6, .34, .12), .16, (0, 2.78, -.60), (0, .8, -1), mat="p2", lip=.06); P["Torso"] = k.parts
+    k.plate(taper(1.3, 1.6, .34, .12), .16, (0, 2.78, -.60), (0, .8, -1), mat="p2", lip=.06); belly(k, 1.12, -.66); P["Torso"] = k.parts
     k = Mech(); k.block((1.8, .66, 1.12), (0, -.02, .05), "dark", r=.12); k.drum((0, .32, .05), .54, .45, axis="y")
     for s in BOTH: k.drum((s * .80, -.15, 0), .40, .42); k.plate(taper(.80, .62, .82, .14, .2), .14, (s * .50, -.40, -.68), (0, .15, -1), lip=.09); k.plate(taper(1.0, .8, .95, .16, .2), .14, (s * 1.24, -.32, .02), (s, .15, 0), lip=.09); k.plate(taper(.7, .55, .7, .12), .13, (s * .46, -.32, .72), (0, .1, 1), lip=.08)
     k.plate(taper(.5, .3, .8, .1), .14, (0, -.28, -.76), f, mat="p3", lip=.06, bolts=.026); P["Pelvis"] = k.parts
@@ -392,7 +401,7 @@ def forester():
         k.add(lathe([(.11, 0), (.11, .95), (.14, 1.0), (.14, 1.15), (.10, 1.16)], (s * 1.62, 2.75, .62), "joint", turn=(-.12, 0, s * -.12)))
         k.cable([(s * .35, .1, -.6), (s * .62, .55, -.85), (s * .45, 1.15, -.88)], .055); k.piston((s * .55, .05, -.55), (s * .50, 1.05, -.78), .075)
     for y in (.75, 1.10): k.add(rod((-.76, y, -.98), (.76, y, -.98), .055, .055, "p3", True))
-    k.hazard(1.1, .16, (0, 2.62, -.90), (0, .3, -1), stripes=6); k.add(lathe([(.22, -.55), (.22, .55)], (0, .62, -.72), "joint", "x")); k.add(torus(.24, .04, (-.2, .62, -.72), "steel", "x"), torus(.24, .04, (.2, .62, -.72), "steel", "x")); P["Torso"] = k.parts
+    k.hazard(1.1, .16, (0, 2.62, -.90), (0, .3, -1), stripes=6); k.add(lathe([(.22, -.55), (.22, .55)], (0, .62, -.72), "joint", "x")); k.add(torus(.24, .04, (-.2, .62, -.72), "steel", "x"), torus(.24, .04, (.2, .62, -.72), "steel", "x")); belly(k, .92, -.60); P["Torso"] = k.parts
     k = Mech(); k.block((1.35, .72, .95), (0, .0, .05), "dark", r=.10); k.drum((0, .42, .05), .42, .62, axis="y")
     for s in BOTH: k.drum((s * .62, -.15, 0), .36, .34); k.plate(taper(.62, .45, .85, .12, .2), .13, (s * .36, -.36, -.56), (0, .12, -1), lip=.08); k.plate(taper(.9, .65, .95, .16), .13, (s * .94, -.30, .02), (s, .12, 0), lip=.08); k.plate(taper(.55, .45, .62, .1), .12, (s * .34, -.25, .60), (0, .1, 1), lip=.07)
     P["Pelvis"] = k.parts
@@ -444,7 +453,7 @@ def charger():
             a = at + m @ V(q * .15, .0, .50); b = a + ahead * .95; k.add(rod(a, b, .085, .080, "joint", True)); k.add(tube(.125, .070, .24, b - ahead * .05, "steel", turn=m @ rot(0, PI, 0))); k.add(torus(.10, .02, a + ahead * .45, "steel", turn=m @ rot(PI / 2, 0, 0)))
         k.stencil("12", .26, at + m @ V(s * .318, 0, -.05), m @ V(s, 0, 0), m @ V(0, 1, 0))
         k.lamp(.05, .30, at + m @ V(s * .315, 0, -.42), m @ V(s, 0, 0), m @ V(0, 1, 0), bezel=.02)
-    k.plate(taper(1.0, 1.3, .36, .12), .16, (0, 2.92, -.42), (0, 1, -.6), mat="p2", lip=.06); P["Torso"] = k.parts
+    k.plate(taper(1.0, 1.3, .36, .12), .16, (0, 2.92, -.42), (0, 1, -.6), mat="p2", lip=.06); belly(k, .88, -.58, "p2"); P["Torso"] = k.parts
     k = Mech(); k.block((1.25, .60, 1.0), (0, 0, .05), "dark", r=.12); k.drum((0, .28, .05), .42, .4, axis="y")
     for s in BOTH: k.drum((s * .58, -.1, 0), .36, .34); k.plate(taper(1.0, .66, .85, .18, .24), .13, (s * .90, -.18, .05), (s, .15, 0), lip=.08); k.plate(taper(.5, .4, .7, .1), .12, (s * .32, -.32, -.58), (0, .1, -1), lip=.07)
     k.plate(taper(.8, .5, .6, .14), .14, (0, .05, .62), (0, .3, 1), mat="p1", lip=.08); k.add(rod((0, .1, .6), (0, .35, 1.25), .13, .08, "joint")); k.add(rod((0, .35, 1.25), (0, .30, 1.85), .09, .03, "p2")); k.lamp(.10, .06, (0, .40, 1.62), (0, 1, 0), (0, 0, 1)); P["Pelvis"] = k.parts
@@ -524,7 +533,7 @@ def salvager():
     P["HandL"] = k.parts
     k = Mech(); k.drum((0, 0, 0), .32, .56); beam(k, 1.55, .66, back="piston"); P["Thigh"] = k.parts
     k = Mech(); k.drum((0, 0, 0), .32, .60); beam(k, 1.75, .56, back=""); k.piston((0, -.1, .36), (0, -1.35, .26), .075); P["Shin"] = k.parts
-    k = Mech(); k.drum((0, 0, 0), .18, .36); k.add(rod((0, 0, 0), (0, -.30, 0), .17, .20, "joint")); k.add(lathe([(.36, -.34), (.38, -.30), (.34, -.22), (.18, -.16)], mat="p3")); 
+    k = Mech(); k.drum((0, 0, 0), .18, .36); k.add(rod((0, 0, 0), (0, -.30, 0), .17, .20, "joint", True)); k.add(lathe([(.36, -.34), (.38, -.30), (.34, -.22), (.18, -.16)], mat="p3")); 
     for i in range(3): a = i / 3 * 2 * PI - PI / 2; q = V(math.cos(a), 0, math.sin(a)); k.add(rod(q * .26 + V(0, -.26, 0), q * .62 + V(0, -.32, 0), .08, .03, "steel"))
     P["Foot"] = k.parts; P["Knee"] = knee_plate(kind, .78, .98, -.50); return P
 
@@ -592,11 +601,13 @@ def preview(kind, out, view="stand", step=.03):
             for q in order: mesh.materials.append(material(q))
             mesh.polygons.foreach_set("material_index", np.array([order.index(q) for q in ids], np.int32)); mesh.polygons.foreach_set("use_smooth", np.ones(len(f), bool)); mesh.update(); mesh.set_sharp_from_angle(angle=.6); meshes[name] = (mesh, v)
         mesh, v = meshes[name]; o = bpy.data.objects.new(name, mesh); w = np.eye(4); w[:3, :3] = C @ m @ C.T; w[:3, 3] = C @ at; o.matrix_world = Matrix(w.tolist()); sc.collection.objects.link(o)
-        q = v @ m.T + at; low = np.minimum(low, q.min(0)); high = np.maximum(high, q.max(0))
+        q = v @ m.T + at
+        if q[:, 1].min() < -.05: print("   under the ground:", name, q[:, 1].min().round(2), flush=True)
+        low = np.minimum(low, q.min(0)); high = np.maximum(high, q.max(0))
     size = PAINT[kind][4]; print(kind, pose, "low", low.round(2), "high", high.round(2), "tall in game", round(high[1] * size, 2), "wide", round((high[0] - low[0]) * size, 2), flush=True)
     bpy.ops.mesh.primitive_plane_add(size=300); g = bpy.context.object; gm = bpy.data.materials.new("g"); gm.use_nodes = True; gm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.20, .17, .11, 1); g.data.materials.append(gm)
     man = 1.8 / size                              # the survivor, for scale
-    bpy.ops.mesh.primitive_cylinder_add(radius=.22 / size, depth=man, location=(-3.2, 4.6, man / 2)); bpy.context.object.data.materials.append(material("p3"))
+    bpy.ops.mesh.primitive_cylinder_add(radius=.22 / size, depth=man, location=(-high[0] - 1.5, 1.5, man / 2)); bpy.context.object.data.materials.append(material("p3"))
     world = bpy.data.worlds.new("w"); sc.world = world; world.use_nodes = True; world.node_tree.nodes["Background"].inputs[0].default_value = (.42, .55, .72, 1); world.node_tree.nodes["Background"].inputs[1].default_value = .7
     l = bpy.data.lights.new("l", "SUN"); l.energy = 4.2; l.color = (1, .90, .76); l.angle = .02; o = bpy.data.objects.new("l", l); o.rotation_euler = Vector((-.9 if "back" not in view else .8, 1.0 if "back" not in view else -.7, .95)).to_track_quat("Z", "Y").to_euler(); sc.collection.objects.link(o)
     mid = (low + high) / 2; tall = high[1]; span = max(tall, (high[0] - low[0]) * .72)
@@ -604,7 +615,40 @@ def preview(kind, out, view="stand", step=.03):
     cam = bpy.data.cameras.new("c"); cam.lens = 45; c = bpy.data.objects.new("c", cam); e, t = Vector((C @ np.array(eye)).tolist()), Vector((C @ np.array(look)).tolist()); c.location = e; c.rotation_euler = (e - t).to_track_quat("Z", "Y").to_euler(); sc.collection.objects.link(c); sc.camera = c
     sc.render.engine = "CYCLES"; sc.cycles.samples = 14; sc.cycles.use_denoising = True; sc.render.resolution_x = 860; sc.render.resolution_y = 860; sc.render.filepath = out; sc.view_settings.view_transform = "AgX"; bpy.ops.render.render(write_still=True)
 
+
+# Triangles per part: about 27,000 for a whole machine, limbs drawn twice.
+SHARE = dict(Torso=6400, Lid=700, Core=520, Seal=520, Pelvis=2300, Head=3200, UpperArm=1300, ForeL=1300, ForeR=1300, HandL=1500, HandR=1500, Thigh=1050, Shin=1050, Foot=1000, Knee=420, Debris=240, Jaw=450, Saw=520, Blade=90)
+def bake(kind, out, size=2048):
+    P = parts_of(kind); pieces = []
+    for name, solids in P.items():
+        for s in solids:
+            low, high = s.bounds(); e = np.sort(high - low)
+            s.fine = e[2] < .15 or (e[1] < .10 and e[0] < .05) or s.mat == "mark"
+        pieces.append(Piece(name, solids, step=.0095 if name in ("Lid", "Core", "Seal", "Knee", "Debris") else .0125, faces=SHARE[name]))
+    if kind == "Reefback":                        # six legs: spend less on each
+        for p in pieces: p.faces = {"Thigh": 700, "Shin": 700, "Foot": 420, "Torso": 7200}.get(p.name, p.faces)
+    asset = "boss_" + kind.lower(); lows = build(asset, pieces, out, size, 8.0, True, reach=.075)
+    print(kind, "triangles", sum(len(o.data.polygons) for o in lows.values()), flush=True); export(asset, lows, out)
+
+def back_grid(kind):
+    """Height of the back (torso +Z) over a grid of x and y with the hatch shut."""
+    half = 2.4 if kind == "Reefback" else 1.8; xs, ys = np.linspace(-half, half, 25), np.linspace(-.1, 3.1, 23); X, Y = np.meshgrid(xs, ys); zs = np.arange(2.0, -.4, -.02, dtype=np.float32)
+    Q = np.stack([np.broadcast_to(X[..., None], X.shape + zs.shape), np.broadcast_to(Y[..., None], X.shape + zs.shape), np.broadcast_to(zs, X.shape + zs.shape)], -1).astype(np.float32); inside = np.zeros(Q.shape[:-1], bool)
+    for s in parts_of(kind)["Torso"]: inside |= s.dist(Q) < 0
+    first = inside.argmax(-1); top = np.where(inside.any(-1), zs[first], -9.0); top[top > 1.36] = -9.0; top[(np.abs(X) < .72) & (np.abs(Y - 1.28) < .66)] = 1.24
+    return half, [round(float(v), 2) for v in top.ravel()]
+
+def frames(path):
+    g = lambda v: ("Vector3(%s)" % ",".join("%g" % round(float(q), 4) for q in v)) if len(v) == 3 and not hasattr(v[0], "__len__") else "[" + ",".join(g(q) if hasattr(q, "__len__") else "%g" % q for q in v) + "]"
+    def d(o): return "{" + ",".join('"%s":%s' % (k, d(v) if isinstance(v, dict) else "[" + ",".join(map(d, v)) + "]" if isinstance(v, list) else g(v) if hasattr(v, "__len__") else "%g" % v) for k, v in o.items()) + "}"
+    lines = ["extends RefCounted", "## Proportions, standing and fallen pose and walkable back of every boss machine.", "## Written by tools/modelling/colossus.py (frames); do not edit by hand.", "const FRAMES := {"]
+    for kind in FRAMES: half, z = back_grid(kind); lines.append('\t"%s":%s,' % (kind, d({**FRAMES[kind], "back_half": half}))); FRAMES[kind]["z"] = z
+    lines += ["}", "## Back heights: 23 rows along the spine from y = -.1 to 3.1, 25 across.", "const BACKS := {"] + ['\t"%s":[%s],' % (k, ",".join("%g" % v for v in FRAMES[k]["z"])) for k in FRAMES] + ["}"]
+    open(path, "w").write("\n".join(lines) + "\n")
+
 if __name__ == "__main__":
     job = sys.argv[1]
     if job == "preview":
         for v in (sys.argv[4].split(",") if len(sys.argv) > 4 else ["stand"]): preview(sys.argv[2], os.path.join(sys.argv[3], "%s_%s.png" % (sys.argv[2], v)), v)
+    elif job == "bake": bake(sys.argv[2], sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else 2048)
+    elif job == "frames": frames(sys.argv[2])

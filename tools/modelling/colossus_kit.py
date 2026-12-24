@@ -35,7 +35,7 @@ def grown(points, by):
         m = n1 + n2; m /= max(.3, np.linalg.norm(m)); out.append(tuple(b + m * by / max(.45, m.dot(n1))))
     return out
 
-STROKES = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", "A": "abcefg", "E": "afged", "F": "afge", "H": "fegbc", "L": "fed", "U": "fedcb", "S": "afgcd", "-": "g",
+STROKES = {"0": "abcdef", "O": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", "A": "abcefg", "E": "afged", "F": "afge", "H": "fegbc", "L": "fed", "U": "fedcb", "S": "afgcd", "-": "g",
            "N": "febcx", "R": "abefgy", "K": "fegy", "D": "abcdef", "I": "bc", "T": "am", "X": "xy2", "P": "abfge", "C": "afed", "V": "fbz"}
 
 class Mech:
