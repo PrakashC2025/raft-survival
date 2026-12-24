@@ -153,6 +153,9 @@ const ITEM_RECIPES := {
 	"Guard Legs": {"Metal":6,"Robot Scrap":5,"Motor":1},
 	"Guard Cannon": {"Robot Scrap":6,"Power Cell":1,"Wire":2},
 	"Guard Mind": {"Power Cell":1,"Battery":2,"Wire":2},
+	"Harpoon Gun": {"Metal":8,"Plastic":4,"Rope":3},
+	"Harpoon": {"Metal":1,"Wood":1},
+	"Net Gun": {"Metal":5,"Plastic":4,"Rope":8},
 }
 
 

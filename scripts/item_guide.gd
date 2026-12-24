@@ -11,6 +11,9 @@ const NAMES := {"Rope Gun":"Rope Launcher", "Torch":"Fire Torch", "Diving Tank":
 	"ElectricPurifier":"Electric Purifier", "RescueRadio":"Rescue Radio", "SeedDryingTray":"Seed Drying Tray",
 	"BoatWorkshop":"Boat Workshop", "StorageBox":"Storage Box", "CookingSetup":"Cooking Setup", "FishingNet":"Fishing Net"}
 const PURPOSES := {
+	"Harpoon Gun":"Shoots a steel bolt on a line, under water or from the deck. Reaches 22 m. Uses Harpoon bolts.",
+	"Harpoon":"Steel bolt for the Harpoon Gun. It comes back on its line.",
+	"Net Gun":"Throws a weighted net that wraps fish and hauls them back to you.",
 	"Salvage Pistol":"Your first gun, built from scout parts. Accurate, 12 rounds. Uses Ammo Clips.",
 	"Scrap Rifle":"Automatic, 30 rounds. Short bursts stay accurate. Uses Ammo Clips.",
 	"Arc Cannon":"Heavy energy weapon that also hits machines near the target. Uses Power Cells.",
@@ -80,7 +83,7 @@ static func category(item: String) -> String:
 	if item in ["PlanterPot","PlanterBox","TreePot","SeedDryingTray"]:return "Garden"
 	if FOOD.edible(item) or item in ["Can","Tumbler","Cooking Foil","Bandage","Medkit","Life Vest","Diving Tank"]:return "Survival"
 	if Inventory.RECIPES.has(item) or item in ["Sail Kit","Motor Kit","Rowboat Kit","Paddle","Anchor"]:return "Camp & travel"
-	if item in ["Axe","Pickaxe","Shovel","Spear","Bow","Arrow","Fishing Rod","Torch","Burning Torch","Solar Torch","Binoculars","Walkie Talkie","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Ammo Clip","Exo Suit","Rope Gun","Repair Kit"]:return "Tools"
+	if item in ["Axe","Pickaxe","Shovel","Spear","Bow","Arrow","Fishing Rod","Torch","Burning Torch","Solar Torch","Binoculars","Walkie Talkie","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Harpoon Gun","Net Gun","Harpoon","Ammo Clip","Exo Suit","Rope Gun","Repair Kit"]:return "Tools"
 	if PlantDB.crop_for_item(item)!="" or item.contains("Seed"):return "Garden"
 	return "Materials"
 
@@ -106,9 +109,11 @@ static func benefit(item: String) -> String:
 	return "%s %s · %s"%[FOOD.BUFFS[found[0]].name,FOOD.buff_time(found[1]),FOOD.BUFFS[found[0]].effect]
 
 static func quick_action(item: String) -> String:
-	if item in ["Rope","Rope Gun"]:return "On your raft: hold CAST, aim, release · RETURN recalls"
+	if item in ["Rope","Rope Gun"]:return "Aim at floating salvage · CAST · RETURN recalls"
 	if item=="Spear":return "Tap to stab · Hold, aim, release to throw"
 	if item in ["Salvage Pistol","Scrap Rifle","Arc Cannon"]:return "Hold FIRE to shoot · AIM to steady · RELOAD (R)"
+	if item=="Harpoon Gun":return "SHOOT, then PULL the bolt and its catch back"
+	if item=="Net Gun":return "CAST NET at fish · it hauls them in"
 	if item.begins_with("Guard "):return "Use on firm ground · Order: Frame, Legs, Cannon, Mind"
 	if item=="Exo Suit":return "Tap to wear · Hold JUMP to fly · BLAST (G)"
 	if item=="Bow":return "Hold to draw · Aim and release to shoot"
@@ -125,6 +130,6 @@ static func quick_action(item: String) -> String:
 		return "Use to drink" if FOOD.is_drink(item) else "Use to eat · "+nutrition(item)+("" if bonus.is_empty() else " · "+bonus)
 	if PlantDB.crop_for_item(item)!="":return "Aim at empty soil · Use to plant"
 	if item in ["Bandage","Medkit"]:return "Use to heal · Stand still until finished"
-	if item=="Diving Tank":return "Use to equip · Refill at the surface"
+	if item=="Diving Tank":return "Use to wear or take off · Refill on dry ground"
 	if item=="Life Vest":return "Use to equip before swimming"
 	return purpose(item)

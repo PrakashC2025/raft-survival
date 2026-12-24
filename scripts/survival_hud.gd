@@ -2162,6 +2162,9 @@ func _bag_primary_caption(item: String) -> String:
 	if not preload("res://scripts/garden_items.gd").seed_crop(item,true).is_empty():return "HOLD TO DRY SEEDS"
 	if item in preload("res://scripts/garden_items.gd").CROPS:return "EAT / SAVE SEEDS"
 	if FOOD_RULES.edible(item):return "DRINK NOW" if FOOD_RULES.is_drink(item) else "EAT NOW"
+	if item=="Diving Tank":
+		var progress:=get_tree().get_first_node_in_group("survival_progression")
+		if progress!=null and progress.diving_tank:return "TAKE OFF"
 	if item in ["Diving Tank","Life Vest"]:return "EQUIP NOW"
 	if item in ["Bandage","Medkit"]:return "HEAL NOW"
 	return "PLACE" if item=="WindGenerator" else "USE NOW"

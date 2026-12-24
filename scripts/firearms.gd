@@ -65,7 +65,7 @@ func blocked() -> bool:
 func caption() -> String:
 	var item := gun()
 	if item.is_empty(): return ""
-	if player.is_swimming: return ""
+	if player.is_swimming: return "NO FIRE"
 	if reloading(): return "RELOADING"
 	if rounds(item)<=0: return "RELOAD" if reserve(item)>0 else "NO AMMO"
 	return "FIRE"
@@ -73,6 +73,10 @@ func caption() -> String:
 ## Called for the USE press itself, so a press that opened a crate never fires.
 func pull_trigger() -> void:
 	var item := gun()
+	if not item.is_empty() and player.is_swimming and not get_tree().paused:
+		_play("dry",-12.0)
+		player.call("_hud_toast","GUNS DO NOT FIRE IN WATER · USE THE HARPOON GUN",2.5)
+		return
 	if item.is_empty() or blocked(): return
 	trigger = true
 	if rounds(item)<=0 and not reloading(): _empty(item)

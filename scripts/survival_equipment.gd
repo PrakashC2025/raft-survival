@@ -64,7 +64,7 @@ func get_draw_fraction() -> float:
 
 func toggle_aim() -> void:
 	var hud := player.get_node_or_null("CanvasLayer/SurvivalHUD")
-	if player.get("active_item") not in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword"] or player.get("build_mode") or get_tree().paused \
+	if player.get("active_item") not in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Harpoon Gun","Net Gun"] or player.get("build_mode") or get_tree().paused \
 			or GameSettings.is_open or (hud != null and bool(hud.call("gameplay_input_blocked"))):
 		return
 	set_aiming(not aiming)
@@ -97,7 +97,7 @@ func _physics_process(delta: float) -> void:
 	blocked=blocked or (cargo!=null and (cargo.busy() or is_instance_valid(cargo.held)))
 	var salvage:=player.get_node_or_null("OceanSalvage")
 	blocked=blocked or (salvage!=null and (salvage.busy() or salvage.aimed_cache()!=null))
-	if blocked or player.get("active_item") not in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword"] or player.get("build_mode"):
+	if blocked or player.get("active_item") not in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Harpoon Gun","Net Gun"] or player.get("build_mode"):
 		set_aiming(false)
 	if drawing:
 		if player.get("active_item") not in ["Bow","Spear"] or (not _draw_item.is_empty() and player.active_item!=_draw_item) or blocked or player.get("build_mode"):

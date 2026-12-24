@@ -2,7 +2,7 @@ extends RefCounted
 ## Brief equipment instructions, shown on deliberate selection only.
 const FOOD := preload("res://scripts/food_rules.gd")
 const TIPS := {
-	"Rope":"Stand on your raft and aim at floating salvage. Hold and release CAST; it reels back automatically.",
+	"Rope":"Aim near floating salvage from your raft, boat or the shore. A ring marks it. Press and release CAST.",
 	"Torch":"Aim at a burning bonfire or lit wall torch to light. A burning torch lights unlit fires and wall torches. Aim at a wall or door frame to mount.",
 	"Burning Torch":"Use to put out the flame. Aim at a wall to mount.",
 	"Solar Torch":"Use to switch the light. Direct sunlight charges its solar panel.",
@@ -15,6 +15,9 @@ const TIPS := {
 	"Anchor":"Use aboard the raft to lower or raise the anchor.",
 	"Fishing Rod":"Aim down at open water and use to cast. After reeling, tap the hand to unhook your fish.",
 	"Spear":"Tap to stab nearby creatures. Hold, drag to aim and release to throw. Retrieve your spear after it lands.",
+	"Harpoon Gun":"SHOOT sends one bolt on a line, up to 22 m. PULL reels it back with the catch.",
+	"Net Gun":"CAST NET at fish. The net opens, wraps them and is hauled back to your bag.",
+	"Harpoon":"Bolts for the Harpoon Gun. Select the gun to shoot.",
 	"Salvage Pistol":"Hold FIRE to shoot. Aim for the red eye for double damage.",
 	"Scrap Rifle":"Hold FIRE for automatic fire. Short bursts stay accurate.",
 	"Arc Cannon":"One heavy shot. Hits machines close to the target too.",
@@ -26,7 +29,7 @@ const TIPS := {
 	"Medkit":"Use while standing still to heal.",
 	"Cooking Foil":"At a cooking fire, wrap a cooked meal for storage or a boat trip.",
 	"Bandage":"Use to heal an injury.",
-	"Diving Tank":"Use to equip. Watch your air timer; refill with a pump at the surface.",
+	"Diving Tank":"Use to put it on, use again to take it off. Refill with a pump on dry ground.",
 	"Life Vest":"Use to equip before swimming.",
 	"Water":"Aim at a planted pot to water it, or use to drink.",
 	"Sail Kit":"Use aboard the raft to install a sail.",

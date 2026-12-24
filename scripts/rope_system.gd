@@ -3,8 +3,15 @@ class_name RopeSystem
 
 const ROPE_VISUAL := preload("res://scripts/rope_launcher_visual.gd")
 const CONTACT_AUDIO := preload("res://scripts/contact_audio.gd")
+const MARKER := preload("res://scripts/rope_marker.gd")
+## Aim assist: how far off the crosshair a floating item may be and still be
+## taken, on top of the item's own apparent size. Touch screens get more.
+const ASSIST_DESKTOP := 3.5
+const ASSIST_TOUCH := 5.0
 
 ## Ocean-survival hook + rope system.
+## Works from the raft, a boat or any dry ground. The floating item nearest the
+## crosshair is marked, and the hook is thrown to where it will be.
 ## Q = charge & throw hook toward the crosshair. Right-click (rope_cancel) = recall.
 ## Fully automatic after the throw:
 ##   - hook lands ON the water (never sails over it) and keeps checking for debris;
@@ -30,7 +37,7 @@ var _state: int = State.IDLE
 @export var hook_gravity: float = 9.81
 @export var reel_speed: float = 6.0
 @export var return_speed: float = 45.0
-@export var debris_hook_radius: float = 0.20
+@export var debris_hook_radius: float = 0.45
 @export var collection_radius: float = 1.5
 ## How long the hook rests when nothing is hooked before auto-returning.
 @export var empty_wait_time: float = 0.8
@@ -76,6 +83,12 @@ var _seen_catches: Dictionary = {}
 var _return_requested := false
 var _contact_audio: Array[AudioStreamPlayer3D]=[]
 var _contact_audio_index:=0
+## The marked item while aiming, and the one the flying hook is steering onto.
+var aim_target: RigidBody3D
+var _flight_target: RigidBody3D
+var _aim_hit := false
+var _assist_clock := 0.0
+var _marker: Control
 
 
 # ============================================================
@@ -88,6 +101,9 @@ func _ready() -> void:
 	_create_rope_mesh()
 	_create_charge_bar()
 	_create_aim_ray()
+	_marker = MARKER.new()
+	_marker.rope = self
+	add_child(_marker)
 	for index in 3:
 		var audio:=AudioStreamPlayer3D.new();audio.name="RopeContactAudio%d"%index
 		audio.top_level=true;audio.unit_size=3.0;audio.max_distance=45.0;audio.volume_db=-12
@@ -169,29 +185,139 @@ func _create_aim_ray() -> void:
 # ============================================================
 # HELPERS
 # ============================================================
-## Aim point: real raycast hit (raft/debris), otherwise the point where the
-## crosshair ray crosses the OCEAN SURFACE. Without this the hook used to fly
-## straight at eye height and never reach the water where debris float.
+## Aim point: whatever the crosshair ray meets first, a solid thing or the sea
+## surface. _aim_hit is false when it points at the open sky.
 func _get_aim_point() -> Vector3:
+	_aim_hit = false
 	if camera == null:
 		return _hook_origin.global_position + Vector3(0, 0, -10)
+	var ray := _sight_ray()
+	var origin: Vector3 = ray.from
+	var dir: Vector3 = ray.direction
+	_aim_ray.clear_exceptions()
 	if player != null:
 		_aim_ray.add_exception(player)
-	_aim_ray.global_position = camera.global_position
-	_aim_ray.global_rotation = camera.global_rotation
+		if is_instance_valid(player.get("boat_vehicle")):
+			_aim_ray.add_exception(player.get("boat_vehicle"))
+	_aim_ray.global_position = origin
+	_aim_ray.global_basis = Basis.looking_at(dir, Vector3.RIGHT if absf(dir.y) > 0.99 else Vector3.UP)
 	_aim_ray.target_position = Vector3(0, 0, -max_hook_distance)
 	_aim_ray.force_raycast_update()
+	var best := max_hook_distance
+	var point := origin + dir * max_hook_distance
 	if _aim_ray.is_colliding():
-		return _aim_ray.get_collision_point()
-
-	var origin := camera.global_position
-	var dir := -camera.global_transform.basis.z
-	var water_y := _get_ocean_y(origin) + 0.15
+		point = _aim_ray.get_collision_point()
+		best = origin.distance_to(point)
+		_aim_hit = true
+	# The seabed lies under the sea, so the surface has to win when it is nearer.
 	if dir.y < -0.001:
-		var t := (water_y - origin.y) / dir.y
-		if t > 1.0 and t <= max_hook_distance:
-			return origin + dir * t
-	return origin + dir * max_hook_distance
+		# The first wave face the ray meets: walk in small steps, then narrow it.
+		var t := INF
+		var walked := 0.0
+		while walked < best:
+			var next := minf(walked + 0.6 + walked * 0.03, best)
+			if origin.y + dir.y * next <= _get_ocean_y(origin + dir * next) + 0.15:
+				for step in 9:
+					var middle := (walked + next) * 0.5
+					if origin.y + dir.y * middle <= _get_ocean_y(origin + dir * middle) + 0.15: next = middle
+					else: walked = middle
+				t = next
+				break
+			walked = next
+		if t > 0.5 and t < best:
+			point = origin + dir * t
+			_aim_hit = true
+	return point
+
+## The ray through the reticle.
+func _sight_ray() -> Dictionary:
+	var screen := camera.get_viewport().get_visible_rect().size * 0.5
+	var reticle := player.get_node_or_null("CanvasLayer/Crosshair") if player != null else null
+	if reticle != null:
+		screen.y += float(reticle.get("aim_vertical_offset"))
+	return {"from": camera.project_ray_origin(screen), "direction": camera.project_ray_normal(screen)}
+
+# ============================================================
+# AIM ASSIST
+# ============================================================
+func _target_point(debris: RigidBody3D) -> Vector3:
+	var shape := debris.get_node_or_null("CollisionShape3D") as CollisionShape3D
+	return shape.global_position if shape != null else debris.global_position
+
+func _catchable(debris: Node) -> bool:
+	return debris is RigidBody3D and is_instance_valid(debris) and not debris.is_queued_for_deletion() \
+		and debris.get("collected") != true and debris.get("is_hooked") != true
+
+## The floating item nearest the crosshair, if one is inside the tolerance.
+func find_target() -> RigidBody3D:
+	if camera == null or player == null:
+		return null
+	var ray := _sight_ray()
+	var from: Vector3 = ray.from
+	var dir: Vector3 = ray.direction
+	var touch := player.has_method("_mobile_ui_active") and bool(player.call("_mobile_ui_active"))
+	var tolerance := deg_to_rad(ASSIST_TOUCH if touch else ASSIST_DESKTOP)
+	var hand := _hand_pos()
+	var best: RigidBody3D
+	var best_score := 1.0
+	for node in get_tree().get_nodes_in_group("debris"):
+		if not _catchable(node):
+			continue
+		var at := _target_point(node)
+		var to := at - from
+		var distance := to.length()
+		if distance < 1.0 or hand.distance_to(at) > max_hook_distance - 0.5:
+			continue
+		var score := dir.angle_to(to) / (tolerance + atan(0.35 / distance))
+		# The marked item keeps the mark unless another is clearly closer.
+		if node == aim_target:
+			score *= 0.75
+		if score < best_score and _line_clear(from, at):
+			best = node
+			best_score = score
+	return best
+
+func _solid_exclusions() -> Array[RID]:
+	var excluded: Array[RID] = []
+	if player is CollisionObject3D:
+		excluded.append((player as CollisionObject3D).get_rid())
+	if player != null and is_instance_valid(player.get("boat_vehicle")):
+		excluded.append((player.get("boat_vehicle") as CollisionObject3D).get_rid())
+	return excluded
+
+## Nothing solid between two points (the last half metre does not count).
+func _line_clear(from: Vector3, to: Vector3) -> bool:
+	if from.distance_to(to) <= 0.5:
+		return true
+	var query := PhysicsRayQueryParameters3D.create(from, to.move_toward(from, 0.5), 1, _solid_exclusions())
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+## Where a drifting item will be in `seconds`, riding the waves.
+func _lead(debris: RigidBody3D, seconds: float) -> Vector3:
+	var now := _target_point(debris)
+	var drift := debris.linear_velocity
+	drift.y = 0.0
+	var later := now + drift * seconds
+	later.y += _get_ocean_y(later) - _get_ocean_y(now)
+	return later
+
+## Arc from the current throw settings clears the deck edge and walls.
+func _arc_clear() -> bool:
+	var excluded := _solid_exclusions()
+	var space := get_world_3d().direct_space_state
+	var previous := _throw_start
+	for step in range(1, 9):
+		var next := _flight_position(_throw_dist * step / 8.0)
+		var query := PhysicsRayQueryParameters3D.create(previous, next, 1, excluded)
+		var hit := space.intersect_ray(query)
+		if not hit.is_empty() and (hit.position as Vector3).distance_to(_throw_end) > 0.6:
+			return false
+		previous = next
+	return true
+
+func _set_arc(duration: float) -> void:
+	_flight_duration = duration
+	_launch_velocity = (_throw_end - _throw_start) / duration + Vector3.UP * (0.5 * hook_gravity * duration)
 
 
 func _hand_pos() -> Vector3:
@@ -229,10 +355,23 @@ func can_cast_from_raft() -> bool:
 	# Check actual support, including constructed upper decks. Proximity to the
 	# raft also includes swimmers beside it and island ground, so is insufficient.
 	var query := PhysicsRayQueryParameters3D.create(player.global_position + Vector3.UP * 0.1,
-		player.global_position + Vector3.DOWN * 1.15, 1, [player.get_rid()])
+		player.global_position + Vector3.DOWN * 1.4, 1, [player.get_rid()])
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(query)
 	var support := hit.get("collider") as Node
 	return support != null and (support == raft or raft.is_ancestor_of(support))
+
+
+## Casting needs the feet on something: raft, island, or a seat in a boat.
+func can_cast() -> bool:
+	if not is_instance_valid(player) or player.get("is_swimming") == true:
+		return false
+	var boat: Variant = player.get("boat_vehicle")
+	if is_instance_valid(boat):
+		var kind: Variant = boat.get("transition_kind")
+		return kind == null or str(kind).is_empty()
+	var query := PhysicsRayQueryParameters3D.create(player.global_position + Vector3.UP * 0.1,
+		player.global_position + Vector3.DOWN * 1.4, 1, [player.get_rid()])
+	return not player.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
 # ============================================================
@@ -247,7 +386,8 @@ func _physics_process(delta: float) -> void:
 	var cargo:=player.get_node_or_null("HuntingCargo")
 	var salvage:=player.get_node_or_null("OceanSalvage")
 	var cargo_owns_hands: bool=(cargo!=null and (is_instance_valid(cargo.held) or cargo.busy())) or (salvage!=null and salvage.busy())
-	if _is_build_active() or _is_editing_active() or not can_cast_from_raft() or cargo_owns_hands:
+	_update_assist(delta)
+	if _is_build_active() or _is_editing_active() or not can_cast() or cargo_owns_hands:
 		if _state != State.IDLE or _is_charging:
 			_force_cancel()
 		return
@@ -280,6 +420,24 @@ func _physics_process(delta: float) -> void:
 	_update_charge_bar_ui()
 
 
+## Look for an item to mark ten times a second while the gun is ready.
+func _update_assist(delta: float) -> void:
+	_assist_clock -= delta
+	var usable: bool = _state == State.IDLE and player.get("rope_gun_selected") == true and not _is_build_active() \
+		and not _is_editing_active() and can_cast()
+	if usable:
+		var hud := player.get_node_or_null("CanvasLayer/SurvivalHUD")
+		usable = not GameSettings.is_open and (hud == null or not bool(hud.call("gameplay_input_blocked")))
+	if not usable:
+		aim_target = null
+		return
+	if _assist_clock > 0.0:
+		return
+	_assist_clock = 0.1
+	_update_hook_origin()
+	aim_target = find_target()
+
+
 # ============================================================
 # HOOK ORIGIN — anchored at the hand, BELOW and to the RIGHT of the
 # camera so the rope visibly comes from the player's hand, not the head.
@@ -300,7 +458,7 @@ func get_launcher_kick() -> float:
 # STATE: IDLE
 # ============================================================
 func _handle_idle(delta: float) -> void:
-	if not can_cast_from_raft():
+	if not can_cast():
 		_cancel_charge()
 		return
 	if _take_return_request():
@@ -331,33 +489,44 @@ func _handle_throwing(delta: float) -> void:
 	if _take_return_request():
 		_request_return()
 		return
-	var remaining := throw_speed * delta
+	var speed := _throw_dist / maxf(_flight_duration, 0.01)
+	var remaining := speed * delta
 	while remaining > 0.001 and _state == State.THROWING:
 		var step := minf(remaining, 0.5)
 		remaining -= step
 		var previous := _hook_world_pos
-		_hook_travelled += step
+		_hook_travelled = minf(_hook_travelled + step, _throw_dist)
+		_steer_to_target()
 		_hook_world_pos = _flight_position(_hook_travelled)
 		# Sweep every short ballistic segment, preventing walls/terrain tunnelling.
-		var excluded: Array[RID] = []
-		if player is CollisionObject3D:
-			excluded.append((player as CollisionObject3D).get_rid())
-		var ray := PhysicsRayQueryParameters3D.create(previous, _hook_world_pos, 1, excluded)
+		var ray := PhysicsRayQueryParameters3D.create(previous, _hook_world_pos, 1, _solid_exclusions())
 		var solid := get_world_3d().direct_space_state.intersect_ray(ray)
 		if not solid.is_empty():
 			_hook_world_pos = solid.position + solid.normal * 0.035
-			_start_return()
-			return
 		_check_debris(previous)
 		if not _hooked_debris.is_empty():
 			_enter_hooked()
 			return
+		if not solid.is_empty():
+			_start_return()
+			return
 		var water_y := _get_ocean_y(_hook_world_pos) + 0.15
-		# Descending crossing uses the moving surface, rather than the launch-time wave.
-		if (_hook_world_pos.y <= water_y and _hook_world_pos.y < previous.y) or _hook_travelled >= _throw_dist:
-			_hook_world_pos.y = water_y
+		# Descending crossing uses the moving surface, rather than the launch-time
+		# wave. A hook steering onto an item does not stop short on a wave crest.
+		var sink := (0.45 if _hook_travelled > _throw_dist * 0.92 else 4.0) if is_instance_valid(_flight_target) else 0.0
+		if (_hook_world_pos.y <= water_y - sink and _hook_world_pos.y < previous.y) or _hook_travelled >= _throw_dist:
+			_hook_world_pos.y = maxf(_hook_world_pos.y, water_y) if _hook_travelled >= _throw_dist else water_y
 			_finish_flight()
 			return
+
+
+## Small corrections in flight, so the hook comes down on the drifting item.
+func _steer_to_target() -> void:
+	if not is_instance_valid(_flight_target) or not _catchable(_flight_target):
+		return
+	var left := (1.0 - _hook_travelled / maxf(_throw_dist, 0.001)) * _flight_duration
+	_throw_end = _lead(_flight_target, left)
+	_set_arc(_flight_duration)
 
 
 func _flight_position(distance_along: float) -> Vector3:
@@ -366,7 +535,7 @@ func _flight_position(distance_along: float) -> Vector3:
 	return _throw_start + _launch_velocity * elapsed - Vector3.UP * (0.5 * hook_gravity * elapsed * elapsed)
 
 func _finish_flight() -> void:
-	_snap_hook_to_water()
+	_flight_target = null
 	_check_debris()
 	if _hooked_debris.is_empty():
 		_play_rope_sound(CONTACT_AUDIO.pick_action("water"),_hook_world_pos,-16.0)
@@ -441,6 +610,13 @@ func _handle_reeling(delta: float) -> void:
 	var horizontal := Vector2(to_hand.x,to_hand.z).length()
 	if not _hooked_debris.is_empty() and horizontal > 2.5:
 		target.y = _get_ocean_y(_hook_world_pos) + 0.15
+		# From a beach the line drags the catch up over the sand, not through it.
+		var down := PhysicsRayQueryParameters3D.create(_hook_world_pos + Vector3.UP * 1.5, _hook_world_pos, 1, _solid_exclusions())
+		var ground := get_world_3d().direct_space_state.intersect_ray(down)
+		if not ground.is_empty():
+			target.y = maxf(target.y, (ground.position as Vector3).y + 0.2)
+	# The catch swings in behind the head, along the rope.
+	_catch_offset = _catch_offset.move_toward(Vector3.ZERO, delta * 0.8)
 	var speed := reel_speed if not _hooked_debris.is_empty() else return_speed
 	_hook_world_pos = _hook_world_pos.move_toward(target, speed * delta)
 	_hook_travelled = _throw_start.distance_to(_hook_world_pos)
@@ -498,35 +674,40 @@ func _handle_returning(delta: float) -> void:
 func _throw_hook() -> void:
 	_is_charging = false
 	_charge_bar.visible = false
-	if not can_cast_from_raft():
+	if not can_cast():
 		return
 	_update_hook_origin()
 
-	var aim_point := _get_aim_point()
 	var hand := _hand_pos()
-	var to_aim := aim_point - hand
-	var aim_dist := to_aim.length()
-
-	# LOCK direction — never recalculated
-	if aim_dist > 0.001:
-		_throw_direction = (to_aim / aim_dist).normalized()
-	else:
-		_throw_direction = -camera.global_transform.basis.z
-
-	_throw_dist = clampf(_charge_distance, minf(quick_cast_distance, max_hook_distance), max_hook_distance)
-	# If the aim point is nearer than the charge (e.g. raft edge in the way),
-	# don't overshoot past it.
-	if aim_dist > 1.0 and aim_dist < _throw_dist:
-		_throw_dist = aim_dist
+	var charge := clampf(_charge_distance, minf(quick_cast_distance, max_hook_distance), max_hook_distance)
+	_flight_target = find_target()
+	aim_target = null
 	_throw_start = hand
-	_throw_end = hand + _throw_direction * _throw_dist
-	# Resolve a real water landing instead of teleporting the hook down at range.
-	_throw_end.y = _get_ocean_y(_throw_end) + 0.15
+	if _flight_target != null:
+		var seconds := 0.0
+		for step in 3:
+			_throw_end = _lead(_flight_target, seconds)
+			seconds = maxf(0.18, hand.distance_to(_throw_end) / maxf(throw_speed, 1.0))
+	else:
+		var aim_point := _get_aim_point()
+		var to_aim := aim_point - hand
+		_throw_direction = to_aim.normalized() if to_aim.length() > 0.001 else -camera.global_transform.basis.z
+		if _aim_hit:
+			# Exactly where the crosshair points.
+			_throw_end = hand + _throw_direction * minf(to_aim.length(), max_hook_distance)
+		else:
+			# Open sky: the charge sets the range and the hook drops into the sea.
+			_throw_end = hand + _throw_direction * charge
+			_throw_end.y = _get_ocean_y(_throw_end) + 0.15
+			_throw_end = hand + (_throw_end - hand).limit_length(max_hook_distance)
 	_throw_dist = minf(hand.distance_to(_throw_end), max_hook_distance)
 	_throw_direction = (_throw_end - hand).normalized()
-	_throw_end = hand + _throw_direction * _throw_dist
-	_flight_duration = maxf(0.18, _throw_dist / maxf(throw_speed, 1.0))
-	_launch_velocity = (_throw_end - _throw_start) / _flight_duration + Vector3.UP * (0.5 * hook_gravity * _flight_duration)
+	var flight := maxf(0.18, _throw_dist / maxf(throw_speed, 1.0))
+	# Lob higher when the flat throw would strike the deck edge or a rail.
+	for lob in [1.0, 1.7, 2.5]:
+		_set_arc(flight * lob)
+		if _arc_clear():
+			break
 	_launch_kick = 1.0
 	if player.has_method("play_action"):player.call("play_action","hook",0.35)
 	_hook_world_pos = hand
@@ -669,13 +850,8 @@ func _collect_one(d: RigidBody3D) -> void:
 		player.call("play_action","grab",0.65,d.global_position,item_name)
 
 
-func _snap_hook_to_water() -> void:
-	var water_y := _get_ocean_y(_hook_world_pos)
-	if _hook_world_pos.y > water_y + 1.0:
-		_hook_world_pos.y = water_y + 0.2
-
-
 func _start_return() -> void:
+	_flight_target = null
 	_release_debris()
 	_play_rope_sound(CONTACT_AUDIO.pick_action("reel"),_hand_pos(),-15.0)
 	_state = State.RETURNING
@@ -714,6 +890,8 @@ func _force_cancel() -> void:
 	_rope_mesh.visible = false
 	_hooked_debris.clear()
 	_seen_catches.clear()
+	_flight_target = null
+	aim_target = null
 	_collected = false
 	_is_charging = false
 	_charge_bar.visible = false
@@ -791,6 +969,6 @@ func _update_charge_bar_ui() -> void:
 		var bar_w := (_charge_distance / max_hook_distance) * 200.0
 		_charge_bar.size = Vector2(bar_w, 6)
 		_charge_bar.position = Vector2(vp.x * 0.5 - 100.0, vp.y * 0.5 + 40.0)
-		_charge_label.text = "CAST %.0f m  ·  RELEASE TO FIRE" % _charge_distance
+		_charge_label.text = "ON TARGET  ·  RELEASE TO CAST" if is_instance_valid(aim_target) else "CAST %.0f m  ·  RELEASE TO FIRE" % _charge_distance
 	else:
 		_charge_bar.visible = false

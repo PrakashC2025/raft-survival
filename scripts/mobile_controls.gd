@@ -529,7 +529,7 @@ func _queue_redraw() -> void:
 
 func _on_cast_down() -> void:
 	var p := _get_player()
-	if visible and not _input_blocked() and p != null and p.get("rope_gun_selected") == true and p.get_node("RopeSystem").can_cast_from_raft():
+	if visible and not _input_blocked() and p != null and p.get("rope_gun_selected") == true and p.get_node("RopeSystem").can_cast():
 		_press_action("rope_throw")
 
 func _on_use_down() -> void:
@@ -659,8 +659,8 @@ func _sync_mode() -> void:
 
 	var use_caption := str(p.call("interaction_caption")) if p != null and p.has_method("interaction_caption") else "USE"
 	var moving := _move_id != -1
-	var rope_equipped: bool = p != null and p.get("rope_gun_selected") == true and not boating and not carrying and not cargo_busy and rope != null and rope.can_cast_from_raft()
-	var bow_equipped: bool = p != null and p.get("active_item") in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword"] and not boating and not carrying and not cargo_busy and use_caption not in ["CARRY / CUT","RECOVER CARGO","OPEN BOTTLE"] and str(p.get_node("TitanRider").call("caption")).is_empty()
+	var rope_equipped: bool = p != null and p.get("rope_gun_selected") == true and not carrying and not cargo_busy and rope != null and rope.can_cast()
+	var bow_equipped: bool = p != null and p.get("active_item") in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Harpoon Gun","Net Gun"] and not boating and not carrying and not cargo_busy and use_caption not in ["CARRY / CUT","RECOVER CARGO","OPEN BOTTLE"] and str(p.get_node("TitanRider").call("caption")).is_empty()
 	var can_build: bool = mode != "normal"
 	if p != null:
 		var raft := get_tree().get_first_node_in_group("raft") as Node3D
@@ -980,7 +980,7 @@ func _draw_icon_glyph(b: Button, center: Vector2, r: float, col: Color) -> void:
 			draw_circle(center,r*.20,col)
 		"shoot":
 			var armed := str(_player.get("active_item")) if is_instance_valid(_player) else "Bow"
-			Icons.item_icon(self, armed if armed in ["Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword"] else "Bow", center, r * 1.35)
+			Icons.item_icon(self, armed if armed in ["Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Harpoon Gun","Net Gun"] else "Bow", center, r * 1.35)
 		"jump":
 			Icons.jump(self, center, r, w*0.65, col)
 		"door":

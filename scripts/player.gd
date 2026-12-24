@@ -314,6 +314,8 @@ func _ready() -> void:
 	for part in [["dodge","Dodge"],["power_sword","PowerSword"],["suit_powers","SuitPowers"]]:
 		var power: Node=load("res://scripts/%s.gd"%part[0]).new();power.name=part[1];add_child(power)
 	var guns:=preload("res://scripts/firearms.gd").new();guns.name="Firearms";add_child(guns)
+	var sea_weapons:=preload("res://scripts/sea_weapons.gd").new();sea_weapons.name="SeaWeapons";add_child(sea_weapons)
+	var dive_kit:=preload("res://scripts/dive_kit.gd").new();dive_kit.name="DiveKit";add_child(dive_kit)
 	var combat_hud:=preload("res://scripts/combat_hud.gd").new();combat_hud.name="CombatHUD";$CanvasLayer.add_child(preload("res://scripts/weapon_wheel.gd").new());$CanvasLayer.add_child(combat_hud);$CanvasLayer.move_child(combat_hud,0)
 	var lens:=preload("res://scripts/nova_lens.gd").new();lens.name="NovaLens";$CanvasLayer.add_child(lens);$CanvasLayer.move_child(lens,0)
 	var director:=preload("res://scripts/robot_director.gd").new();director.name="RobotDirector";add_child(director)
@@ -1123,6 +1125,10 @@ func _stroke_reached() -> int:
 		_stroke_last[index]=reach
 	return reached
 
+## A shark or other sea animal starts an attack.
+func on_sea_attack(attacker: Node3D) -> void:
+	get_node("DiveKit").call("warn",attacker)
+
 func movement_owns_hands() -> bool:
 	if _climber!=null and _climber.active:return true
 	var cargo:=get_node_or_null("HuntingCargo")
@@ -1131,6 +1137,7 @@ func movement_owns_hands() -> bool:
 	var suit:=get_node("ExoSuit")
 	if suit.active() and (suit.flying or get_node("SuitPowers").arm_weight(1.0)>0.0): return suit.hands_free()
 	if not is_swimming and is_on_floor(): return false
+	if active_item in ["Harpoon Gun","Net Gun","Spear","Axe","Solar Torch"]: return false     # sea weapons and the light stay in the hand
 	if build_mode or is_instance_valid(_editing): return false
 	if _action != null and not str(_action.get("kind")).is_empty(): return false
 	return rope_system == null or not rope_system.is_active()
@@ -1289,7 +1296,7 @@ func _handle_pickup() -> void:
 	if _aimed_lamp()!=null and active_item in ["Torch","Burning Torch"]:
 		_aimed_lamp().call("interact_survival",self);return
 	# SHOOT is dedicated to the selected bow; CLIMB has its own touch button.
-	if active_item in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Exo Suit","Bandage", "Diving Tank", "Torch","Burning Torch","Medkit","Can","Tumbler","Solar Torch","Binoculars","Walkie Talkie","WindGenerator","ElectricLamp","Wire"] and (active_item!="ElectricLamp" or _held_led_target()==null):
+	if active_item in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Harpoon Gun","Net Gun","Exo Suit","Bandage", "Diving Tank", "Torch","Burning Torch","Medkit","Can","Tumbler","Solar Torch","Binoculars","Walkie Talkie","WindGenerator","ElectricLamp","Wire"] and (active_item!="ElectricLamp" or _held_led_target()==null):
 		_handle_selected_item_use()
 		return
 	# Boarding the raft from the water takes priority over pickups: when the
@@ -1406,6 +1413,9 @@ func _handle_selected_item_use() -> void:
 		"Power Sword":
 			get_node("PowerSword").call("swing")
 			return
+		"Harpoon Gun","Net Gun":
+			get_node("SeaWeapons").call("trigger")
+			return
 		"Stone":
 			_climber.throw_stone()
 			return
@@ -1425,14 +1435,8 @@ func _handle_selected_item_use() -> void:
 				_hud_toast("BANDAGED · +25 HEALTH")
 			return
 		"Diving Tank":
-			var progress := get_node("SurvivalProgression")
-			if not progress.diving_tank and Inventory.has("Diving Tank", 1):
-				Inventory.remove("Diving Tank", 1)
-				progress.diving_tank = true
-				progress.air_tank_seconds = progress.AIR_CAPACITY
-				play_action("install",1.2)
-				_queue_save()
-				_hud_toast("HANDMADE AIR TANK · 3:00 · REFILL ON DRY GROUND")
+			if get_node("SurvivalProgression").call("toggle_tank"):
+				_update_hand_item()
 			return
 		"Bow":
 			_equipment.call("begin_draw")
@@ -2474,7 +2478,8 @@ func _update_hand_item() -> void:
 	if active_item in preload("res://scripts/weapon_visual.gd").ITEMS:
 		var weapon:=preload("res://scripts/weapon_visual.gd").create(active_item)
 		var gun:=active_item in preload("res://scripts/weapon_visual.gd").GUNS
-		weapon.position=preload("res://scripts/firearms.gd").GRIP[active_item] if gun else Vector3(0,-.02,-.24)
+		var sea:=active_item in preload("res://scripts/weapon_visual.gd").SEA
+		weapon.position=preload("res://scripts/firearms.gd").GRIP[active_item] if gun else (Vector3(0,-.012,-.06) if sea else Vector3(0,-.02,-.24))
 		if active_item=="Exo Suit": weapon.name="HeldSuit"
 		_hand_item.add_child(weapon);return
 	if active_item in ["WindGenerator","ElectricLamp"]:
@@ -2688,6 +2693,7 @@ func _update_hand_item() -> void:
 			water_can.position=Vector3(0,-0.22,-0.20)
 			_hand_item.add_child(water_can)
 		"Diving Tank":
+			if get_node("SurvivalProgression").diving_tank:return     # it is on the back, not in the hand
 			var tank:=preload("res://scripts/dive_visual.gd").tank();tank.scale=Vector3.ONE*.65;_hand_item.add_child(tank)
 		"Bandage":
 			var roll := CylinderMesh.new()
@@ -2837,6 +2843,7 @@ func interaction_caption() -> String:
 	if is_instance_valid(boat_vehicle):
 		if can_use_item_in_boat():return "DRINK" if FOOD_RULES.is_drink(active_item) else ("EAT" if FOOD_RULES.edible(active_item) else "HEAL")
 		return "LEAVE BOAT"
+	if active_item in ["Harpoon Gun","Net Gun"]:return str(get_node("SeaWeapons").call("caption"))
 	if get_node("RaftDefense").aimed_repair()!=null:return "REPAIR RAFT"
 	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE and aim_collider.is_in_group("animal_carcass"):return "CARRY / CUT"
 	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE and (aim_collider.is_in_group("interactable_boat") or aim_collider.is_in_group("boat_workshop")):return aim_collider.call("interaction_caption")
@@ -2866,7 +2873,8 @@ func interaction_caption() -> String:
 		if _aimed_lamp()!=null:return str(_aimed_lamp().call("interaction_caption"))
 		return get_node("SurvivalProgression").held_torch_caption()
 	if active_item in ["Diving Tank", "Bandage"]:
-		return "EQUIP" if active_item == "Diving Tank" else "HEAL"
+		if active_item=="Bandage":return "HEAL"
+		return "TAKE OFF" if get_node("SurvivalProgression").diving_tank else "EQUIP"
 	if active_item == "Bow":
 		return "SHOOT"
 	if active_item in preload("res://scripts/weapon_visual.gd").GUNS:
@@ -2923,6 +2931,7 @@ func can_interact_now() -> bool:
 	if get_node("TreasureHunt").aimed_bottle()!=null:return not get_node("TreasureHunt").busy()
 	if get_node("StoryMissions").aimed_prop()!=null:return true
 	if is_instance_valid(boat_vehicle):return true
+	if active_item in ["Harpoon Gun","Net Gun"]:return Inventory.has(active_item,1)
 	if get_node("RaftDefense").aimed_repair()!=null:return not get_node("RaftDefense").busy()
 	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE and aim_collider.is_in_group("animal_carcass"):return true
 	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE and (aim_collider.is_in_group("interactable_boat") or aim_collider.is_in_group("boat_workshop")):return true
@@ -2944,15 +2953,17 @@ func can_interact_now() -> bool:
 		return true
 	if active_item == "Bandage" and Stats.health < 100 and Inventory.has("Bandage", 1):
 		return true
-	if active_item == "Diving Tank" and Inventory.has("Diving Tank", 1) and not get_node("SurvivalProgression").diving_tank:
+	if active_item == "Diving Tank" and Inventory.has("Diving Tank", 1):
 		return true
 	if active_item in ["Coconut", "Banana", "Fish", "Cooked Fish", "Roast Bird", "Baked Potato", "Potato", "Carrot", "Tomato", "Onion", "Water"] and Inventory.has(active_item, 1):
 		return true
 	if active_item.begins_with("Guard "):return Inventory.has(active_item,1)
 	if active_item == "Bow" or active_item == "Exo Suit":
 		return true
-	if active_item in preload("res://scripts/weapon_visual.gd").GUNS or active_item == "Power Sword":
+	if active_item == "Power Sword":
 		return not is_swimming
+	if active_item in preload("res://scripts/weapon_visual.gd").GUNS:
+		return true     # in the water it explains why it will not fire
 	if active_item == "Life Vest" and Inventory.has("Life Vest", 1) and not life_vest_equipped:
 		return true
 	if active_item == "Fishing Rod" and _valid_fishing_cast() and _fishing_time_remaining <= 0.0:

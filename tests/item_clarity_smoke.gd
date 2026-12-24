@@ -87,7 +87,7 @@ func _run() -> void:
 	await shot("food-details")
 	open_bag(15);var tank_before: int=inv.total("Diving Tank")
 	tap(hud._bag_use_rect.get_center())
-	check(progress.diving_tank and inv.total("Diving Tank")==tank_before-1,"Equip Now fits one owned air tank through the normal action")
+	check(progress.diving_tank and inv.total("Diving Tank")==tank_before,"Equip Now fits one owned air tank through the normal action")
 	open_bag(9);counts=inv.items.duplicate();tap(hud._bag_use_rect.get_center());await frames(8)
 	var menu: Control=hud._craft_menu
 	check(hud._craft_open and paused and menu._search.text=="Metal","A material opens recipes using it directly")

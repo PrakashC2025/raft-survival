@@ -16,6 +16,8 @@ var _forward:=Vector3.RIGHT
 var _desired:=Vector3.RIGHT
 var _flee:=false
 var _light_tick:=1.0
+## Fish taken by a net: index to the school time when it has swum back.
+var _taken: Dictionary={}
 func _ready() -> void:
 	add_to_group("underwater_shoal")
 	_player=get_tree().get_first_node_in_group("player") as Node3D
@@ -78,7 +80,18 @@ func _process(delta:float) -> void:
 func _draw_fish() -> void:
 	for fish in COUNT:
 		var tf:=fish_transform(fish)
+		if not _taken.is_empty() and float(_taken.get(fish,0.0))>_time:tf=tf.scaled_local(Vector3.ONE*.001)
 		for part in _parts.size():_parts[part].multimesh.set_instance_transform(fish,tf*_base[part])
+
+## A net takes one fish from inside `radius` of a point.
+func take_nearby(at: Vector3, radius: float) -> bool:
+	if not visible:return false
+	var local:=to_local(at)
+	if local.distance_to(_centre)>radius+6.0:return false
+	for fish in COUNT:
+		if float(_taken.get(fish,0.0))<=_time and fish_transform(fish).origin.distance_squared_to(local)<=radius*radius:
+			_taken[fish]=_time+90.0;return true
+	return false
 
 ## Where one fish is and which way it faces. A loose oval school (sunflower
 ## spread); each fish weaves around its own place and faces the way it is

@@ -165,6 +165,29 @@ func take_projectile_damage(amount: float,actor: Node=null) -> void:
 	var progress:=get_tree().get_first_node_in_group("survival_progression")
 	if progress!=null:progress.call("record","hunt:"+species)
 
+## What this animal gives when taken whole (by harpoon or net).
+func loot() -> Dictionary:
+	if respawn>0:return {}
+	return {"item":"Fish" if species in ["Fish","Ray","Grouper"] else ("Raw Crab" if species=="Crab" else "Raw Meat"),"count":2 if species=="Grouper" else 1}
+
+## Taken off on a line or in a net: gone until it respawns. The caller hauls the
+## returned model in and puts the item in the bag.
+func take_catch() -> Dictionary:
+	var taken:=loot()
+	if taken.is_empty():return taken
+	var visual:=_model.duplicate() as Node3D
+	visual.position=Vector3.ZERO
+	taken["visual"]=visual;taken["species"]=species
+	health=0;respawn=600.0;visible=false;collision_layer=0
+	return taken
+
+## A harpoon bolt: {} while it lives through the hit, else the catch.
+func take_harpoon(amount: float,actor: Node=null) -> Dictionary:
+	if amount<=0 or respawn>0:return {}
+	if is_instance_valid(actor):actor.call("play_world_sfx",preload("res://scripts/contact_audio.gd").pick_action("water"),-5.0,global_position)
+	if health>amount:health-=amount;_alarm=6;return {}
+	return take_catch()
+
 func save_state() -> Dictionary: return {"health":health,"respawn":respawn}
 func restore_state(data: Dictionary) -> void:
 	health=clampf(float(data.get("health",maximum_health())),0,maximum_health())

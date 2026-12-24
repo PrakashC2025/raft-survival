@@ -45,6 +45,11 @@ var events: Dictionary = {}
 var diving_tank := false
 const AIR_CAPACITY := 180.0
 var air_tank_seconds := 0.0
+## The bag keeps the tank while it is worn. A new survivor's first tank comes
+## full; after that the remaining air stays with it until it is refilled.
+var tank_used := false
+var _tank_owed := false     # an older save wore a tank that was not in the bag
+var _tank_carried := false
 var _air_refill := 0.0
 var _refill_damage := 0
 var _refill_start := Vector3.ZERO
@@ -230,6 +235,35 @@ func objective() -> String:
 	var salvage:=player.get_node_or_null("OceanSalvage")
 	return str(salvage.objective()) if level==CHAPTERS.size() and salvage!=null else str(CHAPTERS[level - 1][1])
 
+## Puts the tank on the back, or takes it off. The item stays in the bag.
+func toggle_tank() -> bool:
+	if diving_tank:
+		diving_tank = false
+		_air_refill = 0.0
+		player.call("_hud_toast","AIR TANK OFF · %d:%02d LEFT"%[floori(air_tank_seconds/60.0),int(air_tank_seconds)%60])
+	elif Inventory.has("Diving Tank",1):
+		diving_tank = true
+		if not tank_used: air_tank_seconds = AIR_CAPACITY
+		tank_used = true
+		player.call("_hud_toast","AIR TANK ON · %d:%02d · REFILL ON DRY GROUND"%[floori(air_tank_seconds/60.0),int(air_tank_seconds)%60])
+	else:
+		return false
+	_update_back_tank()
+	player.call("play_action","install",1.2)
+	player.call("_queue_save")
+	return true
+
+## A worn tank that leaves the bag (stored, dropped, lost) comes off too.
+func _sync_tank_item() -> void:
+	var has := Inventory.has("Diving Tank",1)
+	if _tank_owed and (has or Inventory.add("Diving Tank",1)==0):
+		_tank_owed = false
+		has = true
+	if diving_tank and _tank_carried and not has:
+		diving_tank = false
+		player.call("_hud_toast","AIR TANK OFF · IT LEFT YOUR BAG")
+	_tank_carried = has
+
 func _process(delta: float) -> void:
 	var scene:=get_tree().current_scene
 	if scene==null:return
@@ -262,6 +296,7 @@ func _process(delta: float) -> void:
 		return
 	var step := minf(_tick, 1.0)
 	_tick = 0.0
+	_sync_tank_item()
 	_check_island_visit()
 	var moving := Vector2(player.velocity.x, player.velocity.z).length()
 	var swimming := bool(player.get("is_swimming"))
@@ -321,7 +356,7 @@ func refill_air() -> bool:
 	return true
 
 func save_state() -> Dictionary:
-	return {"level": level, "chapter": str(CHAPTERS[level-1][0]), "events": events.duplicate(), "diving_tank": diving_tank,
+	return {"level": level, "chapter": str(CHAPTERS[level-1][0]), "events": events.duplicate(), "diving_tank": diving_tank, "tank_used": tank_used, "tank_in_bag": not _tank_owed,
 		"oxygen": oxygen, "air_tank_seconds": air_tank_seconds, "stamina": stamina, "wetness": wetness, "torch_fuel": torch_fuel, "torch_end_time": torch_end_time, "legacy_torch": legacy_torch}
 
 func restore_state(data: Dictionary) -> void:
@@ -337,6 +372,9 @@ func restore_state(data: Dictionary) -> void:
 			events[str(key)] = clampi(int(stored[key]), 0, 10000)
 	diving_tank = bool(data.get("diving_tank", false))
 	air_tank_seconds = clampf(float(data.get("air_tank_seconds", AIR_CAPACITY if diving_tank else 0.0)), 0, AIR_CAPACITY)
+	tank_used = bool(data.get("tank_used", diving_tank))
+	_tank_owed = not bool(data.get("tank_in_bag", not diving_tank))
+	_tank_carried = false
 	oxygen = clampf(float(data.get("oxygen", 100)), 10, 100)
 	stamina = clampf(float(data.get("stamina", 100)), 10, 100)
 	wetness = clampf(float(data.get("wetness", 0)), 0, 100)
