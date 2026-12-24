@@ -245,7 +245,7 @@ def _surface(solid, step):
                 volume[here] = solid.dist(np.stack(G, -1))
     if volume.min() >= 0 or volume.max() <= 0: return None
     verts, faces, _, _ = measure.marching_cubes(volume, 0.0, spacing=(step,) * 3)
-    return verts + low, faces[:, ::-1]
+    return verts + low, faces
 
 def _hidden(solids, index, verts, slack):
     """Vertices buried in another solid never show: drop those faces."""
