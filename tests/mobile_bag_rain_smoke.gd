@@ -206,11 +206,10 @@ func compact_hud_probe(controls: Control) -> void:
 			if button.visible and quick.intersects(button.get_global_rect()):quick_clear = false
 		check(quick_clear,"Rope quick slot sits left of the hotbar, clear of the stick and buttons at %s"%resolution)
 		check(not controls._btn_recall.get_global_rect().intersects(hud._rope_slot_rect) and not controls._btn_recall.get_global_rect().intersects(hud._hud_craft_rect),"Active rope RETURN has a clear touch area below the corner shortcuts at %s"%resolution)
-		var clear_status:=true
-		for center: Vector2 in hud._status_centers:
-			var gauge:=Rect2(center-Vector2.ONE*hud._clock_r,Vector2(hud._clock_r*2,hud._clock_r*3.4))
-			if gauge.intersects(controls._btn_cam.get_global_rect()):clear_status=false
-		check(clear_status,"VIEW stays clear of status gauges and percentage captions at %s"%resolution)
+		var clear_status: bool=hud._vitals_rect.has_area() and Rect2(Vector2.ZERO,hud.size).encloses(hud._vitals_rect)
+		for button in controls._all_buttons:
+			if button.visible and hud._vitals_rect.intersects(button.get_global_rect()):clear_status=false
+		check(clear_status,"Vitals block stays on screen and clear of every button at %s"%resolution)
 		var centre:=Rect2(hud.size*Vector2(.32,.20),hud.size*Vector2(.43,.54))
 		var centre_clear:=true
 		for button in controls._all_buttons:

@@ -68,7 +68,8 @@ func _fit_edge_feedback() -> void:
 	_progress_title.add_theme_font_size_override("font_size",roundi(14*scale_factor))
 	_progress_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	for index in _popups.size():
-		_popups[index].position=Vector2(16,88+index*18)*scale_factor
+		# Below the mission card and its sea task line.
+		_popups[index].position=Vector2(16,176+index*18)*scale_factor
 		_popups[index].size=Vector2(260,18)*scale_factor
 		_popups[index].add_theme_font_size_override("font_size",roundi(14*scale_factor))
 func _prepare_cooking() -> void:
@@ -186,7 +187,7 @@ func _build_cooking_recipes(list: GridContainer, rows: Array[Dictionary]) -> voi
 		var row:=HBoxContainer.new();content.add_child(row);row.add_child(_recipe_art(dish))
 		var details:=VBoxContainer.new();details.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(details)
 		details.add_child(_note(dish,18,Color(.93,.94,.86)));details.add_child(_note("%s  •  %ds"%[RULES.category(dish),int(recipe.seconds)],13,Color(.87,.69,.40)))
-		details.add_child(_note("Food +%d   Water +%d   Health +%d"%[recipe.effects[0],recipe.effects[1],recipe.effects[2]],13,Color(.60,.82,.65)))
+		details.add_child(_note("Food +%d   Water +%d   Health +%d"%[recipe.effects[0],recipe.effects[1],recipe.effects[2]]+("" if RULES.buff(dish).is_empty() else "   ·   "+RULES.buff_label(dish)),13,Color(.60,.82,.65)))
 		content.add_child(_note(RULES.method(dish)))
 		var ingredients:=RichTextLabel.new();ingredients.bbcode_enabled=true;ingredients.fit_content=true;ingredients.scroll_active=false;ingredients.add_theme_font_size_override("normal_font_size",14);ingredients.custom_minimum_size.y=24;content.add_child(ingredients)
 		var button:=Button.new();button.name="CookRecipe";button.text="COOK · %ds"%int(recipe.seconds);button.custom_minimum_size.y=48;button.pressed.connect(_cook_recipe.bind(dish));content.add_child(button)

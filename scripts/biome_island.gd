@@ -216,9 +216,9 @@ func _process(delta: float) -> void:
 		var warm:bool = _player.get_node("SurvivalProgression").call("is_held_lit")
 		for fire in get_tree().get_nodes_in_group("campfire"):
 			if fire.get("burning")==true and _player.global_position.distance_squared_to(fire.global_position)<36:warm=true;break
-		winter_exposure=clampf(winter_exposure+(-4.0 if warm else 1.0)*step,0,240)
+		winter_exposure=clampf(winter_exposure+(-4.0 if warm else (0.25 if Stats.has_buff("warm") else 1.0))*step,0,240)
 		if _status!=null:_status.text="WARMING UP" if warm else ("COLD - WARM UP AT A FIRE" if winter_exposure>=60 else "WINTER ISLE - KEEP A TORCH OR FIRE READY");_status.modulate=Color(.68,.85,1)
-		if winter_exposure>=180 and Stats.enabled:Stats.change_health(-.3*step)
+		if winter_exposure>=180 and Stats.enabled and not Stats.has_buff("warm"):Stats.change_health(-.3*step)
 	elif biome=="temple":
 		if _status!=null:_status.hide()
 	elif _status!=null:

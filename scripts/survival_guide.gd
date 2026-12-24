@@ -10,10 +10,11 @@ static func _row(item: String) -> String:
 	var values: Array = FOOD.effects(item)
 	var out := "[cell][b]%s[/b]   [/cell]"%item
 	for value in values: out += "[cell][color=%s]%s[/color]   [/cell]"%[GOOD if int(value)>0 else BAD if int(value)<0 else "#7f8c8c","%+d"%int(value) if int(value)!=0 else "·"]
-	return out
+	var bonus:=FOOD.buff_label(item)
+	return out+"[cell][color=#ffd98a]%s[/color][/cell]"%(bonus if not bonus.is_empty() else "·")
 
 static func _table(items: Array) -> String:
-	var text := "[table=4][cell][color=#d8b878]ITEM[/color]   [/cell][cell][color=#d8b878]FOOD[/color]   [/cell][cell][color=#d8b878]WATER[/color]   [/cell][cell][color=#d8b878]HEALTH[/color][/cell]"
+	var text := "[table=5][cell][color=#d8b878]ITEM[/color]   [/cell][cell][color=#d8b878]FOOD[/color]   [/cell][cell][color=#d8b878]WATER[/color]   [/cell][cell][color=#d8b878]HEALTH[/color]   [/cell][cell][color=#d8b878]BENEFIT[/color][/cell]"
 	for item in items: text += _row(item)
 	return text+"[/table]"
 
@@ -30,9 +31,14 @@ static func _score(item: String) -> int:
 	var values: Array = FOOD.effects(item)
 	return int(values[0])+int(values[1])+int(values[2])*3
 
+static func _benefits() -> String:
+	var text := "[b]BENEFITS[/b] (timed; eating again restarts the time)"
+	for id in FOOD.BUFFS: text += "\n• %s: %s." % [FOOD.BUFFS[id].name,FOOD.BUFFS[id].effect]
+	return text
+
 static func page(title: String, controls: String) -> String:
 	match title:
-		"FOOD": return "[b]COOKED FOOD GIVES HEALTH[/b]\nCook at a Campfire or Cooking Setup. Best meals first.\n\n"+_table(_best(false))+"\n\n[b]RAW FOOD[/b]\nRed health numbers hurt you. Cook those first.\n\n"+_table(_best(true))
+		"FOOD": return "[b]COOKED FOOD GIVES HEALTH[/b]\nCook at a Campfire or Cooking Setup. Best meals first.\n\n"+_benefits()+"\n\n"+_table(_best(false))+"\n\n[b]RAW FOOD[/b]\nRed health numbers hurt you. Cook those first.\n\n"+_table(_best(true))
 		"WATER": return "[b]NEVER DRINK THE SEA[/b]\nBoil it at a fire, or use a Water Purifier or Rain Collector.\n\n"+_table(["Clean Water Can","Boiled Water Tumbler","Water","Ocean Water Tumbler","Dirty Water Can"])+"\n\nSwimming uses food and water twice as fast. Running uses 1.6 times as much."
 		"HEALTH": return "[b]HOW HEALTH WORKS[/b]\n• Food and Water both above 80: health slowly returns by itself.\n• Food or Water at 0: health slowly falls.\n• Bandage: +25 health. Medkit: a full treatment, stand still.\n• Cooked meals give up to +15 health each.\n• Under water, watch OXYGEN. At 0 you lose health quickly.\n• Finishing a stunned machine gives +20 health.\n\n[b]IF YOU ARE IN TROUBLE[/b]\n1. Get away and break its line of sight.\n2. Bandage.\n3. Eat something cooked, then drink."
 		"POWER": return "[b]CAMP POWER[/b]\nWind Generator + Wire runs lamps, the Electric Purifier and the Rescue Radio.\n\n[b]POWER CELLS[/b]\nTaken from machines, or crafted from Robot Scrap and a Battery. One cell reloads the Arc Cannon. Three build a Suit Core.\n\n[b]EXO SUIT[/b]\nSelect it and tap SUIT UP.\n• Takes 65% of a hit out of its battery.\n• Hold JUMP in the air to fly.\n• BLAST throws nearby machines back and wipes out their shots (35% power).\n• The battery refills after 2.5 seconds without use.\n\n[b]KAVAL, YOUR OWN ROBOT[/b]\nCraft and fit four parts in order: Guard Frame, Legs, Cannon, Mind. Hold a part and tap FIT PART. Kaval follows you and shoots machines. Tap it to say WAIT HERE or FOLLOW ME. It grows stronger with every stone giant you defeat."

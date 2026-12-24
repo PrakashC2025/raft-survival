@@ -3,7 +3,7 @@ extends Node
 const RULES := preload("res://scripts/food_rules.gd")
 const JOB := preload("res://scripts/station_job.gd")
 const BOX := preload("res://scripts/storage_box.gd")
-const HUD_FIELDS := ["_bag_open","_craft_open","_map_open","_paused","_death_open"]
+const HUD_FIELDS := ["_vitals_open","_bag_open","_craft_open","_map_open","_paused","_death_open"]
 const LIGHT_GROUPS := ["campfire","wall_torch","electric_lamp"]
 const LIGHT_BUDGET := 6
 const LIGHT_SELECTION_MARGIN := 1.5
@@ -95,6 +95,10 @@ func use_item(item: String) -> bool:
 		if not Inventory.try_exchange({item:1},return_can):return false
 		var values:=RULES.effects(item)
 		Stats.eat(float(values[0]));Stats.drink(float(values[1]));Stats.change_health(float(values[2]))
+		var bonus:=RULES.buff(item)
+		if not bonus.is_empty():
+			Stats.add_buff(bonus[0],bonus[1])
+			player.call("_hud_toast","%s · %s"%[RULES.buff_label(item).to_upper(),RULES.BUFFS[bonus[0]].effect])
 		var lens := player.get_node_or_null("CanvasLayer/NovaLens")
 		if lens!=null and preload("res://scripts/wild_fruits.gd").KINDS.has(item):lens.learn(item)
 		var drinking:=RULES.is_drink(item)

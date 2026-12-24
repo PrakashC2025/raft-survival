@@ -2138,8 +2138,10 @@ func _write_save(slot: String) -> bool:
 		stat_state["health"] = 60.0
 		stat_state["hunger"] = 60.0
 		stat_state["thirst"] = 60.0
+		stat_state["buffs"] = {}
 	for stat_name in stat_state:
 		meta[stat_name] = stat_state[stat_name]
+	meta["build_menu"] = get_node("CanvasLayer/SurvivalHUD").build_memory.duplicate(true)
 	meta["raft_upgrade_tier"] = raft_upgrade_tier
 	meta["raft_boat_built"] = raft_boat_built
 	meta["rowboat"] = get_node("BoatBuilding").call("save_state")

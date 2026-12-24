@@ -22,8 +22,8 @@ var _refresh_seconds := 0.0
 ## BUILD MODE (ON):
 ##   - the bottom hotbar temporarily becomes the BUILD-PIECE row (Foundation,
 ##     Wall, Roof, Stairs, Door, Window). Tapping a piece selects it for the
-##     existing preview/placement system. Exiting Build Mode restores the
-##     inventory hotbar exactly as it was (nothing is moved or changed).
+##     existing preview/placement system, ALL opens the sectioned build menu.
+##     Exiting Build Mode restores the inventory hotbar exactly as it was.
 ##
 ## The HUD never swallows the mouse (desktop), only claims touches on its own
 ## controls; it coordinates with MobileControls via claims_touch()/is_blocking().
@@ -35,7 +35,14 @@ const RESOURCE_PILL_ITEMS := []
 const STATS := [["health", "HEALTH"], ["thirst", "WATER"], ["hunger", "HUNGER"]]
 const FOOD_RULES := preload("res://scripts/food_rules.gd")
 const ITEM_GUIDE := preload("res://scripts/item_guide.gd")
-var _display_stats := [100.0,100.0,100.0]
+const VITALS_HUD := preload("res://scripts/vitals_hud.gd")
+var _vitals: Control              # the health / food / water block
+var _vitals_rect := Rect2()
+var _vitals_open := false
+var _vitals_panel: Control
+var _more_rect := Rect2()         # build dock: opens the full build menu
+## Last build-menu tab and recently placed pieces; saved with the game.
+var build_memory: Dictionary = {}
 const ITEM_LABELS := {"Torch":"Hand Fire Torch","Bonfire":"Bonfire","Diving Tank":"Handmade Air Tank","PlanterPot":"Plant Pot","PlanterBox":"Plant Bed","TreePot":"Tree Pot","RainCollector":"Rain Collector","SandFilter":"Sand Filter","HalfWall":"Half Wall","CargoCrate":"Cargo Crate","WallTorch":"Wall Torch","WaterPurifier":"Water Purifier","WindGenerator":"Wind Generator","ElectricLamp":"Salvaged LED","ElectricPurifier":"Electric Purifier","RescueRadio":"Rescue Radio"}
 const MAP_RANGE_METERS := 430.0
 var _map_range := MAP_RANGE_METERS
@@ -86,7 +93,6 @@ var _close_rect := Rect2()
 var _save_rect := Rect2()          # SAVE chip in the bag panel header
 var _save_flash_until := 0.0       # brief "SAVED ✓" state after a quick-save
 var _bag_slot_rects: Array = []    # 30 rects, index = inventory slot index
-var _status_centers: Array = []
 var _clock_center := Vector2.ZERO   # day/night clock at the far top-right
 var _clock_r := 0.0
 var _sky: Node = null
@@ -133,6 +139,14 @@ var _death_menu_rect := Rect2()
 func _ready() -> void:
 	add_to_group("survival_hud")
 	_stats_node = get_tree().root.get_node_or_null("/root/Stats")
+	var saved: Variant = Inventory.loaded_meta.get("build_menu", {})
+	if saved is Dictionary:
+		build_memory = saved.duplicate(true)
+	if not build_memory.get("recent", []) is Array:
+		build_memory.erase("recent")
+	_vitals = VITALS_HUD.new()
+	_vitals.name = "Vitals"
+	_vitals.hud = self
 	# Keep this HUD ticking (pause overlay, clock) while the game tree is paused.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -145,6 +159,7 @@ func _ready() -> void:
 	Inventory.pickup_received.connect(show_pickup)
 	var vp := get_viewport()
 	vp.size_changed.connect(_on_size_changed)
+	add_child(_vitals)
 	visible = _should_show()
 	_on_size_changed()
 
@@ -170,7 +185,7 @@ func gameplay_input_blocked() -> bool:
 	var actor:=_get_player()
 	if actor!=null and actor.has_node("SurvivalServices") and actor.get_node("SurvivalServices").is_modal():return true
 	if actor!=null and actor.has_node("Cinematics") and (actor.get_node("Cinematics").busy() or actor.get_node("Cinematics").choosing()):return true
-	return _trip_skipping() or GameSettings.is_open or _map_open or _craft_open or _bag_open or _paused or _death_open
+	return _trip_skipping() or GameSettings.is_open or _vitals_open or _map_open or _craft_open or _bag_open or _paused or _death_open
 
 func _trip_skipping() -> bool:
 	return is_instance_valid(_trip_transition) and bool(_trip_transition.get("active"))
@@ -206,6 +221,7 @@ func show_toast(text: String, seconds: float=2.2) -> void:
 
 func show_death() -> void:
 	if is_instance_valid(_craft_menu):_close_crafting()
+	_close_vitals()
 	GameSettings.release_gameplay_input()
 	_death_open = true
 	_map_open = false
@@ -252,6 +268,7 @@ func reveal_chart() -> void:
 
 func toggle_map() -> void:
 	if is_instance_valid(_craft_menu):_close_crafting()
+	_close_vitals()
 	if _death_open:
 		return
 	if _map_open:
@@ -284,6 +301,7 @@ func toggle_crafting() -> void:
 		return
 	if _paused:
 		return
+	_close_vitals()
 	_craft_open = true
 	GameSettings.release_gameplay_input()
 	_map_open = false
@@ -305,12 +323,52 @@ func toggle_crafting() -> void:
 	var labels:=ITEM_LABELS.duplicate();labels.FishingNet="Fishing Net";labels.ElectricLamp="Salvaged LED"
 	labels.SeedDryingTray="Seed Drying Tray"
 	labels.BoatWorkshop="Boat Workshop"
-	_craft_menu.setup(products,labels)
+	var start: String = "build" if actor!=null and actor.build_mode else str(build_memory.get("mode","make"))
+	_craft_menu.setup(products,labels,build_memory,start if start=="build" else "make")
 	_craft_menu.closed.connect(_close_crafting)
 	_craft_menu.build_requested.connect(func(item: String, quantity: int):
 		_craft_selected=item
 		_confirm_craft_selection(quantity))
 	_compute_layout()
+	queue_redraw()
+
+
+## The full build menu, opened from the dock while building.
+func open_build_menu() -> void:
+	if not _craft_open: toggle_crafting()
+	if is_instance_valid(_craft_menu): _craft_menu.show_section(str(build_memory.get("section","STRUCTURE")))
+
+
+## Tapping the vitals block: every bar, what moves it and the food carried.
+func open_vitals() -> void:
+	if _death_open or _paused or _craft_open or _map_open or _vitals_open:
+		return
+	_vitals_open = true
+	_bag_open = false
+	GameSettings.release_gameplay_input()
+	_cancel_drag()
+	visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().paused = true
+	_vitals_panel = preload("res://scripts/vitals_details.gd").new()
+	add_child(_vitals_panel)
+	_vitals_panel.setup(_get_player())
+	_vitals_panel.closed.connect(_close_vitals)
+	_compute_layout()
+	queue_redraw()
+
+
+func _close_vitals() -> void:
+	if not _vitals_open:
+		return
+	_vitals_open = false
+	if is_instance_valid(_vitals_panel):_vitals_panel.hide();_vitals_panel.queue_free()
+	_vitals_panel = null
+	get_tree().paused = _paused
+	if not _paused and not _death_open:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not _should_show():
+		visible = false
 	queue_redraw()
 
 
@@ -344,11 +402,11 @@ func _touch_ui_active() -> bool:
 
 
 func _should_show() -> bool:
-	return _touch_ui_active() or _map_open or _craft_open or _bag_open or _paused or _death_open \
+	return _touch_ui_active() or _vitals_open or _map_open or _craft_open or _bag_open or _paused or _death_open \
 		or _trip_card_rect.has_area() or (not _toast.is_empty() and Time.get_ticks_msec()/1000.0<_toast_until)
 
 func _feedback_only() -> bool:
-	return not _touch_ui_active() and not (_map_open or _craft_open or _bag_open or _paused or _death_open)
+	return not _touch_ui_active() and not (_vitals_open or _map_open or _craft_open or _bag_open or _paused or _death_open)
 
 
 func _on_size_changed() -> void:
@@ -364,6 +422,7 @@ func _notification(what: int) -> void:
 		if not _death_open and not GameSettings.is_open:
 			_map_open = false
 			_craft_open = false
+			_close_vitals()
 			_set_paused(true)
 
 
@@ -378,6 +437,8 @@ func handle_back() -> void:
 		var controls := get_parent().get_node_or_null("MobileControls")
 		if controls != null and bool(controls.get("_help_open")):
 			controls.call("_set_help", false)
+		elif _vitals_open:
+			_close_vitals()
 		elif _map_open:
 			_close_map()
 		elif _craft_open:
@@ -399,10 +460,6 @@ func _process(delta: float) -> void:
 		_pickup_remaining-=delta
 		if _pickup_remaining<=0.0:_advance_pickup()
 		queue_redraw()
-	for index in STATS.size():
-		var target:=clampf(_get_stat(STATS[index][0]),0,100)
-		if absf(float(_display_stats[index])-target)>.05:
-			_display_stats[index]=lerpf(float(_display_stats[index]),target,1.0-exp(-delta*9.0));queue_redraw()
 	var want := _should_show()
 	if visible != want:
 		visible = want
@@ -421,7 +478,6 @@ func _process(delta: float) -> void:
 	if _flash_active():
 		queue_redraw()  # re-draw the "SAVED ✓" chip while it is lit
 	var key := _build_cache_key()
-	if _get_stat("health")<=25 or _get_stat("thirst")<=25 or _get_stat("hunger")<=25:queue_redraw()
 	if key != _last_key:
 		_last_key = key
 		queue_redraw()
@@ -440,13 +496,15 @@ func claims_touch(pos: Vector2) -> bool:
 	_compute_layout()
 	if not visible or (_feedback_only() and not _trip_skip_rect.has_point(pos)):
 		return false
-	if _bag_open or _map_open or _craft_open or _paused or _death_open:
+	if _vitals_open or _bag_open or _map_open or _craft_open or _paused or _death_open:
+		return true
+	if _vitals_rect.has_point(pos):
 		return true
 	if _pause_btn_rect.has_point(pos) or _bag_rect.has_point(pos) or _map_button_rect.has_point(pos) or _craft_button_rect.has_point(pos):
 		return true
 	if _hud_craft_rect.has_point(pos) or _hud_map_rect.has_point(pos):
 		return true
-	if _rope_slot_rect.has_point(pos): return true
+	if _rope_slot_rect.has_point(pos) or _more_rect.has_point(pos): return true
 	if _trip_skip_rect.has_point(pos):return true
 	if not _trip_card_rect.has_area() and _mission_recipe()!="" and _mission_rect.has_point(pos):return true
 	for r in _hotbar_rects:
@@ -486,11 +544,8 @@ func _compute_layout() -> void:
 	var cap_w: float = font.get_string_size("DAY 99", HORIZONTAL_ALIGNMENT_LEFT, -1, cap_fs).x
 	var cap_w2: float = font.get_string_size("88:88", HORIZONTAL_ALIGNMENT_LEFT, -1, cap_fs).x
 	var clock_left: float = _clock_center.x - maxf(cap_w, cap_w2) * 0.5 - gap * 0.5
-	_status_centers.clear()
-	var sx := clock_left - cr
-	for i in range(STATS.size()):
-		_status_centers.append(Vector2(sx, top_safe + cr))
-		sx -= cr * 2.0 + maxf(gap,cr*0.60)
+	var ui := clampf(_vp.y / 720.0, 0.80, 1.35)
+	_vitals_rect = _vitals.layout(Vector2(clock_left - 8.0 * ui, 9.0 * ui), ui) if is_instance_valid(_vitals) else Rect2()
 
 	# pause button centered under the clock caption (same far-right column)
 	_pause_btn_rect = Rect2()
@@ -525,7 +580,7 @@ func _compute_layout() -> void:
 	var building: bool = _in_build_mode()
 	var n: int = HOTBAR_COUNT
 	# Outside build mode the dock is: gun quick slot, the hotbar, then BAG.
-	var extra: int = 0 if building else 2
+	var extra: int = 1 if building else 2
 	var total: float = float(n + extra) * _slot + float(n - 1 + extra) * sg
 	var x0: float = (_vp.x - total) * 0.5
 	var y0: float = _vp.y - m - _slot
@@ -542,6 +597,7 @@ func _compute_layout() -> void:
 	var first_x: float = x0 if building else x0 + _slot + sg
 	for i in range(n):
 		_hotbar_rects.append(Rect2(first_x + float(i) * (_slot + sg), y0, _slot, _slot))
+	_more_rect = Rect2(first_x + float(n) * (_slot + sg), y0, _slot, _slot) if building else Rect2()
 	_bag_rect = Rect2() if building else Rect2(first_x + float(n) * (_slot + sg), y0, _slot, _slot)
 	if not building:
 		# A separate utility column leaves the left joystick and right action
@@ -756,7 +812,7 @@ func _idx_at(pos: Vector2) -> int:
 func _build_cache_key() -> String:
 	var p := _get_player()
 	var key := str(_vp)
-	key += "|bag" + str(_bag_open)
+	key += "|bag" + str(_bag_open) + "|vitals" + str(_vitals_open)
 	key += "|inspect" + str(_inspect_slot)
 	key += "|focus"+_focus_label
 	key += "|map" + str(_map_open) + "|craft" + str(_craft_open) + "|death" + str(_death_open)
@@ -765,7 +821,7 @@ func _build_cache_key() -> String:
 		return key
 	var progress := p.get_node_or_null("SurvivalProgression")
 	if progress != null:
-		key += str(progress.level) + str(progress.call("objective")) + str(int(progress.oxygen)) + str(int(progress.stamina))+str(int(progress.air_tank_seconds))+str(int(progress.wetness))
+		key += str(progress.level) + str(progress.call("objective")) + str(int(progress.wetness))
 	key += "|bm" + str(p.get("build_mode") == true)
 	key += "|ed" + str(_editing())
 	key += "|sel" + str(int(p.get("selected_piece_index")))
@@ -779,13 +835,10 @@ func _build_cache_key() -> String:
 	var sea:=p.get_node_or_null("SeaTasks")
 	if sea!=null:key+="|sea"+sea.line()
 	if salvage!=null:key+="|cargo"+salvage.objective()+salvage.journal_caption()
-	if progress!=null and (progress.oxygen<=25 or (progress.diving_tank and progress.air_tank_seconds<=30)):key+="|airblink"+str(floori(float(Time.get_ticks_msec())/400.0))
 	key += "|valid" + str(p.get("build_valid") == true)
 	# inventory digest (totals are cheap; pickups/removals change them)
 	for item in Inventory.items:
 		key += "|" + item + str(int(Inventory.items.get(item, 0)))
-	for s in STATS:
-		key += "|" + s[0] + str(int(roundf(float(_get_stat(s[0])))))
 	key += "|clk" + str(int(floorf(_time_now() * 60.0)))
 	key += "|drag" + str(_dragging) + str(_drag_from) + str(_pressed_visual)
 	key += "|toast" + _toast + str(Time.get_ticks_msec() / 1000.0 < _toast_until)
@@ -875,7 +928,7 @@ func _input(event: InputEvent) -> void:
 		return
 	# ScrollContainer owns the finger and its emulated mouse stream. The
 	# gameplay input stays released/paused until this menu is dismissed.
-	if _craft_open and is_instance_valid(_craft_menu) and not event is InputEventKey:
+	if (_vitals_open or (_craft_open and is_instance_valid(_craft_menu))) and not event is InputEventKey:
 		return
 	if _craft_open and is_instance_valid(_craft_menu) and event is InputEventKey and _craft_menu._search.has_focus() and not event.is_action_pressed("ui_cancel"):
 		return
@@ -901,7 +954,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and (event as InputEventKey).pressed \
 			and not (event as InputEventKey).echo:
 		if event.is_action_pressed("ui_cancel") or (event as InputEventKey).keycode == KEY_ESCAPE:
-			if _map_open:
+			if _vitals_open:
+				_close_vitals()
+			elif _map_open:
 				_close_map()
 			elif _craft_open:
 				_close_crafting()
@@ -1091,6 +1146,7 @@ func _craft_item(item_name: String, quantity: int=1) -> void:
 
 func _confirm_craft_selection(quantity: int=1) -> void:
 	if Inventory.RECIPES.has(_craft_selected):
+		remember_piece(_craft_selected)
 		if not Inventory.can_afford(_craft_selected):
 			_show_toast("NEED MATERIALS OR MISSION UNLOCK")
 			return
@@ -1099,6 +1155,12 @@ func _confirm_craft_selection(quantity: int=1) -> void:
 		if actor!=null:actor.call("select_piece_for_build",actor.BUILD_RECIPE_NAMES.find(_craft_selected))
 		_show_toast("AIM AT A CLEAR DECK · PLACE CONFIRMS AND SPENDS MATERIALS")
 	else:_craft_item(_craft_selected,quantity)
+
+func remember_piece(piece: String) -> void:
+	var recent: Array = build_memory.get("recent", [])
+	recent.erase(piece)
+	recent.push_front(piece)
+	build_memory["recent"] = recent.slice(0, 5)
 
 func _use_bag_selection(eat: bool) -> void:
 	if _inspect_slot<0 or Inventory.slot_empty(_inspect_slot):return
@@ -1173,6 +1235,8 @@ func _handle_bar_input(event: InputEvent) -> void:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
 			if _trip_skip_rect.has_point(touch.position):_begin_trip_skip();_consume_input();return
+			if _vitals_rect.has_point(touch.position):open_vitals();_consume_input();return
+			if _more_rect.has_point(touch.position):open_build_menu();_consume_input();return
 			if not _trip_card_rect.has_area() and _mission_rect.has_point(touch.position) and not _mission_recipe().is_empty():
 				_open_mission_recipe();_consume_input();return
 			if _rope_slot_rect.has_point(touch.position) and not _in_build_mode():
@@ -1332,6 +1396,7 @@ func _quit_to_menu() -> void:
 	if p != null and p.has_method("_flush_save"):
 		p.call("_flush_save")
 	_set_paused(false)
+	_close_vitals()
 	_map_open = false
 	_craft_open = false
 	_death_open = false
@@ -1362,12 +1427,11 @@ func _get_raft() -> Node3D:
 func _draw() -> void:
 	if not visible or _vp.x <= 0.0:
 		return
-	if _craft_open and is_instance_valid(_craft_menu):return
+	if _vitals_open or (_craft_open and is_instance_valid(_craft_menu)):return
 	if _feedback_only():
 		if not _toast.is_empty() and _toast_rect.has_area():_draw_toast()
 		_draw_trip_card()
 		return
-	_draw_status()
 	_draw_clock()
 	_draw_pause_btn()
 	_draw_pills()
@@ -1640,11 +1704,9 @@ func _draw_mission() -> void:
 	if bool(player.get("build_mode")) or is_instance_valid(player.get("_editing")):return
 	if progress == null:
 		return
-	var show_air:bool=progress.oxygen<99 or progress.stamina<80 or progress.diving_tank
 	var show_wet:bool=progress.wetness>=5
 	var rect := _mission_rect
 	if not rect.has_area():return
-	if show_air:rect.size.y+=24
 	if show_wet:rect.size.y+=22
 	var width:=rect.size.x
 	var sea:=player.get_node_or_null("SeaTasks")
@@ -1674,13 +1736,8 @@ func _draw_mission() -> void:
 	var salvage:=player.get_node_or_null("OceanSalvage")
 	if total==0 and salvage!=null:follow=salvage.journal_caption()
 	_draw_text("%d/%d  ·  %s"%[done,total,follow] if total>0 else follow,rect.position+Vector2(12,80),11,Color(.65,.83,.84))
-	if show_air:
-		var air := " · AIR %d:%02d" % [floori(progress.air_tank_seconds/60.0),int(progress.air_tank_seconds)%60] if progress.diving_tank else ""
-		var warning:bool=progress.oxygen<=25 or (progress.diving_tank and progress.air_tank_seconds<=30)
-		var tint:=Color(1,.46,.27,.45 if floori(float(Time.get_ticks_msec())/400.0)%2 else 1.0) if warning else Color(.78,.89,.92)
-		_draw_text("OXYGEN %d%% · STAMINA %d%%%s" % [int(progress.oxygen),int(progress.stamina),air],rect.position+Vector2(12,106),12,tint)
 	if show_wet:
-		_draw_text("WET %d%% · Shelter to dry off"%roundi(progress.wetness),rect.position+Vector2(12,130 if show_air else 106),12,Color(.60,.81,.91))
+		_draw_text("WET %d%% · Shelter to dry off"%roundi(progress.wetness),rect.position+Vector2(12,106),12,Color(.60,.81,.91))
 
 func _draw_pause_overlay() -> void:
 	draw_rect(Rect2(Vector2.ZERO, _vp), Color(0.0, 0.0, 0.0, 0.55))
@@ -1763,7 +1820,7 @@ func _draw_bottom_bar() -> void:
 	# Floating frosted-glass dock panel behind the bottom bar
 	if _hotbar_rects.size() > 0:
 		var dock_min_x: float = _rope_slot_rect.position.x if _rope_slot_rect.has_area() else (_hotbar_rects[0] as Rect2).position.x
-		var dock_max_x: float = _bag_rect.end.x if not building else (_hotbar_rects[-1] as Rect2).end.x
+		var dock_max_x: float = _bag_rect.end.x if not building else _more_rect.end.x
 		var dock_h := _slot + 14.0
 		var dock_rect := Rect2(dock_min_x - 8.0, (_hotbar_rects[0] as Rect2).position.y - 7.0, (dock_max_x - dock_min_x) + 16.0, dock_h)
 		_draw_rounded(dock_rect, 14.0, UI_SURFACE.SLATE_DEEP)
@@ -1777,12 +1834,13 @@ func _draw_bottom_bar() -> void:
 		if building:
 			var piece_sel: bool = i == sel_piece
 			_draw_slot(rect, _pressed_visual == i, piece_sel)
-			Icons.piece(self, PIECE_ORDER[i], rect.get_center(), _slot * 0.3,
-				Color(0.88, 0.72, 0.42, 0.95) if piece_sel else Color(0.75, 0.6, 0.34, 0.85))
+			preload("res://scripts/piece_art.gd").draw(self, PIECE_ORDER[i], rect.get_center(), _slot * 0.36)
 		else:
 			var item_sel: bool = i == act_slot and not Inventory.slot_empty(i) and not (p != null and p.get("rope_gun_selected"))
 			_draw_slot(rect, _pressed_visual == i, item_sel)
 			_draw_item_slot(rect, i, item_sel)
+	if building:
+		_draw_more_tile()
 	if not building:
 		if _bag_rect.size.x > 0.0:
 			_draw_slot(_bag_rect, _press_bag, false)
@@ -1795,6 +1853,19 @@ func _draw_bottom_bar() -> void:
 		_draw_hud_shortcut(_hud_craft_rect,"CRAFT",Color(.95,.85,.55))
 		_draw_hud_shortcut(_hud_map_rect,"MAP",Color(.65,.90,.98))
 		_draw_held_card()
+
+func _draw_more_tile() -> void:
+	if not _more_rect.has_area():return
+	_draw_slot(_more_rect,false,false)
+	var side := _more_rect.size.x
+	var centre := _more_rect.get_center()-Vector2(0,side*.09)
+	for x in 2:
+		for y in 2:
+			_draw_rounded(Rect2(centre+Vector2(x-1,y-1)*side*.22+Vector2.ONE*side*.02,Vector2.ONE*side*.18),3,Color(1,.82,.4))
+	var font := ThemeDB.fallback_font
+	var fs := int(clampf(side*.17,10.0,14.0))
+	draw_string(font,Vector2(_more_rect.position.x,_more_rect.get_center().y+side*.38),"ALL",HORIZONTAL_ALIGNMENT_CENTER,side,fs,Color(1,.9,.65))
+
 
 func _draw_held_card() -> void:
 	if _titan_fight():return
@@ -1873,44 +1944,6 @@ func _draw_item_slot(rect: Rect2, idx: int, selected: bool) -> void:
 		var tw: float = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		_draw_text(label, Vector2(rect.end.x - tw - rect.size.x * 0.06,rect.position.y+fs+2), fs, Color(1, 1, 1, 0.6))
 	_draw_paragraph(ITEM_GUIDE.label(item),Rect2(rect.position+Vector2(3,rect.size.y*.66),Vector2(rect.size.x-6,rect.size.y*.34)),int(clampf(_slot*.16,8,11)),Color(.91,.94,.92),2)
-
-
-func _draw_status() -> void:
-	var cr: float = _clock_r
-	var phase: float = 0.4 + 0.6 * absf(sin(Time.get_ticks_msec() * 0.005))
-	for i in STATS.size():
-		if i >= _status_centers.size(): break
-		var center: Vector2 = _status_centers[i]
-		var value: float = clampf(_get_stat(STATS[i][0]), 0.0, 100.0)
-		var low := value <= 25.0
-		var tint: Color = _status_bg(STATS[i][0])
-		if low:
-			tint = Color(0.95, 0.25, 0.18, 0.75 + 0.25 * phase)
-			# Pulsing warning halo when stat is critically low
-			draw_circle(center, cr * 1.25, Color(1.0, 0.20, 0.15, 0.18 * phase))
-
-		# Frosted glass circular monitor
-		UI_SURFACE.dial(self, center, cr, tint if low else UI_SURFACE.BRASS)
-		# Arc track background
-		draw_arc(center, cr - 3.0, 0.0, TAU, 36, Color(0.10, 0.14, 0.18, 0.60), 3.5, true)
-		# Glowing filled progress arc
-		var arc_angle := -PI * 0.5 + TAU * (float(_display_stats[i]) / 100.0)
-		draw_arc(center, cr - 3.0, -PI * 0.5, arc_angle, 44, tint, 3.5, true)
-		Icons.status_icon(self, STATS[i][0], center - Vector2(0, 1.0), cr * 0.46, Color(1, 1, 1, 0.95))
-
-		var label := "%d%%" % roundi(value)
-		var font := ThemeDB.fallback_font
-		var text_pos := Vector2(center.x - cr * 1.3, center.y + cr + 16.0)
-		var text_col: Color = Color(1.0, 0.35, 0.25, 0.95) if low else Color.WHITE
-		# Drop shadow for readability
-		draw_string(font, text_pos + Vector2(1, 1), label, HORIZONTAL_ALIGNMENT_CENTER, cr * 2.6, 17, Color(0, 0, 0, 0.8))
-		draw_string(font, text_pos, label, HORIZONTAL_ALIGNMENT_CENTER, cr * 2.6, 17, text_col)
-
-		var sub_label: String = ("CRITICAL " if low else "") + STATS[i][1]
-		var sub_pos := Vector2(center.x - cr * 1.3, center.y + cr + 31.0)
-		var sub_col: Color = tint if low else Color(0.78, 0.84, 0.82)
-		draw_string(font, sub_pos + Vector2(1, 1), sub_label, HORIZONTAL_ALIGNMENT_CENTER, cr * 2.6, 11, Color(0, 0, 0, 0.7))
-		draw_string(font, sub_pos, sub_label, HORIZONTAL_ALIGNMENT_CENTER, cr * 2.6, 11, sub_col)
 
 
 ## Current in-game hour (float, Sky3D.current_time). Falls back to noon while
@@ -2007,17 +2040,6 @@ func _draw_clock() -> void:
 	_draw_text(time_txt, time_pos, fs, Color(0.45, 0.90, 1.0, 0.95))
 
 
-func _status_bg(kind: String) -> Color:
-	match kind:
-		"health":
-			return Color(0.72, 0.16, 0.16, 0.62)
-		"hunger":
-			return Color(0.8, 0.52, 0.12, 0.62)
-		"thirst":
-			return Color(0.18, 0.48, 0.85, 0.62)
-	return Color(0.3, 0.3, 0.34, 0.62)
-
-
 func _draw_pills() -> void:
 	var ph: float = clampf(clampf(_vp.y * 0.05, 23.0, 34.0) * 0.92, 22.0, 32.0)
 	for i in range(_pill_rects.size()):
@@ -2039,7 +2061,7 @@ func _draw_chip() -> void:
 	if _chip_text == "" or _chip_rect.size.x <= 0.0:
 		return
 	var font := ThemeDB.fallback_font
-	var fs: int = int(clampf(clampf(_vp.y * 0.05, 23.0, 34.0) * 0.62, 14.0, 20.0))
+	var fs: int = int(clampf(clampf(_vp.y * 0.038, 21.0, 29.0) * 0.62, 14.0, 20.0))
 	draw_rect(_chip_rect, Color(0.04, 0.06, 0.09, 0.72), true)
 	draw_rect(_chip_rect, Color(1, 1, 1, 0.2), false, 1.0)
 	var tw: float = font.get_string_size(_chip_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x

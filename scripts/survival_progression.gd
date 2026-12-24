@@ -275,8 +275,8 @@ func _process(delta: float) -> void:
 		extinguish_torch()
 		player.call("_hud_toast","TORCH WET · RELIGHT AT A SHELTERED CAMPFIRE")
 	var climber := player.get_node_or_null("TreeClimber")
-	stamina = clampf(stamina + (0.0 if climber!=null and climber.active else -5.0 if swimming and moving > 1.8 else (-3.0 if moving > 4.0 else 7.0)) * step, 0, 100)
-	wetness = clampf(wetness + (12.0 if swimming else (3.0*clampf(float(rain.get("_intensity")),0.0,1.0) if exposed else -5.0)) * step, 0, 100)
+	stamina = clampf(stamina + (0.0 if climber!=null and climber.active else -5.0 if swimming and moving > 1.8 else (-3.0 if moving > 4.0 else (11.2 if Stats.has_buff("energy") else 7.0))) * step, 0, 100)
+	wetness = clampf(wetness + (12.0 if swimming else (3.0*clampf(float(rain.get("_intensity")),0.0,1.0) if exposed else (-10.0 if Stats.has_buff("warm") else -5.0))) * step, 0, 100)
 	# Breath follows the survivor's head, not the camera: in third person the
 	# camera can sit above the water while the head is under it, or below the
 	# surface while the head is in the air.

@@ -6,6 +6,14 @@ Last updated: **2026-12-23**. This is the current project handover for the owner
 
 The sections dated 2026-12-23 were written from the source. These systems were checked with headless tests and desktop renders only, not on a phone, and no APK was exported. The one result recorded here is `tests/tree_climb_smoke.gd` (32 checks pass, headless).
 
+### Vitals, food benefits and the build menu (2026-12-24)
+
+- **Vitals** (`scripts/vitals_hud.gd`, top right, left of the clock): health (red), food (orange) and water (blue) bars with icon and number; stamina and air bars appear when not full; a sudden loss leaves a pale segment and pulses; at 25 or less a hint names the best food or drink carried. It redraws only when what it shows changes. These replace the round dials and the air/stamina line on the mission card.
+- **Details** (`scripts/vitals_details.gd`): tap the block for why each stat falls, what raises it, active benefits and owned food with exact effects. It pauses the game; Back closes it.
+- **Food** (`scripts/food_rules.gd`): every food has its own numbers, and many give one timed benefit (Quick energy, Well fed, Refreshed, Warm, Recovering; at most 240 s, eating again refreshes and never stacks). Banana now gives 8 food, Cooked Fish 32/4/10, Cooked Meat 36/4/9; wild fruit keeps hidden effects.
+- **Build menu** (`scripts/craft_menu.gd`): BUILD and MAKE tabs, sections with picture cards (`scripts/piece_art.gd`), green when affordable, recent pieces. One tap on an affordable piece starts placing it. The build dock has an ALL tile. A new piece goes in a section through `PIECE_SECTION` in `scripts/build_sections.gd`; unlisted pieces show under STRUCTURE.
+- **Save:** two added keys, `buffs` (benefit id to seconds left) and `build_menu` (mode, section, recent). Old saves load with none.
+
 ### Tree climbing, falls and fruit (2026-12-23)
 
 - **Climbing** (`scripts/tree_climber.gd`): aim at a tree from close by and press CLIMB (C on desktop). One press is one 0.36 m step; holding up or down keeps moving, left/right goes round the trunk, JUMP leaps off. A step costs 2.4 stamina, hanging drains slowly, and stamina does not recover on the tree; with none left the survivor slides down. First person switches to third person for the climb. `held_arm_pose.gd` places hands and feet on the bark.

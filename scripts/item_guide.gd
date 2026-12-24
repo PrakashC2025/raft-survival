@@ -98,6 +98,12 @@ static func nutrition(item: String) -> String:
 		if amount!=0:parts.append("%s %+d"%[["Food","Water","Health"][index],amount])
 	return "  ·  ".join(parts)
 
+## The timed benefit in words, hidden for unknown wild fruit like the numbers are.
+static func benefit(item: String) -> String:
+	var found:=FOOD.buff(item)
+	if found.is_empty() or WILD.KINDS.has(item):return ""
+	return "%s %s · %s"%[FOOD.BUFFS[found[0]].name,FOOD.buff_time(found[1]),FOOD.BUFFS[found[0]].effect]
+
 static func quick_action(item: String) -> String:
 	if item in ["Rope","Rope Gun"]:return "On your raft: hold CAST, aim, release · RETURN recalls"
 	if item=="Spear":return "Tap to stab · Hold, aim, release to throw"
@@ -114,7 +120,8 @@ static func quick_action(item: String) -> String:
 	if FOOD.edible(item):
 		var effects:=FOOD.effects(item)
 		if int(effects[2])<0:return "Cook or boil first · Using this now costs health"
-		return "Use to drink" if FOOD.is_drink(item) else "Use to eat · "+nutrition(item)
+		var bonus:=FOOD.buff_label(item)
+		return "Use to drink" if FOOD.is_drink(item) else "Use to eat · "+nutrition(item)+("" if bonus.is_empty() else " · "+bonus)
 	if PlantDB.crop_for_item(item)!="":return "Aim at empty soil · Use to plant"
 	if item in ["Bandage","Medkit"]:return "Use to heal · Stand still until finished"
 	if item=="Diving Tank":return "Use to equip · Refill at the surface"
