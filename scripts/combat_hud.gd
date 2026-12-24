@@ -222,7 +222,7 @@ func _draw_wind(centre: Vector2) -> void:
 
 ## Animals that can hurt the survivor carry a red health bar, day and night.
 ## Harmless ones (fish, crabs, turtles, birds) can be hunted but show none.
-const BEAST_REACH := 60.0
+const BEAST_REACH := 26.0
 const BEAST_TOP := {"Boar":1.05,"Crocodile":.85,"Shark":1.0}
 var _beasts: Array = []              # [node, name]
 var _beast_wait := 0.0
