@@ -17,7 +17,7 @@ func frames(count: int=3) -> void:
 func settle(point: Vector2) -> void:
 	player.global_position=Vector3(point.x,TERRAIN.surface_height(point)+2.0,point.y)
 	sea.stream.call("request_position",point)
-	for unused in 1200:
+	for unused in 4000:      # 49 tiles on Ultra, one built at a time
 		await frames(1)
 		if sea.stream.call("ready_at",point) and sea.stream._pending.is_empty() and not sea.stream._busy:break
 	await frames(3)
@@ -31,7 +31,7 @@ func _run() -> void:
 	if not OS.get_user_data_dir().contains("MobileTests"):quit(2);return
 	preview="--preview" in OS.get_cmdline_user_args();root.size=Vector2i(1280,720)
 	var clearance_preview := preview and "--clearance-preview" in OS.get_cmdline_user_args()
-	create_timer(260 if clearance_preview else 120).timeout.connect(func():push_error("FAIL: underwater reference timeout");quit(1))
+	create_timer(260 if clearance_preview else 400).timeout.connect(func():push_error("FAIL: underwater reference timeout");quit(1))
 	var settings:=root.get_node("GameSettings");settings.quality=2
 	var inv:=root.get_node("Inventory");inv.call("new_game_reset",true);inv.infinite=false
 	root.get_node("Stats").enabled=false

@@ -58,7 +58,7 @@ func _run() -> void:
 		check(texture!=null and texture.get_image().detect_alpha()!=Image.ALPHA_NONE,"New garden meal has an imported transparent actual-model picture: "+dish)
 		if texture==null:continue
 		var hashing:=HashingContext.new();hashing.start(HashingContext.HASH_SHA256);hashing.update(texture.get_image().get_data());garden_hashes.append(hashing.finish().hex_encode())
-	check(garden_hashes.size()==8 and garden_hashes.all(func(h):return garden_hashes.count(h)==1),"All eight new garden dishes have distinct rendered pictures")
+	check(garden_hashes.size()==10 and garden_hashes.all(func(h):return garden_hashes.count(h)==1),"All ten new garden dishes have distinct rendered pictures")
 	check(shared!=null and shared.get_image().detect_alpha()!=Image.ALPHA_NONE,"Food artwork has actual transparent cutouts")
 	check(ART.food_texture("Baked Potato")==ART.food_texture("Cooked Potato"),"Legacy potato uses the correct food picture")
 	check(ART.food_texture("Tumbler")!=null and ART.food_texture("Diving Tank")!=null,"Water and diving icons remain available")

@@ -78,7 +78,7 @@ func food_and_audio_probe() -> void:
 	boat.advance_transition(1);action.stop()
 	equip("Cooked Fish");stats.hunger=12;var before: int=inv.total("Cooked Fish")
 	await frames();edge_interact();action._process(.82)
-	check(player.boat_vehicle==boat and stats.hunger==40 and inv.total("Cooked Fish")==before-1,"The normal interaction eats one cooked meal while staying seated")
+	check(player.boat_vehicle==boat and is_equal_approx(stats.hunger,12.0+float(load("res://scripts/food_rules.gd").RECIPES["Cooked Fish"].effects[0])) and inv.total("Cooked Fish")==before-1,"The normal interaction eats one cooked meal while staying seated")
 	check(action.kind=="eat" and player.get_node("CamPivot/SpringArm3D/Camera3D/HandPivot").visible and not player.movement_owns_hands(),"First-person eating shows hands and releases the oar pose")
 	check(action._sound.playing and action._foley_count>0,"Boat eating emits actual bite foley")
 	mobile.force_show=true;mobile._process(0)

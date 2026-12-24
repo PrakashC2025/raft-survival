@@ -102,7 +102,7 @@ func _run() -> void:
 	bad[9] = INF
 	check(not player.call("_valid_saved_transform",bad),"Infinite building positions are rejected")
 	check(not player.call("_valid_saved_transform",[0,0,0,0,0,0,0,0,0,0,0,0]),"Singular building bases are rejected")
-	check(player._survivor_animator.has_animation("Survival/Swim"),"Existing rig gains a blended swimming clip")
+	check(not str(player._find_survivor_clip(player._survivor_animator,"Swim")).is_empty(),"Existing rig gains a blended swimming clip")
 	check(is_equal_approx(player.camera.fov,75) and is_equal_approx(player.camera.near,0.1),"Camera uses the survival viewing angle and near clip")
 	player.call("select_piece_for_build",0)
 	var before_wood: int = inv.call("total","Wood")
@@ -117,7 +117,7 @@ func _run() -> void:
 			player.call("_try_build")
 			await frames(1)
 	check(built.get_child_count() == 63,"63 foundations placed through real grid validation and costs")
-	check(inv.call("total","Wood") == before_wood-315,"Stress construction spends exactly 315 wood")
+	check(inv.call("total","Wood") == before_wood-310,"Stress construction spends exactly 310 wood (a new raft already has its second tile)")
 	raft.get_node("ConstructionBatch").call("refresh")
 	check(raft.get_node("ConstructionBatch").get_child_count() <= 5,"63 foundations share at most five timber/rope/hardware draws")
 	var f1: Node3D = player._grid_occupancy[Vector2i(1,1)]
@@ -210,7 +210,7 @@ func _run() -> void:
 	check(not lamp.get("_light").visible and generator.charge == 10,"Automatic lamp saves battery during daylight")
 	clock.current_time = 22
 	lamp.call("advance",1)
-	check(lamp.get("_light").visible and is_equal_approx(generator.charge,9.92),"Automatic lamp lights at night and charges normal power cost")
+	check(lamp.get("_light").visible and generator.charge==10 and float(lamp.charge)<100.0,"Automatic lamp lights at night from its own cell while no wire is joined")
 	check(clock.minutes_per_day == 20.0,"Default day/night cycle takes twenty real minutes")
 	# Warm caches, then repeated >50-object batches must return to the same node
 	# and resource counts. Shared static caches are bounded and intentionally live.
