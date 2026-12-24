@@ -184,6 +184,7 @@ func _inventory_changed() -> void:
 func gameplay_input_blocked() -> bool:
 	var actor:=_get_player()
 	if actor!=null and actor.has_node("SurvivalServices") and actor.get_node("SurvivalServices").is_modal():return true
+	if actor!=null and actor.has_node("SecretLab") and actor.get_node("SecretLab").is_modal():return true
 	if actor!=null and actor.has_node("Cinematics") and (actor.get_node("Cinematics").busy() or actor.get_node("Cinematics").choosing()):return true
 	return _trip_skipping() or GameSettings.is_open or _vitals_open or _map_open or _craft_open or _bag_open or _paused or _death_open
 
@@ -1620,6 +1621,12 @@ func _draw_map_overlay() -> void:
 			draw_line(x_center - Vector2(arm, arm), x_center + Vector2(arm, arm), Color(0.93, 0.22, 0.16), 3.0, true)
 			draw_line(x_center + Vector2(-arm, arm), x_center + Vector2(arm, -arm), Color(0.93, 0.22, 0.16), 3.0, true)
 			label_text += "  · X TREASURE"
+		if island.has_meta("lab_found"):
+			# The hidden hatch, once found.
+			var lab_box:=Rect2(pos+Vector2(-r*1.7,-r*1.6),Vector2.ONE*r*.95)
+			draw_rect(lab_box,Color(.03,.12,.16))
+			draw_rect(lab_box,Color(.25,.95,1.0),false,2.0)
+			label_text += "  · AI LAB"
 		if island.has_meta("story_target"):
 			# The current story chapter's island carries a gold mission ring.
 			draw_arc(pos, r + 7.0, 0.0, TAU, 32, Color(1.0, 0.80, 0.25, 0.95), 2.6, true)

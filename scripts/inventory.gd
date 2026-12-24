@@ -617,6 +617,7 @@ func _save_path_for(slot: String) -> String:
 
 
 func has_save(slot: String = "main") -> bool:
+	finish_saving()
 	return FileAccess.file_exists(_save_path_for(slot)) or FileAccess.file_exists(_save_path_for(slot) + ".bak")
 
 func has_cost(cost: Dictionary) -> bool:
@@ -625,7 +626,44 @@ func has_cost(cost: Dictionary) -> bool:
 	return true
 
 
+## Every read and every direct save waits for an autosave still being written, so
+## files are never touched from two threads.
+var _save_task := -1
+
+func finish_saving() -> void:
+	if _save_task<0: return
+	WorkerThreadPool.wait_for_task_completion(_save_task)
+	_save_task = -1
+
+func saving() -> bool:
+	if _save_task>=0 and WorkerThreadPool.is_task_completed(_save_task): finish_saving()
+	return _save_task>=0
+
+func _exit_tree() -> void:
+	finish_saving()
+
 func save_game(extra: Dictionary = {}, slot: String = "main") -> bool:
+	finish_saving()
+	var ok := SAVE_STORAGE.write(_save_path_for(slot), _save_data(extra))
+	last_save_error = SAVE_STORAGE.last_error
+	if not ok:
+		save_failed.emit(last_save_error)
+	return ok
+
+## The autosave: gathers the state now, then encrypts, writes and verifies it on
+## a worker so play never stops for the disk.
+func save_game_later(extra: Dictionary, slot: String = "main") -> void:
+	finish_saving()
+	var data := _save_data(extra).duplicate(true)
+	var path := _save_path_for(slot)
+	_save_task = WorkerThreadPool.add_task(func() -> void:
+		if not SAVE_STORAGE.write(path,data): _save_missed.call_deferred(SAVE_STORAGE.last_error),false,"autosave")
+
+func _save_missed(error: String) -> void:
+	last_save_error = error
+	save_failed.emit(error)
+
+func _save_data(extra: Dictionary) -> Dictionary:
 	_ensure_slots()
 	var slot_data: Array = []
 	for i in range(slots.size()):
@@ -645,22 +683,20 @@ func save_game(extra: Dictionary = {}, slot: String = "main") -> bool:
 	}
 	for k in extra:
 		data[str(k)] = extra[k]
-	var ok := SAVE_STORAGE.write(_save_path_for(slot), data)
-	last_save_error = SAVE_STORAGE.last_error
-	if not ok:
-		save_failed.emit(last_save_error)
-	return ok
+	return data
 
 
 ## Reads just the meta of a slot without touching the live inventory
 ## (used by the menu to label Continue buttons, e.g. "DAY 2 · 15:30").
 func save_info(slot: String = "main") -> Dictionary:
+	finish_saving()
 	return SAVE_STORAGE.read(_save_path_for(slot))
 
 
 ## Loads a slot's save into the inventory (replacing current contents) and
 ## returns the meta it carried. Returns {} when there is no save.
 func load_game(slot: String = "main") -> Dictionary:
+	finish_saving()
 	if not has_save(slot):
 		return {}
 	var data: Dictionary = SAVE_STORAGE.read(_save_path_for(slot))
@@ -703,6 +739,7 @@ func load_game(slot: String = "main") -> Dictionary:
 ## Wipe everything (used by "New Game"). Also removes BOTH save files so the
 ## next boot offers only New Game until something is collected/saved again.
 func new_game_reset(clear_save_files: bool = true) -> void:
+	finish_saving()
 	_ensure_slots()
 	testing_resources_granted = false
 	testing_gear = 0

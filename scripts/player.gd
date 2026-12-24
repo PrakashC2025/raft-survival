@@ -324,6 +324,7 @@ func _ready() -> void:
 	var sea_tasks:=preload("res://scripts/sea_tasks.gd").new();sea_tasks.name="SeaTasks";add_child(sea_tasks)
 	var side:=preload("res://scripts/island_missions.gd").new();side.name="IslandMissions";add_child(side)
 	var side_card:=preload("res://scripts/mission_card.gd").new();side_card.name="MissionCard";side_card.player=self;$CanvasLayer.add_child(side_card);$CanvasLayer.move_child(side_card,0)
+	var secret_lab:=preload("res://scripts/secret_lab.gd").new();secret_lab.name="SecretLab";add_child(secret_lab)
 	rope_system.player = self
 	rope_system.camera = camera
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -374,6 +375,7 @@ func _ready() -> void:
 		active_item = "Rope"
 	Inventory.changed.connect(_refresh_active_item)
 	Inventory.changed.connect(_queue_save)
+	Inventory.save_failed.connect(_hud_toast)
 	floor_snap_length = 0.32
 	floor_constant_speed = true
 	# Restore the clock, calendar date, and monotonic survival day. A fresh
@@ -2137,7 +2139,7 @@ func _queue_save() -> void:
 
 ## Build the state meta (selected slot + time of day + the built structure)
 ## and write it to the given slot ("main" autosave or "quick" quick-save).
-func _write_save(slot: String) -> bool:
+func _write_save(slot: String, later := false) -> bool:
 	# Never replace a complete Continue save with a half-restored structure.
 	if not restoration_complete: return false
 	var meta := {"active_slot": active_slot_index, "rope_gun_selected": rope_gun_selected}
@@ -2175,6 +2177,7 @@ func _write_save(slot: String) -> bool:
 	meta["sea_tasks"] = get_node("SeaTasks").call("save_state")
 	meta["robots"] = get_node("RobotDirector").call("save_state")
 	meta["island_missions"] = get_node("IslandMissions").call("save_state")
+	meta["secret_lab"] = get_node("SecretLab").save_state()
 	meta["guard"] = get_node("RobotWorkshop").call("save_state")
 	var supply:=get_tree().current_scene.get_node_or_null("DebrisSpawner")
 	if supply!=null:meta["garden_supply"]=supply.call("save_garden_supply")
@@ -2213,9 +2216,10 @@ func _write_save(slot: String) -> bool:
 	meta["ground_crops"] = _serialize_ground_crops()
 	# Until everything saved is standing again, keep the record it came from.
 	meta["land_buildings"] = Inventory.loaded_meta.get("land_buildings",[]) if get_node("LandBuilder").restoring else get_node("LandBuilder").save_state()
-	if not Inventory.save_game(meta, slot):
-		_hud_toast(Inventory.last_save_error)
-		return false
+	if later:
+		Inventory.save_game_later(meta,slot)
+		return true
+	if not Inventory.save_game(meta, slot): return false        # save_failed shows why
 	return true
 
 
@@ -2445,8 +2449,9 @@ func _tick_save(delta: float) -> void:
 		return
 	_save_timer -= delta
 	if _save_timer <= 0.0:
+		if Inventory.saving(): return        # the last one is still being written
 		_save_pending = false
-		_flush_save()
+		_write_save("main",true)
 
 
 # ============================================================

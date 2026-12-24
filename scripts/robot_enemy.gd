@@ -20,6 +20,8 @@ var player: CharacterBody3D
 var director: Node
 var home := Vector3.ZERO        # islanders stay near this spot
 var roam := 9.0
+## When set, the machine never leaves this box (guards of a room).
+var cage := AABB()
 var accuracy := 1.0             # 1 = fair; the first scout shoots wide
 var state := "approach"
 var dying := false
@@ -167,6 +169,7 @@ func _physics_process(delta: float) -> void:
 		"Skimmer": _fly(delta)
 		"Stalker": _stalk(delta)
 		"Warden": _loom(delta)
+	if cage.has_volume(): global_position = global_position.clamp(cage.position,cage.end)
 
 func _sea(at: Vector3) -> float:
 	var ocean := get_tree().get_first_node_in_group("ocean")

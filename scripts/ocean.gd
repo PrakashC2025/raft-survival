@@ -53,6 +53,10 @@ var _surface_fog := {}
 
 @export var wave_height := 1.0     # medium swell on open water
 @export var wave_speed := 0.80
+## Calm, medium or rough sea, set from the lab console; eased so boats never jump.
+var sea_target := 1.0
+var sea_scale := 1.0
+var _drawn_height := -1.0
 var _time := 0.0
 var _sky3d: Node = null
 var _sky: Node = null
@@ -92,7 +96,7 @@ func _ready() -> void:
 	# Displaced water must never project a moving wave silhouette onto a deck.
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Shader-displaced waves need bounds beyond the flat CPU mesh.
-	extra_cull_margin = maxf(extra_cull_margin, absf(wave_height)*1.1+0.05)
+	extra_cull_margin = maxf(extra_cull_margin, absf(wave_height)*1.5+0.05)
 	ignore_occlusion_culling = true
 	# The broad, slow ocean swells do not need a 160x160 grid on a phone.
 	# Keep enough tessellation for a smooth silhouette while cutting roughly
@@ -170,6 +174,12 @@ func _process(delta: float) -> void:
 	# The engine's shader TIME begins before scene loading. Use the same clock
 	# as get_height so the rendered crests and raft never drift out of phase.
 	if _mat!=null:_mat.set_shader_parameter("wave_time",_time)
+	if sea_scale!=sea_target:
+		sea_scale=move_toward(sea_scale,sea_target,delta*.15)
+	# Storms and the lab console change the swell; the drawn waves must match it.
+	if _mat!=null and wave_height*sea_scale!=_drawn_height:
+		_drawn_height=wave_height*sea_scale
+		_mat.set_shader_parameter("wave_height",_drawn_height)
 	_push_sky_reflection()
 	_update_deck_displacement(delta)
 	if _mat == null or _sky == null:
@@ -439,7 +449,7 @@ func get_height(world_pos: Variant, z: Variant = null) -> float:
 		sample_xz = Vector2(wp.x, wp.z)
 	elif world_pos is Vector2:
 		sample_xz = world_pos as Vector2
-	return global_position.y + _sample_wave(sample_xz, _time * wave_speed) * wave_height * 0.33
+	return global_position.y + _sample_wave(sample_xz, _time * wave_speed) * wave_height * sea_scale * 0.33
 
 func get_water_height(world_pos: Variant, z: Variant = null) -> float:
 	return get_height(world_pos, z)
@@ -447,7 +457,7 @@ func get_water_height(world_pos: Variant, z: Variant = null) -> float:
 func get_deck_crest(origin: Vector3, deck_basis: Basis, points: PackedVector3Array) -> float:
 	var tt := _time*wave_speed
 	var water_y := global_position.y
-	var amplitude := wave_height*0.33
+	var amplitude := wave_height*sea_scale*0.33
 	var crest := -INF
 	for point in points:
 		var offset := deck_basis*point
@@ -456,7 +466,7 @@ func get_deck_crest(origin: Vector3, deck_basis: Basis, points: PackedVector3Arr
 	return crest
 
 func get_wave_slope_bound() -> float:
-	return absf(wave_height)*0.68
+	return absf(wave_height*sea_scale)*0.68
 
 func _sample_wave(p: Vector2, tt: float) -> float:
 	var phase1 := p.dot(_M1_DIR)*_M1_F+tt*_M1_S

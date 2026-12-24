@@ -217,7 +217,7 @@ func _update_motor_audio(moved: Vector3, delta: float) -> void:
 	_motor_audio.pitch_scale = lerpf(.75, 1.05, clampf(speed/get_navigation_speed() if get_navigation_speed() > 0 else 0.0, 0.0, 1.0))*lerpf(.85, 1.0, _motor_level)
 
 func _deck_crest(oc: Ocean, origin: Vector3, deck_basis: Basis) -> float:
-	var settings := Vector3(oc.wave_height,oc.wave_speed,oc.global_position.y)
+	var settings := Vector3(oc.wave_height*oc.sea_scale,oc.wave_speed,oc.global_position.y)
 	var motion := origin-_sample_origin
 	var dx := deck_basis.x-_sample_basis.x
 	var dz := deck_basis.z-_sample_basis.z

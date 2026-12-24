@@ -127,6 +127,8 @@ var _pending_duration := 0.0
 var _weather_time := 0.0
 var _cloud_offset := Vector2.ZERO
 var _sea_response := 0.0
+## Extra wind of a called storm.
+var gale := 1.0
 var _wind_tick := 0.0
 
 var _orig_fog_density: float = -1.0
@@ -170,7 +172,7 @@ func save_weather_state() -> Dictionary:
 		"next_check": _schedule_timer.time_left if _schedule_timer != null else 240.0,
 		"cloud_cover": _cloud_cover, "front_remaining": _front_remaining,
 		"pending_duration": _pending_duration, "intensity": _intensity,
-		"cloud_x": _cloud_offset.x, "cloud_z": _cloud_offset.y}
+		"cloud_x": _cloud_offset.x, "cloud_z": _cloud_offset.y, "gale": gale}
 
 func _weather_number(state: Dictionary, key: String, fallback: float, lower: float, upper: float) -> float:
 	var value: Variant = state.get(key,fallback)
@@ -186,6 +188,7 @@ func restore_weather_state(state: Dictionary) -> void:
 	_front_remaining = _weather_number(state,"front_remaining",0.0,0.0,120.0)
 	_pending_duration = _weather_number(state,"pending_duration",0.0,0.0,600.0)
 	if _is_raining or _pending_duration<=0.0:_front_remaining=0.0;_pending_duration=0.0
+	gale = _weather_number(state,"gale",1.0,1.0,2.4) if _is_raining else 1.0
 	_cloud_offset = Vector2(_weather_number(state,"cloud_x",0.0,-10000.0,10000.0),_weather_number(state,"cloud_z",0.0,-10000.0,10000.0))
 	if _schedule_timer != null:_schedule_timer.start(_weather_number(state,"next_check",240.0,1.0,900.0))
 
@@ -200,7 +203,7 @@ func sky_storm_strength() -> float:
 
 func wind_velocity() -> Vector2:
 	var gust := 1.0+sin(_weather_time*.14)*.12+sin(_weather_time*.047)*.08
-	return wind_direction * lerpf(.55,1.0,sky_storm_strength()) * gust
+	return wind_direction * lerpf(.55,1.0,sky_storm_strength()) * gust * gale
 
 func _update_weather(delta: float) -> void:
 	_weather_time += delta
@@ -445,7 +448,19 @@ func _disable_mobile_fog() -> void:
 		_env.fog_density = 0.0
 
 
+## Weather ordered from the lab console: "clear", "rain" or "storm".
+func set_weather(kind: String) -> void:
+	if kind=="clear":
+		stop_rain()
+		if _schedule_timer != null:_schedule_timer.start(600.0)
+		return
+	start_rain(300.0)
+	_rain_remaining = 300.0
+	_cloud_cover = 1.0
+	gale = 2.4 if kind=="storm" else 1.0
+
 func stop_rain() -> void:
+	gale = 1.0
 	_pending_duration=0.0
 	_front_remaining=0.0
 	_is_raining = false

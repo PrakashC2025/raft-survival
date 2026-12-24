@@ -10,6 +10,8 @@ const RAID_FIRST := 260.0
 var player: CharacterBody3D
 var effects: Node3D
 var next_raid := RAID_FIRST
+## Seconds the machines stay away after the lab console told them to.
+var stand_down := 0.0
 var kills := 0
 var raids := 0
 var _restored := false
@@ -97,7 +99,18 @@ func raid(count: int, wide: float = 1.0) -> int:
 		if overlay!=null: overlay.warn("MACHINES INBOUND","%d SKIMMER%s"%[made,"" if made==1 else "S"])
 	return made
 
+func day_seconds() -> float:
+	var sky := get_tree().current_scene.get_node_or_null("Sky3D")
+	var minutes := absf(float(sky.get("minutes_per_day"))) if sky!=null else 0.0
+	return minutes*60.0 if minutes>0.05 else 1200.0
+
+## Down in a bunker or the lab nothing from the sea can find the survivor.
+func _under_ground() -> bool:
+	var land := player.get_node_or_null("LandBuilder")
+	return land!=null and land.underground.inside
+
 func warden_calls() -> void:
+	if stand_down>0.0 or _under_ground(): return
 	var overlay := hud()
 	if overlay!=null: overlay.say("AEON","You are noise in a clean world. Scouts, finish this.")
 	raid(2,1.2)
@@ -121,9 +134,12 @@ func _process(delta: float) -> void:
 	var step := _tick
 	_tick = 0.0
 	if _blocked(): return
+	stand_down = maxf(0.0,stand_down-step)
 	for robot in robots():
+		if robot.cage.has_volume(): continue
 		if robot.species=="Skimmer" and robot._age>170.0: robot.leave()
 		elif robot.species!="Skimmer" and not (robot.has_method("is_titan") and player.get_node("TitanRider").active) and robot.global_position.distance_to(player.global_position)>95.0: robot.queue_free()
+	if _under_ground(): return
 	_run_story(step)
 	_run_raids(step)
 
@@ -141,6 +157,7 @@ func _run_story(delta: float) -> void:
 	if chapter!=_story_name:
 		_story_name = chapter
 		_story_wait = float(current.get("delay",14.0))
+	if stand_down>0.0 and not current.has("titan"): return
 	if current.has("wave"):
 		_story_wait -= delta
 		if _story_wait<=0.0 and robots().is_empty() and not player.is_swimming:
@@ -269,6 +286,8 @@ func _titan_ground(island: Node3D) -> Vector3:
 				var turn := index*TAU/6.0+(.5 if index>5 else 0.0)
 				var near := _open_ground(island,at+Vector3(cos(turn),0,sin(turn))*(4.0 if index<6 else 8.0),known)
 				worth += 1.0-minf(absf(near.y-at.y),4.0)*.40 if near.is_finite() else -1.0
+			for hatch in get_tree().get_nodes_in_group("secret_hatch"):
+				if Vector2(hatch.global_position.x-at.x,hatch.global_position.z-at.z).length()<14.0: worth -= 20.0   # keep off the lab door
 			for tree in trees:
 				if Vector2(tree.x-at.x,tree.z-at.z).length()<8.5: worth -= .9            # room to swing an arm
 			for index in 12:                                                       # and no wall within its reach
@@ -314,7 +333,7 @@ func _give(loot: Dictionary) -> void:
 
 func _run_raids(delta: float) -> void:
 	if not _reached("THE DROWNED ISLANDS") or not str(_story().get("robot","")).is_empty(): return
-	if player.is_swimming or not robots().is_empty(): return
+	if stand_down>0.0 or player.is_swimming or not robots().is_empty(): return
 	next_raid = maxf(0.0,next_raid-delta)
 	if next_raid>0.0: return
 	if _moonless() or _hidden(): next_raid = 60.0;return
@@ -431,6 +450,7 @@ func _build_arena(island: Node3D, middle: Vector3, reach: float = 7.0) -> void:
 		if hit.is_empty() or Vector3(hit.normal).y<.80 or effects.surfaces.height(at)>Vector3(hit.position).y-.2: continue
 		if player.call("_find_island_ancestor",hit.collider)!=island: continue
 		if Vector3(hit.position).distance_to(player.global_position)<1.6: continue
+		if get_tree().get_nodes_in_group("secret_hatch").any(func(hatch: Node3D) -> bool: return hatch.global_position.distance_to(hit.position)<4.0): continue
 		var wall: StaticBody3D = preload("res://scripts/breakable_cover.gd").new()
 		wall.player = player;wall.pillar = giant and index%2==1
 		get_tree().current_scene.add_child(wall)
@@ -585,7 +605,7 @@ func save_state() -> Dictionary:
 	if not _restored:
 		var loaded: Variant = Inventory.loaded_meta.get("robots",{})
 		return loaded.duplicate(true) if loaded is Dictionary else {}
-	return {"next_raid":next_raid,"kills":kills,"raids":raids}
+	return {"next_raid":next_raid,"kills":kills,"raids":raids,"stand_down":stand_down}
 static func _number(value: Variant, fallback: float, low: float, high: float) -> float:
 	return clampf(float(value),low,high) if (value is int or value is float) and is_finite(float(value)) else fallback
 func restore_state(data: Variant) -> void:
@@ -593,6 +613,7 @@ func restore_state(data: Variant) -> void:
 	next_raid = maxf(40.0,_number(data.get("next_raid"),RAID_FIRST,0,900))
 	kills = int(_number(data.get("kills"),0,0,1000000))
 	raids = int(_number(data.get("raids"),0,0,1000000))
+	stand_down = _number(data.get("stand_down"),0,0,7200)
 
 ## On a night without a moon the scouts have no light to search by.
 func _moonless() -> bool:

@@ -19,6 +19,8 @@ var _out_yaw := 0.0
 var _far := 4000.0
 var _lights: Array[Dictionary] = []
 var _air: Environment
+## A place with its own light, such as the AI laboratory.
+var _own_air: Environment
 var _fade: ColorRect
 
 func _process(_delta: float) -> void:
@@ -128,9 +130,10 @@ func enter_hatch(hatch: Node3D) -> void:
 	if not ground.is_empty(): out.y = ground.position.y
 	go_in(Transform3D(Basis(Vector3.UP,PI),home.global_position+Vector3(0,0,-.7)),out+Vector3.UP*.98,hatch.global_rotation.y,"bunker")
 
-func go_in(at: Transform3D,way_out: Vector3,out_yaw: float,label: String) -> void:
+func go_in(at: Transform3D,way_out: Vector3,out_yaw: float,label: String,air: Environment = null) -> void:
 	if inside or busy: return
 	busy = true
+	_own_air = air
 	_way_out = way_out
 	_out_yaw = out_yaw
 	place = label
@@ -175,7 +178,7 @@ func _lamplight() -> void:
 		_air.ambient_light_energy = .34
 		_air.tonemap_mode = Environment.TONE_MAPPER_ACES
 		_air.tonemap_white = 4.0
-	camera.environment = _air
+	camera.environment = _own_air if _own_air != null else _air
 	_lights.clear()
 	for light in get_tree().current_scene.find_children("*","DirectionalLight3D",true,false):
 		_lights.append({"light":light,"mask":light.light_cull_mask})

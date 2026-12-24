@@ -98,6 +98,10 @@ func homes(on: Node3D = null) -> Array[Node3D]:
 
 ## Empty when the raft's own solver should answer.
 func resolve(kind: String) -> Dictionary:
+	var lab := player.get_node_or_null("SecretLab")
+	if lab != null:
+		var why: String = lab.build_block(player.aim_point)
+		if not why.is_empty(): return _no(why)
 	var land := _on_land()
 	if land.is_empty():
 		return _no("BUILD THIS ON AN ISLAND · AIM AT THE GROUND") if kind in LAND_ONLY else {}

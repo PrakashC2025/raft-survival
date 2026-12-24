@@ -158,6 +158,14 @@ func spawn_cache() -> bool:
 		return true
 	return false
 
+## A crate sent to a chosen spot (the lab's supply drone).
+func drop_cache(at: Vector3) -> bool:
+	if is_instance_valid(cache) or not _restored or not water_clear(at):return false
+	_create(serial%NAMES.size(),at,randf()*TAU)
+	serial += 1
+	player.call("_queue_save")
+	return true
+
 func _create(kind: int, at: Vector3, yaw: float) -> void:
 	cache = CACHE.new()
 	cache.name = "DriftingSupplyCache"

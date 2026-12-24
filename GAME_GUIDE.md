@@ -17,6 +17,18 @@ The sections dated 2026-12-23 were written from the source. These systems were c
 - **Save:** meta `island_missions` (`turn`, `rest`, `done`, `stay`, `island`, `spill`, `hint`). An unfinished job is not saved and is offered again. Old saves load with a clean start. Test: `tests/island_missions_smoke.gd`.
 - There is no sleeping action in the game, so the only shelter rule is the bunker one.
 
+### AEON's secret laboratory (2026-12-24)
+
+The only thing in the game already built under the ground. One hidden hatch on **Winter Isle** (half under snow and dead brush, with a cable to a stub with a blinking red lamp). It is not on the map until it has been opened; then the sea chart shows a cyan square and "AI LAB".
+
+- **Service** (`scripts/secret_lab.gd`, player child `SecretLab`): places the hatch on level ground away from trees, ore, ice and saved houses, and keeps that spot in the save. It owns the finds, guards, console options and save. Going down and up uses `underground.go_in()` (place `lab`, with its own brighter `Environment`) and `climb_out()`.
+- **Rooms** (`scripts/secret_lab_rooms.gd`, `shaders/lab_*.gdshader`): entry corridor, server hall, robot workshop, store room, round control room with a curved screen wall and a holographic globe. Kept at 720 m above the island, built on the first visit, merged meshes and 14 omni lights in all. Doors open as the survivor walks up. Nothing can be built inside or within 4 m of the hatch, and nothing there can be broken. Sea markers are hidden inside.
+- **Guards:** the first time the survivor enters the hall, two Skimmers and one Stalker wake. `robot_enemy.cage` keeps them in the hall. Once beaten they stay gone.
+- **Finds, once per save:** 3 Power Cells, 1 Suit Core, 10 Robot Scrap, 8 Glass, 2 Medkits (all or nothing, so a full bag leaves the case closed) and three data logs, which can be read again.
+- **World console** (`scripts/secret_lab_ui.gd`), with its cooldown in seconds: weather clear/rain/storm (45; storm also raises the wind), time morning 7:00, noon, sunset 17:36, night 21:30 (90; the clock only moves forward, so an earlier hour is the next day), sea calm x0.5, medium, rough x1.3 (20; `ocean.sea_scale`, eased in, and it stays), machines stand down for one game day (1200; `robot_director.stand_down`, stops raids, wave chapters and Warden calls, not a titan), call a wave (300, arrives after climbing out), call a boss (600, only when the director has `boss_list()` and `call_boss(id)`), satellite scan that marks a buried treasure (480), supply drone that drops a drift crate by the raft (600), Ask NOVA hint (8).
+- **Saved:** meta `secret_lab` (`found`, `spot`, `taken`, `cleared`, `cool`, `sea`, `wave`, `boss`, `drone`), `robots.stand_down`, `weather.gale`. Missing keys give defaults. The survivor's place is not saved, so a load never starts inside the lab.
+- Test: `tests/secret_lab_smoke.gd`.
+
 ### Vitals, food benefits and the build menu (2026-12-24)
 
 - **Vitals** (`scripts/vitals_hud.gd`, top right, left of the clock): health (red), food (orange) and water (blue) bars with icon and number; stamina and air bars appear when not full; a sudden loss leaves a pale segment and pulses; at 25 or less a hint names the best food or drink carried. It redraws only when what it shows changes. These replace the round dials and the air/stamina line on the mission card.
@@ -149,7 +161,7 @@ The sections dated 2026-12-23 were written from the source. These systems were c
 
 ### Saved data added (2026-12-23)
 
-- **Save meta** (`player.gd` `_write_save()`, read from `Inventory.loaded_meta`): `firearms` (`loaded`, `spare`), `exo_suit` (`worn`, `energy`), `sea_tasks` (`task`, `base`, `finished`, `rest`), `robots` (`next_raid`, `kills`, `raids`), `island_missions` (see Island side missions). Missing keys give defaults. `save_storage.gd` did not change.
+- **Save meta** (`player.gd` `_write_save()`, read from `Inventory.loaded_meta`): `firearms` (`loaded`, `spare`), `exo_suit` (`worn`, `energy`), `sea_tasks` (`task`, `base`, `finished`, `rest`), `robots` (`next_raid`, `kills`, `raids`, `stand_down`), `secret_lab` (see the laboratory section), `island_missions` (see Island side missions). Missing keys give defaults. `save_storage.gd` did not change.
 - **Progression** now stores `chapter` (the name) beside `level`.
 - **New `events` keys:** `told:*`, `known:*`, `air:*`, `temple:gate`, `temple:clear<n>`, `temple:lamp<n>`, `light_ward`, `grove:seen`, `boss_supply`, `story:*` (including `story:path_free`), `story_base:*` and task counters such as `robot:<kind>`, `collect_debris`, `dive_seconds`.
 - **Temple trees** save through the existing `biome_resources` and `biome_tree_growth`.
