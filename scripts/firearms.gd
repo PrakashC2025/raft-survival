@@ -218,7 +218,8 @@ func fire() -> bool:
 	shots += 1
 	kick = minf(1.6,kick+float(data.kick))
 	bloom = minf(1.0,bloom+.16)
-	var spread := lerpf(float(data.hip)*(.55+bloom),float(data.aim)*(.5+bloom),_aim_blend)
+	# A steady first shot goes exactly where the reticle is; only fast fire strays.
+	var spread := lerpf(float(data.hip),float(data.aim),_aim_blend)*maxf(0.0,bloom-.17)*1.4
 	var ray := aim_ray(spread)
 	var shot := trace(ray,float(data.range))
 	var hit: Dictionary = shot.hit

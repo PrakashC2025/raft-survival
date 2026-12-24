@@ -38,7 +38,7 @@ func interaction_caption() -> String:
 
 func interact_survival(actor: Node3D) -> void:
 	if actor.get("active_item")!=required_tool:
-		actor.call("_hud_toast","EQUIP "+required_tool.to_upper());return
+		if not actor.get_node("SurvivorMoves").take_tool(required_tool):actor.call("_hud_toast","EQUIP "+required_tool.to_upper());return
 	actor.get_node("SurvivalTools").call("use")
 
 func tool_hit(actor: Node3D,item: String) -> bool:
@@ -84,6 +84,7 @@ func _landed(speed: float, at: Vector3) -> void:
 		director.effects.surfaces.leaves(at+Vector3.UP*.4,26,leaf_tint,1.8)
 
 func _lie_down() -> void:
+	if is_instance_valid(visual):preload("res://scripts/tree_log.gd").lay(global_position,visual.global_basis.y,tree_height,.17)
 	var clear := create_tween()
 	clear.tween_interval(5.0)
 	clear.tween_property(visual,"position:y",-.6,1.2)

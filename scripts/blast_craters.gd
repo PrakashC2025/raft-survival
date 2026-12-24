@@ -44,6 +44,19 @@ static func _mesh() -> ArrayMesh:
 	_shape = tool.commit()
 	return _shape
 
+## A hole dug by hand: grows with each scoop, never hot, never closed again.
+func dig_on(at: Vector3, normal: Vector3, step: float) -> Dictionary:
+	for pit in pits:
+		if pit.node.visible and (pit.node as Node3D).global_position.distance_to(at)<float(pit.size)+.35:
+			pit.size = minf(float(pit.size)+step,2.2);pit.kept = true;pit.age = 10.0
+			_place(pit,(pit.node as Node3D).global_position,normal)
+			return pit
+	var pit := dig(at,normal,.34)
+	if pit.is_empty(): return pit
+	pit.kept = true;pit.age = 10.0
+	_show(pit)
+	return pit
+
 ## Returns the pit used, so a beam digging in one place deepens the same one.
 func dig(at: Vector3, normal: Vector3, size: float) -> Dictionary:
 	var pick := {}

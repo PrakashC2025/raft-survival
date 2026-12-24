@@ -269,6 +269,13 @@ func _wall(kind: String,land: Dictionary) -> Dictionary:
 		if away < nearest:
 			nearest = away
 			best = option
+	if best.is_empty():
+		# Smart move: the free floor edge closest to the reticle's line, outer edges first.
+		nearest = 6.0
+		for option in options:
+			if option.has("stacked") or not home.wall_at(option.at,option.at.y).is_empty(): continue
+			var flat := Vector2(aim.x-option.at.x,aim.z-option.at.z).length()
+			if flat<nearest: nearest = flat;best = option
 	if best.is_empty(): return _no("AIM AT THE EDGE OF A FLOOR",home.global_transform*Transform3D(Basis.IDENTITY,aim+Vector3.UP*half))
 	# Turning the piece turns its good side (door handle, window) to the front.
 	var flip := PI if cos(player.build_rotation-float(best.yaw)) < 0.0 else 0.0
@@ -300,6 +307,12 @@ func _roof(kind: String,land: Dictionary) -> Dictionary:
 		if away < nearest:
 			nearest = away
 			best = spot
+	if not best.is_finite():
+		# Smart move: looking anywhere near the house offers its next open place.
+		var here: Vector3 = home.to_local(player.global_position)
+		for spot: Vector3 in spots.values():
+			var away := Vector2(spot.x-here.x,spot.z-here.z).length()-Vector2(look.x,look.z).normalized().dot(Vector2(spot.x-here.x,spot.z-here.z))*.4
+			if not best.is_finite() or away<nearest: nearest = away;best = spot
 	if not best.is_finite():
 		return _no("ALREADY ROOFED" if not map.roofs.is_empty() else "ROOFS REST ON WALLS · BUILD A WALL FIRST",Transform3D(home.global_basis,_aim()))
 	var tiles: Array[Transform3D] = []

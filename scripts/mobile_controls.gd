@@ -56,6 +56,7 @@ var _btn_rope: Button
 var _btn_reload: Button
 var _btn_blast: Button      # fires the suit power chosen on the wheel
 var _btn_dodge: Button
+var _btn_sit: Button        # RUN's place while standing still
 var _btn_wheel: Button
 var _btn_fire2: Button      # second trigger for the left thumb
 var _fight_state: Array = []
@@ -449,6 +450,7 @@ func _build_buttons() -> void:
 	_btn_blast = _make_button("blast")
 	_btn_dive = _make_button("down")
 	_btn_dodge = _make_button("dodge")
+	_btn_sit = _make_button("sit")
 	_btn_wheel = _make_button("wheel")
 	_btn_fire2 = _make_button("shoot")
 	_btn_edit = _make_button("pencil")
@@ -462,7 +464,7 @@ func _build_buttons() -> void:
 	_btn_cam = _make_button("cam")
 	_btn_leave = _make_button("back")
 
-	_all_buttons = [_btn_jump, _btn_rope, _btn_recall, _btn_run, _btn_use, _btn_aim, _btn_reload, _btn_blast, _btn_dodge, _btn_wheel, _btn_fire2, _btn_dive,
+	_all_buttons = [_btn_jump, _btn_rope, _btn_recall, _btn_run, _btn_use, _btn_aim, _btn_reload, _btn_blast, _btn_dodge, _btn_sit, _btn_wheel, _btn_fire2, _btn_dive,
 			_btn_climb, _btn_edit, _btn_build, _btn_place, _btn_rotate, _btn_next,
 			_btn_remove, _btn_help, _btn_cam, _btn_leave]
 
@@ -499,6 +501,7 @@ func _build_buttons() -> void:
 		var p := _get_player()
 		if p != null: p.get_node("SuitPowers").call("release"))
 	_btn_dodge.button_down.connect(func() -> void: _combat_call("Dodge","start"))
+	_btn_sit.button_down.connect(func() -> void: _combat_call("SurvivorMoves","toggle_sit"))
 	_btn_fire2.button_down.connect(_on_use_down)
 	_btn_fire2.button_up.connect(_release_action.bind("interact"))
 	_btn_wheel.button_down.connect(_open_wheel)
@@ -674,7 +677,7 @@ func _sync_mode() -> void:
 	var fight: bool = fists and (can_blast or bow_equipped or bool(p.get_node("RobotDirector").call("fighting")))
 	var wheel: bool = fists and _wheel() != null and (can_blast or bow_equipped or bool(p.get_node("RobotDirector").call("fighting")) or not _wheel().call("owned").is_empty())
 	var trigger2: bool = bow_equipped and p.get("active_item") not in ["Bow","Spear"] and not swimming
-	var fight_state := [flying,fight,wheel,trigger2,p.get_node("SuitPowers").chosen if can_blast else "",int(flying and p.get_node("ExoSuit").boosting)+int(flying and p.get_node("ExoSuit").sonic)]
+	var fight_state := [flying,fight,wheel,trigger2,p.get_node("SuitPowers").chosen if can_blast else "",int(flying and p.get_node("ExoSuit").boosting)+int(flying and p.get_node("ExoSuit").sonic),p!=null and p.has_node("SurvivorMoves") and (p.get_node("SurvivorMoves").sitting or p.get_node("SurvivorMoves").can_sit())]
 	if fight_state == _fight_state and can_reload == _btn_reload.visible and can_blast == _btn_blast.visible and mode == _mode and rope_busy == _rope_busy and swimming == _swimming \
 			and can_edit == _can_edit and can_interact == _can_interact and can_climb == _can_climb and tree_climb == _tree_climb \
 			and moving == _moving and rope_equipped == _rope_equipped and bow_equipped == _bow_equipped and can_build == _can_build and use_caption == _use_caption and boating==_boating:
@@ -703,6 +706,7 @@ func _sync_mode() -> void:
 	_btn_jump.visible = normal and not boating
 	_btn_leave.visible = normal and boating and use_caption!="LEAVE BOAT"
 	_btn_run.visible = normal and (moving or flying) and not boating
+	_btn_sit.visible = normal and not _btn_run.visible and not fight and bool(fight_state[6])
 	# The HAND button only appears when the center crosshair is actually over
 	# an interactable (debris / door / usable piece) — same logic as the E key.
 	_btn_use.visible = normal and can_interact and not (can_climb and not tree_climb) and use_caption not in ["GROWING","READY",""]
@@ -783,6 +787,7 @@ func _layout() -> void:
 	_btn_leave.position=_btn_jump.position;_btn_leave.size=_btn_jump.size
 	_btn_run.position = Vector2(right - (primary + utility) * 0.5, _btn_jump.position.y - gap - utility)
 	_btn_run.size = Vector2.ONE * utility
+	_btn_sit.position = _btn_run.position;_btn_sit.size = _btn_run.size
 	_btn_rope.position = Vector2(outer_x, _btn_run.position.y - gap - primary)
 	_btn_rope.size = Vector2.ONE * primary
 	_btn_recall.size = Vector2.ONE * secondary
@@ -946,7 +951,7 @@ func _button_caption(b: Button) -> String:
 		if player != null and player.has_method("interaction_caption"):
 			return str(player.call("interaction_caption"))
 	var suited: bool = _fight_state.size() > 4 and _fight_state[4] != ""
-	var captions := {"jump": "FLY" if suited else "JUMP", "run": ["FAST FLY","SONIC","SLOW"][_fight_state[5]] if suited and _fight_state[0] else "RUN", "hand": "USE", "down": "DOWN" if _fight_state.size() > 0 and _fight_state[0] else "DIVE", "dodge": "DODGE", "wheel": "WEAPONS", "shoot": "FIRE", "reload": "RELOAD", "blast": "BLAST", "hook": "CAST", "back": "RETURN", "climb": "CLIMB", "hammer": "BUILD", "x": "CANCEL", "check": "PLACE", "rot": "ROTATE", "next": "NEXT", "pencil": "EDIT", "trash": "REMOVE", "help": "HELP", "cam": "VIEW"}
+	var captions := {"jump": "FLY" if suited else "JUMP", "run": ["FAST FLY","SONIC","SLOW"][_fight_state[5]] if suited and _fight_state[0] else "RUN", "hand": "USE", "down": "DOWN" if _fight_state.size() > 0 and _fight_state[0] else "DIVE", "dodge": "DODGE", "sit": "STAND" if _get_player() != null and _get_player().get_node("SurvivorMoves").sitting else "SIT", "wheel": "WEAPONS", "shoot": "FIRE", "reload": "RELOAD", "blast": "BLAST", "hook": "CAST", "back": "RETURN", "climb": "CLIMB", "hammer": "BUILD", "x": "CANCEL", "check": "PLACE", "rot": "ROTATE", "next": "NEXT", "pencil": "EDIT", "trash": "REMOVE", "help": "HELP", "cam": "VIEW"}
 	return str(captions.get(_button_icon_kind(b), "USE"))
 
 
@@ -959,6 +964,10 @@ func _draw_icon_glyph(b: Button, center: Vector2, r: float, col: Color) -> void:
 			draw_arc(center, r * 0.72, PI * 0.65, PI * 1.35, 16, col, maxf(w * 0.45, 1.5), true)
 			draw_circle(center, r * 0.34, col)
 			draw_circle(center + Vector2(r * 0.1, -r * 0.1), r * 0.12, Color(0.08, 0.12, 0.18))
+		"sit":
+			draw_circle(center+Vector2(-r*.22,-r*.58),r*.20,col)
+			draw_polyline(PackedVector2Array([center+Vector2(-r*.26,-r*.28),center+Vector2(-r*.34,r*.42),center+Vector2(r*.16,r*.02),center+Vector2(r*.42,r*.52),center+Vector2(r*.70,r*.52)]),col,w*.9,true)
+			draw_line(center+Vector2(-r*.7,r*.62),center+Vector2(r*.8,r*.62),col,maxf(w*.4,1.5),true)
 		"aim":
 			draw_arc(center, r * 0.65, 0.0, TAU, 24, col, maxf(w * 0.4, 1.0), true)
 			for direction in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:

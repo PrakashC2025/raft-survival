@@ -1375,6 +1375,7 @@ func _spawn_reward_pickup(item_name: String, amount: int) -> void:
 
 
 func _finish_fell() -> void:
+	if plant_id!="Banana":preload("res://scripts/tree_log.gd").lay(global_position,_fall_away,_fall_length,.15)
 	_deliver_rewards(_pending_fell_drops)
 	_pending_fell_drops.clear()
 	_spawn_chips(_def.get("trunk_color", Color(0.5, 0.36, 0.2)).darkened(0.1), 6, 0.5)

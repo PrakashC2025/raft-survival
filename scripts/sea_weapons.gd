@@ -16,7 +16,8 @@ const NET_RANGE := 10.0
 const NET_RANGE_AIR := 14.0
 const NET_MOUTH := 1.05
 const NET_REEL := 7.0
-const NET_LIMIT := 6
+const NET_LIMIT := 12
+const NET_CLOSES := 2.2                # once a fish is in, the closing net gathers its group
 const DRAG := {"Harpoon Gun":Vector2(.70,.03),"Net Gun":Vector2(1.1,.12)}     # water, air (1/s)
 const PULL := {"Harpoon Gun":Vector2(1.2,9.8),"Net Gun":Vector2(.6,6.0)}      # sinking, falling (m/s2)
 var player: CharacterBody3D
@@ -317,6 +318,7 @@ func _fly_net(from: Vector3, to: Vector3) -> void:
 	net.scale = Vector3.ONE*radius
 	net.rotation.z += .02
 	_wrap(from,to,radius)
+	if not catch.is_empty(): _wrap(from,to,NET_CLOSES)
 	var reach := NET_RANGE if wet(to) else NET_RANGE_AIR
 	if not wall.is_empty() or travelled>=reach or velocity.length()<1.5 or catch.size()>=NET_LIMIT:
 		_start_reel()
@@ -369,14 +371,16 @@ func _place_catch() -> void:
 			visual.rotation = Vector3(0,PI*.5+wriggle*.35,wriggle*.15)
 		else:
 			var angle := index*2.4
-			var spread := net_radius()*.3 if phase=="fly" else .12
-			visual.position = Vector3(cos(angle)*spread,sin(angle)*spread*.7,.18+(index%3)*.09)
+			# Each fish has its own place in the mesh, so the group can be counted.
+			var spread := (net_radius()*.62 if phase=="fly" else .27)*sqrt((index+.6)/maxf(catch.size(),1))
+			visual.position = Vector3(cos(angle)*spread,sin(angle)*spread*.8,.16+(index%4)*.11)
 			visual.rotation = Vector3(wriggle*.2,PI*.5+angle+wriggle*.4,wriggle*.25)
 
 # --------------------------------------------------------------------- reel
 func _start_reel() -> void:
 	if out.is_empty() or phase=="reel": return
 	phase = "reel"
+	if out=="Net Gun" and not catch.is_empty(): player.call("_hud_toast","%d IN THE NET"%catch.reduce(func(sum: int, one: Dictionary) -> int: return sum+int(one.count),0))
 	_stuck_in = null
 	_reel_clock = 0.0
 

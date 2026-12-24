@@ -24,6 +24,22 @@ func _ready() -> void:
 		_cooldowns.append(0.0)
 		_return_depth.append(0.0)
 
+## Where the ring of fish crosses an island it dives and waits for deep water.
+var _probe := 0
+var _probe_wait := 0.0
+var _ashore: Dictionary = {}
+func _watch_land(delta: float) -> void:
+	_probe_wait -= delta
+	if _probe_wait>0.0 or _fish.is_empty(): return
+	_probe_wait = .12;_probe = (_probe+1)%_fish.size()
+	var phase := _time*(0.12 if follow_raft else .045)+_probe*.38
+	var radius: float = 3.4+_probe*.08 if follow_raft else 44.0+_probe*.65
+	var land := false
+	for ahead in [0.0,.07]:
+		var at := global_position+Vector3(cos(phase+ahead)*radius,0,sin(phase+ahead)*radius)
+		land = land or not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x,22,at.z),Vector3(at.x,-2.2,at.z),1)).is_empty()
+	_ashore[_probe] = land
+
 func _process(delta: float) -> void:
 	_time += delta
 	if follow_raft:
@@ -33,6 +49,7 @@ func _process(delta: float) -> void:
 	visible = _player != null and _player.global_position.distance_to(global_position) < 80.0
 	if not visible:
 		return
+	if not follow_raft: _watch_land(delta)
 	for i in range(_fish.size()):
 		var phase := _time * (0.12 if follow_raft else .045) + i * 0.38
 		var model := _fish[i]
@@ -42,7 +59,8 @@ func _process(delta: float) -> void:
 		if _cooldowns[i]<=0:_return_depth[i]=maxf(0,_return_depth[i]-delta*.3)
 		at.y-=_return_depth[i]
 		model.global_position = at
-		model.visible=_cooldowns[i]<=0
+		if _ashore.get(i,false):_return_depth[i]=3.0
+		model.visible=_cooldowns[i]<=0 and not _ashore.get(i,false)
 		model.rotation.y = -phase - PI / 2.0
 		model.rotation.z = sin(_time * 8.0 + i) * 0.06
 

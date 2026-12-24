@@ -420,6 +420,11 @@ func _draw_suit(centre: Vector2, unit: float) -> void:
 	draw_arc(centre,radius,to,from,26,Color(1,1,1,.13*ease_in),4*unit,true)
 	if suit.energy>1.0: draw_arc(centre,radius,lerpf(from,to,suit.energy/suit.CAPACITY),from,26,Color(tint,.95*ease_in),4*unit,true)
 	_text("%d%%"%roundi(suit.energy/suit.CAPACITY*100.0),centre+Vector2(-58,30)*unit,int(14*unit),Color(tint,ease_in),1.0)
+	if player.get_node("Firearms").gun().is_empty():
+		# The suit can always fire, so its aim mark is always there.
+		var ink := HOT if _aim_on_robot() else Color(CYAN,.95*ease_in)
+		draw_circle(centre,2.6*unit,ink)
+		for way in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]: draw_line(centre+way*8*unit,centre+way*17*unit,ink,2.4*unit,true)
 	if int(player.cam_mode)!=0: return
 	# First person looks out through the helmet: corner frame lines only.
 	var edge := Color(CYAN,.42*ease_in)

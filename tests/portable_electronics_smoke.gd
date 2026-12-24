@@ -42,6 +42,9 @@ func _run() -> void:
 	var original_fov: float=player.camera.fov
 	tools.call("use")
 	check(tools.zoomed and player.camera.fov==18.0,"Binocular Use zooms the actual world view")
+	for step in 3: tools.call("use")
+	for step in 60: tools.call("_process",.05)
+	check(tools.zoomed and player.camera.fov<3.0,"Each press looks further (%.1f degrees)"%player.camera.fov)
 	check(player.interaction_caption()=="LOWER","Use offers to lower the binoculars")
 	tools.call("use")
 	check(not tools.zoomed and player.camera.fov==original_fov,"Lowering binoculars restores the original camera")

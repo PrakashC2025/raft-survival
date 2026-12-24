@@ -348,6 +348,7 @@ func shoot_tree(index: int, damage: float, from: Vector3) -> bool:
 			director.effects.dust(at,1.6)
 			director.effects.surfaces.leaves(at+Vector3.UP*.4,26,Color(.22,.40,.14),1.8))
 	fall.connect("finished",func() -> void:
+		preload("res://scripts/tree_log.gd").lay(base,base-from,high,.16)
 		var clear := trunk.create_tween()
 		clear.tween_interval(6.0)
 		clear.tween_property(trunk,"position:y",trunk.position.y-.8,1.2)

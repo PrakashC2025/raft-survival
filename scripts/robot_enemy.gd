@@ -26,6 +26,7 @@ var accuracy := 1.0             # 1 = fair; the first scout shoots wide
 var state := "approach"
 var dying := false
 var leaving := false
+var watching := false            # AEON's eye: follows and looks, fights only when hit
 var _model: Node3D
 var _age := 0.0
 var _clock := 0.0
@@ -126,7 +127,7 @@ func take_hit(amount: float, at: Vector3, _source: Node = null) -> bool:
 		# Enough hits on the legs and a walker limps for the rest of the fight.
 		_leg_harm = minf(1.0,_leg_harm+amount/(max_health*.12))
 	health = maxf(0.0,health-amount)
-	_flash = 1.0
+	_flash = 1.0;watching = false
 	if species=="Skimmer":
 		velocity += (global_position-player.global_position).normalized()*minf(amount*.10,4.0) if is_instance_valid(player) else Vector3.ZERO
 		if state=="charge" and amount>=30.0: state="move";_clock=0.0
@@ -190,7 +191,7 @@ func _sees_player() -> bool:
 
 ## Shared rhythm: rest, charge with a warning, then a short burst.
 func _attack(delta: float) -> void:
-	if is_instance_valid(director) and director.scene_playing(): _clock = 0.0;return
+	if watching or (is_instance_valid(director) and director.scene_playing()): _clock = 0.0;return
 	match state:
 		"charge":
 			if _clock>=float(spec().charge):

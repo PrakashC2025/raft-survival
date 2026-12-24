@@ -245,6 +245,15 @@ func sand(at: Vector3, normal: Vector3, energy: float, tint: Color = Color(.78,.
 
 ## A real pit with a rim that stays a while and then closes by itself.
 var pits: Node3D
+## Digging by hand or shovel: a small hole that grows and stays.
+func scoop(at: Vector3, normal: Vector3, step: float) -> Dictionary:
+	if pits==null:
+		pits = preload("res://scripts/blast_craters.gd").new()
+		add_child(pits)
+	var hole: Dictionary = pits.dig_on(at,normal,step)
+	sand(at,normal,500.0,pits.SAND if at.y<1.7 else pits.EARTH,false)
+	return hole
+
 func pit(at: Vector3, normal: Vector3, size: float) -> void:
 	if pits==null:
 		pits = preload("res://scripts/blast_craters.gd").new()

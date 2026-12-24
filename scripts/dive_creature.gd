@@ -97,7 +97,11 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	velocity-=_knock
 	_knock=_knock.move_toward(Vector3.ZERO,delta*12.0)
-	if not walker:global_position.y=minf(global_position.y,TERRAIN.MARINE_CEILING)
+	if not walker:
+		# Never pressed into (or through) the ground where the sea is shallow.
+		var bed:=TERRAIN.surface_height(Vector2(global_position.x,global_position.z))+.4
+		if bed>TERRAIN.MARINE_CEILING:_desired_velocity=global_position.direction_to(home)*1.6
+		global_position.y=minf(global_position.y,maxf(TERRAIN.MARINE_CEILING,minf(bed,-1.2)))
 	if pace>.08:
 		var before:=rotation.y
 		rotation.y=lerp_angle(rotation.y,DATA.heading_of(velocity),1-exp(-delta*4))

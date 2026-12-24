@@ -29,6 +29,8 @@ func _pose_hands() -> void:
 	var boat:=player.get("boat_vehicle") as CharacterBody3D
 	if is_instance_valid(boat):
 		_seat_in_boat(rig,boat);return
+	var moves:=player.get_node_or_null("SurvivorMoves")
+	if moves!=null and moves.seat>.01:_sit(rig,smoothstep(0,1,moves.seat))
 	if int(player.get("cam_mode")) < 1: return
 	var climber:=player.get_node_or_null("TreeClimber")
 	if climber!=null and climber.active:
@@ -45,6 +47,15 @@ func _pose_hands() -> void:
 	if cargo!=null and is_instance_valid(cargo.held):
 		_solve(rig,upper,lower,wrist,player.to_global(Vector3(.38,.10,-.65)),1)
 		_solve(rig,rig.find_bone("UpperArm.L"),rig.find_bone("LowerArm.L"),rig.find_bone("Wrist.L"),player.to_global(Vector3(-.38,.10,-.65)),-1)
+		return
+	if moves!=null and moves.carrying():
+		for side in [1,-1]:
+			var end:=".R" if side>0 else ".L"
+			_solve(rig,rig.find_bone("UpperArm"+end),rig.find_bone("LowerArm"+end),rig.find_bone("Wrist"+end),moves.hand(side),side,player.global_basis*Vector3(.8*side,-.5,-.2))
+			for finger in ["Index","Middle","Ring","Pinky"]:
+				for joint in [2,3]:
+					var bone:=rig.find_bone("%s%d%s"%[finger,joint,end])
+					if bone>=0:_curl_finger(rig,bone,.6)
 		return
 	if player.call("movement_owns_hands"): return
 	var action := player.get_node_or_null("SurvivalAction")
@@ -114,6 +125,28 @@ func _pose_hands() -> void:
 
 ## Hips on the bench, soles on the floorboards, hands round the oar handles.
 ## In first person the same body is drawn without its head.
+## Seated on the ground: hips down, knees up, both soles flat in front.
+func _sit(rig: Skeleton3D,sat: float) -> void:
+	var hips:=rig.find_bone("Hips")
+	if hips<0:return
+	var soles:={}
+	for side in ["R","L"]:
+		var foot:=rig.find_bone("Foot."+side)
+		if foot>=0:soles[side]=rig.get_bone_global_pose(foot)
+	var inverse:=rig.global_transform.affine_inverse()
+	var pose:=rig.get_bone_global_pose(hips)
+	var low:=inverse*player.to_global(Vector3(0,-.74,.10))
+	pose.origin=pose.origin.lerp(low,sat)
+	pose.basis=Basis((inverse.basis*player.global_basis.x).normalized(),.20*sat)*pose.basis
+	rig.set_bone_global_pose(hips,pose)
+	for side in soles:
+		var sign_of:=1.0 if side=="R" else -1.0
+		var foot:=rig.find_bone("Foot."+side)
+		var from: Vector3=rig.global_transform*(soles[side] as Transform3D).origin
+		var to:=player.to_global(Vector3(.17*sign_of,player.to_local(from).y,-.52))
+		_solve(rig,rig.find_bone("UpperLeg."+side),rig.find_bone("LowerLeg."+side),foot,from.lerp(to,sat),1,player.global_basis*Vector3(sign_of*.2,1,-.3))
+		var placed:=rig.get_bone_global_pose(foot);placed.basis=(soles[side] as Transform3D).basis;rig.set_bone_global_pose(foot,placed)
+
 func _seat_in_boat(rig: Skeleton3D,boat: CharacterBody3D) -> void:
 	var first:=int(player.get("cam_mode"))==0
 	var using: bool=player.call("boat_consumption_active")

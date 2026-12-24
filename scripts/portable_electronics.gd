@@ -8,6 +8,9 @@ var installed := {"Solar Torch":true,"Walkie Talkie":true,"ElectricLamp":true}
 var enabled := {"Solar Torch":false,"Walkie Talkie":false,"ElectricLamp":false}
 var solar := false
 var zoomed := false
+const ZOOMS := [18.0,9.0,4.5,2.3]      # about 5x, 10x, 20x and 40x
+var zoom_step := 0
+var _lens: Control
 var cover_open := false
 var faults: Dictionary={"Solar Torch":"","Walkie Talkie":"","ElectricLamp":""}
 var fault_after: Dictionary={"Solar Torch":300.0,"Walkie Talkie":420.0,"ElectricLamp":540.0}
@@ -101,7 +104,9 @@ func use() -> void:
 		if fault_for(item)=="contact":player.get_node("EquipmentRepairs").start("shake",self,item)
 		else:player.get_node("EquipmentRepairs").open(self,item)
 		return
-	if item=="Binoculars":set_zoom(not zoomed)
+	if item=="Binoculars":
+		if zoomed and zoom_step<ZOOMS.size()-1:zoom_step+=1;_sound("switch")
+		else:set_zoom(not zoomed)
 	elif item in ["Solar Torch","ElectricLamp"]:toggle_power()
 	elif item=="Walkie Talkie":
 		if not enabled[item]:toggle_power();return
@@ -122,8 +127,39 @@ func toggle_power() -> void:
 	player.call("play_action","switch",0.35)
 	player.call("_queue_save")
 
+func look_caption() -> String:
+	if not zoomed:return "LOOK"
+	return "LOWER" if zoom_step==ZOOMS.size()-1 else "ZOOM %dx"%[10,20,40][zoom_step]
+
+## Two round eyepieces in the dark, with a fine scale, as in real binoculars.
+func _draw_lens() -> void:
+	var size:=_lens.size;var radius:=size.y*.47;var mid:=size*.5
+	var eyes:=[mid-Vector2(radius*.62,0),mid+Vector2(radius*.62,0)]
+	var dark:=Color(.005,.007,.008)
+	var step:=maxf(3.0,size.y/180.0)
+	var y:=0.0
+	while y<size.y:
+		var rise:=absf(y+step*.5-mid.y)
+		var half:=sqrt(maxf(0.0,radius*radius-rise*rise))
+		var left: float=eyes[0].x-half if half>0 else mid.x
+		_lens.draw_rect(Rect2(0,y,left,step+1),dark);_lens.draw_rect(Rect2(size.x-left,y,left,step+1),dark)
+		var inner: float=eyes[0].x+half
+		if inner<mid.x:_lens.draw_rect(Rect2(inner,y,(mid.x-inner)*2.0,step+1),dark)
+		y+=step
+	for eye in eyes:_lens.draw_arc(eye,radius,0,TAU,72,Color(0,0,0,.55),size.y*.035,true)
+	var ink:=Color(.05,.09,.07,.75)
+	for mark in range(-4,5):_lens.draw_line(mid+Vector2(mark*radius*.09,0),mid+Vector2(mark*radius*.09,-radius*(.05 if mark%2 else .09)),ink,2.0,true)
+	_lens.draw_line(mid-Vector2(radius*.4,0),mid+Vector2(radius*.4,0),ink,1.5,true)
+	_lens.draw_string(ThemeDB.fallback_font,mid+Vector2(-radius*.1,radius*.82),"%dx"%[5,10,20,40][zoom_step],HORIZONTAL_ALIGNMENT_LEFT,-1,int(size.y*.034),Color(1,1,1,.85))
+
 func set_zoom(value: bool) -> void:
 	if zoomed==value:return
+	zoom_step=0
+	if _lens==null:
+		_lens=Control.new();_lens.name="Eyepieces";_lens.mouse_filter=Control.MOUSE_FILTER_IGNORE;_lens.draw.connect(_draw_lens)
+		player.get_node("CanvasLayer").add_child(_lens);player.get_node("CanvasLayer").move_child(_lens,0)
+		_lens.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_lens.visible=value
 	var camera:=player.get_node("CamPivot/SpringArm3D/Camera3D") as Camera3D
 	if value:
 		player.get_node("SurvivalEquipment").call("set_aiming",false)
@@ -194,6 +230,10 @@ func _process(delta: float) -> void:
 			fault_after[item]=maxf(0.0,float(fault_after[item])-minf(delta,.25))
 			if float(fault_after[item])<=0.0:develop_fault(item,"contact" if randf()<.8 else "wiring")
 	if zoomed and (item!="Binoculars" or blocked):set_zoom(false)
+	if zoomed:
+		var camera:=player.get("camera") as Camera3D
+		if absf(camera.fov-ZOOMS[zoom_step])>.01:camera.fov=move_toward(lerpf(camera.fov,ZOOMS[zoom_step],1.0-exp(-delta*9.0)),ZOOMS[zoom_step],delta*.5)
+		_lens.queue_redraw()
 	_solar_tick+=delta
 	if _solar_tick>=0.5:_solar_tick=0.0;solar=_sun_exposed()
 	var sky:=scene.get_node_or_null("Sky3D")

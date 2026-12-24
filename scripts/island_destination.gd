@@ -13,7 +13,7 @@ const PICKUP_POINTS := [
 	Vector2(2.5, 6.0), Vector2(6.3, -0.5), Vector2(-3.2, -5.6),
 	Vector2(0.5, 2.8), Vector2(3.5, 0.8), Vector2(-4.0, 1.8),
 ]
-const PICKUP_TYPES := ["Coconut", "Banana", "Coconut", "Stone", "Banana", "Coconut"]
+const PICKUP_TYPES := ["Coconut", "Wood", "Coconut", "Stone", "Wood", "Coconut"]
 
 
 func _enter_tree() -> void:

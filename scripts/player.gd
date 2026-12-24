@@ -305,6 +305,8 @@ func _ready() -> void:
 	_action.name="SurvivalAction"
 	add_child(_action)
 	var cargo:=preload("res://scripts/hunting_cargo.gd").new();cargo.name="HuntingCargo";add_child(cargo)
+	add_child(preload("res://scripts/survivor_moves.gd").new())
+	add_child(preload("res://scripts/sky_watch.gd").new())
 	var salvage:=preload("res://scripts/ocean_salvage.gd").new();salvage.name="OceanSalvage";add_child(salvage)
 	var defense:=preload("res://scripts/raft_defense.gd").new();defense.name="RaftDefense";add_child(defense)
 	var hunt:=preload("res://scripts/treasure_hunt.gd").new();hunt.name="TreasureHunt";add_child(hunt)
@@ -879,6 +881,7 @@ func add_look_input(rel: Vector2, sens: float = MOUSE_SENSITIVITY) -> void:
 		return
 	if _equipment != null and _equipment.get("aiming"):
 		sens *= 0.55
+	if get_node("PortableElectronics").zoomed:sens*=clampf(camera.fov/75.0,.04,1.0)
 	_look_remaining += -rel * sens
 	if not GameSettings.smooth_look:_advance_look(0.0)
 
@@ -963,6 +966,8 @@ func _set_viewmodel_visible(v: bool) -> void:
 	v=v and (not is_instance_valid(boat_vehicle) or boat_consumption_active())
 	var cargo:=get_node_or_null("HuntingCargo")
 	if cargo!=null and is_instance_valid(cargo.held):v=false
+	var moves:=get_node_or_null("SurvivorMoves")
+	if moves!=null and moves.carrying():v=false
 	if camera == null or not is_instance_valid(camera):
 		return
 	var hand := camera.get_node_or_null("HandPivot") as Node3D
@@ -1161,6 +1166,7 @@ func movement_owns_hands() -> bool:
 	if _climber!=null and _climber.active:return true
 	var cargo:=get_node_or_null("HuntingCargo")
 	if cargo!=null and is_instance_valid(cargo.held):return true
+	if get_node("SurvivorMoves").carrying():return true
 	if is_instance_valid(boat_vehicle):return not boat_consumption_active()
 	var suit:=get_node("ExoSuit")
 	if suit.active() and (suit.flying or get_node("SuitPowers").arm_weight(1.0)>0.0): return suit.hands_free()
@@ -1189,7 +1195,7 @@ func _update_land(delta: float, direction: Vector3, sprinting: bool) -> void:
 		var drift:=Vector2(velocity.x,velocity.z).move_toward(Vector2(direction.x,direction.z)*pace,(46.0 if direction.length_squared()>.02 else 34.0)*delta)
 		velocity=Vector3(drift.x,velocity.y-GRAVITY*delta,drift.y)
 		return
-	if is_instance_valid(get_node("HuntingCargo").held):sprinting=false;direction*=.65
+	if is_instance_valid(get_node("HuntingCargo").held) or get_node("SurvivorMoves").carrying():sprinting=false;direction*=.65
 	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
 	if get_node("SurvivalProgression").stamina < 10:
 		speed = WALK_SPEED * 0.8
@@ -1299,6 +1305,7 @@ func _handle_pickup() -> void:
 	if not Input.is_action_just_pressed("interact"):
 		return
 	if is_instance_valid(get_node("HuntingCargo").held):get_node("HuntingCargo").place();return
+	if get_node("SurvivorMoves").carrying():get_node("SurvivorMoves").put_down();return
 	if get_node("RobotDirector").finish():return
 	if not _rider.caption().is_empty() or _rider.active:_rider.use();return
 	if _climber.active or not _climber.in_reach().is_empty():_climber.use();return
@@ -1400,7 +1407,7 @@ func _handle_pickup() -> void:
 		var gathered := "Soil" if aim_point.y > 1.0 else "Sand"
 		var overflow := Inventory.add(gathered, 1)
 		if overflow == 0:
-			if gathered=="Sand":preload("res://scripts/sand_excavation.gd").dig(aim_point)
+			get_node("SurvivorMoves").dig(aim_point,aim_normal)
 			_sand_gather_cooldown = 1.15
 			Inventory.notify_pickup(gathered,1)
 			play_action("scoop",1.15,aim_point)
@@ -1878,6 +1885,9 @@ func _poll_gameplay_actions() -> void:
 	if hud != null and hud.has_method("gameplay_input_blocked") \
 			and bool(hud.call("gameplay_input_blocked")):
 		return
+	if get_node("SurvivorMoves").carrying():
+		if Input.is_action_just_pressed("interact"):get_node("SurvivorMoves").put_down()
+		return
 	if is_instance_valid(get_node("HuntingCargo").held):
 		if Input.is_action_just_pressed("interact"):get_node("HuntingCargo").place()
 		return
@@ -2026,7 +2036,7 @@ func _spawn_ghost() -> void:
 	if _ghost_valid_mat == null:
 		_ghost_valid_mat = StandardMaterial3D.new()
 		_ghost_valid_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_ghost_valid_mat.albedo_color = Color(0.35, 0.80, 0.90, 0.32)
+		_ghost_valid_mat.albedo_color = Color(0.35, 0.95, 1.0, 0.46)
 		_ghost_valid_mat.no_depth_test = true
 	if _ghost_invalid_mat == null:
 		_ghost_invalid_mat = StandardMaterial3D.new()
@@ -2869,6 +2879,7 @@ func interaction_caption() -> String:
 		return "FINISH"
 	if not _rider.caption().is_empty():return _rider.caption()
 	if is_instance_valid(get_node("HuntingCargo").held):return "PLACE / LOAD"
+	if get_node("SurvivorMoves").carrying():return "PUT LOG DOWN"
 	if _climber.active or not _climber.in_reach().is_empty():return _climber.caption()
 	var side_caption:=str(get_node("IslandMissions").caption())
 	if not side_caption.is_empty():return side_caption
@@ -2897,7 +2908,7 @@ func interaction_caption() -> String:
 	if active_item in ["Can","Tumbler"]:return "COLLECT WATER"
 	if active_item.ends_with("Water Can") and aim_valid and is_instance_valid(aim_collider) and get_node("SurvivalServices").is_filter(aim_collider):return "FILTER WATER"
 	if not is_instance_valid(aim_collider):aim_collider=null;aim_valid=false
-	if active_item=="Binoculars":return "LOWER" if get_node("PortableElectronics").zoomed else "LOOK"
+	if active_item=="Binoculars":return get_node("PortableElectronics").look_caption()
 	if active_item in ["Solar Torch","Walkie Talkie","ElectricLamp"] and not get_node("PortableElectronics").fault_for(active_item).is_empty():return "SHAKE" if get_node("PortableElectronics").fault_for(active_item)=="contact" else "REPAIR"
 	if active_item in ["Solar Torch","Walkie Talkie","ElectricLamp"]:
 		var tools:=get_node("PortableElectronics")
@@ -2920,7 +2931,7 @@ func interaction_caption() -> String:
 		return "TAKE OFF" if get_node("ExoSuit").worn else "SUIT UP"
 	if _is_sand_surface_hit():
 		if PlantDB.crop_for_item(active_item)!="":return "PLANT"
-		return "GATHER SOIL" if aim_point.y>1.0 else "GATHER SAND"
+		return "DIG BY HAND"
 	if aim_valid and aim_collider != null and aim_distance <= PICKUP_RANGE:
 		var target: Node = aim_collider
 		while target != null:
@@ -2959,7 +2970,7 @@ func can_interact_now() -> bool:
 	if machines != null and machines.call("finishable") != null:
 		return true
 	if not _rider.caption().is_empty():return true
-	if is_instance_valid(get_node("HuntingCargo").held):return true
+	if is_instance_valid(get_node("HuntingCargo").held) or get_node("SurvivorMoves").carrying():return true
 	if _climber.active:return _climber.caption()!=""
 	if not _climber.in_reach().is_empty() or _climber.can_throw():return true
 	if not str(get_node("IslandMissions").caption()).is_empty():return true
@@ -5904,6 +5915,7 @@ func _update_build_preview() -> void:
 	# Apply material FIRST — before ghost becomes visible — so it never
 	# flashes with the wrong color.
 	_apply_ghost_material(is_valid)
+	_light_ghost(is_valid)
 	if is_valid:
 		var xform: Transform3D = resolved["transform"]
 		_ghost_target_socket = resolved["socket"]
@@ -6018,7 +6030,7 @@ func _ensure_ghost_materials() -> void:
 	if _ghost_valid_mat == null:
 		_ghost_valid_mat = StandardMaterial3D.new()
 		_ghost_valid_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_ghost_valid_mat.albedo_color = Color(0.35, 0.80, 0.90, 0.32)
+		_ghost_valid_mat.albedo_color = Color(0.35, 0.95, 1.0, 0.46)
 		_ghost_valid_mat.no_depth_test = true
 		_ghost_valid_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	if _ghost_invalid_mat == null:
@@ -6027,6 +6039,18 @@ func _ensure_ghost_materials() -> void:
 		_ghost_invalid_mat.albedo_color = Color(1.0, 0.1, 0.1, 0.85)
 		_ghost_invalid_mat.no_depth_test = true
 		_ghost_invalid_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+## At night the plan glows and lights the place where the piece will go.
+var _ghost_lamp: OmniLight3D
+func _light_ghost(valid: bool) -> void:
+	if not is_instance_valid(_ghost_lamp):
+		_ghost_lamp=OmniLight3D.new();_ghost_lamp.name="BuildLamp";_ghost_lamp.omni_range=7.0;_ghost_lamp.shadow_enabled=false;_ghost_lamp.top_level=true;add_child(_ghost_lamp)
+	var ocean:=get_tree().get_first_node_in_group("ocean")
+	var dark:=float(ocean.get("_last_night")) if ocean!=null else 0.0
+	_ghost_lamp.visible=build_mode and dark>.15
+	_ghost_lamp.light_energy=1.7*dark
+	_ghost_lamp.light_color=Color(.75,.95,1.0) if valid else Color(1.0,.5,.4)
+	_ghost_lamp.global_position=ghost.global_position.lerp(camera.global_position,.45)+Vector3.UP*.4
 
 func _apply_ghost_material(valid: bool) -> void:
 	if ghost == null:
