@@ -141,7 +141,7 @@ func is_lava(point: Vector3) -> bool:
 	return p.distance_to(lava_path(t))<.65 and point.y<height_at(p)+2.4
 
 func _resources() -> void:
-	var rock := preload("res://scripts/island_landscape.gd")._rock_mesh()
+	var rock := preload("res://scripts/sculpted_rocks.gd").boulder(1 if biome=="winter" else 2)
 	var mat:Material=preload("res://scripts/island_mountain.gd").rock_material()
 	if biome=="volcano":
 		mat=get_node("BiomeTerrain").material_override.duplicate()

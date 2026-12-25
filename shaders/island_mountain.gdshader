@@ -32,10 +32,17 @@ void fragment() {
 		+ vec3(ny.x, ny.z * sign(wn.y), ny.y) * weights.y
 		+ vec3(nz.x, nz.y, nz.z * sign(wn.z)) * weights.z);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(mix(wn, detail, 0.48)), 0.0)).xyz);
+	// Sculpted rocks (models/rocks) carry openness, worn edges and cracks in COLOR;
+	// a second, larger reading of the scan hides its repeat.
+	vec3 far_read = texture(rock_albedo, (weights.y > 0.5 ? p.xz : (weights.x > weights.z ? p.zy : p.xy)) * 0.23 + 0.37).rgb;
+	colour *= 0.55 + far_read * 1.15;
+	float worn = 1.0 - COLOR.g;
+	float crack = 1.0 - COLOR.b;
 	// Weathered brown cliff rock (owner's reference): keep the mineral colour,
 	// darken it, and let ledges and tops carry dense green growth.
 	float grey = dot(colour, vec3(0.3, 0.59, 0.11));
 	colour = mix(vec3(grey) * vec3(0.92, 0.88, 0.82), colour, 0.6) * vec3(0.56, 0.50, 0.44);
+	colour = mix(colour, colour * 1.55 + 0.035, worn * 0.75) * (1.0 - crack * 0.62);
 	float streak = 0.5 + 0.5 * sin(world_pos.y * 3.1 + sin(world_pos.x * 0.7 + world_pos.z * 0.5) * 2.0);
 	colour *= 0.86 + 0.18 * streak * (1.0 - weights.y);
 	float growth_noise = sin(world_pos.x * 0.8 + sin(world_pos.z * 1.1)) * 0.5 + 0.5;
@@ -44,7 +51,8 @@ void fragment() {
 	vec3 forest = vec3(0.075, 0.13, 0.055) * (0.8 + 0.4 * growth_noise);
 	float wet = 1.0 - smoothstep(-0.3, 0.85, world_pos.y);
 	ALBEDO = mix(colour, forest, moss * 0.85) * mix(0.92, 0.55, wet);
-	AO = mix(0.65, 1.0, arm.r);
+	ALBEDO *= mix(0.42, 1.0, COLOR.r);
+	AO = mix(0.65, 1.0, arm.r) * COLOR.r;
 	ROUGHNESS = mix(clamp(arm.g, 0.72, 0.98), 0.48, wet);
 	SPECULAR = 0.25;
 }

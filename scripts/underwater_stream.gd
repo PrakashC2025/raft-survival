@@ -19,12 +19,12 @@ var _head: ShaderMaterial
 ## Colonies built by tools/modelling/reef.py, and the tints they grow in.
 const COLONIES := ["Sponge","BranchCoral","FanCoral","BrainCoral","TableCoral","LeafCoral"]
 const PIGMENT := {
-	"Sponge":[Color(.92,.62,.16),Color(.62,.30,.62),Color(.86,.34,.22),Color(.78,.72,.40)],
-	"BranchCoral":[Color(.86,.60,.36),Color(.55,.52,.86),Color(.90,.52,.60),Color(.56,.74,.46)],
-	"FanCoral":[Color(.70,.26,.44),Color(.92,.52,.20),Color(.58,.34,.70),Color(.86,.74,.36)],
-	"BrainCoral":[Color(.84,.80,.52),Color(.60,.82,.56),Color(.88,.66,.44)],
-	"TableCoral":[Color(.70,.58,.42),Color(.58,.66,.52),Color(.66,.56,.72)],
-	"LeafCoral":[Color(.86,.68,.46),Color(.62,.70,.50),Color(.84,.52,.54)]}
+	"Sponge":[Color(.72,.55,.27),Color(.50,.38,.46),Color(.66,.38,.28),Color(.66,.61,.42)],
+	"BranchCoral":[Color(.72,.57,.39),Color(.52,.52,.66),Color(.72,.52,.50),Color(.55,.62,.42)],
+	"FanCoral":[Color(.56,.29,.36),Color(.70,.46,.28),Color(.47,.35,.52),Color(.68,.60,.38)],
+	"BrainCoral":[Color(.70,.66,.46),Color(.54,.65,.46),Color(.70,.57,.42)],
+	"TableCoral":[Color(.68,.57,.42),Color(.56,.60,.46),Color(.62,.52,.44)],
+	"LeafCoral":[Color(.70,.58,.42),Color(.56,.60,.44),Color(.66,.50,.44)]}
 var _plants: ShaderMaterial
 var _kelp: ShaderMaterial
 var _algae: ShaderMaterial
@@ -134,7 +134,7 @@ func _build_next() -> void:
 			if kind=="Grass":count*=2
 			elif kind=="Kelp":count*=2
 		var batch := MultiMesh.new();batch.transform_format=MultiMesh.TRANSFORM_3D;batch.use_colors=true
-		batch.mesh=preload("res://scripts/island_landscape.gd")._rock_mesh() if kind=="Rock" else REEF.mesh(kind)
+		batch.mesh=preload("res://scripts/sculpted_rocks.gd").boulder(tile.x*3+tile.y) if kind=="Rock" else REEF.mesh(kind)
 		batch.instance_count=count
 		var placed := 0
 		var tries := count*3 if kind=="Seagrass" else count
@@ -215,7 +215,7 @@ func _make_loot(chunk: Node3D, tile: Vector2i, rng: RandomNumberGenerator) -> vo
 	loot.owner_world=world
 	var point := Vector2(chunk.position.x,chunk.position.z)+Vector2(rng.randf_range(5,43),rng.randf_range(5,43))
 	loot.position=Vector3(point.x-chunk.position.x,TERRAIN.surface_height(point),point.y-chunk.position.z)
-	var draw := MeshInstance3D.new();draw.name="Salvage";draw.mesh=preload("res://scripts/island_landscape.gd")._rock_mesh() if selector==6 else REEF.mesh(kinds[selector]);draw.material_override=world._ruin_material if selector==6 else _coral
+	var draw := MeshInstance3D.new();draw.name="Salvage";draw.mesh=preload("res://scripts/sculpted_rocks.gd").boulder(0) if selector==6 else REEF.mesh(kinds[selector]);draw.material_override=world._ruin_material if selector==6 else _coral
 	if selector==6:draw.scale=Vector3(.4,.3,.4)
 	draw.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;loot.add_child(draw)
 	var shape := CollisionShape3D.new();var box := BoxShape3D.new();box.size=Vector3(1,.8,1);shape.shape=box;shape.position.y=.35;loot.add_child(shape)

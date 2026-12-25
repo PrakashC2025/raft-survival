@@ -55,16 +55,19 @@ void fragment() {
   vec3 nx = read_normal(yz);
   vec3 nz = read_normal(xy);
   world_bump = vec3(nx.z*sign(sea_normal.x),nx.y,nx.x)*weights.x + world_bump*weights.y + vec3(nz.x,nz.y,nz.z*sign(sea_normal.z))*weights.z;
+  // Sculpted rocks: worn edges and cracks in COLOR (white on plain walls).
+  base = mix(base,base*1.5+.03,(1.0-COLOR.g)*.7)*(1.0-(1.0-COLOR.b)*.6);
   float algae = smoothstep(.05,.9,sea_normal.y) * (.4+.6*sin(sea_point.x*.7)*sin(sea_point.z*.6));
   base *= mix(vec3(.15,.23,.21),vec3(.11,.21,.12),algae*.55);
   // Bright green algae carpets the tops of reef rock (owner's underwater reference).
   float carpet = smoothstep(.35,.8,sea_normal.y) * smoothstep(-.2,.5,sin(sea_point.x*1.9+sin(sea_point.z*1.3)*1.5)*.5+.35);
-  base = mix(base, vec3(.20,.36,.13)*(.75+.25*sin(sea_point.z*5.0+sea_point.x*3.0)), carpet*.75);
+  base = mix(base, vec3(.17,.24,.10)*(.75+.25*sin(sea_point.z*5.0+sea_point.x*3.0)), carpet*.75);
   // Encrusting life: pink coralline crust, orange sponge, dark weed in the folds.
   vec3 q = sea_point*1.1;
   float crust = sin(q.x*1.7+sin(q.y*1.9)*1.6)*sin(q.y*1.3+sin(q.z*1.6)*1.8)+.5*sin(q.z*3.7+q.x*2.0)*sin(q.y*4.3);
-  base = mix(base, vec3(.30,.13,.17)*(.6+arm.r*.7), smoothstep(.15,1.1,crust)*.55);
-  base = mix(base, vec3(.36,.17,.05)*(.6+arm.r*.7), smoothstep(.35,1.2,-crust)*.55);
+  base *= mix(.40,1.0,COLOR.r);
+  base = mix(base, vec3(.23,.15,.15)*(.6+arm.r*.7), smoothstep(.15,1.1,crust)*.55);
+  base = mix(base, vec3(.25,.17,.09)*(.6+arm.r*.7), smoothstep(.35,1.2,-crust)*.55);
  } else {
   float ripples = sin(sea_point.x*4.2+sin(sea_point.z*.64)*2.2);
   base *= vec3(1.05,1.00,.86) * (.96+ripples*.035);
@@ -97,6 +100,6 @@ void fragment() {
  vec3 depth_tint = mix(vec3(.98,1.0,.88),vec3(.12,.32,.43),smoothstep(8.0,65.0,depth));
  ALBEDO = mix(base*depth_tint,haze,distance_fade*.90);
  EMISSION = (base*.10*attenuation+caustic*(base*.85+.20*(1.0-meadow))*vec3(.85,1.0,.95))*(1.0-distance_fade) + haze*distance_fade*.12;
- NORMAL = normalize(mat3(VIEW_MATRIX)*normalize(mix(sea_normal,world_bump,.28)));
+ NORMAL = normalize(mat3(VIEW_MATRIX)*normalize(mix(sea_normal,world_bump,masonry?.42:.28)));
  ROUGHNESS = clamp(arm.g,.70,1.0); AO = arm.r;
 }
