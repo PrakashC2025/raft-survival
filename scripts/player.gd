@@ -326,6 +326,8 @@ func _ready() -> void:
 	var combat_hud:=preload("res://scripts/combat_hud.gd").new();combat_hud.name="CombatHUD";$CanvasLayer.add_child(preload("res://scripts/weapon_wheel.gd").new());$CanvasLayer.add_child(combat_hud);$CanvasLayer.move_child(combat_hud,0)
 	var lens:=preload("res://scripts/nova_lens.gd").new();lens.name="NovaLens";$CanvasLayer.add_child(lens);$CanvasLayer.move_child(lens,0)
 	var director:=preload("res://scripts/robot_director.gd").new();director.name="RobotDirector";add_child(director)
+	var tapes:=preload("res://scripts/recordings.gd").new();tapes.name="Recordings";tapes.player=self;add_child(tapes);tapes.restore_state(Inventory.loaded_meta.get("recordings",{}))
+	$CanvasLayer.add_child(preload("res://scripts/nova_panel.gd").new())
 	add_child(preload("res://scripts/robot_workshop.gd").new())
 	var cinema:=preload("res://scripts/cinematics.gd").new();cinema.name="Cinematics";add_child(cinema)
 	var sea_tasks:=preload("res://scripts/sea_tasks.gd").new();sea_tasks.name="SeaTasks";add_child(sea_tasks)
@@ -1456,6 +1458,7 @@ func _handle_pickup() -> void:
 	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE and (aim_collider.is_in_group("interactable_boat") or aim_collider.is_in_group("boat_workshop")):
 		_equipment.cancel_draw();aim_collider.call("interact_survival",self);return
 	if active_item.begins_with("Guard "):get_node("RobotWorkshop").install(active_item);return
+	if active_item=="Nova":get_node("RobotDirector").nova().let_out();return
 	if active_item=="Fishing Rod" and _fishing_catch:
 		_handle_selected_item_use()
 		return
@@ -1572,6 +1575,7 @@ func _handle_selected_item_use() -> void:
 	if active_item == "WindGenerator" and Inventory.has(active_item,1):
 		select_piece_for_build(BUILD_RECIPE_NAMES.find(active_item))
 		return
+	if active_item=="Nova":get_node("RobotDirector").nova().let_out();return
 	if active_item in ["Medkit","Can","Tumbler"] or FOOD_RULES.edible(active_item):
 		get_node("SurvivalServices").call("use_item",active_item)
 		return
@@ -2332,6 +2336,7 @@ func _write_save(slot: String, later := false) -> bool:
 	meta["suit_power"] = get_node("SuitPowers").chosen
 	meta["sea_tasks"] = get_node("SeaTasks").call("save_state")
 	meta["robots"] = get_node("RobotDirector").call("save_state")
+	meta["recordings"] = get_node("Recordings").save_state()
 	meta["island_missions"] = get_node("IslandMissions").call("save_state")
 	meta["secret_lab"] = get_node("SecretLab").save_state()
 	meta["guard"] = get_node("RobotWorkshop").call("save_state")
@@ -3061,6 +3066,7 @@ func interaction_caption() -> String:
 	if active_item in ["Pickaxe","Shovel","Paddle","Anchor"] or (active_item=="Axe" and get_node("SurvivalTools").call("target")!=null):
 		return get_node("SurvivalTools").call("caption")
 	if active_item=="WindGenerator":return "PLACE"
+	if active_item=="Nova":return "LET NOVA OUT"
 	if active_item=="Medkit":return "USE MEDKIT"
 	if active_item in ["Can","Tumbler"]:return "COLLECT WATER"
 	if active_item.ends_with("Water Can") and aim_valid and is_instance_valid(aim_collider) and get_node("SurvivalServices").is_filter(aim_collider):return "FILTER WATER"
@@ -3146,7 +3152,7 @@ func can_interact_now() -> bool:
 	if active_item=="Shovel" and aim_collider is PlantInstance:return aim_distance<=PICKUP_RANGE and aim_collider._stage>=3
 	if active_item in ["Pickaxe","Shovel","Paddle","Anchor"] or (active_item=="Axe" and get_node("SurvivalTools").call("target")!=null):
 		return get_node("SurvivalTools").call("can_use")
-	if active_item in ["WindGenerator","ElectricLamp"]:return Inventory.has(active_item,1)
+	if active_item in ["WindGenerator","ElectricLamp","Nova"]:return Inventory.has(active_item,1)
 	if active_item=="Medkit":return Stats.health<Stats.MAX_VALUE and Inventory.has(active_item,1)
 	if active_item in ["Can","Tumbler"]:return Inventory.has(active_item,1) and get_node("SurvivalServices").ocean_point().is_finite()
 	if FOOD_RULES.edible(active_item) and Inventory.has(active_item,1):return true

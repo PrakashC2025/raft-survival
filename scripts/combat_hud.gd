@@ -9,6 +9,7 @@ const CYAN := Color(.36,.88,1.0)
 const WARM := Color(1.0,.80,.40)
 const HOT := Color(1.0,.27,.16)
 const VOICES := {"NOVA":CYAN,"KAVAL":Color(.45,.72,1.0),"MIRA":Color(1.0,.76,.42),"AEON":HOT,"YOU":Color(.85,.90,.88)}
+var voices: Node               # scripts/voice_box.gd
 var player: CharacterBody3D
 var _marker := 0.0
 var _marker_kill := false
@@ -58,6 +59,7 @@ var _suit_shown := 0.0
 
 func _ready() -> void:
 	name = "CombatHUD"
+	voices = preload("res://scripts/voice_box.gd").new();add_child(voices)
 	for index in 6: _bars.append({"id":0,"shown":0.0,"trail":1.0,"clear":false})
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -92,8 +94,20 @@ func warn(title: String, sub: String = "", seconds: float = 3.0) -> void:
 
 func say(who: String, text: String, seconds: float = 0.0) -> void:
 	if _lines.size()>9: return
-	_lines.append({"who":who,"text":text,"time":seconds if seconds>0.0 else 1.9+text.length()*.056})
+	# A spoken line lasts as long as its clip, which is loaded ahead of its turn.
+	var clip: String = voices.find(who,text) if voices.on() else ""
+	var read := 1.9+text.length()*.056
+	if not clip.is_empty():
+		voices.prepare(clip)
+		read = voices.length(clip)+.45 if clip==(who+"|"+text.strip_edges()).sha1_text().left(12) else maxf(read,voices.length(clip)+.45)
+	_lines.append({"who":who,"text":text,"time":maxf(seconds,read) if not clip.is_empty() else (seconds if seconds>0.0 else read),"clip":clip,"spoken":false})
 	if _lines.size()==1: _line_age = 0.0;_chirp()
+
+## Speech starts with the first moment its line is really on the screen.
+func _speak_line() -> void:
+	if _lines[0].get("spoken",true): return
+	_lines[0].spoken = true;voices.speak(_lines[0].who,str(_lines[0].clip))
+func mouth(who: String) -> float: return voices.mouth_of(who)
 
 ## The machines about, looked up ten times a second, and whether each can be seen:
 ## one ray at a time, so the bars over their heads cost the phone nothing.
@@ -184,7 +198,8 @@ func _process(delta: float) -> void:
 	var director := player.get_node_or_null("RobotDirector")
 	_watch(director,delta)
 	# The radio keeps quiet in a boss fight; what was not said yet comes after it.
-	if not _lines.is_empty() and not _quiet and (not _blocked() or player.get_node("Cinematics").busy()):
+	if not _lines.is_empty() and not _quiet and (not _blocked() or player.get_node("Cinematics").busy() or (bool(_lines[0].get("spoken",false)) and voices.speaking() and not get_tree().paused)):
+		_speak_line()
 		_line_age += delta
 		if _line_age>float(_lines[0].time):
 			_lines.pop_front();_line_age = 0.0
@@ -551,10 +566,9 @@ func _draw_radio(unit: float) -> void:
 	box.border_color = Color(tint,.55*shown)
 	box.border_width_left = int(4*unit)
 	box.corner_detail = 6
-	var lens := get_node_or_null("../NovaLens")
-	var old_set: bool = lens!=null and not lens.has_nova()
+	var old_set: bool = str(line.who)=="STATIC"
 	if old_set:
-		# Until Nova joins there is only a battered handset: paint, screws, static.
+		# A far, broken signal comes in on a battered handset: paint, screws, static.
 		box.bg_color = Color(.105,.088,.060,.93*shown);box.border_color = Color(.42,.33,.20,shown);box.set_border_width_all(int(2*unit));box.set_corner_radius_all(int(6*unit))
 	draw_style_box(box,rect)
 	if old_set:
@@ -564,7 +578,9 @@ func _draw_radio(unit: float) -> void:
 		draw_polyline(needle,Color(1.0,.66,.24,.8*shown),1.4*unit,true)
 	_portrait(rect.position+Vector2(42,tall/unit*.5)*unit,25*unit,str(line.who),tint,shown)
 	_text(line.who,rect.position+Vector2(80,21)*unit,int(12*unit),Color(tint,shown))
-	var letters := mini(line.text.length(),int(_line_age*46.0))
+	# With a voice the letters keep pace with the words.
+	var pace := 46.0 if str(line.get("clip","")).is_empty() else maxf(18.0,line.text.length()/maxf(.5,float(line.time)-.9))
+	var letters := mini(line.text.length(),int(_line_age*pace))
 	_paragraph(line.text,letters,rect.position+Vector2(80,40)*unit,text_wide,px,Color(.94,.97,.96,shown))
 
 ## Word-wrapped text typed out letter by letter without re-flowing.
@@ -585,7 +601,8 @@ func _paragraph(text: String, letters: int, at: Vector2, wide: float, px: int, t
 func _portrait(at: Vector2, radius: float, who: String, tint: Color, shown: float) -> void:
 	draw_circle(at,radius,Color(tint.r*.13,tint.g*.13,tint.b*.13,shown))
 	draw_arc(at,radius,0,TAU,40,Color(tint,.85*shown),1.8,true)
-	var speak := .5+.5*sin(_line_age*17.0)*sin(_line_age*6.3)
+	var heard: bool = not str(_lines[0].get("clip","")).is_empty()
+	var speak: float = voices.mouth() if heard else .5+.5*sin(_line_age*17.0)*sin(_line_age*6.3)
 	var ink := Color(tint,shown)
 	match who:
 		"AEON":
@@ -595,13 +612,16 @@ func _portrait(at: Vector2, radius: float, who: String, tint: Color, shown: floa
 		"NOVA":
 			for side in [-1.0,1.0]:
 				draw_arc(at+Vector2(side*radius*.52,-radius*.08),radius*.24,0,TAU,18,ink,1.8,true)
-			draw_circle(at,radius*.30,ink)
-			draw_circle(at,radius*(.10+.06*speak),Color(1,1,1,shown))
+			draw_circle(at,radius*.36,ink)
+			draw_circle(at,radius*.30,Color(.02,.05,.07,shown))
+			for side in [-1.0,1.0]: draw_circle(at+Vector2(side*radius*.13,-radius*.05),radius*.065,ink)
+			draw_line(at+Vector2(-radius*.10,radius*.13),at+Vector2(radius*.10,radius*.13),ink,maxf(1.2,radius*.16*speak))
 		"MIRA":
 			draw_circle(at+Vector2(0,-radius*.14),radius*.27,ink)
+			draw_circle(at+Vector2(0,-radius*.02),radius*(.03+.07*speak),Color(.35,.08,.06,shown))
 			draw_arc(at+Vector2(0,-radius*.16),radius*.33,PI*.95,TAU*1.03,20,Color(.35,.17,.08,shown),radius*.16,true)
 			draw_colored_polygon(PackedVector2Array([at+Vector2(-radius*.46,radius*.58),at+Vector2(-radius*.26,radius*.18),at+Vector2(radius*.26,radius*.18),at+Vector2(radius*.46,radius*.58)]),ink)
 		_:
 			for bar in 5:
-				var tall := radius*(.18+.5*absf(sin(_line_age*9.0+bar*1.7)))
+				var tall := radius*(.12+(.62*speak*(.55+.45*absf(sin(_line_age*9.0+bar*1.7))) if heard else .5*absf(sin(_line_age*9.0+bar*1.7))))
 				draw_line(at+Vector2((bar-2)*radius*.24,-tall),at+Vector2((bar-2)*radius*.24,tall),ink,2.6,true)

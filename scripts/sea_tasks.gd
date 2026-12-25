@@ -111,7 +111,7 @@ func _begin_sky(index: int) -> void:
 	base = int(_progress().events.get(TASKS[index].event,0))
 	var overlay := player.get_node("CanvasLayer/CombatHUD")
 	var radio := preload("res://scripts/story_radio.gd")
-	for entry in (radio.SKY_NOVA if _progress().reached("THE DROWNED ISLANDS") else radio.SKY_ALONE)[when]: overlay.say(entry[0],entry[1])
+	for entry in radio.SKY_NOVA[when]: overlay.say(entry[0],entry[1])
 	if when=="eclipse": player.get_node("RobotDirector").raid(2,2.0)
 	player.call("_queue_save")
 

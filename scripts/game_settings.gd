@@ -16,6 +16,7 @@ var volume := 0.8
 var third_person := false
 var camera_view := 0          # 0 first person, 1 shoulder, 2 adventure, 3 wide
 var fly_look := true         # flying: the view turns freely round the suit
+var voices := true            # spoken story lines
 var fight_camera := true     # boss framing, story shots' slow motion
 var day_minutes := DEFAULT_DAY_MINUTES
 var head_bob := false
@@ -69,6 +70,7 @@ func _ready() -> void:
 		third_person = camera_view > 0
 		fly_look = bool(config.get_value("game", "fly_look", true))
 		fight_camera = bool(config.get_value("game", "fight_camera", true))
+		voices = bool(config.get_value("game", "voices", true))
 		day_minutes = valid_day_minutes(float(config.get_value("game", "day_minutes", DEFAULT_DAY_MINUTES)))
 		head_bob = bool(config.get_value("game", "head_bob", false))
 		smooth_look = bool(config.get_value("game", "smooth_look", true))
@@ -92,12 +94,13 @@ func update_setting(key: String, value: Variant) -> void:
 			third_person = camera_view > 0
 		"fly_look": fly_look = bool(value)
 		"fight_camera": fight_camera = bool(value)
+		"voices": voices = bool(value)
 		"day_minutes": day_minutes = clampf(float(value), MIN_DAY_MINUTES, MAX_DAY_MINUTES)
 		"head_bob": head_bob = bool(value)
 		"smooth_look": smooth_look = bool(value)
 	_apply()
 	var config := ConfigFile.new()
-	for property in ["quality", "fps_auto", "look_speed", "invert_look", "volume", "third_person", "camera_view", "fly_look", "fight_camera", "day_minutes", "head_bob", "smooth_look"]:
+	for property in ["quality", "fps_auto", "look_speed", "invert_look", "volume", "third_person", "camera_view", "fly_look", "fight_camera", "voices", "day_minutes", "head_bob", "smooth_look"]:
 		config.set_value("game", property, get(property))
 	config.set_value("game", "fps", target_fps)
 	if config.save(SETTINGS_PATH) != OK:
@@ -222,6 +225,8 @@ func _build_panel() -> void:
 	around.toggled.connect(func(value: bool):around.text="On" if value else "Off";update_setting("fly_look",value));_add_row(controls,"Look all around while flying",around)
 	var fights:=CheckButton.new();fights.name="FightCameraToggle";fights.text="On" if fight_camera else "Off";fights.button_pressed=fight_camera
 	fights.toggled.connect(func(value: bool):fights.text="On" if value else "Off";update_setting("fight_camera",value));_add_row(controls,"Fight camera & slow motion",fights)
+	var speech:=CheckButton.new();speech.name="VoicesToggle";speech.text="On" if voices else "Off";speech.button_pressed=voices
+	speech.toggled.connect(func(value: bool):speech.text="On" if value else "Off";update_setting("voices",value));_add_row(controls,"Spoken voices",speech)
 	var bob:=CheckButton.new();bob.name="HeadBobToggle";bob.text="On" if head_bob else "Off";bob.button_pressed=head_bob
 	bob.toggled.connect(func(value: bool):bob.text="On" if value else "Off";update_setting("head_bob",value));_add_row(controls,"Walking head bob",bob)
 	var sound:=_settings_page(tabs,"Sound","Hear the sea around you")
