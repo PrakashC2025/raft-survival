@@ -165,6 +165,7 @@ func _ready() -> void:
 		_mat.set_shader_parameter("wave_speed", wave_speed)
 		_push_factors(0.0, 0.0, 0.0)
 	_create_far_water()
+	var mirror := preload("res://scripts/sea_mirror.gd").new();mirror.sea = self;add_child(mirror)
 	# Prepare the dive pipeline while the world is loading, before entering water.
 	_ensure_underwater();_under_layer.show()
 
@@ -283,6 +284,9 @@ func _push_mirrors() -> void:
 	if is_instance_valid(_raft_ref):
 		raft = Vector4(_raft_ref.global_position.x,_raft_ref.global_position.z,_raft_reach,.7)
 	_mat.set_shader_parameter("mirror_raft",raft)
+	var hull := Vector4.ZERO
+	if is_instance_valid(_boat_ref) and _boat_ref.is_inside_tree(): hull = Vector4(_boat_ref.global_position.x,_boat_ref.global_position.z,1.5,.62)
+	_mat.set_shader_parameter("mirror_boat",hull)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not dev_time_keys or _sky3d == null:
