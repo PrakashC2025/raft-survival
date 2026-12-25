@@ -13,7 +13,7 @@ const LEAF := preload("res://textures/fx/leaf.png")
 const DROP := preload("res://textures/underwater/swim_droplet.svg")
 const CRATER := preload("res://textures/fx/sand_crater.png")
 const G := 9.81
-const SPRAY := Color(.90,.95,.98,.42)
+const SPRAY := Color(.90,.95,.98,.60)
 const WATER := 1000.0
 const RINGS := 8
 const POOL := 5
@@ -109,7 +109,7 @@ func _emitter(texture: Texture2D, size: float, amount: int, color: Color, sheet:
 	material.vertex_color_use_as_albedo = true
 	material.albedo_texture = texture
 	if sheet>1: material.particles_anim_h_frames = sheet;material.particles_anim_v_frames = sheet
-	var quad := QuadMesh.new();quad.size = Vector2.ONE*size;quad.material = material
+	var quad := QuadMesh.new();quad.size = Vector2.ONE*size;quad.material = mist_material(color.r-color.b>.12) if sheet>1 else material
 	node.mesh = quad
 	node.color = color
 	var fade := Gradient.new()
@@ -119,6 +119,14 @@ func _emitter(texture: Texture2D, size: float, amount: int, color: Color, sheet:
 	if sheet>1: node.anim_offset_max = 1.0
 	add_child(node)
 	return node
+
+## Lit droplets and dust (spray_mist.gdshader) instead of flat white pictures.
+static var _mist_paint := {}
+static func mist_material(dusty: bool = false) -> ShaderMaterial:
+	if not _mist_paint.has(dusty):
+		var paint := ShaderMaterial.new();paint.shader = preload("res://shaders/spray_mist.gdshader")
+		paint.set_shader_parameter("puff",SMOKE);paint.set_shader_parameter("dusty",dusty);_mist_paint[dusty] = paint
+	return _mist_paint[dusty]
 
 func _ocean() -> Node: return get_tree().get_first_node_in_group("ocean")
 func height(at: Vector3) -> float:
@@ -234,7 +242,7 @@ func sand(at: Vector3, normal: Vector3, energy: float, tint: Color = Color(.78,.
 	dust.initial_velocity_min = .3;dust.initial_velocity_max = up*.45
 	dust.lifetime = .9
 	dust.scale_amount_min = .30*size;dust.scale_amount_max = .8*size
-	dust.color = Color(tint.r,tint.g,tint.b,.30)
+	dust.color = Color(tint.r,tint.g,tint.b,.42)
 	dust.restart()
 	_sound("sand",at,-4.0,randf_range(.72,.85))
 	if not marked: return
