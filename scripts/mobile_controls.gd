@@ -702,7 +702,7 @@ func _sync_mode() -> void:
 	if away != null:            # flying a robot, or the suit on its own
 		can_interact=false;can_edit=false;can_climb=false;tree_climb=false;can_build=false;rope_equipped=false;swimming=false
 		if away.driving!=null: can_blast=true;flying=true;fight=true;bow_equipped=false;can_reload=false;wheel=false;trigger2=false
-	var fight_state := [away!=null and away.driving!=null,flying,fight,wheel,trigger2,p.get_node("SuitPowers").chosen if can_blast else "",int(flying and p.get_node("ExoSuit").boosting)+int(flying and p.get_node("ExoSuit").sonic),p!=null and p.has_node("SurvivorMoves") and (p.get_node("SurvivorMoves").sitting or p.get_node("SurvivorMoves").seat_near()!=null)]
+	var fight_state := [flying,fight,wheel,trigger2,p.get_node("SuitPowers").chosen if can_blast else "",int(flying and p.get_node("ExoSuit").boosting)+int(flying and p.get_node("ExoSuit").sonic),p!=null and p.has_node("SurvivorMoves") and (p.get_node("SurvivorMoves").sitting or p.get_node("SurvivorMoves").seat_near()!=null),away!=null and away.driving!=null]
 	if fight_state == _fight_state and can_reload == _btn_reload.visible and can_blast == _btn_blast.visible and mode == _mode and rope_busy == _rope_busy and swimming == _swimming \
 			and can_edit == _can_edit and can_interact == _can_interact and can_climb == _can_climb and tree_climb == _tree_climb \
 			and moving == _moving and rope_equipped == _rope_equipped and bow_equipped == _bow_equipped and can_build == _can_build and use_caption == _use_caption and boating==_boating:
@@ -731,7 +731,7 @@ func _sync_mode() -> void:
 	_btn_jump.visible = normal and not boating
 	_btn_leave.visible = normal and boating and use_caption!="LEAVE BOAT"
 	_btn_run.visible = normal and (moving or flying) and not boating
-	_btn_sit.visible = normal and not _btn_run.visible and not fight and bool(fight_state[7])
+	_btn_sit.visible = normal and not _btn_run.visible and not fight and bool(fight_state[6])
 	# The HAND button only appears when the center crosshair is actually over
 	# an interactable (debris / door / usable piece) — same logic as the E key.
 	_btn_use.visible = normal and can_interact and not (can_climb and not tree_climb) and use_caption not in ["GROWING","READY",""]

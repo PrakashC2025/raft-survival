@@ -226,7 +226,7 @@ func _bolt(foe: Vector3, wide: float, muzzle: Vector3) -> void:
 	var lead := Vector3.ZERO
 	if target!=null and is_instance_valid(target): lead = target.velocity
 	elif not at_body: lead = player.velocity
-	var way := foe+lead*clampf(from.distance_to(foe)/speed,0,1.2)*.62-from
+	var way := foe+lead*clampf(from.distance_to(foe)/speed,0,1.2)*.85-from
 	way = way.normalized()+Vector3(randf_range(-1,1),randf_range(-1,1),randf_range(-1,1))*wide
 	army.shots.fire(from,way,speed,float(spec().damage),true,self)
 	army.effects().flare_light(from,Color(1,.25,.08),1.4,.07)

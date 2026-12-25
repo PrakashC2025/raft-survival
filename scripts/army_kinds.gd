@@ -12,16 +12,16 @@ const ALLIES := {
 const ORDER := ["Sparrow","Kite","Shell","Mender","Ram"]
 ## AEON's war fleet: black iron, rust red, red light.
 const ENEMIES := {
-	"Shrike":{"health":46.0,"damage":5.0,"speed":13.0,"size":Vector3(1.1,.6,1.2),"core":Vector3(0,.09,-.18),"core_reach":.20,"top":.55,"bolt":24.0,"rest":[2.2,4.0],"scale":1.0},
-	"Bastion":{"health":230.0,"damage":9.0,"speed":5.0,"size":Vector3(1.2,1.4,1.1),"core":Vector3(0,.02,.55),"core_reach":.32,"top":1.05,"bolt":19.0,"rest":[2.6,3.8],"scale":1.15},
-	"Lancer":{"health":95.0,"damage":21.0,"speed":7.0,"size":Vector3(1.0,1.1,1.6),"core":Vector3(0,.02,.70),"core_reach":.28,"top":.90,"bolt":0.0,"rest":[3.2,4.8],"scale":1.0},
-	"Hive":{"health":1150.0,"damage":8.0,"speed":4.0,"size":Vector3(3.4,1.3,2.2),"core":Vector3(0,.02,-.95),"core_reach":.42,"top":1.6,"bolt":17.0,"rest":[3.0,4.2],"scale":1.25},
+	"Shrike":{"health":58.0,"damage":5.0,"speed":13.0,"size":Vector3(1.1,.6,1.2),"core":Vector3(0,.09,-.18),"core_reach":.20,"top":.55,"bolt":24.0,"rest":[2.2,4.0],"scale":1.0},
+	"Bastion":{"health":300.0,"damage":9.0,"speed":5.0,"size":Vector3(1.2,1.4,1.1),"core":Vector3(0,.02,.55),"core_reach":.32,"top":1.05,"bolt":19.0,"rest":[2.6,3.8],"scale":1.15},
+	"Lancer":{"health":130.0,"damage":21.0,"speed":7.0,"size":Vector3(1.0,1.1,1.6),"core":Vector3(0,.02,.70),"core_reach":.28,"top":.90,"bolt":0.0,"rest":[3.2,4.8],"scale":1.0},
+	"Hive":{"health":1200.0,"damage":8.0,"speed":4.0,"size":Vector3(3.4,1.3,2.2),"core":Vector3(0,.02,-.95),"core_reach":.42,"top":1.6,"bolt":17.0,"rest":[3.0,4.2],"scale":1.25},
 }
 const WAVES := [
-	{"title":"THE SCOUTING WING","tip":"THEY FLASH BEFORE THEY DIVE · MOVE SIDEWAYS","foes":["Shrike","Shrike","Shrike","Shrike","Shrike"]},
-	{"title":"THE IRON WALL","tip":"HIT BASTIONS WHEN THE SHIELD OPENS, OR FROM BEHIND","foes":["Bastion","Shrike","Shrike","Bastion","Shrike","Shrike"]},
-	{"title":"THE LONG GUNS","tip":"A RED LINE MEANS A LANCER HAS YOU · MOVE BEFORE IT TURNS WHITE","foes":["Lancer","Shrike","Lancer","Bastion","Shrike","Shrike","Shrike"]},
-	{"title":"THE HIVE","tip":"WHEN IT LAUNCHES, ITS RED CORE LIES OPEN","foes":["Hive","Shrike","Shrike","Lancer","Bastion","Shrike","Shrike"]},
+	{"title":"THE SCOUTING WING","tip":"THEY FLASH BEFORE THEY DIVE · MOVE SIDEWAYS","foes":["Shrike","Shrike","Shrike","Shrike","Shrike","Shrike","Shrike"]},
+	{"title":"THE IRON WALL","tip":"HIT BASTIONS WHEN THE SHIELD OPENS, OR FROM BEHIND","foes":["Bastion","Shrike","Shrike","Bastion","Shrike","Shrike","Shrike","Shrike"]},
+	{"title":"THE LONG GUNS","tip":"A RED LINE MEANS A LANCER HAS YOU · MOVE BEFORE IT TURNS WHITE","foes":["Lancer","Shrike","Lancer","Bastion","Shrike","Shrike","Shrike","Bastion","Shrike"]},
+	{"title":"THE HIVE","tip":"WHEN IT LAUNCHES, ITS RED CORE LIES OPEN","foes":["Hive","Shrike","Shrike","Lancer","Bastion","Shrike","Shrike","Lancer","Bastion"]},
 ]
 const REWARD := {"Robot Scrap":24,"Power Cell":4,"Medkit":2,"Ammo Clip":6}
 
