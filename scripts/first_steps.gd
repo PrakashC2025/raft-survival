@@ -63,7 +63,12 @@ func _bring(beat: String) -> bool:
 			return false
 		"dolphins":
 			var life := get_tree().get_first_node_in_group("sea_life")
-			return life!=null and bool(life.call("call_pod"))
+			if life==null: return false
+			var told: bool = life._told.has("pod")
+			life._told["pod"] = true          # these words are said here
+			if bool(life.call("call_pod")): return true
+			if not told: life._told.erase("pod")
+			return false
 		"scout":
 			var watch := player.get_node_or_null("SkyWatch")
 			if watch==null or player.get_node("RobotDirector").fighting(): return false

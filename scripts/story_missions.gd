@@ -167,7 +167,7 @@ func _finish_steps(progress: Node) -> void:
 				for line in preload("res://scripts/story_radio.gd").CLUES.get(event,[]):overlay.say(line[0],line[1])
 	_known = true
 	if fresh.is_empty():return
-	player.call("play_world_sfx",preload("res://scripts/contact_audio.gd").pick_action("place"),-6.0)
+	player.call("play_world_sfx",preload("res://audio/contact/radio_receive.wav"),-9.0)
 	player.call("_hud_toast",("MISSION DONE · %s · NEXT · %s"%[", ".join(fresh),chapter_name()]) if closed else "STEP DONE · "+", ".join(fresh),4.0)
 	player.call("_queue_save")
 

@@ -6,27 +6,27 @@ extends RefCounted
 const STEPS := {
 	"craft":["Craft a %s","Open {craft}, choose the %s and tap CRAFT.","raft"],
 	"build":["Build a %s","Open {craft}, choose the %s and tap PLACE. Put it on a green spot.","raft"],
-	"purify":["Collect clean water","Fill a Can or Tumbler from the sea. Put the water in the Water Purifier with fuel, wait, then take the clean water.","piece:WaterPurifier"],
+	"purify":["Collect clean water","Aim at the Water Purifier and {use} to add Wood. One Wood cleans two waters. Wait, then {use} again to take each one.","piece:WaterPurifier"],
 	"power":["Make wind power","Put the Wind Generator in open air, with no roof over it. Wait until it turns and charges.","piece:WindGenerator"],
-	"electric_purify":["Collect water from the Electric Purifier","Put it close to the Wind Generator or join them with Wire. Add sea water, wait, then take the clean water.","piece:ElectricPurifier"],
-	"signal":["Send an SOS","Give the Rescue Radio power, aim at it and use {use}.","piece:RescueRadio"],
-	"catch_fish":["Catch fish with your rod","Hold the Fishing Rod, look at the water and use {use}. Pull when the float goes down.","raft"],
-	"salvage_cache":["Get a drifting box","Boxes float past every few minutes. Swim or sail to one, aim at it and hold {use}.","cargo"],
+	"electric_purify":["Collect water from the Electric Purifier","Hold Wire and join the Electric Purifier to a charged Wind Generator. Wait, then aim at it and {use} to take the water.","piece:ElectricPurifier"],
+	"signal":["Send an SOS","Hold Wire and join the Rescue Radio to a Wind Generator with 20 battery charge. Then aim at the radio and {use}.","piece:RescueRadio"],
+	"catch_fish":["Catch fish with your rod","Hold the Fishing Rod, look at the water and {use}. When a fish is on the line, {use} again to take it.","raft"],
+	"salvage_cache":["Get a drifting box","Boxes float past every few minutes. Swim or sail to one, aim at it and {use}.","cargo"],
 	"explore_island":["Explore islands","Open {map}, choose an island and tap SET COURSE. Then walk on its beach.","new_island"],
-	"hunt:Fish":["Hunt fish with your spear","Hold the Spear and dive into the sea. Swim close to a fish, aim at it and use {hit}.","reef"],
+	"hunt:Fish":["Hunt fish with your spear","Hold the Spear and dive into the sea. Swim close to a fish, aim at it and {hit}.","reef"],
 	"build_boat":["Build a rowboat","Craft a Rowboat Kit. Hold it on the raft, and use it to build the boat on the water.","raft"],
 	"robot:Skimmer":["Shoot down Skimmers","Wait on the raft with your weapon in hand. When the red eye shines, move to the side. Then hit it.","skimmer"],
 	"robot:Stalker":["Destroy the Stalkers","Stay behind rocks while they shoot. Aim at the head, and move when you reload.","island"],
-	"story:mira_camp":["Find Mira's camp","Go to the gold mark on the island. Aim at the camp and use {use}.","island"],
+	"story:mira_camp":["Find Mira's camp","Go to the gold mark on the island. Aim at the camp and {use}.","island"],
 	"story:boar":["Hunt boars","Boars run at you in a straight line. Step to the side, then hit them.","island"],
-	"story:radio_part":["Open Mira's box","Go to the gold mark on the island. Aim at the box and use {use}.","island"],
+	"story:radio_part":["Open Mira's box","Go to the gold mark on the island. Aim at the box and {use}.","island"],
 	"story:croc":["Defeat the crocodile","Stay out of the water, because it is faster there. Hit it from a high place or from far away.","island"],
-	"story:beacon":["Light the lighthouse","Craft a Torch and light it at a campfire. Carry it to the beacon and use {use}. Rain puts it out.","island"],
+	"story:beacon":["Light the lighthouse","Craft a Torch and light it at a campfire. Carry it to the beacon and {use}. Rain puts it out.","island"],
 	"story:raid":["Drive off the shark","Stand on the edge of the raft with your spear. Hit the shark when it comes to bite.","raft"],
-	"story:terminal":["Read the machine terminal","Go to the gold mark on the island. Aim at the terminal and use {use}.","island"],
-	"story:temple_light":["Light the four temple lamps","Cut the roots off the gate with an axe, a sword or plasma. Go in, and light each lamp with {use}.","island"],
+	"story:terminal":["Read the machine terminal","Go to the gold mark on the island. Aim at the terminal and {use}.","island"],
+	"story:temple_light":["Light the four temple lamps","Cut the roots off the gate with an axe, a sword or plasma. Go in, and {use} at each lamp.","island"],
 	"story:robot_war":["Win the robot war","Build guard robots from Robot Scrap. Let them stand in front, and stay close to cover.","raft"],
-	"story:uplink":["Decide what happens to AEON","Carry a Power Cell to the terminal, aim at it and use {use}. Then choose.","island"],
+	"story:uplink":["Decide what happens to AEON","Carry a Power Cell to the terminal, aim at it and {use}. Then choose.","island"],
 	"story:last_tide":["Protect Nova","Destroy the machines that come. Use walls and rocks for cover, and heal between the waves.","island"],
 	"robot:Warden":["Defeat the Warden","Wear the Exo Suit. Hide behind walls when it fires, and shoot the red core in its chest when it opens.","island"],
 }
@@ -44,7 +44,7 @@ const NAMES := preload("res://scripts/item_guide.gd")
 
 static func touch() -> bool: return OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 static func words(text: String) -> String:
-	var hands := {"use":"the USE button","craft":"CRAFT","map":"MAP","hit":"the HIT button"} if touch() else {"use":"E","craft":"CRAFT with C","map":"MAP with M","hit":"the left mouse button"}
+	var hands := {"use":"tap the action button","craft":"CRAFT","map":"MAP","hit":"tap HUNT"} if touch() else {"use":"press E","craft":"CRAFT with C","map":"MAP with M","hit":"press E"}
 	return text.format(hands)
 
 ## The first need of this chapter that is not done yet.
@@ -60,7 +60,9 @@ static func entry(event: String) -> Array:
 		if event.begins_with(kind+":"):
 			var item: String = NAMES.label(event.get_slice(":",1))
 			if item==event.get_slice(":",1): item = item.capitalize()
-			return [STEPS[kind][0]%item,STEPS[kind][1]%item,STEPS[kind][2]]
+			var title: String = STEPS[kind][0]%item
+			if item.left(1) in ["A","E","I","O"]: title = title.replace(" a "," an ")
+			return [title,STEPS[kind][1]%item,STEPS[kind][2]]
 	return STEPS.get(event,["Follow the story","Go to the gold mark.","island"])
 
 static func shortfall(costs: Dictionary) -> String:
@@ -81,6 +83,10 @@ static func missing(player: Node, event: String) -> String:
 		var name := str(need_piece[event]).capitalize()
 		return "Your %s is gone. Build a new one from CRAFT."%name
 	match event:
+		"purify": return "" if Inventory.has("Wood",1) or int(player.get_node("SurvivalProgression").events.get("purify",0))>0 else shortfall({"Wood":1})
+		"electric_purify","signal":
+			var machine := piece(player,need_piece[event])
+			return "" if Inventory.has("Wire",1) or (machine.has_method("has_live_wire") and machine.has_live_wire()) else shortfall({"Wire":1})
 		"catch_fish": return "" if Inventory.has("Fishing Rod",1) else "You need a Fishing Rod. Craft it from CRAFT."
 		"hunt:Fish": return "" if Inventory.has("Spear",1) or Inventory.has("Harpoon Gun",1) else "You need a Spear. Craft it from CRAFT."
 		"build_boat": return "" if Inventory.has("Rowboat Kit",1) else shortfall(Inventory.craft_cost("Rowboat Kit"))
@@ -97,7 +103,7 @@ static func missing(player: Node, event: String) -> String:
 	if director!=null and (event.begins_with("titan:") or event=="robot:Warden"):
 		var lacks: PackedStringArray = director.boss_lacks() if event=="robot:Warden" else director.titan_lacks()
 		var out: PackedStringArray = []
-		for lack in lacks: out.append(lack.to_lower().capitalize().replace("Exo Suit","Exo Suit"))
+		for lack in lacks: out.append(lack.left(1)+lack.substr(1).to_lower().replace("exo suit","Exo Suit"))
 		return "" if out.is_empty() else ". ".join(out)+"."
 	return ""
 
