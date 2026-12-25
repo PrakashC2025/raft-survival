@@ -87,10 +87,11 @@ func _prepare() -> void:
 	if life!=null: life.prepare()
 	if Inventory.has("Exo Suit",1): player.get_node("ExoSuit")._build()
 
-## The first two passes, above and under the water, must finish even on a slow
-## phone: cutting them left the first jump into the sea to build everything it
-## saw in one go. Only the lamp passes give way to the usual limit.
-func _limit(pass_index: int) -> float: return longest*4.0 if pass_index<2 else longest
+## The first three passes must finish even on a slow phone: above the water,
+## under it, and under it beside a lamp, because NOVA switches her light on the
+## moment he is in the sea. Cutting them left the first dive to build everything
+## it saw in one go. Only the lamp passes above water give way to the limit.
+func _limit(pass_index: int) -> float: return longest*4.0 if pass_index<3 else longest
 
 func run(owner_player: Node3D) -> void:
 	player = owner_player
@@ -120,7 +121,7 @@ func run(owner_player: Node3D) -> void:
 	var water := float(sea.call("get_height",stand)) if sea!=null else 0.0
 	var under := Vector3(stand.x+9.0,water-3.0,stand.z+9.0)
 	# [place, lamps]: the light count and the water each make their own program.
-	var passes := [[stand,0],[under,0],[stand,1],[stand,2],[under,1]]
+	var passes := [[stand,0],[under,0],[under,1],[stand,1],[stand,2]]
 	var batches := ceili(things.size()/float(BATCH))
 	var step := 0
 	for pass_index in passes.size():

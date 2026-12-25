@@ -103,8 +103,8 @@ No new saved keys and no new pictures; all new looks are shaders `shaders/fx_*.g
 - `scripts/sea_life.gd`: a dolphin pod (visit 60-95 s, first after 50-140 s, then every 110-200 s of rest, only over water deeper than 4.5 m) and rare events that count down only while the camera is more than 1.2 m under water (first 25-70 s, then 90-210 s apart): bait ball, whale, plankton glow, coral spawning, gas seep, tremor, brinicle. One event at a time; nothing is saved.
 - Brinicle needs winter water with the sea floor 3-14 m down and a camera less than 9 m deep.
 - Dolphin colours come from `tools/modelling/animals.py` (`dolphin()`); only the albedo was rebuilt.
-- Water entry: `scripts/first_look.gd` always finishes its above-water and under-water passes (cap four times `longest`); only the lamp passes are cut at `longest`. This lengthens loading on slow phones.
-- Limits: the hang on jumping in was not reproduced or measured with rendering on; phone behaviour is unverified.
+- Water entry: `scripts/first_look.gd` always finishes three passes: above water, under water, and under water beside a lamp, because NOVA switches her light on at the first dive (cap four times `longest`); only the lamp passes above water are cut at `longest`. This lengthens loading on slow phones.
+- Measured on a software renderer: the drawing programs built late in the first dive fell from 11 in one frame (1.0 s) to 2 (0.27 s, an ordinary frame there). Phone behaviour is unverified.
 
 #### Ocean, islands and underwater look
 
