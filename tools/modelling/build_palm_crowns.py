@@ -200,7 +200,7 @@ def bake(path):
             if gap > 0: gap -= 1; continue
             if rng.random() < rag * .10: gap = int(rng.integers(2, 7)); continue
             L, ang, wid = leaflet(s, side, rng, rag)
-            wid *= .80
+            wid *= .66
             ax, ay = s * .66, 0.0
             dx, dy = math.cos(ang), side * math.sin(ang)
             ex, ey = ax + dx * L, ay + dy * L

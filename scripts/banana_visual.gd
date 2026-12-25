@@ -92,6 +92,8 @@ static func create(cut_mask: int, mature: bool) -> Node3D:
 		blade.name = "BananaLeaf%d"%index
 		blade.position = leaf_base(index)
 		blade.rotation.y = leaf_angle(index)
+		# Young leaves stand up, old ones hang: no two at the same slope.
+		blade.rotation.z = [.05,.62,-.12,.40,.18,.75,-.02,.50][index]
 		root.add_child(blade)
 	# Furled young spear leaf at the centre of the crown.
 	segment(root,CROWN,CROWN+Vector3(-0.07,0.48,0.04),0.024,0.004)
