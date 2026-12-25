@@ -767,6 +767,19 @@ var _sand_puff_index := 0
 
 ## A small puff of sand grains (or a splash when wading) at each footfall.
 func _kick_sand(sprinting: bool, splash: bool = false) -> void:
+	_make_sand_puffs()
+	var puff := _sand_puffs[_sand_puff_index]
+	_sand_puff_index = (_sand_puff_index + 1) % _sand_puffs.size()
+	puff.color = Color(0.86, 0.95, 1.0) if splash else Color(0.80, 0.70, 0.52)
+	puff.amount = 14 if (sprinting or splash) else 8
+	puff.initial_velocity_max = 1.3 if (sprinting or splash) else 0.9
+	# At the shoe that has just come down, not at the waist.
+	var shoes := _footing()
+	puff.global_position = (shoes[0] if not shoes.is_empty() else global_position + Vector3.DOWN * 0.95) + Vector3.UP * 0.03
+	if splash and is_instance_valid(ocean): puff.global_position.y = maxf(puff.global_position.y, float(ocean.call("get_height", global_position)))
+	puff.restart()
+
+func _make_sand_puffs() -> void:
 	if _sand_puffs.is_empty():
 		for index in 3:
 			var emitter := CPUParticles3D.new()
@@ -806,17 +819,6 @@ func _kick_sand(sprinting: bool, splash: bool = false) -> void:
 			emitter.color_ramp = fade
 			add_child(emitter)
 			_sand_puffs.append(emitter)
-	var puff := _sand_puffs[_sand_puff_index]
-	_sand_puff_index = (_sand_puff_index + 1) % _sand_puffs.size()
-	puff.color = Color(0.86, 0.95, 1.0) if splash else Color(0.80, 0.70, 0.52)
-	puff.amount = 14 if (sprinting or splash) else 8
-	puff.initial_velocity_max = 1.3 if (sprinting or splash) else 0.9
-	# At the shoe that has just come down, not at the waist.
-	var shoes := _footing()
-	puff.global_position = (shoes[0] if not shoes.is_empty() else global_position + Vector3.DOWN * 0.95) + Vector3.UP * 0.03
-	if splash and is_instance_valid(ocean): puff.global_position.y = maxf(puff.global_position.y, float(ocean.call("get_height", global_position)))
-	puff.restart()
-
 
 func _stamp_sand_footprint() -> void:
 	if _footprint_manager == null or not is_instance_valid(_footprint_manager):
@@ -7242,38 +7244,42 @@ func _update_head_bob(delta: float) -> void:
 	var dodge := get_node("Dodge")
 	if cam_mode == CAM_FPS and dodge.rolling() and not dodge.flying: camera.position.y -= sin(dodge.progress()*PI)*.55
 
+## Made while the game loads (first_look.gd), so the first strokes cost nothing.
+func _make_swim_splash() -> void:
+	if _swim_splash != null: return
+	_swim_splash = GPUParticles3D.new()
+	_swim_splash.amount = 16
+	_swim_splash.lifetime = 0.45
+	_swim_splash.visibility_aabb = AABB(Vector3(-2,-2,-2),Vector3(4,4,4))
+	var process := ParticleProcessMaterial.new()
+	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	process.emission_sphere_radius = 0.22
+	process.direction = Vector3.UP
+	process.spread = 60
+	process.initial_velocity_min = 0.8
+	process.initial_velocity_max = 1.6
+	process.gravity = Vector3(0,-4,0)
+	process.scale_min = 0.4
+	process.scale_max = 1.0
+	_swim_splash.process_material = process
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.028,0.06)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.72,0.86,0.93,0.5)
+	mat.albedo_texture=preload("res://textures/underwater/swim_droplet.svg")
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.roughness = 0.2
+	quad.material = mat
+	_swim_splash.draw_pass_1 = quad
+	_swim_splash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_swim_splash)
+
 func _update_swim_splash() -> void:
 	var sea := _get_ocean()
 	var water_y := sea.get_height(global_position) if sea!=null else 0.0
 	var active := is_swimming and sea!=null and absf(global_position.y-water_y)<.55 and Vector2(velocity.x,velocity.z).length() > 0.5 and GameSettings.quality != 1
-	if _swim_splash == null and active:
-		_swim_splash = GPUParticles3D.new()
-		_swim_splash.amount = 16
-		_swim_splash.lifetime = 0.45
-		_swim_splash.visibility_aabb = AABB(Vector3(-2,-2,-2),Vector3(4,4,4))
-		var process := ParticleProcessMaterial.new()
-		process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-		process.emission_sphere_radius = 0.22
-		process.direction = Vector3.UP
-		process.spread = 60
-		process.initial_velocity_min = 0.8
-		process.initial_velocity_max = 1.6
-		process.gravity = Vector3(0,-4,0)
-		process.scale_min = 0.4
-		process.scale_max = 1.0
-		_swim_splash.process_material = process
-		var quad := QuadMesh.new()
-		quad.size = Vector2(0.028,0.06)
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.72,0.86,0.93,0.5)
-		mat.albedo_texture=preload("res://textures/underwater/swim_droplet.svg")
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		mat.roughness = 0.2
-		quad.material = mat
-		_swim_splash.draw_pass_1 = quad
-		_swim_splash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(_swim_splash)
+	if _swim_splash == null and active: _make_swim_splash()
 	if _swim_splash != null:
 		_swim_splash.emitting=active;_swim_splash.visible=active
 		if active:_swim_splash.global_position=Vector3(global_position.x,water_y+.02,global_position.z)

@@ -36,6 +36,15 @@ func _ready() -> void:
 	var saved: Variant = Inventory.loaded_meta.get("suit_power","")
 	if saved is String and POWERS.has(saved): chosen = saved
 
+## Everything the powers draw, made while the game loads (first_look.gd).
+func prepare() -> void:
+	if _effects()==null: return
+	_effects().plasma()
+	_show_beam(Vector3.ZERO,Vector3.UP);_beam.visible = false
+	while _missiles.size()<4:
+		_missiles.append(_new_missile())
+		_missiles[-1].node.visible = false
+
 func _effects() -> Node:
 	var director := player.get_node_or_null("RobotDirector")
 	return director.effects if director!=null else null
@@ -299,6 +308,11 @@ func _launch(delta: float) -> void:
 func _take_missile() -> Dictionary:
 	for entry in _missiles:
 		if not entry.live: return entry
+	var entry := _new_missile()
+	_missiles.append(entry)
+	return entry
+
+func _new_missile() -> Dictionary:
 	var kit := preload("res://scripts/combat_effects.gd")
 	var node := MeshInstance3D.new()
 	node.mesh = kit._missile_mesh();node.top_level = true;node.scale = Vector3.ONE*.7
@@ -307,9 +321,7 @@ func _take_missile() -> Dictionary:
 	add_child(node)
 	var trail: CPUParticles3D = _effects()._cloud(kit.SMOKE,false,.16,24,.55,[Color(1,.85,.6,.5),Color(.92,.94,.97,.26),Color(.88,.9,.92,.12),Color(.85,.85,.85,0)],Vector2(.5,1.9))
 	trail.one_shot = false;trail.explosiveness = 0.0;trail.emitting = false
-	var entry := {"node":node,"trail":trail,"live":false}
-	_missiles.append(entry)
-	return entry
+	return {"node":node,"trail":trail,"live":false}
 
 func _fly_missiles(delta: float) -> void:
 	for entry in _missiles:

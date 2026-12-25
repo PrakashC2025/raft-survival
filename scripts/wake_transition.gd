@@ -3,6 +3,7 @@ extends CanvasLayer
 ## world is prepared, then fades that picture into ready gameplay. The screen is
 ## never plain black, and slow preparation can never hold the game back for ever.
 const ARRIVAL: Texture2D = preload("res://video/intro_arrival.jpg")
+const WORK := preload("res://scripts/frame_work_budget.gd")
 var arrival_texture: Texture2D
 var resuming := false
 var _image: TextureRect
@@ -75,6 +76,7 @@ func _ready() -> void:
 	_bar.offset_bottom = -36
 	_bar.value = 2
 	add_child(_bar)
+	WORK.covered = true
 	_began = Time.get_ticks_msec()
 	_waves = AudioStreamPlayer.new()
 	_waves.stream = preload("res://audio/water/ocean_waves.ogg")
@@ -91,14 +93,15 @@ func _message() -> String:
 ## Share of the preparation that is done, for the bar.
 func _prepared() -> float:
 	if not is_instance_valid(_player): return 0.1
-	var done := 0.3
+	var done := 0.25
 	if _player.get("restoration_complete") != false: done += 0.2
 	var land := 0
 	for setup in _setups:
 		if not is_instance_valid(setup) or setup.get("setup_complete") == true: land += 1
-	done += 0.25 * (float(land) / _setups.size() if not _setups.is_empty() else 1.0)
-	if _hands_ready(): done += 0.12
-	if _recipes_ready(): done += 0.13
+	done += 0.2 * (float(land) / _setups.size() if not _setups.is_empty() else 1.0)
+	if _hands_ready(): done += 0.1
+	if _recipes_ready(): done += 0.1
+	if _look!=null: done += 0.15 * (_look.done if is_instance_valid(_look) else 1.0)
 	return done
 
 func _process(delta: float) -> void:
@@ -146,7 +149,9 @@ func _process(delta: float) -> void:
 		_black.color.a = smoothstep(0, 0.4, _seconds) * 0.35
 		_warm_seconds += minf(delta, 0.1)
 		_settled_frames = _settled_frames + 1 if delta < 0.05 else 0
-		if not _world_ready(): return
+		if not _settled: _settled = _world_ready()
+		if not _settled: return
+		if not _drawn(): return
 		_ready_wait_seconds += minf(delta, 0.1)
 		# A slower phone must still finish the transition if it never reaches 20 FPS.
 		if _warm_seconds < 0.6 or (_settled_frames < 12 and _ready_wait_seconds < 2.0): return
@@ -164,6 +169,26 @@ func _process(delta: float) -> void:
 	if _reveal_seconds >= 1.6:
 		_release_player()
 		queue_free()
+
+## Every material is drawn once behind the picture (first_look.gd).
+var _settled := false
+var _look: Node3D
+var _looked := false
+func _drawn() -> bool:
+	if _looked: return true
+	if DisplayServer.get_name()=="headless": _looked = true;return true
+	if _look==null:
+		# The sea bed is finished a little after the land; it belongs in the look.
+		var deep := get_tree().get_first_node_in_group("underwater_world")
+		var waited := (Time.get_ticks_msec()-_met_player)/1000.0
+		if deep!=null and not deep.prepared and waited<comfort_wait*2.0: return false
+		# So does the tall grass, which grows only on finished land.
+		if waited<comfort_wait*2.0 and get_tree().get_nodes_in_group("island_grass").any(func(field: Node) -> bool: return not field.settled()): return false
+		_look = preload("res://scripts/first_look.gd").new()
+		get_tree().current_scene.add_child(_look)
+		_look.finished.connect(func() -> void: _looked = true)
+		_look.run(_player)
+	return _looked
 
 func _hands_ready() -> bool:
 	var action := _player.get_node_or_null("SurvivalAction") if is_instance_valid(_player) else null
@@ -204,5 +229,6 @@ func _release_player() -> void:
 		Stats.enabled = _stats_enabled
 
 func _exit_tree() -> void:
+	WORK.covered = false
 	_release_player()
 	if is_instance_valid(_waves): _waves.stop()

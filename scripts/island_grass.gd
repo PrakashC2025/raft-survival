@@ -57,7 +57,11 @@ var _prepare_progress := Vector2i.ZERO
 const RUNTIME_RAY_BATCH_SIZE := 64
 const FRAME_WORK_BUDGET := preload("res://scripts/frame_work_budget.gd")
 
+## Nothing left to grow (or no ground to grow on).
+func settled() -> bool: return _prepare_phase in ["ready","none"]
+
 func _ready() -> void:
+	add_to_group("island_grass")
 	if not Engine.is_editor_hint():
 		rebuild()
 
@@ -110,6 +114,7 @@ func _build_field(generation: int) -> void:
 	var active_path := sketchfab_grass_model if not sketchfab_grass_model.is_empty() else grass_mesh_path
 	var src := _load_blade_mesh(active_path)
 	if src == null:
+		_prepare_phase="none"
 		push_warning("IslandGrass: no Mesh found at %s (is the model imported?)" % active_path)
 		return
 	var material:=_make_material()
@@ -246,6 +251,7 @@ func _build_field(generation: int) -> void:
 			_retries_left -= 1
 			call_deferred("_retry_rebuild", generation)
 		else:
+			_prepare_phase="none"
 			print("[IslandGrass] gave up: no island collision found")
 		return
 	_retries_left = RETRY_FRAMES

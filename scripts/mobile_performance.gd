@@ -27,6 +27,25 @@ var _fast_windows := 0
 var _last_quality := -1
 var _last_fps := -1
 var _foliage_reduced := false
+# Every change of the 3D buffer or the plants costs a visible hitch, so Auto
+# changes seldom: it holds still after a change and never climbs back to a size
+# this phone has already failed at.
+const HOLD_AFTER_DROP := 6.0
+const HOLD_AFTER_RISE := 15.0
+const STEADY_WINDOWS := 28           # about 15 s of good frames before one step up
+const SMOOTH_FPS := 60
+var _hold := 8.0
+var _learned := MAX_RENDER_SCALE
+var _rose := false
+var _steady := 0
+var _worst := 0.0
+## Phones start at 30. When there is room, Auto tries 60 for a moment and keeps
+## it only if the phone really holds it.
+var live_fps := 30
+var _trial := 0
+var _tries := 0
+var _trial_wait := 10.0
+var _live_slow := 0
 
 
 func _ready() -> void:
@@ -35,10 +54,7 @@ func _ready() -> void:
 
 	# A 60 FPS ceiling avoids running phones at 90/120 Hz when the game cannot
 	# usefully present extra frames, reducing heat and performance throttling.
-	Engine.max_fps = GameSettings.target_fps
-	# A 30 FPS phone must not simulate the full world twice for every frame.
-	# All movement/buoyancy use delta; 60 FPS and desktop retain 60 Hz physics.
-	Engine.physics_ticks_per_second = 30 if _mobile and GameSettings.target_fps == 30 else 60
+	_set_live(GameSettings.target_fps)
 
 	_viewport = get_viewport()
 	_can_scale_3d = _has_viewport_property("scaling_3d_scale")
@@ -53,10 +69,17 @@ func _ready() -> void:
 	set_process(GameSettings.quality == 0)
 
 
+## A 30 FPS phone must not simulate the full world twice for every frame. All
+## movement and buoyancy use delta; 60 FPS and desktop run 60 Hz physics.
+func _set_live(fps: int) -> void:
+	live_fps = fps
+	Engine.max_fps = fps
+	Engine.physics_ticks_per_second = 30 if _mobile and fps == 30 else 60
+
+
 func _apply_profile() -> void:
 	_cache_sky_material()
-	Engine.max_fps = GameSettings.target_fps
-	Engine.physics_ticks_per_second = 30 if _mobile and GameSettings.target_fps == 30 else 60
+	if _last_fps != GameSettings.target_fps or not GameSettings.fps_auto: _set_live(GameSettings.target_fps)
 	if _last_quality == GameSettings.quality and _last_fps == GameSettings.target_fps:
 		return
 	_last_quality = GameSettings.quality
@@ -99,16 +122,73 @@ func _process(delta: float) -> void:
 	if GameSettings.quality != 0:
 		set_process(false)
 		return
+	if get_tree().paused: return
+	_hold = maxf(0.0, _hold - delta)
+	_trial_wait = maxf(0.0, _trial_wait - delta)
 	_sample_seconds += delta
 	_frame_seconds += delta
+	_worst = maxf(_worst, delta)
 	_frame_count += 1
 	if _sample_seconds < SAMPLE_WINDOW_SECONDS:
 		return
+	# One long frame (a file, a save) says nothing about the graphics load.
 	var average_frame_time := _frame_seconds / maxf(1.0, float(_frame_count))
+	if _frame_count > 3: average_frame_time = (_frame_seconds - _worst) / float(_frame_count - 1)
 	_sample_seconds = 0.0
 	_frame_seconds = 0.0
 	_frame_count = 0
+	_worst = 0.0
+	if _smoothness(average_frame_time) or _hold > 0.0: return
+	var before := _render_scale
 	_update_quality(average_frame_time)
+	if _render_scale < before:
+		if _rose: _learned = _render_scale
+		_rose = false
+		_hold = HOLD_AFTER_DROP
+	elif _render_scale > before:
+		_rose = true
+		_hold = HOLD_AFTER_RISE
+	else: _try_sharper(average_frame_time)
+
+
+## True while the frame rate itself is being decided; nothing else changes then.
+func _smoothness(average: float) -> bool:
+	if not _mobile or not GameSettings.fps_auto or GameSettings.target_fps != 30: return false
+	if _trial > 0:
+		_trial -= 1
+		if average > 0.0195 and _trial < 4:      # the first window settles in
+			_set_live(30)
+			_trial = 0
+			_trial_wait = 90.0 * _tries
+		return true
+	if live_fps == SMOOTH_FPS:
+		_live_slow = _live_slow + 1 if average > 0.0225 else 0
+		if _live_slow >= 3:
+			_live_slow = 0
+			_set_live(30)
+			_trial_wait = 90.0 * _tries
+			_hold = 2.0
+		return true
+	if _trial_wait <= 0.0 and _tries < 3 and average < 0.0345:
+		_tries += 1
+		_trial = 5
+		_set_live(SMOOTH_FPS)
+		return true
+	return false
+
+
+## Behind a frame limit no frame ever looks fast, so after a long steady spell
+## one step of sharpness is tried; a step that fails is remembered for good.
+func _try_sharper(average: float) -> void:
+	var budget := 1.0 / float(maxi(1, GameSettings.target_fps))
+	_steady = _steady + 1 if average < budget * 1.06 else 0
+	if _steady < STEADY_WINDOWS: return
+	_steady = 0
+	var limit := minf(_learned, MOBILE_AUTO_MAX_RENDER_SCALE if _mobile else MAX_RENDER_SCALE)
+	if _render_scale + 0.001 >= limit: return
+	_set_render_scale(minf(_render_scale + SCALE_STEP_UP, limit))
+	_rose = true
+	_hold = HOLD_AFTER_RISE
 
 
 ## One quality decision per sample window. Kept separate from _process so the
@@ -172,16 +252,16 @@ func refresh_foliage() -> void:
 		if _foliage_reduced: fraction *= 0.65
 		# Harvestable plants must remain visible wherever their interaction bodies exist.
 		if batch.get_meta("interactive_foliage",false): fraction = 1.0
-		batch.multimesh.visible_instance_count = maxi(1, floori(batch.multimesh.instance_count * fraction))
-		batch.visibility_range_end = 55.0 if GameSettings.profile_index() == 1 else 110.0
+		_show(batch, maxi(1, floori(batch.multimesh.instance_count * fraction)))
+		_reach(batch, 55.0 if GameSettings.profile_index() == 1 else 110.0)
 	# Island decoration (no collision, nothing to pick) thins out on weak phones.
 	for node in get_tree().get_nodes_in_group("island_decor"):
 		var decor := node as MultiMeshInstance3D
 		if decor == null or decor.multimesh == null: continue
 		var share: float = [1.0, 0.50, 0.75, 1.0, 1.0][GameSettings.profile_index()]
 		if _foliage_reduced: share *= 0.65
-		decor.multimesh.visible_instance_count = maxi(1, floori(decor.multimesh.instance_count * share))
-		decor.visibility_range_end = 55.0 if GameSettings.profile_index() == 1 else 100.0
+		_show(decor, maxi(1, floori(decor.multimesh.instance_count * share)))
+		_reach(decor, 55.0 if GameSettings.profile_index() == 1 else 100.0)
 	if not _mobile:
 		return
 	var quality := GameSettings.profile_index()
@@ -192,8 +272,16 @@ func refresh_foliage() -> void:
 		var field := node as MultiMeshInstance3D
 		if field == null or field.multimesh == null:
 			continue
-		field.multimesh.visible_instance_count = mini(field.multimesh.instance_count, budget)
-		field.visibility_range_end = 55.0 if quality == 1 else 100.0
+		_show(field, mini(field.multimesh.instance_count, budget))
+		_reach(field, 55.0 if quality == 1 else 100.0)
+
+
+## Writing the same value again still makes the engine walk every instance.
+static func _show(draw: MultiMeshInstance3D, count: int) -> void:
+	if draw.multimesh.visible_instance_count != count: draw.multimesh.visible_instance_count = count
+
+static func _reach(draw: MultiMeshInstance3D, metres: float) -> void:
+	if not is_equal_approx(draw.visibility_range_end, metres): draw.visibility_range_end = metres
 
 
 func _set_render_scale(value: float) -> void:

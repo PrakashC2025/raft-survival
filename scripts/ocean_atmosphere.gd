@@ -139,7 +139,7 @@ static func particles(amount: int, extent: Vector3, color: Color, size: Vector2,
 
 func _quality_changed() -> void:
 	_clock.set("minutes_per_day", GameSettings.day_minutes)
-	get_viewport().use_occlusion_culling = GameSettings.quality != 1
+	get_viewport().use_occlusion_culling = false   # the world has no occluders; the empty buffer only cost time
 	var env := _sky.environment
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY

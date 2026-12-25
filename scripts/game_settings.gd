@@ -9,6 +9,7 @@ const MIN_DAY_MINUTES := 12.0
 const MAX_DAY_MINUTES := 30.0
 var quality := 0 # Auto, Low / Battery Saver, Medium / Balanced, High, Ultra
 var target_fps := 60
+var fps_auto := true                 # phones: 30, or 60 when the phone holds it
 var look_speed := 1.0
 var invert_look := false
 var volume := 0.8
@@ -58,6 +59,7 @@ func _ready() -> void:
 	if config.load(SETTINGS_PATH) == OK:
 		quality = clampi(int(config.get_value("game", "quality", 0)), 0, 4)
 		target_fps = 30 if int(config.get_value("game", "fps", target_fps)) == 30 else 60
+		fps_auto = bool(config.get_value("game", "fps_auto", true))
 		look_speed = clampf(float(config.get_value("game", "look_speed", 1.0)), 0.3, 2.0)
 		invert_look = bool(config.get_value("game", "invert_look", false))
 		volume = clampf(float(config.get_value("game", "volume", 0.8)), 0.0, 1.0)
@@ -74,7 +76,9 @@ func _ready() -> void:
 func update_setting(key: String, value: Variant) -> void:
 	match key:
 		"quality": quality = clampi(int(value), 0, 4)
-		"fps": target_fps = 30 if int(value) == 30 else 60
+		"fps":
+			fps_auto = int(value) == 0
+			target_fps = (30 if mobile_effects_profile() else 60) if fps_auto else (30 if int(value) == 30 else 60)
 		"look_speed": look_speed = clampf(float(value), 0.3, 2.0)
 		"invert_look": invert_look = bool(value)
 		"volume": volume = clampf(float(value), 0.0, 1.0)
@@ -90,7 +94,7 @@ func update_setting(key: String, value: Variant) -> void:
 		"smooth_look": smooth_look = bool(value)
 	_apply()
 	var config := ConfigFile.new()
-	for property in ["quality", "look_speed", "invert_look", "volume", "third_person", "camera_view", "fight_camera", "day_minutes", "head_bob", "smooth_look"]:
+	for property in ["quality", "fps_auto", "look_speed", "invert_look", "volume", "third_person", "camera_view", "fight_camera", "day_minutes", "head_bob", "smooth_look"]:
 		config.set_value("game", property, get(property))
 	config.set_value("game", "fps", target_fps)
 	if config.save(SETTINGS_PATH) != OK:
@@ -105,7 +109,8 @@ func valid_day_minutes(value: float) -> float:
 
 
 func _apply() -> void:
-	Engine.max_fps = target_fps
+	var governor := get_tree().get_first_node_in_group("mobile_performance")
+	Engine.max_fps = governor.live_fps if governor != null and fps_auto else target_fps
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
 	AudioServer.set_bus_mute(0, volume <= 0.0)
 	var player := get_tree().get_first_node_in_group("player")
@@ -194,8 +199,9 @@ func _build_panel() -> void:
 	_add_row(display,"Graphics",quality_options)
 	var frame_options:=OptionButton.new();frame_options.name="FrameRateChoice"
 	frame_options.add_item("30 FPS");frame_options.add_item("60 FPS")
-	frame_options.selected=0 if target_fps==30 else 1
-	frame_options.item_selected.connect(func(index: int):update_setting("fps",30 if index==0 else 60))
+	frame_options.add_item("Auto")
+	frame_options.selected=2 if fps_auto else (0 if target_fps==30 else 1)
+	frame_options.item_selected.connect(func(index: int):update_setting("fps",[30,60,0][index]))
 	_add_row(display,"Frame rate",frame_options)
 	_settings_note(display,"Battery Saver uses less power. Balanced adds detail.\nChoose the frame rate that feels smooth on your device.")
 	var controls:=_settings_page(tabs,"Controls","Find your natural movement")
