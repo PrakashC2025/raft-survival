@@ -628,6 +628,16 @@ void fragment() {
 	float sss = back_lit * smoothstep(0.15, 0.95, crest) * (1.0 - horizon_k * 0.6)
 		* smoothstep(-0.05, 0.25, sun_n.y) * (1.0 - night_factor) * (1.0 - storm_amount * 0.6);
 	light_add += vec3(0.02, 0.16, 0.14) * sss * 0.55;
+	// Sunlight that has crossed the thin top of a wave: the path through the
+	// water (short at the crest, long lower down) eats red first, so the lip
+	// glows pale green, then turquoise, then the wave's own dark body.
+	float lean = max(dot(normalize(n.xz + vec2(0.0001)), sss_dir.xz), 0.0) * smoothstep(0.02, 0.16, length(n.xz));
+	float path = mix(3.2, 0.35, smoothstep(-0.1, 0.95, crest));
+	vec3 through = exp(-path * vec3(1.55, 0.34, 0.46));
+	float open_sun = smoothstep(-0.02, 0.22, sun_n.y) * (1.0 - night_factor) * (1.0 - storm_amount * 0.8);
+	float facing_sun = 0.18 + 0.82 * pow(max(dot(-tocam, sss_dir), 0.0), 2.5);
+	float lip = smoothstep(0.05, 0.75, crest) * smoothstep(0.96, 0.45, ndv) * (0.25 + 0.75 * lean + 0.35 * smoothstep(0.55, 0.85, ripple.x));
+	light_add += through * sun_glint_color * vec3(0.55, 0.95, 0.80) * lip * facing_sun * open_sun * 0.34 * (1.0 - smoothstep(60.0, 220.0, dist));
 	// Daylight seen through the thin upper part of every steep wave face: a
 	// faint teal body colour, strongest at grazing views of rising crests.
 	float thin_face = smoothstep(0.25, 0.95, crest) * pow(1.0 - ndv, 1.5) * (1.0 - horizon_k * 0.7);
