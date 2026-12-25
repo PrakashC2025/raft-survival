@@ -102,7 +102,7 @@ static func paint(shader: String, values: Dictionary = {}) -> ShaderMaterial:
 
 ## Fire that turns into smoke, or lit smoke alone (`fire` 0).
 static func fire_paint(fire: float, smoke: float, warm: float) -> ShaderMaterial:
-	return paint("fx_fire",{"shape":FIRE if fire>0.0 else SMOKE,"fire":fire,"smoke":smoke,"warm":warm})
+	return paint("fx_fire",{"shape":FIRE if fire>0.0 else SMOKE,"grain":SMOKE,"fire":fire,"smoke":smoke,"warm":warm})
 
 func _cloud(texture: Texture2D, additive: bool, size: float, count: int, life: float, colors: Array, grow: Vector2, dress: Material = null) -> CPUParticles3D:
 	var particles := CPUParticles3D.new()
@@ -186,12 +186,12 @@ func _ready() -> void:
 		_bursts.append({"node":particles,"left":0.0,"time":.6})
 	for index in 3:
 		_blasts.append({
-			"fire":_cloud(FIRE,true,1.5,12,1.0,[Color(.16,.14,.13,.0),Color(.17,.15,.14,.55),Color(.24,.23,.22,.7),Color(.36,.36,.37,.4)],Vector2(.32,1.35),fire_paint(1.0,1.0,.55)),
+			"fire":_cloud(FIRE,true,1.15,12,1.0,[Color(.16,.14,.13,.0),Color(.17,.15,.14,.55),Color(.24,.23,.22,.7),Color(.36,.36,.37,.4)],Vector2(.32,1.35),fire_paint(1.0,1.0,.55)),
 			"smoke":_cloud(SMOKE,false,2.0,10,2.6,[Color(.12,.11,.10,0),Color(.20,.185,.175,.70),Color(.32,.31,.305,.50),Color(.52,.52,.53,.3)],Vector2(.35,1.7),fire_paint(0.0,1.0,.75))})
 	for index in 4:
-		_puffs.append(_cloud(SMOKE,false,.26,3,.55,[Color(.9,.88,.84,.0),Color(.85,.84,.82,.26),Color(.8,.8,.8,.12),Color(.8,.8,.8,0)],Vector2(.4,1.8)))
+		_puffs.append(_cloud(SMOKE,false,.26,3,.55,[Color(.55,.53,.50,.3),Color(.55,.54,.52,.26),Color(.55,.55,.55,.14),Color(.55,.55,.55,.05)],Vector2(.4,1.8),fire_paint(0.0,1.0,0.9)))
 	for index in 3:
-		_dusts.append(_cloud(SMOKE,false,1.1,9,1.5,[Color(.72,.69,.63,0),Color(.70,.67,.61,.62),Color(.74,.71,.66,.30),Color(.78,.76,.72,0)],Vector2(.35,1.5)))
+		_dusts.append(_cloud(SMOKE,false,1.1,9,1.5,[Color(.46,.43,.38,.3),Color(.46,.43,.38,.6),Color(.50,.47,.43,.35),Color(.55,.53,.50,.1)],Vector2(.35,1.5),fire_paint(0.0,1.0,0.0)))
 	for index in MISSILES:
 		var body := _mesh(_missile_mesh(),null)
 		var fire := MeshInstance3D.new()

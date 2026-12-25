@@ -29,12 +29,12 @@ func _ready() -> void:
 			add_child(glow)
 		fires.append({"flame":flame,"light":glow,"pool":pool,"left":0.0,"size":1.0,"tick":0.0,"at":Vector3.ZERO})
 	for index in 3:
-		var cloud: CPUParticles3D = effects._cloud(effects.SMOKE,false,1.1,16,1.8,[Color(1,1,1,0),Color(.95,.98,1,.55),Color(.92,.96,1,.28),Color(.9,.95,1,0)],Vector2(.6,2.2))
+		var cloud: CPUParticles3D = effects._cloud(effects.SMOKE,false,1.1,16,1.8,[Color(.62,.66,.70,.2),Color(.62,.66,.70,.5),Color(.62,.66,.70,.3),Color(.62,.66,.70,.1)],Vector2(.6,2.2),effects.fire_paint(0.0,1.0,0.0))
 		cloud.direction = Vector3.UP;cloud.spread = 40.0;cloud.gravity = Vector3(0,.8,0)
 		cloud.initial_velocity_min = 1.5;cloud.initial_velocity_max = 5.0
 		cloud.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 		_steam.append(cloud)
-	var ball := SphereMesh.new();ball.radius = 1.0;ball.height = 2.0;ball.radial_segments = 24;ball.rings = 12
+	var ball := SphereMesh.new();ball.radius = 1.0;ball.height = 2.0;ball.radial_segments = 36;ball.rings = 18
 	var sheet := QuadMesh.new();sheet.size = Vector2.ONE*2.0;sheet.orientation = PlaneMesh.FACE_Y
 	for index in NOVAS:
 		_novas.append({"ball":_part(ball,_paint("res://shaders/plasma_burst.gdshader")),"wave":_part(sheet,_paint("res://shaders/plasma_wave.gdshader")),"age":1.0,"time":1.0,"size":1.0})

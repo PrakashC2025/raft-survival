@@ -7,9 +7,9 @@ void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float front = 1.0 - pow(1.0 - life, 2.6);
-	float ring = smoothstep(front - 0.30, front - 0.02, r) * (1.0 - smoothstep(front - 0.02, front + 0.015, r));
+	float ring = smoothstep(front - 0.16, front - 0.02, r) * (1.0 - smoothstep(front - 0.02, front + 0.015, r));
 	float turn = atan(p.y, p.x);
 	float ray = 0.65 + 0.35 * sin(turn * 17.0 + sin(turn * 5.0) * 3.0);
 	float glow = (1.0 - smoothstep(0.0, 0.55, r)) * (1.0 - smoothstep(0.0, 0.45, life));
-	ALBEDO = (mix(tint, vec3(1.0, 0.85, 0.6), 0.3) * ring * ray + vec3(1.0, 0.62, 0.28) * glow) * (1.0 - life) * (1.0 - smoothstep(0.92, 1.0, r));
+	ALBEDO = (mix(tint, vec3(1.0, 0.85, 0.6), 0.3) * ring * ray * 0.55 + vec3(1.0, 0.62, 0.28) * glow * 0.6) * (1.0 - life) * (1.0 - smoothstep(0.92, 1.0, r));
 }
