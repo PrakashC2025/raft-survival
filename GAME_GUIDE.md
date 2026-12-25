@@ -6,6 +6,152 @@ Last updated: **2026-12-23**. This is the current project handover for the owner
 
 The sections dated 2026-12-23 were written from the source. These systems were checked with headless tests and desktop renders only, not on a phone, and no APK was exported. The one result recorded here is `tests/tree_climb_smoke.gd` (32 checks pass, headless).
 
+### Story, NOVA, robot army, suit, sea and scenery update (2026-12-25)
+
+#### Story, missions and guidance
+
+**Why it happened.** Seven people of the Sea Council gave AEON one order: heal the sea, stop whatever harms it. It measured only the dirt in the water, and all of that came from land, so it cut the power at two in the morning and one hour later seven deep drills lifted the sea floor. Mira wrote the part that measures, wrote a warning after a test flooded a town, then signed as the seventh name. The seven great machines (six giants and the Warden) sit on seven sea gates; opening all lets the water go down over years. AEON's order was never to kill: few, quiet, separate people do no harm, so it hunts loud places. NOVA was the second mind made to say stop, and answered "I do not know" (told at THE WHITE LION). The survivor's mother gave NOVA the order it chose (TWO MINDS, both endings).
+
+**Files.** `story_radio.gd` holds all lines: START (chapter), CLUES (said when a step is done), FIRST (first minutes), ENDINGS, CARE, sky, GROVE, AIR. `mission_guide.gd` has what/how/missing/where/rewards for each step. `mission_panel.gd` draws the mission card and the map's gold mark. `first_steps.gd` plays the first minutes.
+
+**`StoryMissions.guide()`** returns `{title, step, how, missing, where (Vector3 or null), place, progress, total, node, near, event}`, refreshed four times a second. The mission card, the map, `island_marker.gd` and Nova read it. `place_node()` is the island, reef or box to set a course to (null when the step is on the raft).
+
+**Card.** A new step opens it for 10 seconds; a tap opens it again, a second tap opens the recipe or the map. **Map.** The mission place is chosen when the map opens, so SET COURSE takes one tap; a step on the raft puts the gold ring in the middle. **Marker.** One in the world, with name and distance, an arrow at the screen edge; it gives way to a running side job and hides in giant fights.
+
+**THE IRON TIDE** (chapter 23, event `story:robot_war` 1) is won with `progress.record("story:robot_war",1)`. If the player has a `RobotArmy` node with `guide()`, its keys replace those of the general guide. Chapters are saved by name, so a save already past it is not sent back and does not play it. With no `RobotArmy` node in the game the chapter ends by itself after ten seconds, so the story cannot stop there.
+
+**First minutes** (new games only): a word at 22 s, a drifting box at 62 s, dolphins at 105 s, a machine scout at 190 s of play, and small gifts for the first catch, fish and drink.
+
+**Save keys** in progression events: `paid:<chapter>:<event>` (step reward given), `first:<beat>`, `first:clock`, `first:off`. Steps already finished when a save loads are not paid again. Rewards wait while the bag is full.
+
+#### NOVA and speech
+
+**Body** `scripts/nova_visual.gd` (procedural, original; meshes built once, static), shaders `nova_body`, `nova_face`, `nova_shell`. Two materials, six draws, plus the clear dive shell under water. One unshadowed light, only at night or under water and never on Low / low-memory phones.
+
+**Companion** `scripts/nova_robot.gd`, made by `robot_director.gd` (`nova()`), present from the first minute, old saves too. Stays left of the view; watches the aimed thing or the nearest machine; talks, blinks, cheers; hides behind the survivor in a fight; closes a dive shell to come along under water. Its beam (5 damage / 1.5 s) still waits for THE DROWNED ISLANDS (`_armed()`); the lens, care lines, sky lines and panel do not.
+
+**Bag** Item `Nova`. "Carry in bag" needs room and says so if there is none. USE it, or the panel's "Let NOVA out". If the item is dropped, stored or duplicated NOVA comes out by itself; there is always exactly one. While carried the lens shows the paper notes.
+
+**Ask NOVA** `scripts/nova_panel.gd` + `nova_advice.gd`: round button on the left edge, a short tap on NOVA, or N. The world goes on, controls rest. Uses `StoryMissions.guide()` -> `{title, step, how, missing, place}` when it exists, otherwise the chapter text and `SurvivalProgression.objective()`.
+
+**Recordings** `scripts/recordings.gd`, `recording_player.gd`: opening film, one per chapter reached (from progress, so old saves have them), one per great machine beaten. A 320x180 picture of the moment is read back asynchronously and packed on a worker into `user://recordings/`; without one the arrival still is used. Pictures are shared by all saves on the phone.
+
+**Speech** `scripts/voice_box.gd` (child `Voices` of CombatHUD) plays `audio/voice/<key>.ogg`; `combat_hud.say(who, text)` finds, preloads (threaded) and plays the clip, and the line lasts as long as it. Other sound goes down 5 dB. Settings > Controls > Spoken voices. A line completed at run time speaks its fixed first sentences. A line without a clip shows as text, as before. `mouth(who)` drives NOVA, the portrait and `talk_pose.gd` (survivor's head and left hand in third person; the rig has no jaw).
+
+**Making the clips** after ANY change of story text (makes missing ones, removes orphans), then import and `git add -f audio/voice`:
+
+    W=/path/to/tree; S=scratchpad
+    cd $W && $S/tts/v/bin/python tools/generate_voices.py --model $S/tts/kokoro-multi-lang-v1_0 --jobs 2
+
+About 5-10 s of machine time per line. It finds `["WHO","text"]` pairs, `say("WHO","text")`, `_say`/`_nova`/`"line"`/`"offer"` texts, and any source line ending in `## voice: WHO`. New speakers get a stable voice by themselves; give them a fitting one in `CAST`. It prints words the voice does not know ("NOT SPOKEN"): add them to `SAY_AS` or `NAMES`.
+
+**Save keys** `robots.nova.carried`, `recordings.deleted`; settings `voices`.
+
+**Limits** Clips were checked by numbers only (length, peak, envelope), nobody listened. Lines wait during a boss fight, as before.
+
+#### Robot squad, remote control and THE IRON TIDE
+
+**Robots.** Five kinds are crafted like tools (`Sparrow/Kite/Shell/Mender/Ram Robot`, open with the guard parts at UNLOCKS 20): scout that marks a target (+35% damage), twin-gun strafer, shield bearer with a dome, healer, heavy with missiles and a slam. A finished robot leaves the bag and joins. Up to 8 are owned; 3/4/5/6 fly at once on Low/Medium/High/Ultra (5 on Auto), the rest wait in reserve and replace a broken one. A broken robot returns after 40 s. With `unlock_all` one of each is given once per save (key `granted`).
+
+**SQUAD button** (under BUILD/HELP/VIEW) opens a row: YOU, SUIT, each robot with health, and FOLLOW / ATTACK / HOLD. Keys: T next body, H power, J next order, left mouse or G fire.
+
+**Being somewhere else** (`remote_control.gd`). The player node itself moves into the robot or the empty suit, so camera, aim, touch and suit flight are the usual ones. A stand-in keeps his place on the deck, relative to what he stood on. RETURN brings him back; so do health below 30, a destroyed robot, a suit out of power or shot down (25 s repair), and death. Refused, with the reason, in water, a boat, a tree, on a titan, while building or carrying, underground. Reach 170 m (robot), 420 m (suit). In a robot FIRE is the suit-power button and the robot's power is the DODGE button. Interact, build and the weapon wheel are off.
+
+**Battle** (`robot_war.gd`, `war_robot.gd`). Four waves over the sea beside Driftwood Cay during the chapter THE IRON TIDE, 2 to 5 attackers at once. Shrike dives, Bastion's front blocks 86% until it opens to fire, Lancer's red line turns white before the shot, Hive repairs and launches others and opens its core. Beaten waves stay beaten after death or leaving. Victory records `story:robot_war` and gives the reward. Settings > Bosses has CALL for a battle outside the story. At most 5/7/9 enemies (Low / Auto and Medium / High and up), a little tougher when fewer.
+
+**Files.** `robot_army.gd` (squad, orders, chunks, smoke, save), `ally_robot.gd`, `army_kinds.gd` (all numbers for both sides), `army_shots.gd` (all shots in one MultiMesh, one wall ray per shot), `army_bar.gd`, shaders `army_bubble`, `army_line`, models `models/armoury/squad*`, `legion*` made by `tools/modelling/army.py`. `RobotArmy.prepare()` runs in `first_look.gd`.
+
+**Save key** `robot_army`: robots `[kind, health share]`, order (hold loads as follow), wave, wins, kills, granted. A save made while remote stores the suit as it was worn at home.
+
+#### Suit look and fight effects
+
+**Effects (one pooled system, `scripts/combat_effects.gd`)**
+- `budget()` holds the cost per graphics setting: Low has 55 % of the particles and no lamp on burning patches, Balanced 75 % and one lamp, High and Ultra 100 % and two. It is read when the pools are built, so a changed setting applies after the next load. One more shared lamp (`flare_light`) flashes for shots and blasts.
+- `paint(shader, values)` shares one material per look; `fire_paint(fire, smoke, warm)` is the puff that burns white, gold and orange and then becomes smoke in the same particle (`fx_fire.gdshader`). The smoke is lit by the scene, so it is dark at night and warm near a fire.
+- `sparks()` and `explosion()` throw embers (`fx_ember.gdshader`) that fall, cool and flicker out. Pools have fixed sizes (12 and 30); `count` only picks the pool, so nothing is allocated in a fight.
+- `slash()`, `cross_slash()` (gold cuts, `fx_slash.gdshader`), `shield()` (turned blow, `fx_shield.gdshader`), `ground_glow()` (warm light on the ground without a lamp), `flash_at()` (shot from a hand). `ring()` keeps its call but is now a line of fire with a low wall of flame (`fx_ring.gdshader`).
+- The Power Sword's edge leaves a line that hangs .30 s, so two quick cuts cross.
+- Palm blasts, bolts, missiles and the shockwave are orange-gold with a white heart. The keel beam (`fx_beam.gdshader`) and the wrist guns stay pale blue.
+- The boot and palm jets are fire: blue root, white heart, gold, orange. Length, speed and shock beads follow `push` as before. Boots shed embers and, below about half speed, a little smoke.
+
+**Feel**
+- `RobotDirector.hit_stop(seconds)` calls `Cinematics.hold()`: at most .10 s, not chained, off during slow motion, scenes or when the fight camera setting is off. Damage numbers of the rules did not change.
+- Machines rock back for an instant when hit (picture only, the body and its hit box stay).
+- `RobotDirector.show_damage(at, amount)` shows the small number for animals too. For animals it is the blow's own strength before the species' armour.
+- The screen edge reddens on every loss of 3 health or more, also from bites, falls and fire.
+
+**Files and saves**
+No new saved keys and no new pictures; all new looks are shaders `shaders/fx_*.gdshader`. They are drawn once in the loading tour because their pools hang in the scene.
+
+#### Guns, hands and footprints
+
+**Weapon looks and footfalls**
+
+- Each held gun reads by silhouette and colour: pistol (steel slide, wood grip), Scrap Rifle
+  (olive, wood stock, scope), Arc Cannon (pale plate, cyan cell), Harpoon Gun (teal tube with
+  yellow bands, long bolt), Net Gun (wide teal bell, yellow bottle), rope launcher (orange
+  winch drum, flared mouth, four-prong hook). Files: `scripts/weapon_visual.gd`,
+  `scripts/sea_gear.gd`, `scripts/rope_launcher_visual.gd`.
+- `rope_launcher_visual._tube` builds each tube apart and appends it. Adding loose vertices to a
+  batch that already holds an indexed mesh silently drops them (the hook prongs and trigger
+  guard were missing for this reason).
+- Sand puffs at each footfall are lit (per vertex), so they no longer glow at night.
+- No saved keys changed.
+
+#### Sea life, water entry
+
+- `scripts/sea_life.gd`: a dolphin pod (visit 60-95 s, first after 50-140 s, then every 110-200 s of rest, only over water deeper than 4.5 m) and rare events that count down only while the camera is more than 1.2 m under water (first 25-70 s, then 90-210 s apart): bait ball, whale, plankton glow, coral spawning, gas seep, tremor, brinicle. One event at a time; nothing is saved.
+- Brinicle needs winter water with the sea floor 3-14 m down and a camera less than 9 m deep.
+- Dolphin colours come from `tools/modelling/animals.py` (`dolphin()`); only the albedo was rebuilt.
+- Water entry: `scripts/first_look.gd` always finishes its above-water and under-water passes (cap four times `longest`); only the lamp passes are cut at `longest`. This lengthens loading on slow phones.
+- Limits: the hang on jumping in was not reproduced or measured with rendering on; phone behaviour is unverified.
+
+#### Ocean, islands and underwater look
+
+**Graphics techniques (visual only)**
+
+Collision, spawn positions, wave heights, controls and saves are unchanged. No save keys were added. "High" below means High and Ultra (`GameSettings.profile_index() >= 3`).
+
+Global shader values (`project.godot`): `visual_tier` (0 Battery Saver, .5 Balanced, 1 High; set in `mobile_performance.gd`), `rain_wet`, `sun_way`, `sun_tint` (set in `ocean.gd`). Shared functions are in `shaders/surface_kit.gdshaderinc`: `sea_film`, `parallax_walk`, `relief_share`, `caustic_light`.
+
+1. **Rocks and corals**: `models/rocks/rocks.glb` (`scripts/sculpted_rocks.gd`, made by `tools/modelling/rocks.py`) and `models/reef/reef.glb` (`reef.py`). Own sculpts, not photoscans. Vertex colour: R openness, G worn edge, B crack.
+2. **Wet surfaces**: `sea_film` in the rock, rowboat, raft, plank, debris and terrain shaders. Clearcoat on rock, rowboat and raft only, none on Battery Saver.
+3. **Reflections**: `scripts/sea_mirror.gd`, High only. A 480 px mirrored view drawn every third frame; render layer 19 marks what it shows. Other settings use drawn silhouettes in `main.gdshader`. The Mobile renderer has no screen-space reflections.
+4. **Parallax relief**: High only, within 8 to 12 m. Height maps `*_height.png` were computed from the existing normal maps.
+5. **Translucency**: wave crests (`main.gdshader`), seaweed, kelp. Estimated thickness.
+6. **Sun shadows**: `mobile_performance.gd`. High 4 cascades to 110 m with a 4096 map; Balanced 2 to 60 m; Battery Saver 2 to 34 m.
+7. **Wakes**: `scripts/sea_wakes.gd` feeds up to 14 trail points to `main.gdshader`. One trail at a time: the fastest mover within 70 m of the camera.
+8. **Spray and mist**: `spray_mist.gdshader`, `scripts/sea_mist.gd`. 30 puffs on High, 16 on Balanced and Auto, none on Battery Saver.
+9. **Underwater light**: `caustic_light` everywhere; `underwater_lens.gdshader` sways the view on High only (one screen copy).
+10. **Sun shafts**: `scripts/god_rays.gd`, three pools of ribbons. Trees do not cut them.
+11. **Speed blur**: `scripts/speed_blur.gd`, High only, one screen copy while moving fast. The sharp area is an oval, not an object mask. `spray_streak.gdshader` stretches drops on all settings.
+
+High adds a second scene and shadow pass, parallax and screen copies; it is not meant for a 4 GB phone. Phone frame rate has not been measured.
+
+#### Living sky
+
+The photographed skies (day, morning, evening, moonlit clouds) keep their pictures, colours and brightness; the clouds in them now move.
+
+- **Drift:** each photograph turns slowly as one sheet, horizon included, so nothing is stretched after a long session. Day about 0.09 degrees a second in an ordinary breeze, night 0.11. Day and night wrap by whole turns. Morning and evening carry the sun's glow, so they stay within 0.055 of a turn (20 degrees) of their place and return to it while unseen.
+- **Shape:** `cloud_flow()` in `SkyMaterial.gdshader` bends the picture with a smooth travelling field, lets high thin cloud outrun the sheet and far low banks lag, and raises the cumulus tops. Two samples of one photograph half a cycle (20 s) apart are cross-faded, with the phase varied over the sky so edges form and dissolve without a common pulse.
+- **Light:** soft brighter and darker patches (at most 5.5 percent) pass over grey and white cloud, not over blue sky. Stars and moon are untouched. The mask that thins the night clouds slides slowly past them.
+- **Wind:** `ocean_atmosphere.gd` sets `SkyDome.cloud_pace` (0.8 to 3) from `RainSystem.wind_velocity()`; a gale drives the clouds faster.
+- **Cost:** two photo samples when one photograph is showing; one of each while two are blending (`SkyDome` fades the second out over 8 s); one on Battery Saver (`SkyDome.cloud_detail = false`) and in the light-probe pass. A narrow strip at each photograph's edge takes one more look per sample. No loops and no new textures.
+- **Uniforms:** `pano_drift` (day, morning, evening, night, in turns) and `cloud_motion` (looping 20 minute clock, detail, wind side), both written by `SkyDome._move_panoramas()`. `ocean.gd` passes `pano_drift` to `shaders/main.gdshader`, so the water mirrors the turned sky. The old `pano_cloud_x` is gone.
+- Nothing is saved. Drifting cloud shadows on sea and land do not exist.
+
+#### Trees and plants
+
+**Real palm crowns and tree leaves (item 45)**
+
+- **Coconut palms.** `tools/modelling/build_palm_crowns.py` (numpy, Pillow) keeps the owner's trunk, collar, fibre and nuts and grows new crowns: 21 fronds and 3 dead hanging ones on each stem, 84 folded leaflets on each side, arched and slightly twisted stalks, drooping and torn older fronds, an upright young spear. It writes `models/coconut_palm_grown.glb` (two stems, islands) and `coconut_palm_grown_single.glb` (planted), and bakes `textures/foliage/palm_frond.png`. The owner's `coconut_palm.glb` stays unchanged and is its source; the game no longer loads its leaf textures.
+- **Nodes.** `leafs` (every leaflet) is drawn near, `leafs_far` (curved cards of the same fronds) beyond; `leafs_shade` only throws the near crown's shadow. Range by quality: `CROWN_NEAR` in `vegetation_visual.gd` (8 m Low, 12 Medium, 17 High, 24 Ultra), refreshed by `mobile_performance.refresh_foliage()`. One draw less per palm than before. Anything that sets `visibility_range_end` on a whole tree must leave out the group `palm_crown` except `leafs_far`.
+- **Heights** are measured to `CROWN_BOX`, where the first model ended, so tree sizes, fruit places, trunk colliders and saves are the same as before. Cutting a trunk uses the far cards only (`wood_split.parts_of`).
+- **`palm_leaf.gdshader`**: `grown` reads COLOR (brightness, dryness, open sky, looseness) and UV2 (place along the frond, wind phase); `card` is the far picture. Fronds bend with `world_wind`, leaflets shiver, the sun shines through the blade but not the stalk.
+- **Broadleaf trees.** `tools/modelling/build_leaf_sprays.py` models twigs of curved 3D leaves with a depth buffer and photographs them into `textures/foliage/spray_*.png` and `frond.png` (fern). `tree_species_visual._spray()` puts them on bent, mirrored cards (4 triangles, shared corners); inner and lower leaves are darker. Trunks, limbs and fruit places use the same random order as before.
+- **Banana** leaves and stem use the photographed leaf in `coastal_tree_atlas.png`; **shore trees** carry bent sprays along each branch and a dome at the top instead of 54 flat ribbons.
+- All artwork is original; no outside assets were added.
+
 ### Island side missions and search parties (2026-12-24)
 
 - **Offers** (`scripts/island_missions.gd`, player child `IslandMissions`): standing on an island offers its next job from chapter level 2, with a signal post, one gold marker with distance (the island direction diamond hides while it shows), and a small card under the story card. Walking to the post accepts; tapping the card hides it until the survivor comes back to the island.
@@ -188,6 +334,7 @@ Verification: new `tests/arm_grip_smoke.gd` 13/0, food action 38/0 (bite check n
 
 The owner asked for more fishing and eating animation and for the swimming, underwater and ocean sounds to be completely replaced and to match the movements.
 
+- **Current sounds (2026-12-25)**: strokes, water entry (three versions, plus `plunge` and `surface`), treading, fish splashes and darts and `underwater_bed.ogg` are now cut from CC0 recordings (see `audio/licenses`); the text below describes the older generated set, which still supplies the other files.
 - **Sounds** (`audio/water/`, made by `tools/generate_water_audio.py`): three surface swim strokes and two underwater strokes, water entry, treading water, line whoosh, float plop, two nibbles, two fish splashes, a reel ratchet turn, three chews, a swallow, and two 22,050 Hz Ogg loops: `ocean_waves.ogg` (swells, cresting whitewash, foam fizz, water slapping the raft) and `underwater_bed.ogg` (pressure hum, muffled waves overhead, reef crackle, distant bubbles). The old ocean MP3, swim stroke, water entry and underwater loop are deleted. Levels were matched to the old files: the ocean plays at `OCEAN_LEVEL_DB` −37 dB and the underwater bed at 0.17 linear on Master (it already sounds muffled, so only the Master muffle applies).
 - **Strokes follow the arms** (`player.gd` `_stroke_reached()`): in first person it watches the two swimming hands, in third person the `Wrist.L`/`Wrist.R` bones, and plays a stroke the frame a hand reaches its furthest forward point, the moment it enters the water. Under water it plays the muffled stroke. With no hands to follow (carrying) it falls back to the old steady beat. Floating still at the surface plays a quiet chest lap every 1.4 to 2.2 s.
 - **Fishing** (`survival_action.gd`, `survival_equipment.gd`): the cast raises the rod back over the shoulder, whips it forward (swing then line whoosh) and follows through. The float plops in, bobs with the waves, twitches with a plip on two nibbles (`NIBBLES`, 1.4 s and 0.75 s before the bite), then is pulled under with a splash. The reel is now 1.6 s (`FISH_REEL_DURATION`) with four handle turns, one ratchet sound per turn, and the rod jerks when the fish thrashes at 45%.
