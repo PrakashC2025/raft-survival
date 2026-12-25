@@ -96,10 +96,10 @@ class Gate extends StaticBody3D:
 	func is_awake() -> bool:                 # may it be opened now?
 		return temple.progress()==null or int(temple.progress().level)>=level_needed()
 	func interaction_caption() -> String:
-		return "CUT THE ROOTS %d/5"%(5-left) if is_awake() else "SEALED · OPENS IN LEVEL %d"%level_needed()
+		return "CUT THE ROOTS %d/5"%(5-left) if is_awake() else "SEALED · DEFEAT THE ROOT KING"
 	func instruction() -> String:
 		if is_awake(): return "ROOTS OVER THE GATE %d/5 · CUT WITH AXE OR SWORD, OR BURN WITH PLASMA"%(5-left)
-		return "SEALED BY LIVING ROOTS · OPENS IN LEVEL %d: %s · YOU ARE IN LEVEL %d"%[level_needed(),CHAPTER,int(temple.progress().level)]
+		return "SEALED BY LIVING ROOTS · THEY DIE WITH THE ROOT KING OF SPRING ISLE · FOLLOW YOUR MISSION: %s"%str(temple.progress().CHAPTERS[int(temple.progress().level)-1][0])
 	func tell(force := false) -> void:
 		if not force and Time.get_ticks_msec()<_next_word: return
 		_next_word = Time.get_ticks_msec()+3500

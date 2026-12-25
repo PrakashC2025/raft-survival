@@ -174,7 +174,7 @@ func advance_chapters() -> void:
 	while level < CHAPTERS.size() and chapter_complete():
 		level += 1
 	if level != previous:
-		player.call("_hud_toast", "LEVEL %d · %s" % [level, CHAPTERS[level - 1][0]])
+		player.call("_hud_toast", "NEW MISSION · %s" % CHAPTERS[level - 1][0])
 		player.call("_queue_save")
 		if bool(player.get("restoration_complete")): player.call_deferred("checkpoint",str(CHAPTERS[level-2][0]))
 

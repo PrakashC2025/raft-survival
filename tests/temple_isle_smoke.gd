@@ -105,7 +105,7 @@ func run() -> void:
 	var gate: StaticBody3D = temple.gate
 	var story := player.get_node("SurvivalProgression")
 	story.level = 3
-	check(not gate.is_awake() and gate.interaction_caption()=="SEALED · OPENS IN LEVEL %d"%gate.level_needed() and "THE BURIED TEMPLE" in gate.instruction() and "LEVEL 3" in gate.instruction(),"Before its chapter the gate says which level opens it")
+	check(not gate.is_awake() and gate.interaction_caption()=="SEALED · DEFEAT THE ROOT KING" and "ROOT KING" in gate.instruction() and not "LEVEL" in gate.instruction(),"Before its chapter the gate says what opens it")
 	check(gate.shake_tree(65.0,player.global_position,gate.global_position+Vector3.UP*1.4,"plasma") and gate.left==5 and gate.roots.any(func(root: Node) -> bool: return root.material_overlay!=null),"Plasma visibly burns the sealed roots, but they stay")
 	check(not gate.tool_hit(player,"Axe") and gate.left==5,"No blade opens the gate before its chapter")
 	story.level = gate.level_needed()

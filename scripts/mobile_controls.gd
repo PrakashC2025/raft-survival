@@ -849,7 +849,8 @@ func _layout() -> void:
 	_btn_help.size = Vector2.ONE * utility
 	_btn_cam.position = Vector2(utility_x - utility * 2.0 - gap * 2.0, utility_y)
 	_btn_cam.size = Vector2.ONE * utility
-	_btn_look.position = _btn_cam.position - Vector2(utility + gap, 0)
+	# Square screens have no room for a fourth button in that row.
+	_btn_look.position = _btn_cam.position - Vector2(utility + gap, 0) if vp.x > vp.y * 1.5 else _btn_help.position + Vector2(0, utility + gap)
 	_btn_look.size = Vector2.ONE * utility
 	queue_redraw()
 

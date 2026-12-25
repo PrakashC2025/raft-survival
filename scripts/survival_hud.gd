@@ -73,6 +73,9 @@ var _inspect_slot := -1
 var _bag_use_rect := Rect2()
 var _bag_equip_rect := Rect2()
 var _bag_detail_rect := Rect2()
+var _bag_drop_rect := Rect2()
+var _bag_delete_rect := Rect2()
+var _delete_asked := -1           # slot whose DELETE was tapped once
 var _mission_rect := Rect2()
 var _held_card_rect := Rect2()
 var _focus_label := ""
@@ -666,9 +669,13 @@ func _compute_layout() -> void:
 			if idx<HOTBAR_COUNT:rr.position.y+=18*bag_scale
 			_bag_slot_rects.append(rr)
 		_bag_detail_rect=Rect2(grid_origin+Vector2(grid_width+pad,0),Vector2(pw-grid_width-pad*3,phh-170*bag_scale))
-		_bag_equip_rect=Rect2(_bag_detail_rect.position.x+14*bag_scale,_bag_detail_rect.end.y-78*bag_scale,_bag_detail_rect.size.x-28*bag_scale,64*bag_scale)
-		_bag_use_rect=Rect2(_bag_equip_rect.position-Vector2(0,76*bag_scale),_bag_equip_rect.size)
+		_bag_equip_rect=Rect2(_bag_detail_rect.position.x+14*bag_scale,_bag_detail_rect.end.y-122*bag_scale,_bag_detail_rect.size.x-28*bag_scale,50*bag_scale)
+		var half:=(_bag_equip_rect.size.x-10*bag_scale)*.5
+		_bag_drop_rect=Rect2(_bag_equip_rect.position+Vector2(0,58*bag_scale),Vector2(half,50*bag_scale))
+		_bag_delete_rect=Rect2(_bag_drop_rect.position+Vector2(half+10*bag_scale,0),_bag_drop_rect.size)
+		_bag_use_rect=Rect2(_bag_equip_rect.position-Vector2(0,58*bag_scale),_bag_equip_rect.size)
 	else:
+		_bag_drop_rect=Rect2();_bag_delete_rect=Rect2()
 		_save_rect = Rect2()
 		_bag_detail_rect=Rect2();_bag_use_rect=Rect2();_bag_equip_rect=Rect2()
 
@@ -1202,6 +1209,40 @@ func _bag_hold_slot() -> int:
 	var actor:=_get_player()
 	return clampi(int(actor.active_slot_index),0,HOTBAR_COUNT-1) if actor!=null else 0
 
+## Why this item has to stay in the bag right now, or nothing.
+func _bag_hold_back(item: String) -> String:
+	var actor:=_get_player()
+	if actor==null:return ""
+	if item=="Exo Suit" and actor.get_node("ExoSuit").worn:return "TAKE THE SUIT OFF FIRST"
+	if item=="Diving Tank" and actor.get_node("SurvivalProgression").diving_tank:return "TAKE THE DIVING TANK OFF FIRST"
+	if actor.get_node("SurvivalServices").busy() or actor.get_node("FireActions").busy():return "FINISH WHAT YOU ARE DOING FIRST"
+	return ""
+
+## Puts the whole pile on the ground in front of the survivor; USE takes it back.
+func _drop_selection() -> void:
+	_delete_asked=-1
+	if _inspect_slot<0 or Inventory.slot_empty(_inspect_slot):return
+	var actor:=_get_player();var item:=Inventory.slot_item(_inspect_slot)
+	var why:=_bag_hold_back(item)
+	if why.is_empty() and is_instance_valid(actor.boat_vehicle):why="LEAVE THE BOAT TO DROP THINGS"
+	if not why.is_empty():actor.call("_hud_toast",why);return
+	var amount:=Inventory.slot_count(_inspect_slot)
+	actor.call("drop_on_ground",item,amount)
+	Inventory.discard(_inspect_slot);_after_removal("DROPPED %s x%d · USE PICKS IT UP AGAIN"%[ITEM_GUIDE.label(item).to_upper(),amount])
+
+## Gone for good, so it asks once more on the button itself.
+func _delete_selection() -> void:
+	if _inspect_slot<0 or Inventory.slot_empty(_inspect_slot):return
+	var item:=Inventory.slot_item(_inspect_slot);var why:=_bag_hold_back(item)
+	if not why.is_empty():_get_player().call("_hud_toast",why);return
+	if _delete_asked!=_inspect_slot:_delete_asked=_inspect_slot;queue_redraw();return
+	Inventory.discard(_inspect_slot);_after_removal("REMOVED "+ITEM_GUIDE.label(item).to_upper())
+
+func _after_removal(words: String) -> void:
+	_delete_asked=-1;_refresh_selection_after_move()
+	var actor:=_get_player()
+	actor.call("_hud_toast",words);actor.call("_queue_save");queue_redraw()
+
 func _activate_bag_primary() -> void:
 	if _inspect_slot<0 or Inventory.slot_empty(_inspect_slot):return
 	var item:=Inventory.slot_item(_inspect_slot)
@@ -1315,6 +1356,9 @@ func _handle_bag_input(event: InputEvent) -> void:
 				_consume_input()
 				return
 			if _bag_use_rect.has_point(touch.position):_activate_bag_primary();_consume_input();return
+			if _bag_drop_rect.has_point(touch.position):_drop_selection();_consume_input();return
+			if _bag_delete_rect.has_point(touch.position):_delete_selection();_consume_input();return
+			_delete_asked=-1
 			if _bag_equip_rect.has_point(touch.position):_use_bag_selection(false);_consume_input();return
 			if _close_rect.has_point(touch.position) or not _panel_rect.has_point(touch.position):
 				_bag_open = false
@@ -1736,7 +1780,7 @@ func _draw_trip_card() -> void:
 
 ## A titan fight clears the screen: only health, weapon and the giant matter.
 ## News that can wait until a boss fight is over.
-const NOT_NOW := ["DRIFT CARGO","SHARK HEADING","SHARK BIT","SHARK DRIVEN","THE SHARK","FOUNDATION BROKEN","A BOTTLE","TREASURE NEARBY","ISLAND EXPLORED","LEVEL ","TORCH WET"]
+const NOT_NOW := ["DRIFT CARGO","SHARK HEADING","SHARK BIT","SHARK DRIVEN","THE SHARK","FOUNDATION BROKEN","A BOTTLE","TREASURE NEARBY","ISLAND EXPLORED","NEW MISSION","TORCH WET"]
 func _titan_fight() -> bool: return get_tree().get_first_node_in_group("titan")!=null
 
 func _draw_mission() -> void:
@@ -2242,6 +2286,8 @@ func _draw_bag_details() -> void:
 	_draw_paragraph(destination,Rect2(Vector2(origin.x,_bag_use_rect.position.y-44*scale_factor),Vector2(rect.size.x-36*scale_factor,40*scale_factor)),maxi(11,int(13*scale_factor)),Color(.66,.82,.85),2)
 	_draw_pause_button(_bag_use_rect,_bag_primary_caption(item),true)
 	_draw_pause_button(_bag_equip_rect,"HOLD ITEM · SLOT %d"%(hold_slot+1),true)
+	_draw_pause_button(_bag_drop_rect,"DROP",false)
+	_draw_pause_button(_bag_delete_rect,"SURE? TAP AGAIN" if _delete_asked==_inspect_slot else "DELETE",false)
 
 func _draw_paragraph(value: String, rect: Rect2, font_size: int, color: Color, max_lines: int=3) -> void:
 	var font:=ThemeDB.fallback_font

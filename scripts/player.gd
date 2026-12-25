@@ -667,6 +667,8 @@ func _is_sand_surface_hit() -> bool:
 	while current != null:
 		if current.is_in_group("wild_plant"): return false
 		if current.is_in_group("biome_resource"):return false
+		# A fire, a machine or a box built on the island is not the sand under it.
+		if current.has_method("interact_survival") and not current.is_in_group("seabed"): return false
 		if current.name.begins_with("Palm") or current.name.begins_with("IslandGrass") \
 				or current.name.begins_with("IslandBeacon"):
 			return false
@@ -1021,7 +1023,13 @@ func _update_aim() -> void:
 	var ray_origin := camera.global_position
 	var ray_dir := -camera.global_transform.basis.z
 	var ray_end := ray_origin + ray_dir * AIM_DISTANCE
-	var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_end)
+	var third := is_third_person()
+	# Reach is measured from the survivor, not from the camera behind them, so
+	# every action works the same in every view. What stands between the camera
+	# and the survivor is not aimed at either.
+	var eye := cam_pivot.global_position if third else ray_origin
+	var start := ray_origin + ray_dir * maxf(0.0, (global_position - ray_origin).dot(ray_dir) - 0.35) if third else ray_origin
+	var query := PhysicsRayQueryParameters3D.create(start, ray_end)
 	query.collision_mask = 3
 	query.exclude = [get_rid()]
 	var result := space_state.intersect_ray(query)
@@ -1030,13 +1038,87 @@ func _update_aim() -> void:
 		aim_point = result.position
 		aim_normal = result.normal
 		aim_collider = result.collider as Node3D
-		aim_distance = ray_origin.distance_to(result.position)
+		aim_distance = eye.distance_to(result.position)
 	else:
 		aim_valid = false
 		aim_point = ray_end
 		aim_normal = -ray_dir
 		aim_collider = null
 		aim_distance = AIM_DISTANCE
+	if third: _reach_for_near(space_state, eye)
+
+## In third person the crosshair often passes over what stands at the
+## survivor's feet. When it rests on nothing usable, the nearest usable thing
+## in front of them is taken instead.
+var _near_thing: Node3D
+var _near_wait := 0
+func _reach_for_near(space: PhysicsDirectSpaceState3D, eye: Vector3) -> void:
+	if build_mode or _editing != null or is_swimming or is_instance_valid(boat_vehicle) or (get_node("ExoSuit").flying):
+		_near_thing = null; return
+	if aim_valid and aim_distance <= PICKUP_RANGE and _usable_with(aim_collider, active_item): _near_thing = null; return
+	_near_wait -= 1
+	if _near_wait <= 0:
+		_near_wait = 6
+		_near_thing = _find_near_thing(space)
+	if not is_instance_valid(_near_thing) or not _near_thing.is_inside_tree(): return
+	var middle := _middle_of(_near_thing)
+	var query := PhysicsRayQueryParameters3D.create(eye, eye + (middle - eye) * 1.25, 3, [get_rid()])
+	var hit := space.intersect_ray(query)
+	if hit.is_empty() or hit.collider != _near_thing: return
+	aim_valid = true
+	aim_point = hit.position
+	aim_normal = hit.normal
+	aim_collider = _near_thing
+	aim_distance = eye.distance_to(aim_point)
+
+func _middle_of(body: Node3D) -> Vector3:
+	for child in body.get_children():
+		if child is CollisionShape3D and not child.disabled: return child.global_position
+	return body.global_position
+
+func _find_near_thing(space: PhysicsDirectSpaceState3D) -> Node3D:
+	var look := -camera.global_basis.z
+	look.y = 0.0
+	look = look.normalized()
+	var ball := SphereShape3D.new()
+	ball.radius = 1.7
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = ball
+	query.collision_mask = 3
+	query.exclude = [get_rid()]
+	query.transform = Transform3D(Basis.IDENTITY, global_position + look * 1.2)
+	var best: Node3D = null
+	var least := INF
+	for found in space.intersect_shape(query, 24):
+		var body := found.collider as Node3D
+		if body == null or not _usable_with(body, active_item): continue
+		var to := _middle_of(body) - global_position
+		to.y = 0.0
+		var ahead := to.normalized().dot(look)
+		if to.length() > .5 and ahead < .35: continue
+		var score := to.length() * (1.6 - ahead * .6)
+		if score < least: least = score; best = body
+	return best
+
+## Does USE do something with this body for the item in the hand?
+func _usable_with(body: Node, item: String) -> bool:
+	var tool := item in ["Pickaxe", "Axe", "Shovel", "Spear"]
+	if tool or item in ["Paddle", "Anchor", "Bow", "Power Sword", "Wire"] or item in preload("res://scripts/weapon_visual.gd").GUNS:
+		if not tool: return body != null and body.is_in_group("animal_carcass")
+	var step := 0
+	while body != null and step < 7:
+		if body.is_in_group("animal_carcass") or body.is_in_group("interactable_boat") or body.is_in_group("boat_workshop") \
+				or body.is_in_group("drift_cache") or body.is_in_group("message_bottle") or body.is_in_group("story_prop"): return true
+		if body.has_method("tool_hit") and preload("res://scripts/wood_split.gd").cuts(item, str(body.get("required_tool"))): return true
+		if not tool or item == "Shovel":
+			if body is PlantInstance: return int(body.get("_stage")) >= PlantInstance.Stage.MATURE
+		if not tool:
+			if body.is_in_group("seabed"): return false
+			if body.has_method("interact_survival") or "toggle" in body or body is Planter: return true
+			if body.is_in_group("debris"): return body.get("collected") != true
+		body = body.get_parent()
+		step += 1
+	return false
 
 # ============================================================
 # PHYSICS PROCESS
@@ -1632,6 +1714,15 @@ func _valid_fishing_cast() -> bool:
 	return clear
 
 
+## Sets a pile from the bag down a step ahead, on whatever is there.
+func drop_on_ground(item: String, amount: int) -> void:
+	var ahead := global_position - global_basis.z * 1.3
+	var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * .4, ahead + Vector3.UP * .4, 1, [get_rid()])
+	var space := get_world_3d().direct_space_state
+	if not space.intersect_ray(ray).is_empty(): ahead = global_position
+	var ground := space.intersect_ray(PhysicsRayQueryParameters3D.create(ahead + Vector3.UP * .6, ahead + Vector3.DOWN * 6.0, 1, [get_rid()]))
+	_spawn_item_pickup(item, amount, (ground.position if not ground.is_empty() else ahead) + Vector3.UP * .15)
+
 func _spawn_item_pickup(item_name: String, amount: int, at: Vector3) -> void:
 	if amount <= 0:
 		return
@@ -1778,7 +1869,7 @@ func _plant_on_ground() -> bool:
 	if crop=="" or not Inventory.has(active_item,1) or not _is_sand_surface_hit():return false
 	var island:=_find_island_ancestor(aim_collider)
 	if island==null or aim_point.y<0.4 or aim_normal.y<0.82:
-		_hud_toast("PLANT ON DRY, LEVEL ISLAND GROUND")
+		_hud_toast("PLANT ON DRY, FLAT ISLAND GROUND")
 		return false
 	if get_tree().get_nodes_in_group("ground_plot").size()>=64:
 		_hud_toast("HARVEST AN EXISTING GROUND CROP FIRST");return false
@@ -6424,7 +6515,7 @@ func _try_build() -> void:
 	# The placement solver owns grid, support and overlap validation. Some
 	# supported pieces intentionally use a deck point instead of a socket.
 	if not Inventory.recipe_unlocked(piece_name):
-		_hud_toast("LOCKED · COMPLETE YOUR LEVEL MISSION")
+		_hud_toast("LOCKED · FINISH YOUR CURRENT MISSION FIRST")
 		return
 	if not Inventory.can_afford(piece_name):
 		var needed: PackedStringArray = []
@@ -6549,7 +6640,7 @@ func _try_build() -> void:
 func _build_on_land(piece_name: String) -> void:
 	var answer := _ghost_land
 	if not Inventory.recipe_unlocked(piece_name):
-		_hud_toast("LOCKED · COMPLETE YOUR LEVEL MISSION");return
+		_hud_toast("LOCKED · FINISH YOUR CURRENT MISSION FIRST");return
 	var spots: Array = answer.get("tiles",[_ghost_transform])
 	var scene: PackedScene = build_pieces[BUILD_RECIPE_NAMES.find(piece_name)]
 	var land := get_node("LandBuilder")
@@ -7427,7 +7518,7 @@ func _resolve_fishing_net() -> Dictionary:
 		return {"valid":false,"transform":solved}
 	var net_ocean:=get_tree().get_first_node_in_group("ocean")
 	if net_ocean==null or absf(solved.origin.y-float(net_ocean.call("get_height",solved.origin)))>.85:
-		_diag["invalid_reason"]="HANG THE NET AT SEA LEVEL"
+		_diag["invalid_reason"]="HANG THE NET AT THE WATER LINE"
 		return {"valid":false,"transform":solved}
 	return {"valid":true,"transform":solved,"support":support,"socket":null}
 

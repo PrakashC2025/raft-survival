@@ -8,11 +8,14 @@ func _ready() -> void:
 func busy() -> bool:return not pending.is_empty()
 func start(kind: String,target: Node3D=null) -> bool:
 	var service:=player.get_node("SurvivalServices")
-	if busy() or service._blocked() or service.is_modal() or service.busy() or player.is_swimming:return false
+	if busy() or service._blocked() or service.is_modal() or service.busy():return false
+	if player.is_swimming:player.call("_hud_toast","GET OUT OF THE WATER FIRST");return false
 	if kind not in ["ignite_fire","snuff_fire","torch_light","torch_off","torch_mount","torch_kindle"]:return false
 	# A mount spot is checked against its own reach; a wide wall's centre can sit further away.
 	var reach:=4.2 if kind=="torch_mount" else 3.5
-	if target!=null and (not is_instance_valid(target) or not target.is_inside_tree() or target.is_queued_for_deletion() or player.global_position.distance_to(target.global_position)>reach):return false
+	if target!=null and (not is_instance_valid(target) or not target.is_inside_tree() or target.is_queued_for_deletion() or player.global_position.distance_to(target.global_position)>reach):
+		if is_instance_valid(target):player.call("_hud_toast","STEP A LITTLE CLOSER")
+		return false
 	if kind in ["ignite_fire","snuff_fire"] and (target==null or not (target.is_in_group("campfire") or target.is_in_group("wall_torch"))):return false
 	if kind.begins_with("torch_") and (str(player.active_item) not in ["Torch","Burning Torch"] or not Inventory.has(str(player.active_item),1)):return false
 	if kind=="torch_off" and not player.get_node("SurvivalProgression").is_held_lit():return false
@@ -56,11 +59,13 @@ func _process(delta: float) -> void:
 	var action:=player.get_node("SurvivalAction")
 	var service:=player.get_node("SurvivalServices")
 	if service._blocked() or service.is_modal() or Stats.damage_revision!=pending.damage or player.is_swimming:
+		if Stats.damage_revision!=pending.damage:player.call("_hud_toast","INTERRUPTED · YOU WERE HIT · TRY AGAIN")
 		cancel();return
 	if not pending.committed:
 		var raft:=pending.raft as Node3D
 		var at: Vector3=raft.to_local(player.global_position) if is_instance_valid(raft) else player.global_position
-		if at.distance_squared_to(pending.start)>1 or str(player.active_item)!=pending.item or action.kind!=pending.kind:
+		if at.distance_squared_to(pending.start)>1:player.call("_hud_toast","STOPPED · STAND STILL WHILE YOU DO THIS");cancel();return
+		if str(player.active_item)!=pending.item or action.kind!=pending.kind:
 			cancel();return
 		var target: Variant=pending.target
 		if target!=null and (not is_instance_valid(target) or target.is_queued_for_deletion() or not target.is_inside_tree() or player.global_position.distance_to(target.global_position)>(4.2 if pending.kind=="torch_mount" else 3.5)):

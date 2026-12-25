@@ -294,6 +294,14 @@ func drop_into(from_idx: int, to_idx: int) -> void:
 	emit_signal("changed")
 
 
+## Empties one slot for good; the caller has already asked.
+func discard(idx: int) -> void:
+	_ensure_slots()
+	if slot_empty(idx): return
+	slots[idx] = {}
+	_recompute()
+	emit_signal("changed")
+
 func swap_slots(a: int, b: int) -> void:
 	_ensure_slots()
 	if a == b or a < 0 or a >= slots.size() or b < 0 or b >= slots.size():

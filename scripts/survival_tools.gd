@@ -33,7 +33,7 @@ func _raft() -> Node3D:
 func target() -> Node3D:
 	if player.active_item=="Spear":
 		var animal: Node3D=player.call("_get_aimed_shark")
-		return animal if animal!=null and player.aim_distance<=5.2 and animal.global_position.distance_to(player.camera.global_position)<5.5 else null
+		return animal if animal!=null and player.aim_distance<=5.2 and animal.global_position.distance_to(player.cam_pivot.global_position)<5.5 else null
 	if not player.aim_valid or not is_instance_valid(player.aim_collider) or player.aim_distance>3.5:return null
 	var node := player.aim_collider as Node
 	while node!=null:
