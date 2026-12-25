@@ -261,6 +261,7 @@ static func item_color(item: String) -> Color:
 
 
 static func item_icon(c: CanvasItem, item: String, center: Vector2, r: float) -> void:
+	if item=="Nova":preload("res://scripts/nova_panel.gd").draw_face(c,center,r*.82);return
 	if item == "Banana Leaf" or item.begins_with("Leaf Plate "):
 		var points := PackedVector2Array([center+Vector2(-r,0),center+Vector2(-r*.45,-r*.45),center+Vector2(r*.55,-r*.32),center+Vector2(r,0),center+Vector2(r*.40,r*.42),center+Vector2(-r*.6,r*.32)])
 		c.draw_colored_polygon(points,Color(.21,.46,.075))

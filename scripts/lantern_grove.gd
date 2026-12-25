@@ -81,4 +81,4 @@ func _process(delta: float) -> void:
 		progress.record("grove:seen")
 		var overlay := player.get_node_or_null("CanvasLayer/CombatHUD")
 		if overlay!=null:
-			for entry in preload("res://scripts/story_radio.gd").GROVE[0 if progress.reached("THE DROWNED ISLANDS") else 1]: overlay.say(entry[0],entry[1])
+			for entry in preload("res://scripts/story_radio.gd").GROVE[0]: overlay.say(entry[0],entry[1])

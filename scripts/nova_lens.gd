@@ -1,8 +1,8 @@
 extends Control
 ## What the survivor can tell about the thing in front of them.
-##  - Before Nova: a torn page of field notes with the signs a careful person
+##  - With Nova folded up in the bag: a torn page of field notes with the signs a careful person
 ##    looks for (birds, sap, thorns). It never says "poison"; the player decides.
-##  - With Nova: brackets lock on, a scan line runs down, and a clean card names
+##  - With Nova beside you: brackets lock on, a scan line runs down, and a clean card names
 ##    it in English and Tamil with a verdict and what it gives.
 ##  - Eating or scanning something once makes it known for good.
 ## It also marks the few things the story needs now with a soft pulsing diamond,
@@ -52,12 +52,12 @@ func _ready() -> void:
 	player = get_parent().get_parent() as CharacterBody3D
 
 func progress() -> Node: return player.get_node_or_null("SurvivalProgression")
+## NOVA is there from the first minute, so the clean card always is. The torn
+## page stays for a time when it is folded up in the bag.
 func has_nova() -> bool:
-	var story := progress()
-	if story==null: return false
-	for index in story.CHAPTERS.size():
-		if story.CHAPTERS[index][0]=="THE DROWNED ISLANDS": return int(story.level)>=index+1
-	return false
+	var director := player.get_node_or_null("RobotDirector") if is_instance_valid(player) else null
+	var nova: Node3D = director.nova() if director!=null else null
+	return nova==null or not nova.carried
 func knows(key: String) -> bool: return progress()!=null and int(progress().events.get("known:"+key,0))>0
 func learn(key: String) -> void:
 	if progress()!=null and not knows(key):

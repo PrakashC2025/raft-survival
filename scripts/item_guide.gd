@@ -88,6 +88,7 @@ static func category(item: String) -> String:
 	return "Materials"
 
 static func purpose(item: String) -> String:
+	if item=="Nova":return "Your robot friend, folded up small."
 	if item.begins_with("Leaf Plate "):return "Cooked food on a banana leaf plate. Use to eat; the leaf is discarded with the serving."
 	if PURPOSES.has(item):return str(PURPOSES[item])
 	return HINTS.for_item(item)
@@ -109,6 +110,7 @@ static func benefit(item: String) -> String:
 	return "%s %s · %s"%[FOOD.BUFFS[found[0]].name,FOOD.buff_time(found[1]),FOOD.BUFFS[found[0]].effect]
 
 static func quick_action(item: String) -> String:
+	if item=="Nova":return "Use to let NOVA out"
 	if item in ["Rope","Rope Gun"]:return "Aim at floating salvage · CAST · RETURN recalls"
 	if item=="Spear":return "Tap to stab · Hold, aim, release to throw"
 	if item in ["Salvage Pistol","Scrap Rifle","Arc Cannon"]:return "Hold FIRE to shoot · AIM to steady · RELOAD (R)"

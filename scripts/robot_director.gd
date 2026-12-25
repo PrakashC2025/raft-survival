@@ -20,8 +20,6 @@ var _story_wait := 0.0
 var _story_name := ""
 var _shake := 0.0
 var _nova: Node3D
-var _nova_wait := 0.0
-var _nova_age := 0.0
 var _fight_quiet := 99.0
 var _finishing: Node3D
 
@@ -582,62 +580,28 @@ func robot_down(robot: Node3D) -> void:
 	drop_health(robot.chest(),life[0],life[1])
 	if robot.species=="Warden": slow(.22,1.6)
 	elif robots().is_empty(): slow(.45,.35)
+	if is_instance_valid(_nova) and robots().is_empty(): _nova.celebrate(3.0 if robot.species=="Warden" else 1.2)
 	player.get_node("SurvivalProgression").call("record","robot:"+robot.species)
 	player.call("_queue_save")
 
 # -------------------------------------------------------------------- NOVA
-## The first scout's reprogrammed brain: a palm-sized drone that marks and
-## shoots machines. It never takes a kill in one hit and never needs care.
-func _fly_nova(delta: float) -> void:
-	var owned := _restored and _reached("THE DROWNED ISLANDS")
-	if not owned or is_instance_valid(player.boat_vehicle):
-		if is_instance_valid(_nova): _nova.hide()
-		return
-	if not is_instance_valid(_nova):
-		_nova = VISUAL.skimmer()
-		_nova.name = "Nova"
-		_nova.scale = Vector3.ONE*.24
-		_nova.top_level = true
-		add_child(_nova)
-		_nova.global_position = player.global_position+Vector3(1,1.4,0)
-		for part in _nova.find_children("*","MeshInstance3D",true,false): part.set_instance_shader_parameter("tint",Color(.05,.62,1.0,1.0))
-	_nova_age += delta
-	var underwater: bool = player.is_swimming
-	_nova.visible = not underwater and Stats.health>0.0
-	var side: Vector3 = player.global_basis.x*(.95 if int(player.cam_mode)!=0 else 1.05)-player.global_basis.z*(.1 if int(player.cam_mode)!=0 else 1.9)
-	var goal: Vector3 = player.global_position+side+Vector3.UP*(1.15+sin(_nova_age*1.8)*.06)
-	# Stay on the survivor's side of any wall.
-	var eye: Vector3 = player.cam_pivot.global_position
-	var ray := PhysicsRayQueryParameters3D.create(eye,goal,1,[player.get_rid()])
-	var stop := player.get_world_3d().direct_space_state.intersect_ray(ray) if player.is_inside_tree() else {}
-	if not stop.is_empty(): goal = Vector3(stop.position)+Vector3(stop.normal)*.25
-	if _nova.global_position.distance_to(goal)>14.0: _nova.global_position = goal
-	_nova.global_position = _nova.global_position.lerp(goal,1.0-exp(-5.5*delta))
-	_nova.get_node("RotorL").rotation.y += delta*48.0
-	_nova.get_node("RotorR").rotation.y -= delta*48.0
-	var target: Node3D = null
-	var best := 26.0
-	for robot in robots():
-		var distance: float = robot.global_position.distance_to(player.global_position)
-		if distance<best: best = distance;target = robot
-	var look: Vector3 = target.chest() if target!=null else _nova.global_position-player.global_basis.z*4.0
-	var to := look-_nova.global_position
-	if Vector2(to.x,to.z).length()>.05: _nova.rotation.y = lerp_angle(_nova.rotation.y,atan2(-to.x,-to.z),1.0-exp(-7.0*delta))
-	_nova_wait -= delta
-	if target==null or _nova_wait>0.0 or underwater or _blocked(): return
-	_nova_wait = 1.5
-	var from := _nova.global_position
-	var sight := PhysicsRayQueryParameters3D.create(from,look,1,[player.get_rid()])
-	if not player.get_world_3d().direct_space_state.intersect_ray(sight).is_empty(): return
-	effects.tracer(from,look,Color(.25,.75,1,.9),.03,.09)
-	target.take_hit(5.0,target.chest(),_nova)
+## The survivor's companion from the first minute (scripts/nova_robot.gd); its
+## beam comes back with the chapter THE DROWNED ISLANDS.
+func _fly_nova(_delta: float) -> void:
+	if is_instance_valid(_nova): return      # built while the loading picture is up
+	_nova = preload("res://scripts/nova_robot.gd").new()
+	_nova.player = player;_nova.director = self
+	add_child(_nova)
+	var loaded: Variant = Inventory.loaded_meta.get("robots",{})
+	_nova.restore_state(loaded.get("nova") if loaded is Dictionary else null)
+func nova() -> Node3D: return _nova
 
 # -------------------------------------------------------------------- save
 func save_state() -> Dictionary:
 	if not _restored:
 		var loaded: Variant = Inventory.loaded_meta.get("robots",{})
 		return loaded.duplicate(true) if loaded is Dictionary else {}
-	return {"next_raid":next_raid,"kills":kills,"raids":raids,"stand_down":stand_down}
+	return {"next_raid":next_raid,"kills":kills,"raids":raids,"stand_down":stand_down,"nova":_nova.save_state() if is_instance_valid(_nova) else {}}
 static func _number(value: Variant, fallback: float, low: float, high: float) -> float:
 	return clampf(float(value),low,high) if (value is int or value is float) and is_finite(float(value)) else fallback
 func restore_state(data: Variant) -> void:

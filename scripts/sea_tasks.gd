@@ -111,7 +111,7 @@ func _begin_sky(index: int) -> void:
 	base = int(_progress().events.get(TASKS[index].event,0))
 	var overlay := player.get_node("CanvasLayer/CombatHUD")
 	var radio := preload("res://scripts/story_radio.gd")
-	for entry in (radio.SKY_NOVA if _progress().reached("THE DROWNED ISLANDS") else radio.SKY_ALONE)[when]: overlay.say(entry[0],entry[1])
+	for entry in radio.SKY_NOVA[when]: overlay.say(entry[0],entry[1])
 	if when=="eclipse": player.get_node("RobotDirector").raid(2,2.0)
 	player.call("_queue_save")
 
@@ -144,7 +144,6 @@ func _pay() -> void:
 ## Nova speaks up when the survivor needs something, rarely enough to stay kind.
 func _look_after(step: float) -> void:
 	for key in _care.keys(): _care[key] = maxf(0.0,float(_care[key])-step)
-	if not bool(_progress().call("reached","THE DROWNED ISLANDS")): return
 	var overlay := player.get_node("CanvasLayer/CombatHUD")
 	if overlay.talking() or player.get_node("RobotDirector").fighting(): return
 	var sky := get_tree().current_scene.get_node_or_null("Sky3D")

@@ -189,6 +189,7 @@ func gameplay_input_blocked() -> bool:
 	if actor!=null and actor.has_node("SurvivalServices") and actor.get_node("SurvivalServices").is_modal():return true
 	if actor!=null and actor.has_node("SecretLab") and actor.get_node("SecretLab").is_modal():return true
 	if actor!=null and actor.has_node("Cinematics") and (actor.get_node("Cinematics").busy() or actor.get_node("Cinematics").choosing()):return true
+	if actor!=null and actor.has_node("CanvasLayer/NovaPanel") and actor.get_node("CanvasLayer/NovaPanel").is_open():return true
 	return _trip_skipping() or GameSettings.is_open or _vitals_open or _map_open or _craft_open or _bag_open or _paused or _death_open
 
 func _trip_skipping() -> bool:
@@ -511,6 +512,8 @@ func claims_touch(pos: Vector2) -> bool:
 		return true
 	if _hud_craft_rect.has_point(pos) or _hud_map_rect.has_point(pos):
 		return true
+	var nova:=get_node_or_null("../NovaPanel")
+	if nova!=null and nova.button.has_point(pos):return true
 	if _rope_slot_rect.has_point(pos) or _more_rect.has_point(pos): return true
 	if _trip_skip_rect.has_point(pos):return true
 	var side:=_side_card()

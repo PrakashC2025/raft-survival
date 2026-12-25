@@ -22,6 +22,7 @@ func _process_modification() -> void:
 	var dodge := player.get_node_or_null("Dodge") if free else null
 	if dodge==null or not dodge.rolling() or player.get_node("PowerSword").striking(): _pose_hands()
 	if free: EXTRA.arms(self,rig,player)
+	if free: preload("res://scripts/talk_pose.gd").apply(self,rig,player)
 
 func _pose_hands() -> void:
 	var rig := get_skeleton()
