@@ -53,6 +53,7 @@ var _guide: Dictionary = {}
 var _guide_at := -1000
 var _known := false          # steps finished before this session are not paid again
 var _pay_wait := 0.0
+var _no_army := 0.0
 
 func _ready() -> void:
 	player = get_parent() as CharacterBody3D
@@ -85,6 +86,10 @@ func refresh() -> void:
 	_finish_steps(progress)
 	_speak(chapter)
 	_mark_island(_island_named(str(current.get("island",""))) if not current.is_empty() else null)
+	if current.get("event","")=="story:robot_war":
+		# Without the robot squad in the game the war cannot be fought; go on.
+		_no_army = 0.0 if player.has_node("RobotArmy") else _no_army+.4
+		if _no_army>10.0:progress.record("story:robot_war")
 	if current.has("kill"):
 		var key := "hunt:"+str(current.kill)
 		var base_key := "story_base:"+chapter
