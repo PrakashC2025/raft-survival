@@ -30,7 +30,7 @@ func _ready() -> void:
 	ears.heard.connect(answer);ears.failed.connect(_failed)
 	get_tree().on_request_permissions_result.connect(func(which: String, given: bool) -> void:
 		if "RECORD_AUDIO" in which and _asked: _asked = false;if given: begin() else: _failed("mic"))
-	_musing = randi()%TALK.MUSINGS.size()
+	_musing = Time.get_ticks_usec()%TALK.MUSINGS.size()
 
 func _hud() -> Node: return player.get_node("CanvasLayer/CombatHUD")
 func _usable() -> bool:

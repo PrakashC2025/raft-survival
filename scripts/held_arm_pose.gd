@@ -96,6 +96,8 @@ func _pose_hands() -> void:
 	var aim := (player.get("camera") as Camera3D).global_basis.orthonormalized()
 	var target := player.global_transform*Vector3(0.30,0.18,0.0)-aim.z*0.32
 	var left_rest := player.global_transform*Vector3(-0.12,0.13,-0.39)
+	var right_work: Vector3 = player.global_transform*pose.right if acting else target
+	var left_work: Vector3 = player.global_transform*pose.left if acting else left_rest
 	if bool(player.get("is_swimming")):
 		# A swimmer lies in the water: the hands work in front of and below the
 		# shoulders where those are now. For a standing body that was over the head.
@@ -103,6 +105,9 @@ func _pose_hands() -> void:
 		var left_joint: Vector3 = rig.global_transform*rig.get_bone_global_pose(rig.find_bone("UpperArm.L")).origin
 		target = right_joint+player.global_basis*Vector3(.06,-.20,0)-aim.z*.36
 		left_rest = left_joint+player.global_basis*Vector3(.16,-.20,0)-aim.z*.42
+		if acting:                                   # the same reach, from the lying shoulders
+			right_work = right_joint+player.global_basis*(pose.right-Vector3(.17,.36,-.10))
+			left_work = right_joint+player.global_basis*(pose.left-Vector3(.17,.36,-.10))
 	# A tool that is not in use hangs from a loose arm that swings with the
 	# steps; the arm comes up when it works or aims.
 	var item := str(player.get("active_item"))
@@ -114,10 +119,10 @@ func _pose_hands() -> void:
 		hanging += player.global_basis*(Vector3(.05,.13,-.14) if player._gait_speed<4.0 else Vector3(.07,-.06,-.12))
 		target = target.lerp(hanging,smoothstep(0.0,1.0,_loose)*.88)
 	if acting:
-		target=target.lerp(player.global_transform*pose.right,pose.weight)
+		target=target.lerp(right_work,pose.weight)
 	_solve(rig,upper,lower,wrist,target,1.0)
 	if acting or str(player.get("active_item")) in TWO_HANDED:
-		var left_target: Vector3=player.global_transform*pose.left if acting else left_rest
+		var left_target: Vector3=left_work if acting else left_rest
 		_solve(rig,rig.find_bone("UpperArm.L"),rig.find_bone("LowerArm.L"),rig.find_bone("Wrist.L"),left_target,-1.0)
 	if acting and str(action.get("kind")) in ["drink","eat"]:
 		# Turn the palm around the cup rather than keeping the idle wrist roll.

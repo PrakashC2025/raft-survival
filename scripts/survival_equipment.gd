@@ -208,7 +208,12 @@ func shot_solution(fraction: float) -> Dictionary:
 		target=bird.global_position
 		var flock:=bird.get_meta("flock") as Node
 		if flock!=null and flock.has_method("bird_velocity"):
-			target+=Vector3(flock.call("bird_velocity",int(bird.get_meta("bird_index"))))*minf(origin.distance_to(target)/speed,1.5)
+			# A bird flies on while the arrow is on its way, and the way to it is not the
+			# way to where it was, so the flight time is worked out again a few times.
+			var flying:=Vector3(flock.call("bird_velocity",int(bird.get_meta("bird_index"))));var there:=target
+			for turn in 6:
+				var path:=ballistic_velocity(target-origin,speed);var flat:=Vector2(path.x,path.z).length()
+				target=there+flying*minf(Vector2(target.x-origin.x,target.z-origin.z).length()/maxf(flat,1.0),1.5)
 	return {"origin":origin,"target":target,"velocity":ballistic_velocity(target-origin,speed,2.4 if spear and submerged else 9.8)}
 
 static func ballistic_velocity(offset: Vector3,speed: float,gravity_value: float=9.8) -> Vector3:

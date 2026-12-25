@@ -112,7 +112,11 @@ func birds_and_bow_probe() -> void:
 	flock._time=10;flock._physics_process(0)
 	player.cam_mode=0;player.call("_apply_camera_mode");player.global_position=Vector3(0,6.2,-38)
 	inv.add("Bow",1);inv.add("Arrow",3);player.get_node("SurvivalServices").equip_owned("Bow");action.stop()
-	player.camera.global_position=Vector3(0,7,-38);player.camera.look_at(flock._birds[0].root.global_position);player.camera.current=true
+	# The flock spreads out differently every time: take one that is in sight.
+	var prey: Array=flock._birds.filter(func(bird):return bird.root.visible and bird.target.collision_layer!=0);prey.sort_custom(func(a,b):return a.root.global_position.distance_to(player.global_position)<b.root.global_position.distance_to(player.global_position))
+	var prey_at: Vector3=prey[0].root.global_position;var stand:=Vector3(player.global_position.x-prey_at.x,0,player.global_position.z-prey_at.z)
+	player.global_position=Vector3(prey_at.x,6.2,prey_at.z)+stand.normalized()*minf(stand.length(),22.0)
+	player.camera.global_position=player.global_position+Vector3.UP*.8;player.camera.look_at(prey_at);player.camera.current=true
 	var equipment:=player.get_node("SurvivalEquipment");equipment.set_physics_process(false);equipment.cooldown=0
 	var arrow_bounds: AABB=preload("res://scripts/vegetation_visual.gd").local_bounds(equipment._arrow_mesh)
 	check(absf(arrow_bounds.size.z-.72)<.01 and arrow_bounds.size.x<.10 and arrow_bounds.size.y<.10,"Imported arrows have a visible 72cm shaft aligned with the projectile direction")
