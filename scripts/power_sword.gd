@@ -38,14 +38,8 @@ func _ready() -> void:
 	_trail.mesh = ImmediateMesh.new()
 	_trail.top_level = true
 	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_trail.extra_cull_margin = 4.0
-	var ink := StandardMaterial3D.new()
-	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ink.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	ink.cull_mode = BaseMaterial3D.CULL_DISABLED
-	ink.vertex_color_use_as_albedo = true
-	_trail.material_override = ink
+	_trail.extra_cull_margin = 40.0
+	_trail.material_override = preload("res://scripts/combat_effects.gd").paint("fx_slash",{"both_ends":0.0})
 	add_child(_trail)
 
 func held() -> bool: return str(player.get("active_item"))==ITEM and Inventory.has(ITEM,1)
@@ -71,7 +65,7 @@ func _begin(move: Dictionary) -> void:
 	clock = 0.0
 	swings += 1
 	_landed = false;_next = false
-	_ribbon.clear()
+	if not _ribbon.is_empty(): _ribbon.append([])      # the last cut goes on fading while this one crosses it
 	var ahead := _facing()
 	player.velocity += ahead*float(move.push)
 	player.call("play_world_sfx",CONTACT.pick("swing"),-3.0)
@@ -132,8 +126,11 @@ func _land() -> void:
 		var damage := float(cut.damage)*edge
 		if target.has_method("take_hit"):
 			target.call("take_hit",damage,at,player);strong = true
-			if effects!=null: effects.sparks(at,-ahead,14,Color(.75,.92,1))
-		elif target.has_method("take_power"): target.call("take_power",damage,player.global_position)
+			if effects!=null: effects.cross_slash(at,-ahead,2.0+.012*damage)
+		elif target.has_method("take_power"):
+			target.call("take_power",damage,player.global_position)
+			if effects!=null: effects.slash(at,ahead.cross(Vector3.UP)*(1.0 if float(cut.twist)>=0.0 else -1.0)+Vector3.UP*.5,1.5)
+			if director!=null: director.show_damage(at,damage)
 		elif target.has_method("shake_tree"):
 			# A thin young tree goes down in one cut, a grown one in two.
 			var high: Variant = target.get("tree_height")
@@ -152,7 +149,7 @@ func _land() -> void:
 	if effects!=null and effects.surfaces!=null: _mark_path(chest,effects,struck.is_empty())
 	if director!=null and not struck.is_empty():
 		director.shake(.42 if strong and float(cut.damage)>80.0 else .22)
-		if strong and float(cut.damage)>80.0: director.slow(.35,.10)
+		director.hit_stop(.085 if float(cut.damage)>80.0 else .045)
 	if director!=null and director.has_method("noise"): director.noise()
 
 ## Follows the edge through the air: where it meets ground it leaves a furrow
@@ -277,23 +274,38 @@ func pose() -> Dictionary:
 	one.view_pos = (hand-REST_HAND)*Vector3(.75,.75,.55)+Vector3(-.06,-.02,-.06)
 	return one
 
-## A bright ribbon follows the outer half of the blade while it cuts.
-func _process(_delta: float) -> void:
+## The edge draws a thin line of gold fire that hangs in the air for a moment,
+## so two quick cuts are seen to cross. An empty entry parts one cut from the next.
+const HANG := .30
+func _process(delta: float) -> void:
 	var ink := _trail.mesh as ImmediateMesh
 	ink.clear_surfaces()
+	for point: Array in _ribbon:
+		if not point.is_empty(): point[2] += delta
+	while not _ribbon.is_empty() and (_ribbon[0].is_empty() or _ribbon[0][2]>HANG): _ribbon.pop_front()
 	var t := clock/float(cut.time) if striking() else 1.0
-	if not striking() or t<.22 or t>.80:
-		if not _ribbon.is_empty(): _ribbon.pop_front()
-	else:
+	if striking() and t>=.20 and t<=.84:
 		var holder: Node = player.get("_hand_item") if int(player.cam_mode)==0 else player.get_node("SurvivalAction").get("_held")
 		var tip := holder.find_child("Tip",true,false) as Node3D if is_instance_valid(holder) else null
 		if tip!=null:
-			_ribbon.append([tip.global_position,tip.global_position.lerp((tip.get_parent() as Node3D).global_position,.55)])
-			if _ribbon.size()>16: _ribbon.pop_front()
-	if _ribbon.size()<2: return
+			_ribbon.append([tip.global_position,tip.global_position.lerp((tip.get_parent() as Node3D).global_position,.30),0.0])
+			if _ribbon.size()>48: _ribbon.pop_front()
+	var run: Array = []
+	for index in _ribbon.size()+1:
+		if index<_ribbon.size() and not _ribbon[index].is_empty(): run.append(_ribbon[index]);continue
+		if run.size()>1: _draw_cut(ink,run)
+		run = []
+
+## Four steps between two frames of the swing keep the curve round at 30 FPS.
+func _draw_cut(ink: ImmediateMesh, run: Array) -> void:
 	ink.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for index in _ribbon.size():
-		var age := float(index)/(_ribbon.size()-1)
-		ink.surface_set_color(Color(.45,.85,1.0,.75*age*age));ink.surface_add_vertex(_ribbon[index][0])
-		ink.surface_set_color(Color(.10,.35,.9,0.0));ink.surface_add_vertex(_ribbon[index][1])
+	var last := run.size()-1
+	for index in last:
+		for step in 4 if index<last-1 else 5:
+			var t := step*.25;var along := (index+t)/last
+			var a: Array = run[maxi(index-1,0)];var b: Array = run[index];var c: Array = run[index+1];var d: Array = run[mini(index+2,last)]
+			var fresh := 1.0-clampf(lerpf(b[2],c[2],t)/HANG,0,1)
+			for edge_ in 2:
+				ink.surface_set_color(Color(1,1,1,fresh));ink.surface_set_uv(Vector2(along,edge_))
+				ink.surface_add_vertex((b[edge_] as Vector3).cubic_interpolate(c[edge_],a[edge_],d[edge_],t))
 	ink.surface_end()

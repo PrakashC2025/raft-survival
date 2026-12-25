@@ -4,7 +4,7 @@ render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabl
 // start, and lightning crawling over it. `life` runs 0..1.
 instance uniform float life = 0.0;
 instance uniform float seed = 0.0;
-uniform vec3 tint : source_color = vec3(0.20, 0.62, 1.0);
+uniform vec3 tint : source_color = vec3(1.0, 0.34, 0.07);
 varying vec3 at;
 float hash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) {
@@ -25,5 +25,7 @@ void fragment() {
 	float early = 1.0 - smoothstep(0.0, 0.32, life);
 	float fade = 1.0 - smoothstep(0.12, 0.95, life);
 	rim *= 0.35 + 0.65 * smoothstep(0.35, 0.75, n);
-	ALBEDO = (tint * (rim * 1.5 + 0.10) + mix(tint, vec3(1.0), 0.7) * arc * (0.55 + 0.7 * early) + vec3(0.75, 0.92, 1.0) * pow(face, 2.5) * early * 1.1) * fade;
+	// The first instant is pale-blue plasma, the rest is fire.
+	vec3 thread = mix(mix(tint, vec3(1.0, 0.75, 0.4), 0.6), vec3(0.55, 0.82, 1.0), early);
+	ALBEDO = (tint * (rim * 1.2 + 0.05) + thread * arc * (0.45 + 0.6 * early) + vec3(1.0, 0.92, 0.78) * pow(face, 2.5) * early * 1.1) * fade;
 }
