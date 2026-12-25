@@ -817,7 +817,10 @@ func _make_sand_puffs() -> void:
 			var grain := QuadMesh.new()
 			grain.size = Vector2(0.05, 0.05)
 			var material := StandardMaterial3D.new()
-			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			# Lit like the ground: unshaded flecks glowed at every step at night.
+			material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+			material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+			material.roughness = 1.0
 			material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			material.vertex_color_use_as_albedo = true
