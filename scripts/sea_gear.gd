@@ -55,7 +55,8 @@ static func _harpoon_gun() -> ArrayMesh:
 	_grip(k)
 	# Receiver on the grip, then the long pressure tube with its bands.
 	k.box(Vector3(.046,.056,.17),Vector3(0,.038,-.025),ALLOY,.6,Vector3.ZERO,.012)
-	k.rod(Vector3(0,.05,.085),Vector3(0,.05,-.52),.026,ALLOY,.75,-1.0,16)
+	k.rod(Vector3(0,.05,.085),Vector3(0,.05,-.52),.026,OLIVE,.55,-1.0,16)
+	k.rod(Vector3(0,.05,-.20),Vector3(0,.05,-.30),.0285,ORANGE,.3,-1.0,16)
 	k.rod(Vector3(0,.05,.085),Vector3(0,.05,.11),.028,BLACK,.2,.018,16)
 	for z in [-.13,-.34,-.50]: k.ring(.027,.006,Vector3(0,.05,z),ORANGE,.3,Vector3(PI*.5,0,0),20,false,.02)
 	# Slotted guide rail that carries the bolt on top of the tube.
@@ -69,7 +70,8 @@ static func _harpoon_gun() -> ArrayMesh:
 	k.ball(.009,Vector3(.055,.008,-.19),ORANGE,.2)
 	# Line guide at the muzzle and the sight bead.
 	k.ring(.013,.003,Vector3(0,.014,-.505),STEEL,.85,Vector3(PI*.5,0,0),14)
-	k.ball(.006,Vector3(0,.108,.04),ORANGE,.2)
+	k.box(Vector3(.008,.04,.012),Vector3(0,.084,.035),BLACK,.3,Vector3.ZERO,.002)
+	k.ball(.007,Vector3(0,.108,.035),ORANGE,.2)
 	return k.finish("harpoon_gun")
 
 ## A steel bolt: tip at the origin, shaft and tail running back along +Z.
@@ -103,7 +105,8 @@ static func _net_gun() -> ArrayMesh:
 	k.rod(Vector3(0,-.008,-.08),Vector3(0,.03,-.06),.006,BRASS,.9)
 	k.box(Vector3(.016,.03,.02),Vector3(0,.012,-.19),BLACK,.3,Vector3.ZERO,.003)
 	k.box(Vector3(.012,.022,.012),Vector3(0,.146,-.33),ORANGE,.2,Vector3.ZERO,.002)
-	k.box(Vector3(.028,.014,.016),Vector3(0,.14,-.10),BLACK,.4,Vector3.ZERO,.002)
+	k.box(Vector3(.01,.04,.014),Vector3(0,.122,-.12),BLACK,.4,Vector3.ZERO,.002)
+	k.box(Vector3(.028,.014,.016),Vector3(0,.145,-.12),BLACK,.4,Vector3.ZERO,.002)
 	return k.finish("net_gun")
 
 ## The folded net seen in the mouth of the gun: coils of cord and the weights.

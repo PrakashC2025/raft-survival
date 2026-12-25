@@ -13,12 +13,23 @@ static func create_launcher(with_hand: bool = true) -> Node3D:
 	var body := _material(Color(0.78, 0.27, 0.06), 0.46, 0.25)
 	var brass := _material(Color(0.63, 0.42, 0.15), 0.42, 0.65)
 	var cord := _material(Color(0.58, 0.43, 0.25), 0.95, 0.0)
-	# Receiver, barrel shroud, exposed steel muzzle and bore.
-	_box(batches, body, Vector3(0.125, 0.12, 0.28), Vector3(0, 0.065, -0.16))
-	_cylinder(batches, steel, 0.039, 0.043, 0.46, Vector3(0, 0.08, -0.39), Vector3.RIGHT, PI / 2.0)
-	_cylinder(batches, dark, 0.047, 0.047, 0.19, Vector3(0, 0.08, -0.35), Vector3.RIGHT, PI / 2.0)
-	_cylinder(batches, steel, 0.056, 0.056, 0.022, Vector3(0, 0.08, -0.62), Vector3.RIGHT, PI / 2.0)
-	_cylinder(batches, dark, 0.033, 0.033, 0.008, Vector3(0, 0.08, -0.636), Vector3.RIGHT, PI / 2.0)
+	# A round winch housing on a flat keel: no other gun has a drum this fat.
+	_cylinder(batches, body, 0.064, 0.064, 0.19, Vector3(0, 0.075, -0.155), Vector3.RIGHT, PI / 2.0)
+	_cylinder(batches, dark, 0.044, 0.060, 0.045, Vector3(0, 0.075, -0.038), Vector3.RIGHT, PI / 2.0)
+	_cylinder(batches, brass, 0.016, 0.016, 0.02, Vector3(0, 0.075, -0.01), Vector3.RIGHT, PI / 2.0)
+	_box(batches, dark, Vector3(0.078, 0.05, 0.24), Vector3(0, 0.022, -0.155))
+	for z in [-0.085, -0.155, -0.225]:
+		_cylinder(batches, dark, 0.0665, 0.0665, 0.012, Vector3(0, 0.075, z), Vector3.RIGHT, PI / 2.0)
+	# Barrel, the spring collar and the flared mouth the hook sits in.
+	_cylinder(batches, steel, 0.033, 0.033, 0.36, Vector3(0, 0.08, -0.44), Vector3.RIGHT, PI / 2.0)
+	_cylinder(batches, body, 0.046, 0.046, 0.07, Vector3(0, 0.08, -0.285), Vector3.RIGHT, PI / 2.0)
+	for index in range(5):
+		_cylinder(batches, dark, 0.042, 0.042, 0.011, Vector3(0, 0.08, -0.35 - index * 0.026), Vector3.RIGHT, PI / 2.0)
+	_cylinder(batches, body, 0.040, 0.062, 0.075, Vector3(0, 0.08, -0.59), Vector3.RIGHT, PI / 2.0)
+	_cylinder(batches, dark, 0.040, 0.040, 0.008, Vector3(0, 0.08, -0.630), Vector3.RIGHT, PI / 2.0)
+	# Gas bottle slung under the barrel.
+	_capsule(batches, brass, 0.028, 0.21, Vector3(0, 0.022, -0.38), Basis(Vector3.RIGHT, PI / 2.0))
+	_box(batches, dark, Vector3(0.022, 0.06, 0.02), Vector3(0, 0.05, -0.44))
 	# Sight rail and its raised posts.
 	_box(batches, dark, Vector3(0.026, 0.025, 0.25), Vector3(0, 0.145, -0.2))
 	_box(batches, steel, Vector3(0.011, 0.024, 0.011), Vector3(0, 0.166, -0.32))
@@ -26,7 +37,9 @@ static func create_launcher(with_hand: bool = true) -> Node3D:
 	# Angled grip, ridges and a closed trigger guard.
 	_box(batches, dark, Vector3(0.072, 0.19, 0.092), Vector3(0, -0.06, -0.04), Basis(Vector3.RIGHT, -0.2))
 	for index in range(4):
-		_box(batches, body, Vector3(0.076, 0.008, 0.095), Vector3(0, -0.015 - index * 0.036, -0.04), Basis(Vector3.RIGHT, -0.2))
+		var tilt := Basis(Vector3.RIGHT, -0.2)
+		_box(batches, body, Vector3(0.076, 0.009, 0.093), Vector3(0, -0.06, -0.04) + tilt * Vector3(0, 0.05 - index * 0.032, 0), tilt)
+	_box(batches, body, Vector3(0.08, 0.022, 0.104), Vector3(0, -0.06, -0.04) + Basis(Vector3.RIGHT, -0.2) * Vector3(0, -0.102, 0), Basis(Vector3.RIGHT, -0.2))
 	var guard := PackedVector3Array([Vector3(0, 0.007, -0.1), Vector3(0, -0.055, -0.17), Vector3(0, -0.105, -0.15), Vector3(0, -0.12, -0.08)])
 	_tube(batches, steel, guard, 0.008, 6)
 	_box(batches, brass, Vector3(0.015, 0.043, 0.012), Vector3(0, -0.028, -0.108), Basis(Vector3.RIGHT, -0.25))
@@ -46,8 +59,9 @@ static func create_launcher(with_hand: bool = true) -> Node3D:
 	_cylinder(batches, dark, 0.014, 0.014, 0.035, spool + Vector3(-0.12, -0.069, 0), Vector3.FORWARD, PI / 2.0)
 	# Cord guide from the reel to the rear of the firing channel.
 	_tube(batches, cord, PackedVector3Array([spool + Vector3(-0.025, 0.074, 0), Vector3(-0.05, 0.13, -0.36), Vector3(0, 0.08, -0.58)]), 0.006, 5)
-	for z in [-0.075, -0.22]:
-		_cylinder(batches, steel, 0.011, 0.011, 0.007, Vector3(0.066, 0.07, z), Vector3.FORWARD, PI / 2.0)
+	# The right side carries the drum's hub, so it reads from either side.
+	_cylinder(batches, steel, 0.042, 0.042, 0.012, Vector3(0.064, 0.072, -0.155), Vector3.FORWARD, PI / 2.0)
+	_cylinder(batches, brass, 0.017, 0.017, 0.026, Vector3(0.066, 0.072, -0.155), Vector3.FORWARD, PI / 2.0)
 	if with_hand:
 		# One shared skin batch combines the forearm and wrapped pistol grip.
 		var grip := Node3D.new()
@@ -198,11 +212,10 @@ static func _append(batches: Dictionary, material: Material, mesh: Mesh, transfo
 	surface.append_from(mesh, 0, transform)
 
 static func _tube(batches: Dictionary, material: Material, points: PackedVector3Array, radius: float, sides: int) -> void:
-	if not batches.has(material):
-		var new_batch := SurfaceTool.new()
-		new_batch.begin(Mesh.PRIMITIVE_TRIANGLES)
-		batches[material] = new_batch
-	var surface: SurfaceTool = batches[material]
+	# Built apart and appended: a batch that already holds an indexed mesh would
+	# silently drop loose vertices (the hook had no prongs, the guard was gone).
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for segment in range(points.size() - 1):
 		var direction := (points[segment + 1] - points[segment]).normalized()
 		var helper := Vector3.UP if absf(direction.y) < 0.9 else Vector3.RIGHT
@@ -218,6 +231,8 @@ static func _tube(batches: Dictionary, material: Material, points: PackedVector3
 				surface.set_normal(nb if index in [1, 4, 5] else na)
 				surface.set_uv(Vector2(float(side) / sides, float(segment)))
 				surface.add_vertex(verts[index])
+	surface.index()
+	_append(batches, material, surface.commit(), Transform3D.IDENTITY)
 
 static func _finish(root: Node3D, batches: Dictionary) -> void:
 	for material in batches:
