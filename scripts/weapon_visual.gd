@@ -7,7 +7,7 @@ const KIT := preload("res://scripts/machine_kit.gd")
 const GUNS := ["Salvage Pistol","Scrap Rifle","Arc Cannon"]
 const SEA := ["Harpoon Gun","Net Gun"]
 const SEA_GEAR := preload("res://scripts/sea_gear.gd")
-const ITEMS := ["Power Sword","Salvage Pistol","Scrap Rifle","Arc Cannon","Ammo Clip","Power Cell","Robot Scrap","Suit Core","Exo Suit","Guard Frame","Guard Legs","Guard Cannon","Guard Mind","Harpoon Gun","Net Gun","Harpoon"]
+const ITEMS := ["Power Sword","Salvage Pistol","Scrap Rifle","Arc Cannon","Ammo Clip","Power Cell","Robot Scrap","Suit Core","Exo Suit","Guard Frame","Guard Legs","Guard Cannon","Guard Mind","Harpoon Gun","Net Gun","Harpoon","Sparrow Robot","Kite Robot","Shell Robot","Mender Robot","Ram Robot"]
 const BLACK := Color(.028,.03,.033)
 const GUNMETAL := Color(.10,.11,.12)
 const STEEL := Color(.30,.32,.34)
@@ -19,6 +19,10 @@ const CYAN := Color(.05,.55,1.0)
 
 static func create(item: String) -> Node3D:
 	if item in SEA or item=="Harpoon": return SEA_GEAR.create(item)
+	var ally: String = preload("res://scripts/army_kinds.gd").item_kind(item)
+	if not ally.is_empty():
+		var small: Node3D = preload("res://scripts/army_kinds.gd").create(ally);small.scale = Vector3.ONE*.28
+		return small
 	var root := Node3D.new()
 	root.name = item.replace(" ","")+"Model"
 	match item:

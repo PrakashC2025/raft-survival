@@ -156,6 +156,11 @@ const ITEM_RECIPES := {
 	"Harpoon Gun": {"Metal":8,"Plastic":4,"Rope":3},
 	"Harpoon": {"Metal":1,"Wood":1},
 	"Net Gun": {"Metal":5,"Plastic":4,"Rope":8},
+	"Sparrow Robot": {"Metal":4,"Robot Scrap":4,"Battery":1},
+	"Kite Robot": {"Metal":6,"Robot Scrap":8,"Power Cell":1},
+	"Shell Robot": {"Metal":12,"Robot Scrap":10,"Power Cell":1},
+	"Mender Robot": {"Metal":6,"Robot Scrap":8,"Wire":4,"Power Cell":1},
+	"Ram Robot": {"Metal":16,"Robot Scrap":14,"Motor":2,"Power Cell":2},
 }
 
 

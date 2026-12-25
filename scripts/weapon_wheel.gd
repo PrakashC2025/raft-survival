@@ -54,6 +54,7 @@ func for_place() -> Array:
 func can_open() -> bool:
 	if not is_instance_valid(player) or player.build_mode or is_instance_valid(player.boat_vehicle) or Stats.health<=0.0: return false
 	if get_tree().paused or GameSettings.is_open or not bool(player.restoration_complete): return false
+	if player.get_node("RobotArmy").remote.driving!=null: return false
 	var hud := player.get_node_or_null("CanvasLayer/SurvivalHUD")
 	if hud!=null and bool(hud.call("gameplay_input_blocked")): return false
 	return player.get_node("ExoSuit").active() or not owned().is_empty()

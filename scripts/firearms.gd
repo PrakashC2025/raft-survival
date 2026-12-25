@@ -51,6 +51,8 @@ func aiming() -> bool:
 	return equipment!=null and bool(equipment.aiming)
 
 func blocked() -> bool:
+	var army := player.get_node_or_null("RobotArmy")
+	if army!=null and army.remote.driving!=null: return true
 	var dodge := player.get_node_or_null("Dodge")
 	if dodge!=null and dodge.rolling() and not str(player.get("active_item"))=="Power Sword": return true
 	if get_tree().paused or GameSettings.is_open or Stats.health<=0.0 or not bool(player.restoration_complete): return true

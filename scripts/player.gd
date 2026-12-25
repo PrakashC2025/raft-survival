@@ -329,6 +329,8 @@ func _ready() -> void:
 	var tapes:=preload("res://scripts/recordings.gd").new();tapes.name="Recordings";tapes.player=self;add_child(tapes);tapes.restore_state(Inventory.loaded_meta.get("recordings",{}))
 	$CanvasLayer.add_child(preload("res://scripts/nova_panel.gd").new())
 	add_child(preload("res://scripts/robot_workshop.gd").new())
+	var robot_army:=preload("res://scripts/robot_army.gd").new();robot_army.name="RobotArmy";add_child(robot_army)
+	var army_bar:=preload("res://scripts/army_bar.gd").new();army_bar.player=self;$CanvasLayer.add_child(army_bar);$CanvasLayer.move_child(army_bar,0)
 	var cinema:=preload("res://scripts/cinematics.gd").new();cinema.name="Cinematics";add_child(cinema)
 	var sea_tasks:=preload("res://scripts/sea_tasks.gd").new();sea_tasks.name="SeaTasks";add_child(sea_tasks)
 	var side:=preload("res://scripts/island_missions.gd").new();side.name="IslandMissions";add_child(side)
@@ -1066,7 +1068,7 @@ func _update_aim() -> void:
 var _near_thing: Node3D
 var _near_wait := 0
 func _reach_for_near(space: PhysicsDirectSpaceState3D, eye: Vector3) -> void:
-	if build_mode or _editing != null or is_swimming or is_instance_valid(boat_vehicle) or (get_node("ExoSuit").flying):
+	if build_mode or _editing != null or is_swimming or is_instance_valid(boat_vehicle) or (get_node("ExoSuit").flying) or get_node("RobotArmy").remote.on:
 		_near_thing = null; return
 	if aim_valid and aim_distance <= PICKUP_RANGE and _usable_with(aim_collider, active_item): _near_thing = null; return
 	_near_wait -= 1
@@ -1139,6 +1141,7 @@ func _usable_with(body: Node, item: String) -> bool:
 func _physics_process(delta: float) -> void:
 	_sand_gather_cooldown = maxf(0.0, _sand_gather_cooldown - delta)
 	_update_aim()
+	if get_node("RobotArmy").remote.drive(delta):return
 	if is_instance_valid(boat_vehicle):
 		boat_vehicle.call("sync_driver");_gait_speed=0;_update_survivor_animation(false);return
 	if _rider.active:
@@ -2027,7 +2030,7 @@ func _process(delta: float) -> void:
 ## delivery. Mobile controls emulate actions with Input.action_press(), which
 ## updates action state but does not send an unhandled InputEvent to this node.
 func _poll_gameplay_actions() -> void:
-	if get_node("SurvivalServices").busy():return
+	if get_node("SurvivalServices").busy() or get_node("RobotArmy").remote.on:return
 	var hud: Node = get_node_or_null("CanvasLayer/SurvivalHUD")
 	if hud != null and hud.has_method("gameplay_input_blocked") \
 			and bool(hud.call("gameplay_input_blocked")):
@@ -2333,6 +2336,8 @@ func _write_save(slot: String, later := false) -> bool:
 	meta["treasure_hunt"] = get_node("TreasureHunt").call("save_state")
 	meta["firearms"] = get_node("Firearms").call("save_state")
 	meta["exo_suit"] = get_node("ExoSuit").call("save_state")
+	meta["robot_army"] = get_node("RobotArmy").call("save_state")
+	if get_node("RobotArmy").remote.on: meta["exo_suit"]["worn"] = get_node("RobotArmy").remote._wore
 	meta["suit_power"] = get_node("SuitPowers").chosen
 	meta["sea_tasks"] = get_node("SeaTasks").call("save_state")
 	meta["robots"] = get_node("RobotDirector").call("save_state")

@@ -60,7 +60,7 @@ var _suit_shown := 0.0
 func _ready() -> void:
 	name = "CombatHUD"
 	voices = preload("res://scripts/voice_box.gd").new();add_child(voices)
-	for index in 6: _bars.append({"id":0,"shown":0.0,"trail":1.0,"clear":false})
+	for index in 10: _bars.append({"id":0,"shown":0.0,"trail":1.0,"clear":false})
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	player = get_parent().get_parent() as CharacterBody3D
@@ -145,6 +145,7 @@ func _bar_for(foe: Node3D) -> Dictionary:
 static func _life(foe: Node3D) -> float: return clampf(foe.vigour() if foe.has_method("is_titan") else foe.health/foe.max_health,0,1)
 static func _over(foe: Node3D) -> Vector3:
 	if foe.has_method("is_titan"): return foe.head_at()+Vector3.UP*1.9*foe.size
+	if foe.has_method("bar_at"): return foe.bar_at()
 	return foe.chest()+Vector3.UP*{"Skimmer":.62,"Stalker":.95}.get(foe.species,1.75)
 
 ## A thin bar over a machine's head; the bosses carry their name as well.

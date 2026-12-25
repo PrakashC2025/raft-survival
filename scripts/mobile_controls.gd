@@ -296,6 +296,9 @@ func _button_at(pos: Vector2) -> Button:
 	if tools!=null:
 		var tool_button:=tools.call("touch_button_at",pos) as Button
 		if tool_button!=null:return tool_button
+		var squad:=actor.get_node_or_null("CanvasLayer/ArmyBar")
+		var squad_button:=squad.touch_button_at(pos) as Button if squad!=null else null
+		if squad_button!=null:return squad_button
 	for b in _all_buttons:
 		if b != null and b.visible and b.get_global_rect().has_point(pos):
 			return b
@@ -498,11 +501,18 @@ func _build_buttons() -> void:
 	_btn_use.button_up.connect(_release_action.bind("interact"))
 	_btn_aim.pressed.connect(_on_aim_pressed)
 	_btn_reload.pressed.connect(func() -> void: _combat_call("Firearms","start_reload"))
-	_btn_blast.button_down.connect(func() -> void: _combat_call("SuitPowers","press"))
+	_btn_blast.button_down.connect(func() -> void:
+		if _remote()!=null and _remote().driving!=null:
+			if visible and not _input_blocked(): _remote().trigger(true)
+		else: _combat_call("SuitPowers","press"))
 	_btn_blast.button_up.connect(func() -> void:
 		var p := _get_player()
+		if p != null and p.has_node("RobotArmy"): p.get_node("RobotArmy").remote.trigger(false)
 		if p != null: p.get_node("SuitPowers").call("release"))
-	_btn_dodge.button_down.connect(func() -> void: _combat_call("Dodge","start"))
+	_btn_dodge.button_down.connect(func() -> void:
+		if _remote()!=null and _remote().driving!=null:
+			if visible and not _input_blocked(): _remote().power()
+		else: _combat_call("Dodge","start"))
 	_btn_sit.button_down.connect(func() -> void: _combat_call("SurvivorMoves","toggle_sit"))
 	_btn_fire2.button_down.connect(_on_use_down)
 	_btn_fire2.button_up.connect(_release_action.bind("interact"))
@@ -552,6 +562,12 @@ func _on_use_down() -> void:
 func _combat_call(node: String, method: String) -> void:
 	var p := _get_player()
 	if visible and p != null and not _input_blocked(): p.get_node(node).call(method)
+
+## Somewhere else now (remote_control.gd), or null in his own body.
+func _remote() -> Node:
+	var p := _get_player()
+	var army := p.get_node_or_null("RobotArmy") if p != null else null
+	return army.remote if army != null and army.remote.on else null
 
 func _wheel() -> Node:
 	var p := _get_player()
@@ -682,7 +698,11 @@ func _sync_mode() -> void:
 	var fight: bool = fists and (can_blast or bow_equipped or bool(p.get_node("RobotDirector").call("fighting")))
 	var wheel: bool = fists and _wheel() != null and (can_blast or bow_equipped or bool(p.get_node("RobotDirector").call("fighting")) or not _wheel().call("owned").is_empty())
 	var trigger2: bool = bow_equipped and p.get("active_item") not in ["Bow","Spear"] and not swimming
-	var fight_state := [flying,fight,wheel,trigger2,p.get_node("SuitPowers").chosen if can_blast else "",int(flying and p.get_node("ExoSuit").boosting)+int(flying and p.get_node("ExoSuit").sonic),p!=null and p.has_node("SurvivorMoves") and (p.get_node("SurvivorMoves").sitting or p.get_node("SurvivorMoves").seat_near()!=null)]
+	var away := _remote()
+	if away != null:            # flying a robot, or the suit on its own
+		can_interact=false;can_edit=false;can_climb=false;tree_climb=false;can_build=false;rope_equipped=false;swimming=false
+		if away.driving!=null: can_blast=true;flying=true;fight=true;bow_equipped=false;can_reload=false;wheel=false;trigger2=false
+	var fight_state := [away!=null and away.driving!=null,flying,fight,wheel,trigger2,p.get_node("SuitPowers").chosen if can_blast else "",int(flying and p.get_node("ExoSuit").boosting)+int(flying and p.get_node("ExoSuit").sonic),p!=null and p.has_node("SurvivorMoves") and (p.get_node("SurvivorMoves").sitting or p.get_node("SurvivorMoves").seat_near()!=null)]
 	if fight_state == _fight_state and can_reload == _btn_reload.visible and can_blast == _btn_blast.visible and mode == _mode and rope_busy == _rope_busy and swimming == _swimming \
 			and can_edit == _can_edit and can_interact == _can_interact and can_climb == _can_climb and tree_climb == _tree_climb \
 			and moving == _moving and rope_equipped == _rope_equipped and bow_equipped == _bow_equipped and can_build == _can_build and use_caption == _use_caption and boating==_boating:
@@ -711,7 +731,7 @@ func _sync_mode() -> void:
 	_btn_jump.visible = normal and not boating
 	_btn_leave.visible = normal and boating and use_caption!="LEAVE BOAT"
 	_btn_run.visible = normal and (moving or flying) and not boating
-	_btn_sit.visible = normal and not _btn_run.visible and not fight and bool(fight_state[6])
+	_btn_sit.visible = normal and not _btn_run.visible and not fight and bool(fight_state[7])
 	# The HAND button only appears when the center crosshair is actually over
 	# an interactable (debris / door / usable piece) — same logic as the E key.
 	_btn_use.visible = normal and can_interact and not (can_climb and not tree_climb) and use_caption not in ["GROWING","READY",""]
@@ -953,6 +973,8 @@ func _button_caption(b: Button) -> String:
 		var p := _get_player()
 		var equipment := p.get_node_or_null("SurvivalEquipment") if p != null else null
 		return "UN-AIM" if equipment != null and equipment.get("aiming") else "AIM"
+	if b == _btn_blast and _remote() != null and _remote().driving != null: return "FIRE"
+	if b == _btn_dodge and _remote() != null and _remote().driving != null: return str(_remote().driving.spec().power)
 	if b == _btn_blast: return {"Palm Blast":"PALM","Wrist Guns":"GUNS","Missiles":"MISSILES","Chest Beam":"BEAM","Shockwave":"SHOCK"}.get(str(_get_player().get_node("SuitPowers").chosen),"POWER") if _get_player() != null else "POWER"
 	if b == _btn_fire2 and _get_player() != null and _get_player().get("active_item") == "Power Sword": return "SWING"
 	if b == _btn_use:
