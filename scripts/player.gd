@@ -768,9 +768,14 @@ func _play_footfall(sprinting: bool) -> void:
 	_footstep_surface=_ground_surface()
 	_footstep_audio.stream=CONTACT_AUDIO.pick("step_"+_footstep_surface)
 	# A run comes down harder and shorter than a walk, and no two steps match.
-	_footstep_audio.volume_db=(-5.0 if sprinting else -10.0)+randf_range(-1.8,0.0)
-	_footstep_audio.pitch_scale=randf_range(1.03,1.13) if sprinting else randf_range(.94,1.05)
-	if _footstep_surface!="water" and get_node("ExoSuit").active():_footstep_audio.stream=CONTACT_AUDIO.pick("step_suit")
+	# Steps lie under the sea, the wind and the voices (owner, 2026-12-25: far too
+	# loud). The timber and suit recordings are louder than the others by nature.
+	var level:=-15.5 if sprinting else -20.0
+	var in_suit: bool=_footstep_surface!="water" and get_node("ExoSuit").active()
+	if in_suit:_footstep_audio.stream=CONTACT_AUDIO.pick("step_suit")
+	if in_suit or _footstep_surface=="wood":level-=4.0
+	_footstep_audio.volume_db=level+randf_range(-2.5,0.0)
+	_footstep_audio.pitch_scale=randf_range(.96,1.06) if sprinting else randf_range(.86,.97)
 	_footstep_audio.play()
 	_footfall_count+=1
 	if _footstep_surface=="sand":

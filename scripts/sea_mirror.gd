@@ -29,9 +29,13 @@ func _ready() -> void:
 	_eye.environment = air
 	_view.add_child(_eye);_eye.current = true
 
+var _off := false
 static func wanted() -> bool: return GameSettings.profile_index()>=3
 
 func _process(delta: float) -> void:
+	# Below High there is no mirror and nothing to work out.
+	if not wanted() and strength==0.0 and _off:return
+	_off=not wanted()
 	var paint: ShaderMaterial = sea.get("_mat")
 	var camera := get_viewport().get_camera_3d()
 	if paint==null or camera==null: return

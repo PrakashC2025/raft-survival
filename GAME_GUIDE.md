@@ -1318,6 +1318,15 @@ Current changes and fixes:
 
 The 2026-10-03 eight-suite source verification passed **266 checks**: 92 mobile, 17 foundation, 11 testing supplies, 20 rope, 40 environment, 23 island marker, 21 menu loading and 42 survival-loop checks. Coverage includes supplied foliage, collision/quality budgets, saved coconut-tree restoration, modal markers, waits beyond the former 90-second cutoff and safe cancellation for New Game/Continue/Quick Save. Desktop Mobile/D3D12 previews rendered the updated visuals without script/engine errors. A real rendered New Game load completed in about 70 seconds before the timeout fix; the subsequent cancellation/retry probe completed in about 25 seconds. Those are observations on a busy desktop, not a speedup guarantee. Shutdown ObjectDB leak warnings remain (including rapid scene switches). No APK was exported or Android phone tested; these checks do not establish phone FPS or freeze-free gameplay.
 
+## Smooth walking and flying (1.3.7, 2026-12-25)
+
+- **Reef under the sea.** The sea is opaque from above, so `underwater_stream.gd` (`_show_life`) draws the reef batches only while the camera is less than about 1.5 m over the surface or under it. Before, over a million triangles of unseen reef were sent every frame from land, raft and air.
+- **Taking turns.** `survival_animal.gd` steps every frame within 16 m (or while charging), every 2nd to 35 m, every 4th beyond, with accumulated time. `island_birds.gd` (over 60 m), `debris.gd` (over 25 m), `food_pickup.gd` (over 30 m) and `plant_instance.gd` (over 12 m) also run less often far away. Code added to these must use the accumulated `delta`.
+- **Long frames.** On phones `mobile_performance.gd` allows 3 physics steps per frame at 30 FPS (5 at 60), so one hitch does not cause a row of them. Auto tries 60 FPS once, not three times.
+- **Lighter.** Flower mesh has fewer triangles with the same outline; `speed_blur.gd` and `sea_mirror.gd` do nothing below High; `low_memory_device()` asks the system once.
+- **Footsteps** are 10 dB quieter and a little deeper (`player._play_footfall`), timber and suit steps 4 dB more.
+- Measured on a desktop only; phone speed is not proven.
+
 ## Project and entry points
 
 | Item | Current value or location |

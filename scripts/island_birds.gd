@@ -83,6 +83,8 @@ func _physics_process(delta: float) -> void:
 	if migrating and cycle!=_migration_cycle:
 		_migration_cycle=cycle
 		_migration_anchor=_raft.global_position if follow_raft and is_instance_valid(_raft) else global_position
+	var eye := get_viewport().get_camera_3d()
+	var tick := Engine.get_physics_frames()
 	for data in _birds:
 		var bird := data["root"] as Node3D
 		if data["state"] == "resting":
@@ -115,6 +117,8 @@ func _physics_process(delta: float) -> void:
 				data["cooldown"] = randf_range(100.0, 180.0)
 				data["fall_speed"] = 0.0
 			continue
+		# A bird beyond 60 m is a few pixels: it flies in every third step.
+		if eye != null and (tick+int(float(data["phase"])*7.0))%3 != 0 and eye.global_position.distance_squared_to(bird.global_position) > 3600.0: continue
 		var phase := _time * float(data["speed"]) + float(data["phase"])
 		var pos := flight_position(data,_time)
 		# A 3D node has no modulate property. Distance culling belongs on meshes;
@@ -134,8 +138,7 @@ func _physics_process(delta: float) -> void:
 		var burst := smoothstep(-.25,.35,sin(_time*.9+float(data["phase"])*3.0)+tangent.y*3.0)
 		data.flap = fposmod(float(data.flap)+delta*(15.0+maxf(0.0,tangent.y)*14.0),TAU)
 		# Far birds are a few pixels: pose them every third frame.
-		var viewer := get_viewport().get_camera_3d()
-		if viewer == null or viewer.global_position.distance_squared_to(pos) < 2500.0 or Engine.get_physics_frames()%3 == 0:
+		if eye == null or eye.global_position.distance_squared_to(pos) < 2500.0 or tick%3 == 0:
 			(data.rig as RefCounted).flap(float(data.flap), burst)
 
 func flight_position(data: Dictionary, at_time: float) -> Vector3:

@@ -19,8 +19,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if _warm>0: _warm -= 1;return
+	if GameSettings.profile_index()<3: _rect.visible = false;_eye = null;return
 	var camera := get_viewport().get_camera_3d()
-	if GameSettings.profile_index()<3 or camera==null or delta<=0.0: _rect.visible = false;_eye = null;return
+	if camera==null or delta<=0.0: _rect.visible = false;_eye = null;return
 	var now := camera.global_transform
 	if camera!=_eye: _eye = camera;_last = now;_power = 0.0;_turn = Vector2.ZERO;_rect.visible = false;return
 	var moved := (now.origin-_last.origin)/delta

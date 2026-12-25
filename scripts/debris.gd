@@ -244,6 +244,8 @@ func _cache_visual_geometry() -> void:
 	for node in _model_visual.find_children("*", "GeometryInstance3D", true, false):
 		_visual_geometry.append(node as GeometryInstance3D)
 
+var _owed := 0.0
+var _turns := 0
 func _physics_process(delta: float) -> void:
 	# Skip all buoyancy/current math while the rope system is holding this
 	# piece (freeze == true) — it has no effect on a frozen body today since
@@ -253,6 +255,13 @@ func _physics_process(delta: float) -> void:
 	# RigidBody3D's frozen state to absorb it.
 	if freeze or is_hooked or collected:
 		return
+	# Far pieces take turns; between two turns the body keeps its velocity.
+	_owed += delta
+	_turns -= 1
+	if _turns > 0: return
+	var eye := get_viewport().get_camera_3d()
+	_turns = 1 if eye == null or eye.global_position.distance_squared_to(global_position) < 625.0 else 3
+	delta = minf(_owed,.12);_owed = 0.0
 	if ocean != null:
 		var water_y: float = float(ocean.get_height(global_position))
 		var drift_velocity := linear_velocity

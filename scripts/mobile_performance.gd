@@ -41,11 +41,12 @@ var _rose := false
 var _steady := 0
 var _worst := 0.0
 ## Phones start at 30. When there is room, Auto tries 60 for a moment and keeps
-## it only if the phone really holds it.
+## it only if the phone really holds it. It tries once: every change of rate can
+## be felt as a jolt, and a phone that failed once fails again.
 var live_fps := 30
 var _trial := 0
 var _tries := 0
-var _trial_wait := 10.0
+var _trial_wait := 25.0
 var _live_slow := 0
 
 
@@ -76,6 +77,9 @@ func _set_live(fps: int) -> void:
 	live_fps = fps
 	Engine.max_fps = fps
 	Engine.physics_ticks_per_second = 30 if _mobile and fps == 30 else 60
+	# After one long frame the engine would simulate up to eight steps at once,
+	# which makes the next frame long too: one hitch became a row of them.
+	if _mobile: Engine.max_physics_steps_per_frame = 3 if fps == 30 else 5
 
 
 func _apply_profile() -> void:
@@ -172,7 +176,7 @@ func _smoothness(average: float) -> bool:
 			_trial_wait = 90.0 * _tries
 			_hold = 2.0
 		return true
-	if _trial_wait <= 0.0 and _tries < 3 and average < 0.0345:
+	if _trial_wait <= 0.0 and _tries < 1 and average < 0.0345:
 		_tries += 1
 		_trial = 5
 		_set_live(SMOOTH_FPS)

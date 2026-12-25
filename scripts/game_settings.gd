@@ -39,11 +39,15 @@ func mobile_effects_profile() -> bool:
 ## smooth and is less likely to be closed in the background. The command-line
 ## flag lets desktop verification exercise this path.
 var force_low_memory := false
+## Asked by many parts in every frame, so the slow question to the system is put
+## only once: a phone's memory does not change while the game runs.
+var _small := -1
 func low_memory_device() -> bool:
-	if force_low_memory or "--low-memory" in OS.get_cmdline_user_args():return true
-	if not mobile_effects_profile():return false
-	var physical := int(OS.get_memory_info().get("physical",-1))
-	return physical > 0 and physical < 4608 * 1048576
+	if force_low_memory: return true
+	if _small < 0:
+		var physical := int(OS.get_memory_info().get("physical",-1)) if mobile_effects_profile() else -1
+		_small = int("--low-memory" in OS.get_cmdline_user_args() or physical > 0 and physical < 4608 * 1048576)
+	return _small == 1
 
 ## The quality profile that tables of render scale, foliage and ranges use:
 ## the chosen setting, or Low while Auto runs on a low-memory phone.

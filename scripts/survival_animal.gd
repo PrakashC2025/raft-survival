@@ -114,6 +114,8 @@ func _build_rig() -> void:
 		var mark:=Marker3D.new();mark.position=leg.sole;_model.add_child(mark)
 		_legs.append({"node":mark,"rest":Transform3D.IDENTITY,"tip":Vector3.ZERO,"offset":leg.offset})
 
+var _turns := 0
+var _owed := 0.0
 func _physics_process(delta: float) -> void:
 	_time += delta
 	_bite = maxf(0, _bite - delta)
@@ -138,6 +140,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if not _started:
 		_started=true;_heading=rotation.y-_side_turn();_want_heading=_heading;_last_at=global_position
+	# Up to 41 animals share a frame: those further off take turns, with longer
+	# steps. Only the near ones move in every frame.
+	_turns+=1;_owed+=delta
+	var every:=1 if distance<256.0 or _knock!=Vector3.ZERO or state=="charge" else (2 if distance<1225.0 else 4)
+	if (_turns+get_instance_id())%every!=0:return
+	var owed:=minf(_owed,.2);_owed=0.0
+	delta=owed
 	_sample += delta
 	if _sample >= 0.15:
 		var step := minf(_sample, 0.3)
@@ -318,7 +327,10 @@ func _move(delta: float) -> void:
 		global_position.y=move_toward(global_position.y,water_y-.23,delta*2);velocity.y=0
 	else:velocity.y = maxf(-3.0, velocity.y - 9.8 * delta)
 	# A resting animal on the ground needs no physics step.
-	if _speed>0.0 or _knock!=Vector3.ZERO or _swimming or not is_on_floor():move_and_slide()
+	if _speed>0.0 or _knock!=Vector3.ZERO or _swimming or not is_on_floor():
+		# move_and_slide() knows one physics step only; a longer turn moves as far.
+		var pace:=clampf(delta*Engine.physics_ticks_per_second,1.0,6.0)
+		velocity*=pace;move_and_slide();velocity/=pace
 
 ## One reused query for the rays cast while posing.
 func _cast(from: Vector3,to: Vector3) -> Dictionary:

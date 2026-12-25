@@ -245,7 +245,15 @@ func growth_caption() -> String:
 	return plant_id+" · "+timer+" until grown"+(" · DRY SOIL — WATER" if planter != null and planter.moisture<0.15 else "")
 
 
+var _owed := 0.0
+var _skip := 0
 func _process(delta: float) -> void:
+	# A plant some way off is brought up to date a few times a second.
+	_owed += delta;_skip -= 1
+	if _skip > 0 and not _harvesting and _stage != Stage.FALLING: return
+	delta = _owed;_owed = 0.0
+	var who := _get_player() as Node3D
+	_skip = 0 if who == null or not is_inside_tree() or global_position.distance_squared_to(who.global_position) < 144.0 else 8
 	_anim_t += delta
 	_update_chips(delta)
 	if _harvesting:

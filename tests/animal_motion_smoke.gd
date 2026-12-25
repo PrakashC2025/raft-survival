@@ -53,7 +53,7 @@ func gait(species: String,slope: float) -> void:
 	var floor_body:=ground(origin-Vector3(0,.5,0),Vector3(40,1,40),slope)
 	await frames(3)
 	var beast:=animal(species,Vector3(origin.x,height(origin)+.05,origin.z),"gait:"+species)
-	player.global_position=origin+Vector3(0,0,22)
+	player.global_position=origin+Vector3(0,0,15)   # near enough to be moved in every frame
 	await frames(30)
 	var row: Dictionary=load("res://scripts/animal_data.gd").TABLE[species]
 	beast.set_physics_process(false);beast.set_physics_process(true)

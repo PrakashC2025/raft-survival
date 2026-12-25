@@ -80,6 +80,8 @@ func _update_amount_label() -> void:
 	_amount_label.text = str(amount)
 
 
+var _look := 0
+var _far := false
 func _process(delta: float) -> void:
 	if _visual == null or collected:
 		return
@@ -97,6 +99,14 @@ func _process(delta: float) -> void:
 			global_position=Vector3(after.x,.15,after.z);falling=false
 		else:global_position=after
 	_bob_time += delta
+	if not falling:
+		# Out of reach of the eye nothing has to bob.
+		_look -= 1
+		if _look <= 0:
+			_look = 20
+			var eye := get_viewport().get_camera_3d()
+			_far = eye != null and eye.global_position.distance_squared_to(global_position) > 900.0
+		if _far: return
 	_visual.position.y = _base_y + sin(_bob_time * 2.2) * 0.035
 	_visual.rotation.y += delta * 0.45
 

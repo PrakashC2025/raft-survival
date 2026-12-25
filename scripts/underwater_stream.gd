@@ -71,11 +71,29 @@ func _quality_changed() -> void:
 
 func _process(delta: float) -> void:
 	_refresh+=delta
+	_show_life()
 	if _refresh>=.2 and is_instance_valid(_player):
 		_refresh=0
 		request_position(Vector2(_player.global_position.x,_player.global_position.z))
 	if not _busy and not _pending.is_empty():
 		_busy=true;call_deferred("_build_next")
+
+## The sea is opaque from above, so the reef under it is never seen from land,
+## the raft or the air, yet it was more than half of all triangles drawn there.
+## It is drawn only while the eye is near or under the surface.
+var _life_shown := true
+func _show_life() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var sea := get_tree().get_first_node_in_group("ocean")
+	if camera==null or sea==null:return
+	var over := camera.global_position.y-float(sea.call("get_height",camera.global_position))
+	var show := over<(1.8 if _life_shown else 1.4)
+	if show==_life_shown:return
+	_life_shown=show
+	for chunk: Node3D in chunks.values():
+		for part in chunk.get_children():
+			if part is MultiMeshInstance3D:part.visible=show
+	for accent: Node3D in world._accents:accent.visible=show
 
 func request_position(point: Vector2) -> void:
 	var centre := Vector2i(floori(point.x/TERRAIN.TILE),floori(point.y/TERRAIN.TILE))
@@ -190,7 +208,7 @@ func _build_next() -> void:
 		batch.visible_instance_count=placed
 		var draw := MultiMeshInstance3D.new();draw.name=kind+"Batch";draw.multimesh=batch
 		draw.material_override=world._ruin_material if kind=="Rock" else (_kelp if kind=="Kelp" else (_seagrass if kind=="Seagrass" else (_algae if kind=="RedAlgae" else (_plants if kind in ["Grass","RibbonWeed","SeaLettuce","SeaFern"] else (_head if head else (_colony if kind in COLONIES else _coral))))))
-		draw.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		draw.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;draw.visible=_life_shown
 		draw.visibility_range_end=110 if kind in ["Rock","Kelp"] or head else 60 if kind in COLONIES else 42 if kind in ["SeaLettuce","SeaFern","Anemone","Urchin","Shell","Grass"] else (55 if GameSettings.quality==1 else 85)
 		chunk.add_child(draw)
 		if BUDGET.exhausted(16,&"reef_stream",32,2000):
