@@ -219,7 +219,7 @@ func _fight(foe: Vector3, delta: float) -> void:
 				if _shots>=(4 if species=="Bastion" else 9): _done()
 
 func _done() -> void:
-	_begin("rest");var rest: Array = spec().rest;_rest = randf_range(rest[0],rest[1]);war.done(self)
+	_begin("rest");var rest: Array = spec().rest;_rest = randf_range(rest[0],rest[1]);war.rested(self)
 
 func _bolt(foe: Vector3, wide: float, muzzle: Vector3) -> void:
 	var from := _model.to_global(muzzle);var speed := float(spec().bolt)

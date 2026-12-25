@@ -269,6 +269,10 @@ func _process(delta: float) -> void:
 	_tick += delta
 	if _tick<.5: return
 	_tick = 0.0
+	# They wait above while he is in the shelter or the hidden base.
+	var below: bool = player.get_node("LandBuilder").underground.inside
+	for ally in robots:
+		if ally.is_physics_processing()==below: ally.set_physics_process(not below);ally.visible = not below and ally.alive()
 	if not granted and Inventory.unlock_all and Inventory.testing_resources_granted: grant();player.call("_queue_save")
 	if Stats.health>0.0 and not remote.on: _collect()
 

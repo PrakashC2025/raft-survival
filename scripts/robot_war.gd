@@ -145,7 +145,7 @@ func fallen(robot: Node3D) -> void:
 	army.director().drop_health(robot.global_position,{"Shrike":4.0,"Bastion":12.0,"Lancer":10.0,"Hive":40.0}[robot.species],{"Shrike":1,"Bastion":3,"Lancer":2,"Hive":6}[robot.species])
 	if robot.species=="Hive": army.director().slow(.3,1.2)
 func free_seat(_robot: Node3D) -> void: pass
-func done(_robot: Node3D) -> void: pass
+func rested(_robot: Node3D) -> void: pass
 
 ## Only a few attack at once; the others wait their turn where he can see them.
 func may_attack(robot: Node3D) -> bool:

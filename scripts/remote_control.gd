@@ -222,9 +222,9 @@ func drive(delta: float) -> bool:
 	var stick := Vector2.ZERO if stuck else Input.get_vector("move_left","move_right","move_back","move_forward")
 	var up := 0.0 if stuck else float(Input.is_action_pressed("jump"))-float(Input.is_action_pressed("move_down"))
 	var fast := float(robot.spec().speed)*(1.55 if not stuck and Input.is_action_pressed("sprint") else 1.0)*(1.5 if robot._run>0.0 else 1.0)
-	var look := -player.camera.global_basis.z
+	var look: Vector3 = -player.camera.global_basis.z
 	# Forward goes where he looks; climbing and diving have their own buttons.
-	var wish := (player.global_basis.x*stick.x+(look if absf(look.y)>.35 else player.global_basis*Vector3.FORWARD)*stick.y).limit_length(1.0)*fast+Vector3.UP*up*fast*.62
+	var wish: Vector3 = (player.global_basis.x*stick.x+(look if absf(look.y)>.35 else player.global_basis*Vector3.FORWARD)*stick.y).limit_length(1.0)*fast+Vector3.UP*up*fast*.62
 	player.velocity = player.velocity.lerp(wish,1.0-exp(-(4.2 if wish.length()>.2 else 2.6)*delta))
 	player.move_and_slide()
 	var seat := _seat(robot);var sea: float = army.sea(player.global_position)+.75-seat.y+float(robot.spec().size)*.5
