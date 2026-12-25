@@ -3,11 +3,12 @@ extends Node
 ## wheel changes it. Everything leaves from the suit itself: palms, wrists,
 ## shoulders or chest, and stops at walls and at the sea like any other shot.
 const CONTACT := preload("res://scripts/contact_audio.gd")
+const HARM := preload("res://scripts/blast_harm.gd")
 const ORDER := ["Palm Blast","Wrist Guns","Missiles","Chest Beam","Shockwave"]
 const POWERS := {
-	"Palm Blast":{"damage":65.0,"cost":5.0,"wait":.40,"range":220.0,"splash":1.6,"note":"65 damage from each palm"},
+	"Palm Blast":{"damage":65.0,"cost":5.0,"wait":.40,"range":220.0,"splash":5.0,"note":"65 damage from each palm, less to all within 5 m"},
 	"Wrist Guns":{"damage":20.0,"cost":.8,"wait":.095,"range":180.0,"note":"20 a round, both hands"},
-	"Missiles":{"damage":75.0,"cost":24.0,"wait":2.8,"range":220.0,"splash":2.6,"note":"4 homing, 75 each"},
+	"Missiles":{"damage":75.0,"cost":24.0,"wait":2.8,"range":220.0,"splash":6.0,"note":"4 homing, 75 each, less to all within 6 m"},
 	"Chest Beam":{"damage":32.0,"cost":34.0,"wait":4.0,"range":140.0,"note":"320 over one second"},
 	"Shockwave":{"damage":80.0,"cost":35.0,"wait":1.2,"range":9.0,"note":"80 to all within 9 m"},
 }
@@ -196,11 +197,7 @@ func strike(target: Node, amount: float, at: Vector3, normal: Vector3) -> bool:
 	return node.has_method("take_hit")
 
 func _burst(at: Vector3, radius: float, damage: float, direct: Node) -> void:
-	for robot in get_tree().get_nodes_in_group("robot"):
-		if robot==direct or robot.dying or robot.has_method("is_titan"): continue
-		if robot.chest().distance_to(at)<radius+.6: robot.take_hit(damage,robot.chest(),player)
-	for beast in get_tree().get_nodes_in_group("huntable_animal"):
-		if beast is Node3D and beast!=direct and beast.has_method("take_power") and (beast as Node3D).global_position.distance_to(at)<radius+.4: beast.take_power(damage,player.global_position)
+	HARM.apply(player,at,radius,damage,direct)
 
 ## The full plasma reaction for whatever the shot met.
 func _plasma(shot: Dictionary, size: float) -> void:
@@ -225,6 +222,8 @@ func _palm(data: Dictionary) -> void:
 	var side := _next_side()
 	_arm[side] = .62;_kick[side] = 1.0
 	var shot := _trace(float(data.range))
+	var beside := HARM.passes(player,shot.chest,shot.end,shot.hit.get("collider") as Node if not shot.hit.is_empty() else null)
+	if beside.is_finite(): shot = {"end":beside,"hit":{},"chest":shot.chest,"beside":true}
 	var from := palm(side)
 	var end: Vector3 = shot.end
 	var effects := _effects()
@@ -251,17 +250,22 @@ func _land(shot: Dictionary, data: Dictionary) -> void:
 	var effects := _effects()
 	if effects!=null:
 		if shot.get("wet",false) or not shot.hit.is_empty(): effects.sparks(end,shot.hit.get("normal",Vector3.UP),14,Color(1,.85,.6))
+		if shot.get("beside",false): effects.plasma().burst("flesh",{},end,1.15);effects.explosion(end,.7)
 		_plasma(shot,1.15)
 		var near := player.global_position.distance_to(end)
 		if near<30.0 and not (shot.hit.is_empty() and not shot.get("wet",false)): player.get_node("RobotDirector").shake(.34*(1.0-near/40.0))
-	if shot.get("wet",false) or not shot.hit.is_empty(): player.call("play_world_sfx",CONTACT.pick("explosion"),-5.0,end)
+	if shot.get("wet",false) or shot.get("beside",false) or not shot.hit.is_empty(): player.call("play_world_sfx",CONTACT.pick("explosion"),-5.0,end)
+	if shot.get("beside",false):
+		await get_tree().create_timer(BLOOM,false,true).timeout
+		if is_inside_tree(): _burst(end,float(data.splash),float(data.damage),null)
+		return
 	if not shot.hit.is_empty() and is_instance_valid(shot.hit.collider):
 		# First the blast is seen, then what it hit falls.
 		var struck := shot.hit.collider as Node;var normal: Vector3 = shot.hit.normal
 		await get_tree().create_timer(BLOOM,false,true).timeout
 		if not is_inside_tree(): return
 		if is_instance_valid(struck): strike(struck,float(data.damage),end,normal)
-		_burst(end,float(data.splash),float(data.damage)*.4,struck if is_instance_valid(struck) else null)
+		_burst(end,float(data.splash),float(data.damage),struck if is_instance_valid(struck) else null)
 
 ## A very slight buzz in the hands that hold the phone.
 func _tremble(milliseconds: int) -> void:
@@ -462,4 +466,4 @@ func _fly_missiles(delta: float) -> void:
 		if struck==null and is_instance_valid(entry.target) and not _gone(entry.target) and _middle(entry.target).distance_to(at)<1.5: struck = entry.target
 		var data: Dictionary = POWERS.Missiles
 		if struck!=null: strike(struck,float(data.damage),at,hit.get("normal",Vector3.UP))
-		_burst(at,float(data.splash),float(data.damage)*.45,struck)
+		if wet.is_empty(): _burst(at,float(data.splash),float(data.damage),struck)

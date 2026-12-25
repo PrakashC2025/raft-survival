@@ -6,6 +6,7 @@ Last updated: **2026-12-23**. This is the current project handover for the owner
 
 - **Loading:** `wake_transition.gd` keeps the 3D picture off (`disable_3d`) until `first_look.gd` has shown copies of the models on their own layer, one to a few per frame depending on how long the last frame took; then the world is drawn one direction after the other. The status line shows a percentage. Every way out of the screen turns the 3D picture on again.
 - **Aim (`aim_assist.gd`, touch only):** the view turns slower on a target and leans softly to it while firing or aiming; a thumb that pulls away wins. Bullets bend at most .05 rad. Palm blasts fly at 150 m/s, and the target is struck `BLOOM` seconds after the fireball is seen.
+- **Near hits (`blast_harm.gd`):** plasma, missiles and the Arc Cannon harm everything within 5-6 m: 75% of the direct damage beside the blast, 20% at the edge. A ball that passes within 1.5 m of a body goes off there. Bullets still have to hit.
 - **Blasts (`plasma_blast.gd`, `blast_craters.gd`):** a pit wherever the ground is hit, campfires and wall torches catch fire, a near blast costs the survivor a little health, fish are stunned.
 - **Fire:** LIGHT FIRE comes before what is in the hand; with the suit on the palm lights it.
 - **Falling (`falling_body.gd`):** what is let go in the air really falls (carried speed, tumble, one bounce, dust or splash) and rises to the surface when it is under water. Used by carcasses and logs; `blood_mark.gd` marks a kill.

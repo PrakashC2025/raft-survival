@@ -112,7 +112,8 @@ func burst(kind: String, hit: Dictionary, at: Vector3, size: float) -> void:
 			var cloud := _steam[_next_steam];_next_steam = (_next_steam+1)%_steam.size()
 			cloud.global_position = at+Vector3.UP*.4;cloud.emission_sphere_radius = .7*size;cloud.restart()
 			effects.flare_light(at+Vector3.DOWN*.8,Color(.3,.85,1),9.0*size,.6)
-			_hurt(at+Vector3.DOWN*1.2,3.2*size,60.0*size)
+			var by := get_tree().get_first_node_in_group("player") as Node3D
+			if by!=null: preload("res://scripts/blast_harm.gd").apply(by,at+Vector3.DOWN*1.2,4.2*size,70.0*size)
 			_stun_fish(at,2.6+1.6*size)
 		"ground":
 			effects.surfaces.pit(at,normal,1.5*size)

@@ -4,10 +4,11 @@ extends Node
 ## are instant rays from the reticle, with a little aim assist on touch screens.
 const CONTACT := preload("res://scripts/contact_audio.gd")
 const VISUAL := preload("res://scripts/weapon_visual.gd")
+const HARM := preload("res://scripts/blast_harm.gd")
 const GUNS := {
 	"Salvage Pistol":{"damage":18.0,"wait":.24,"mag":12,"ammo":"Ammo Clip","reload":1.25,"hip":.016,"aim":.004,"kick":.55,"sound":"pistol","range":80.0,"mass":.008,"calibre":.0045,"speed":360.0},
 	"Scrap Rifle":{"damage":19.0,"wait":.115,"mag":30,"ammo":"Ammo Clip","reload":1.9,"hip":.026,"aim":.007,"kick":.36,"sound":"rifle","range":110.0,"mass":.0079,"calibre":.0039,"speed":715.0},
-	"Arc Cannon":{"damage":125.0,"wait":.95,"mag":5,"ammo":"Power Cell","reload":1.7,"hip":.008,"aim":.0,"kick":1.35,"sound":"arc","range":120.0,"splash":3.2},
+	"Arc Cannon":{"damage":125.0,"wait":.95,"mag":5,"ammo":"Power Cell","reload":1.7,"hip":.008,"aim":.0,"kick":1.35,"sound":"arc","range":120.0,"splash":6.0},
 }
 const GRIP := {"Salvage Pistol":Vector3(.0,.005,-.045),"Scrap Rifle":Vector3(.0,.0,-.045),"Arc Cannon":Vector3(.0,.0,-.045)}
 var player: CharacterBody3D
@@ -266,6 +267,12 @@ func fire() -> bool:
 	var effects: Node = director.effects if director!=null else null
 	var damage := float(data.damage)
 	if data.has("mass"): damage *= reach_left(chest.distance_to(end),float(data.range))
+	# A plasma ball that just misses a body goes off beside it.
+	var beside := Vector3.INF
+	if data.has("splash"):
+		beside = HARM.passes(player,chest,end,hit.get("collider") as Node if not hit.is_empty() else null)
+		if beside.is_finite(): hit = {};end = beside
+	var in_water := false
 	# Water between the gun and the target: drag eats the bullet's energy.
 	var surfaces: Node = effects.surfaces if is_instance_valid(effects) else null
 	if surfaces!=null:
@@ -281,7 +288,7 @@ func fire() -> bool:
 			else:
 				# The arc earths itself at the surface.
 				effects.plasma().burst("water",{},wet.position,2.0)
-				hit = {};end = wet.position
+				hit = {};end = wet.position;in_water = true
 	var sight := (player.camera as Camera3D).global_position
 	preload("res://scripts/fruit_crown.gd").strike(get_tree(),sight,end,(end-sight).normalized()*1.8,.045)
 	var tip := muzzle()
@@ -299,7 +306,8 @@ func fire() -> bool:
 		effects.eject(Transform3D(port.basis,port*Vector3(.02,.08,-.05)),player.velocity)
 	_play(str(data.sound),-6.0 if not blue else -3.0)
 	if not hit.is_empty(): _strike(hit,damage,effects,(end-chest).normalized(),data)
-	if data.has("splash"): _splash(end,float(data.splash),float(data.damage)*.45,hit.get("collider") as Node if not hit.is_empty() else null,effects)
+	if beside.is_finite() and not in_water and is_instance_valid(effects): effects.plasma().burst("flesh",{},end,1.6);effects.explosion(end,.8)
+	if data.has("splash") and not in_water: _splash(end,float(data.splash),float(data.damage),hit.get("collider") as Node if not hit.is_empty() else null,effects)
 	player.cam_pivot.rotation.x = clampf(player.cam_pivot.rotation.x+float(data.kick)*lerpf(.012,.007,_aim_blend),-float(player.call("_look_pitch_limit")),1.4)
 	player.rotation.y += randf_range(-1,1)*float(data.kick)*.004
 	if director!=null and director.has_method("noise"): director.noise()
@@ -361,8 +369,8 @@ func _is_sand(hit: Dictionary) -> bool:
 
 func _splash(at: Vector3, radius: float, damage: float, direct: Node, effects: Node) -> void:
 	if is_instance_valid(effects): effects.ring(at,.2,radius,.3,Color(.3,.8,1,.8))
-	for robot in get_tree().get_nodes_in_group("robot"):
-		if robot!=direct and not robot.dying and robot.chest().distance_to(at)<radius+.6: robot.take_hit(damage,robot.chest(),player)
+	await get_tree().create_timer(.07,false,true).timeout      # the blast is seen first
+	if is_inside_tree(): HARM.apply(player,at,radius,damage,direct if is_instance_valid(direct) else null)
 
 # -------------------------------------------------------------------- pose
 ## Extra motion for the held gun: recoil, aiming down the sights, reload tilt.
