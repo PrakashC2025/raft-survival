@@ -92,6 +92,9 @@ func _process(delta: float) -> void:
 	if usable and overlay._pause_btn_rect.has_area() and overlay._vitals_rect.has_area():
 		var side: float = overlay._pause_btn_rect.size.x*1.22
 		var at := Vector2(overlay._vitals_rect.position.x-side*.68,overlay._vitals_rect.get_center().y)
+		# On a less wide screen the talking panel reaches as far as here: go below it.
+		var unit := clampf(size.y/720.0,.8,1.5)
+		if at.x-side*.5<size.x*.5+minf(size.x*.42,520.0*unit)*.5+6.0: at.y = 128.0*unit+side*.5
 		button = Rect2(at-Vector2(side,side)*.5,Vector2(side,side))
 	if on and not usable: end()
 	if on and _wait_voice and ears.loaded and not _hud().talking() and not _hud().voices.speaking():

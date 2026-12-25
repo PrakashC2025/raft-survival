@@ -62,6 +62,13 @@ func run() -> void:
 	for frame in 20: await process_frame
 	var overlay: Node = player.get_node("CanvasLayer/SurvivalHUD")
 	check(mic.button.has_area() and not mic.button.intersects(overlay._pause_btn_rect) and Rect2(Vector2.ZERO,mic.size).encloses(mic.button),"The microphone sits free in the corner (%s)"%mic.button)
+	for wide in [960,1280,1600]:
+		root.size = Vector2i(wide,720);for frame in 12: await process_frame
+		var unit := clampf(mic.size.y/720.0,.8,1.5);var panel := Rect2(mic.size.x*.5-minf(mic.size.x*.42,520*unit)*.5,16*unit,minf(mic.size.x*.42,520*unit),100*unit);var clash := PackedStringArray()
+		if panel.intersects(mic.button): clash.append("panel")
+		if overlay._vitals_rect.intersects(mic.button): clash.append("vitals")
+		for button in player.get_node("CanvasLayer/MobileControls")._all_buttons: if button.is_visible_in_tree() and button.get_global_rect().intersects(mic.button): clash.append(str(button.name))
+		check(clash.is_empty(),"It stays free on a %d x 720 screen (%s) %s"%[wide,clash,mic.button])
 	check(overlay.claims_touch(mic.button.get_center()),"Its touch does not turn the view")
 	mic.on = true;mic.answer("what should i do now")
 	check(player.get_node("CanvasLayer/CombatHUD").talking() and mic.note.length()>0,"A heard question is answered aloud");mic.end()
