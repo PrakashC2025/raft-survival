@@ -1,6 +1,7 @@
 extends Node
 ## Tools use existing HAND/E ownership. Rewards commit at the contact pose;
 ## changing tool, target, reach, life or modal state cancels without a reward.
+const SPLIT := preload("res://scripts/wood_split.gd")
 const VISUAL := preload("res://scripts/survival_tool_visual.gd")
 var player: CharacterBody3D
 var pending: Dictionary = {}
@@ -70,7 +71,7 @@ func can_use() -> bool:
 		"Shovel":return _buried()!=null or _shovel_hit()
 		"Pickaxe","Axe":
 			var deposit := target()
-			return deposit!=null and deposit.required_tool==player.active_item and deposit.health>0
+			return deposit!=null and SPLIT.cuts(str(player.active_item),str(deposit.required_tool)) and deposit.health>0
 	return false
 
 ## Something standing in the sand that a shovel can clear.

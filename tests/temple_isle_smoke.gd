@@ -103,11 +103,23 @@ func run() -> void:
 	check(inv.total(bush.kind)==owned+3 and bush.interaction_caption()=="NO RIPE FRUIT YET","A picked bush is empty")
 	# ---- the root gate
 	var gate: StaticBody3D = temple.gate
+	var story := player.get_node("SurvivalProgression")
+	story.level = 3
+	check(not gate.is_awake() and gate.interaction_caption()=="SEALED · OPENS IN LEVEL %d"%gate.level_needed() and "THE BURIED TEMPLE" in gate.instruction() and "LEVEL 3" in gate.instruction(),"Before its chapter the gate says which level opens it")
+	check(gate.shake_tree(65.0,player.global_position,gate.global_position+Vector3.UP*1.4,"plasma") and gate.left==5 and gate.roots.any(func(root: Node) -> bool: return root.material_overlay!=null),"Plasma visibly burns the sealed roots, but they stay")
+	check(not gate.tool_hit(player,"Axe") and gate.left==5,"No blade opens the gate before its chapter")
+	story.level = gate.level_needed()
+	check(gate.is_awake() and "PLASMA" in gate.instruction(),"In its chapter the gate says what opens it")
+	gate.shake_tree(65.0,player.global_position,gate.global_position+Vector3.UP*1.4,"plasma")
+	check(gate.left==4,"One plasma blast burns roots away")
+	gate.shake_tree(80.0,player.global_position,gate.global_position+Vector3.UP*1.4,"blade")
+	check(gate.left==3,"The sword cuts them too")
+	gate.left = 5
 	await equip("Axe")
 	await swing(gate,1.3)
 	check(gate.left==4,"In play: one Axe swing at the root gate cuts it (roots left %d/5)"%gate.left)
 	gate.left = 5
-	check(not gate.tool_hit(player,"Shovel") and gate.left==5,"Only the Axe cuts the gate roots")
+	check(not gate.tool_hit(player,"Shovel") and gate.left==5,"A shovel does not cut the gate roots")
 	aim(gate,1.3)
 	for hit in 4: gate.tool_hit(player,"Axe")
 	check(gate.collision_layer!=0 and not temple.done("temple:gate"),"Four Axe hits leave the gate shut")

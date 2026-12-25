@@ -2,6 +2,8 @@ extends Node3D
 ## Shared owner-supplied meshes, individually clearable ground and crop-safe regrowth.
 const KIT := preload("res://models/island_lowpoly_plants.glb")
 const TARGET := preload("res://scripts/wild_plant_target.gd")
+const LOG := preload("res://scripts/tree_log.gd")
+const SPLIT := preload("res://scripts/wood_split.gd")
 const KIT_FOLIAGE := preload("res://shaders/kit_foliage.gdshader")
 const VARIANTS := ["CanopyA", "CanopyB", "ShrubA", "ShrubB", "TallGrass", "WildFlowers", "CloverA", "CloverB"]
 const PLANT_COUNT := 44
@@ -272,7 +274,8 @@ func collect(index: int, actor: Node3D,animate: bool=true) -> bool:
 	var entry := records[index]
 	var tree := int(entry.kind) < 2
 	var rewards := {"Wood":4} if tree else {"Rope":1}
-	var damage := 2 if tree and actor.get("active_item")=="Axe" and Inventory.has("Axe",1) else 1
+	var tool := str(actor.get("active_item"))
+	var damage: int = SPLIT.CUTTERS[tool] if tree and SPLIT.CUTTERS.has(tool) and Inventory.has(tool,1) else 1
 	if int(entry.health) <= damage and not Inventory.try_exchange({},rewards):
 		actor.call("_hud_toast","BAG FULL · CLEAR SPACE TO COLLECT")
 		_cooldown = 0.8
@@ -289,14 +292,17 @@ func collect(index: int, actor: Node3D,animate: bool=true) -> bool:
 				if who!=null:who.call("play_world_sfx",preload("res://audio/chop.ogg"),-9.0,impact_at))
 		else:actor.call("play_world_sfx",preload("res://audio/chop.ogg"),-9.0,impact_at)
 	entry.health = int(entry.health)-damage
-	if int(entry.health) <= 0:
+	if int(entry.health) <= 0 and tree:
+		actor.call("_hud_toast","TREE FELLED · +4 WOOD")
+		_fell(index,actor.global_position,-1.0)
+	elif int(entry.health) <= 0:
 		entry.growth = 0.0
 		entry.wait = _delay(entry)
 		entry.cycle = int(entry.cycle)+1
-		entry.health = 4 if tree else 1
+		entry.health = 1
 		_sync(index)
 		_refresh_clearings()
-		actor.call("_hud_toast","TREE CLEARED · +4 WOOD" if tree else "PLANT GATHERED · +1 ROPE")
+		actor.call("_hud_toast","PLANT GATHERED · +1 ROPE")
 	actor.call("_queue_save")
 	return true
 
@@ -328,36 +334,39 @@ func uproot(index: int) -> Node3D:
 ## Shots and suit powers weaken the trunk; at 130 damage the tree comes down.
 const FELL := 130.0
 var _wounds := {}
-func shoot_tree(index: int, damage: float, from: Vector3) -> bool:
+var _holes := {}
+func shoot_tree(index: int, damage: float, from: Vector3, at: Vector3=Vector3.INF, kind: String="blow", body: Node3D=null) -> bool:
 	var entry := records[index]
 	if int(entry.kind)>=2 or float(entry.growth)<=0.0: return false
 	_wounds[index] = float(_wounds.get(index,0.0))+damage
+	if not _holes.has(index): _holes[index] = []
+	if body!=null: SPLIT.wound_tree(targets[index],_holes[index],at,from,damage,kind,.15)
 	if _wounds[index]<FELL: return true
-	_wounds.erase(index)
+	give_or_drop(get_tree().get_first_node_in_group("player"),{"Wood":4},to_global(entry.at))
+	_fell(index,from,SPLIT.worst(_holes[index]))
+	return true
+
+## The tree itself falls away from `from` and stays lying at its full size.
+func _fell(index: int, from: Vector3, break_at: float) -> void:
+	_wounds.erase(index);_holes.erase(index);SPLIT.clear_cracks(targets[index])
 	var high := tall(index)
-	var base := to_global(entry.at)
+	var base := to_global(records[index].at)
 	var trunk := uproot(index)
 	trunk.name = "FelledTree"
 	add_child(trunk)
 	trunk.global_position = base
 	var actor := get_tree().get_first_node_in_group("player")
 	actor.call("play_world_sfx",preload("res://scripts/contact_audio.gd").pick("wood"),-4.0,base+Vector3.UP)
+	var director: Node = actor.get_node_or_null("RobotDirector")
+	if director!=null and is_instance_valid(director.effects): director.effects.clear_marks(base,1.0,high+1.0)
 	var fall := preload("res://scripts/tree_fall.gd").fell(trunk,base-from,high)
 	fall.connect("struck",func(speed: float, at: Vector3) -> void:
 		actor.call("play_world_sfx",preload("res://scripts/contact_audio.gd").pick_action("body_impact"),clampf(-10.0+speed*.9,-8.0,3.0),at)
-		var director: Node = actor.get_node_or_null("RobotDirector")
 		if director!=null:
 			director.effects.dust(at,1.6)
 			director.effects.surfaces.leaves(at+Vector3.UP*.4,26,Color(.22,.40,.14),1.8))
-	fall.connect("finished",func() -> void:
-		preload("res://scripts/tree_log.gd").lay(base,base-from,high,.16)
-		var clear := trunk.create_tween()
-		clear.tween_interval(6.0)
-		clear.tween_property(trunk,"position:y",trunk.position.y-.8,1.2)
-		clear.tween_callback(trunk.queue_free))
-	give_or_drop(actor,{"Wood":4},base)
+	fall.connect("finished",func() -> void: LOG.lie(trunk,high,.15,break_at))
 	actor.call("_queue_save")
-	return true
 
 ## A felled tree always falls: what the bag cannot hold stays beside the stump.
 static func give_or_drop(actor: Node, rewards: Dictionary, at: Vector3) -> void:
@@ -425,7 +434,7 @@ func advance(elapsed: float) -> void:
 			if float(entry.wait)>0.0: continue
 			remaining = maxf(0.0,elapsed-previous_wait)
 		if float(entry.growth)==0.0:
-			if _space_occupied(index): entry.wait=5.0;continue
+			if (tree and not LOG.clear_for(get_tree(),to_global(entry.at))) or _space_occupied(index): entry.wait=5.0;continue
 			var rng := RandomNumberGenerator.new()
 			rng.seed = int(island_node().get("pickup_seed"))+index*7919+int(entry.cycle)*131
 			entry.kind = rng.randi_range(0,1) if tree else rng.randi_range(2,7)

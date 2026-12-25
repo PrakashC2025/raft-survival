@@ -529,6 +529,7 @@ func _footing(piece: Node3D,home: Node3D) -> void:
 	piece.add_child(footing)
 
 func _clear_grass(on: Node3D,at: Transform3D,half: Vector2) -> void:
+	get_tree().call_group("near_grass","clear_box",at,half)
 	if DisplayServer.get_name() == "headless": return
 	var inverse := at.affine_inverse()
 	for group in ["island_grass_field","island_landscape_foliage"]:

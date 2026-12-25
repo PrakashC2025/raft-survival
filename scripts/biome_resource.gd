@@ -1,4 +1,6 @@
 extends StaticBody3D
+const LOG:=preload("res://scripts/tree_log.gd")
+const SPLIT:=preload("res://scripts/wood_split.gd")
 const CONTACT_AUDIO:=preload("res://scripts/contact_audio.gd")
 ## Finite deposits and regrowing winter trees with stable saved IDs.
 var required_tool := "Pickaxe"
@@ -13,6 +15,8 @@ var _fall: Node
 var fruit := ""                 # what hangs on it (see fruit_crown.gd)
 var climb := {}                 # radius, fork and top in metres, if it can be climbed
 var _wounds := 0.0
+var _holes := []                 # [[height, damage], ...] from bullets and plasma
+var _break_at := -1.0
 var tree_height := 4.6          # metres, for the fall
 var leaf_tint := Color(.20,.36,.14)
 
@@ -37,25 +41,27 @@ func interaction_caption() -> String:
 	return ("CHOP TREE" if required_tool=="Axe" else "MINE DEPOSIT")+" %d/4"%(4-health)
 
 func interact_survival(actor: Node3D) -> void:
+	if required_tool=="Axe" and SPLIT.chop_with(actor):return
 	if actor.get("active_item")!=required_tool:
 		if not actor.get_node("SurvivorMoves").take_tool(required_tool):actor.call("_hud_toast","EQUIP "+required_tool.to_upper());return
 	actor.get_node("SurvivalTools").call("use")
 
 func tool_hit(actor: Node3D,item: String) -> bool:
-	if health<=0 or growth<1 or item!=required_tool or not Inventory.has(item,1) or actor.global_position.distance_to(global_position)>4.5 \
+	if health<=0 or growth<1 or not SPLIT.cuts(item,required_tool) or not Inventory.has(item,1) or actor.global_position.distance_to(global_position)>4.5 \
 		or Time.get_ticks_msec()<int(_cooldown):return false
-	var damage := 2 if item=="Axe" else 1
+	var tree:=required_tool=="Axe"
+	var damage:int = SPLIT.CUTTERS[item] if tree else 1
 	if health<=damage and not Inventory.can_store_rewards(rewards):
 		actor.call("_hud_toast","BAG FULL - CLEAR SPACE TO COLLECT");return false
 	if health<=damage and not Inventory.try_exchange({},rewards):return false
 	_cooldown=float(Time.get_ticks_msec()+500)
 	health=maxi(0,health-damage)
-	actor.call("play_world_sfx",preload("res://audio/chop.ogg") if item=="Axe" else CONTACT_AUDIO.pick("stone"),-9.0,global_position)
+	actor.call("play_world_sfx",preload("res://audio/chop.ogg") if tree else CONTACT_AUDIO.pick("stone"),-9.0,global_position)
 	if health==0:
-		if item=="Axe":regrow_wait=360;growth=0
+		if tree:regrow_wait=360;growth=0
 		for reward in rewards:Inventory.notify_pickup(reward,int(rewards[reward]))
 		collision_layer=0
-		if item=="Axe" and is_instance_valid(visual):
+		if tree and is_instance_valid(visual):
 			topple(global_position-actor.global_position)
 		else:hide()
 	elif is_instance_valid(visual):
@@ -64,10 +70,12 @@ func tool_hit(actor: Node3D,item: String) -> bool:
 	actor.call("_queue_save")
 	return true
 
-## Comes down away from the blow, lies there for a while and is then cleared.
+## Comes down away from the blow and stays there, whole, until somebody cuts it.
 func topple(away: Vector3) -> void:
 	if is_instance_valid(_fall):_fall.queue_free()
+	_break_at=SPLIT.worst(_holes);_holes.clear();SPLIT.clear_cracks(self)
 	var player := get_tree().get_first_node_in_group("player")
+	if player!=null and player.has_node("RobotDirector") and is_instance_valid(player.get_node("RobotDirector").effects):player.get_node("RobotDirector").effects.clear_marks(global_position,1.0,tree_height+1.0)
 	if player!=null:player.call("play_world_sfx",CONTACT_AUDIO.pick("wood"),-4.0,global_position+Vector3.UP)
 	_fall = preload("res://scripts/tree_fall.gd").fell(visual,away,tree_height)
 	_fall.connect("struck",_landed)
@@ -83,30 +91,37 @@ func _landed(speed: float, at: Vector3) -> void:
 		director.effects.dust(at,1.6)
 		director.effects.surfaces.leaves(at+Vector3.UP*.4,26,leaf_tint,1.8)
 
+func trunk_radius() -> float:return float(climb.get("radius",.16))
+
 func _lie_down() -> void:
-	if is_instance_valid(visual):preload("res://scripts/tree_log.gd").lay(global_position,visual.global_basis.y,tree_height,.17)
-	var clear := create_tween()
-	clear.tween_interval(5.0)
-	clear.tween_property(visual,"position:y",-.6,1.2)
-	clear.tween_callback(func() -> void: if health<=0:hide())
+	if not is_instance_valid(visual) or health>0:return
+	var copy:=_copy()
+	get_tree().current_scene.add_child(copy)
+	copy.global_transform=visual.global_transform
+	hide()
+	LOG.lie(copy,tree_height,trunk_radius(),_break_at)
+
+func _copy() -> Node3D:
+	var copy := visual.duplicate(0) as Node3D
+	var hung := copy.find_child("TreeFruit",true,false)
+	if hung!=null: hung.get_parent().remove_child(hung);hung.free()
+	return copy
 
 ## Pulled out by a titan: hands over a copy of the tree and grows again later.
 func uproot() -> Node3D:
-	var copy := visual.duplicate(0) as Node3D
-	for name_of in ["TreeFruit"]:
-		var hung := copy.find_child(name_of,true,false)
-		if hung!=null: hung.get_parent().remove_child(hung);hung.free()
+	var copy:=_copy()
 	health=0;regrow_wait=360;growth=0;collision_layer=0;hide()
 	return copy
 
 func crown_point() -> Vector3:return global_position+Vector3.UP*tree_height*.8
 
-func shake_tree(damage: float, from: Vector3) -> bool:
+func shake_tree(damage: float, from: Vector3, at: Vector3=Vector3.INF, kind: String="blow") -> bool:
 	if required_tool!="Axe" or health<=0 or growth<1:return false
 	if is_instance_valid(visual):
 		visual.rotation.z=.02
 		create_tween().tween_property(visual,"rotation:z",0.0,.5).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	_wounds+=damage
+	SPLIT.wound_tree(self,_holes,at,from,damage,kind,trunk_radius(),visual)
 	if _wounds<130.0:return true
 	_wounds=0.0
 	health=0;regrow_wait=360;growth=0;collision_layer=0
@@ -133,6 +148,7 @@ func advance_tree(seconds: float) -> void:
 			if health>0:health=0;growth=0;collision_layer=0;hide()
 			return
 	if health==0:
+		if not LOG.clear_for(get_tree(),global_position):return
 		if is_instance_valid(_fall):_fall.queue_free()
 		health=4;growth=.02;show()
 		if visual!=null:visual.rotation=Vector3.ZERO;visual.position=Vector3.ZERO

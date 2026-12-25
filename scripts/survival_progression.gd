@@ -33,7 +33,7 @@ const CHAPTERS := [
 	["THE BURNING MOUNTAIN", "Three more machines hold the storm over the far islands. Start with the furnace: Volcano Isle.", {"titan:Cindermaw": 1}],
 	["THE WHITE LION", "A white war machine with a steel mane guards Winter Isle. Climb it and break its locks.", {"titan:Frostmane": 1}],
 	["THE ROOT KING", "A giant harvester is cutting down Spring Isle. Watch its saw, and stop it.", {"titan:Rootking": 1}],
-	["THE BURIED TEMPLE", "Nova sees old stone under the sand of Temple Isle, where AEON has no map. Cut through the gate and light the four lamps.", {"story:temple_light": 1}],
+	["THE BURIED TEMPLE", "Nova sees old stone under the sand of Temple Isle, where AEON has no map. Cut the roots off the gate with an axe, your sword or plasma, then light the four lamps.", {"story:temple_light": 1}],
 	["THE STONEKEEPER", "The lamps woke Guardian 01, the largest machine AEON ever built. Bring it down.", {"titan:Stonekeeper": 1}],
 	["WARDEN", "AEON's Warden holds Far Cove. Wear the suit, load your rifle, and break the red core in its chest.", {"robot:Warden": 1}],
 	["TWO MINDS", "AEON can be reached now. Carry a Power Cell to the terminal on Reef Isle and decide its fate.", {"story:uplink": 1}],

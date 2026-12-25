@@ -334,7 +334,7 @@ func _plant(delta: float,distance: float) -> void:
 			offset=clampf(Vector3(hit.position).y-global_position.y,-.8,.3);normal=hit.normal
 			if normal.y<.75:normal=Vector3.UP.slerp(normal.normalized(),.6)
 	_floor_offset=offset if absf(offset-_floor_offset)<.3 else move_toward(_floor_offset,offset,delta*4.0)
-	_floor_normal=_floor_normal.slerp(normal.normalized(),1.0-exp(-delta*10.0)).normalized()
+	_floor_normal=_floor_normal.lerp(normal.normalized(),1.0-exp(-delta*10.0)).normalized()
 	var local:=global_basis.inverse()*_floor_normal
 	var tilt:=Basis(Quaternion(Vector3.UP,local.normalized()))
 	_model.transform=Transform3D(tilt.scaled_local(Vector3.ONE*_size),Vector3(0,_floor_offset,0))

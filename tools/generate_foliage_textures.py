@@ -159,30 +159,7 @@ def forest_floor():
     Image.fromarray(((n * .5 + .5) * 255).astype(np.uint8), "RGB").save(f"{OUT}/forest_floor_normal.jpg", quality=90)
 
 
-def turf():
-    """Tiling short grass seen from above: thousands of blades, lit at the tips."""
-    size = 1024
-    rng = np.random.default_rng(12)
-    from PIL import ImageDraw
-    big = Image.new("RGB", (size, size), (26, 32, 12))
-    d = ImageDraw.Draw(big)
-    for i in range(26000):
-        x, y = rng.uniform(0, size, 2)
-        a = rng.uniform(0, 2 * np.pi)
-        ln = rng.uniform(12, 34)
-        k = .35 + .75 * i / 26000
-        g = np.array([rng.uniform(52, 98), rng.uniform(88, 128), rng.uniform(24, 44)]) * k
-        if rng.random() < .10:
-            g = np.array([142, 122, 66]) * k
-        for ox in (-size, 0, size):
-            for oy in (-size, 0, size):
-                if -40 < x + ox < size + 40 and -40 < y + oy < size + 40:
-                    d.line([(x + ox, y + oy), (x + ox + math.cos(a) * ln, y + oy + math.sin(a) * ln)], fill=tuple(int(v) for v in g), width=2 if rng.random() < .6 else 3)
-    big.save(f"{OUT}/turf.jpg", quality=88)
-
-
 forest_floor()
-turf()
 
 
 def frond():

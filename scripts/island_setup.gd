@@ -189,6 +189,7 @@ static func home_material(island: Node) -> ShaderMaterial:
 	material.set_shader_parameter("litter_albedo",preload("res://textures/foliage/forest_floor.jpg"))
 	material.set_shader_parameter("litter_normal",preload("res://textures/foliage/forest_floor_normal.jpg"))
 	material.set_shader_parameter("turf_albedo",preload("res://textures/foliage/turf.jpg"))
+	material.set_shader_parameter("turf_normal",preload("res://textures/foliage/turf_normal.jpg"))
 	material.set_shader_parameter("sand_albedo",preload("res://textures/island/sand_diff.jpg"))
 	material.set_shader_parameter("sand_normal",preload("res://textures/island/sand_nor_gl.jpg"))
 	return material

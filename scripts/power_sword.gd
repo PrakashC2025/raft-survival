@@ -137,7 +137,7 @@ func _land() -> void:
 		elif target.has_method("shake_tree"):
 			# A thin young tree goes down in one cut, a grown one in two.
 			var high: Variant = target.get("tree_height")
-			if target.call("shake_tree",130.0 if (high is float and high<3.6) else damage*1.6,player.global_position):
+			if target.call("shake_tree",130.0 if (high is float and high<3.6) else damage*1.6,player.global_position,at,"blade"):
 				if effects!=null and effects.surfaces!=null:
 					effects.surfaces.wood(at,-ahead,900.0)
 					if target.has_method("crown_point"): effects.surfaces.leaves(target.call("crown_point"),10,Color(.22,.38,.14),1.4)

@@ -18,6 +18,7 @@ class_name PlantInstance
 
 enum Stage { SEED, SPROUT, GROWING, MATURE, FALLING, STUMP }
 
+const WOOD_SPLIT := preload("res://scripts/wood_split.gd")
 const CAT_ROOT := "ROOT"
 const CAT_FRUIT := "FRUIT_TREE"
 const PALM_TALL_SCENE: PackedScene = preload("res://models/coconut_palm_single.glb")
@@ -1021,7 +1022,7 @@ func _run_hold(kind: String, per_hit_time: float, delta: float) -> void:
 	var tool_actor := _get_player()
 	if tool_actor!=null:
 		var equipped := str(tool_actor.get("active_item"))
-		if (kind in ["chop","stump"] and equipped=="Axe" and Inventory.has("Axe",1)) \
+		if (kind in ["chop","stump"] and WOOD_SPLIT.CUTTERS.has(equipped) and Inventory.has(equipped,1)) \
 				or (kind=="dig" and equipped=="Shovel" and Inventory.has("Shovel",1)):per_hit_time*=.60
 	if not Input.is_action_pressed("interact"):
 		if _holding:
@@ -1157,7 +1158,8 @@ func _finish_dig() -> void:
 # ============================================================
 func _do_chop_hit() -> void:
 	var player := _get_player()
-	_health -= 2 if player!=null and player.get("active_item")=="Axe" and Inventory.has("Axe",1) else 1
+	var tool := str(player.get("active_item")) if player!=null else ""
+	_health -= int(WOOD_SPLIT.CUTTERS[tool]) if WOOD_SPLIT.CUTTERS.has(tool) and Inventory.has(tool,1) else 1
 	if player != null and player.has_method("play_world_sfx"):
 		player.call("play_world_sfx", CHOP_SOUND, -9.0,global_position)
 	var trunk_col: Color = _def.get("trunk_color", Color(0.5, 0.36, 0.2))
@@ -1188,6 +1190,9 @@ func _start_fall(shot := false) -> void:
 			fruit.elapsed=0.0
 		var extra:=int(_pending_fell_drops.get("Coconut",0));_pending_fell_drops.erase("Coconut")
 		if extra>0:_drop_coconut({"pos":Vector3(0,1,0)},extra)
+	_fall_radius = _trunk_radius()
+	WOOD_SPLIT.clear_cracks(self)
+	if actor_effects()!=null: actor_effects().clear_marks(global_position,1.0,_measure_tree_height()+1.0)
 	_stage = Stage.FALLING
 	for hit in _banana_leaf_hits:
 		if is_instance_valid(hit):hit.set_deferred("disabled",true)
@@ -1213,13 +1218,16 @@ func _start_fall(shot := false) -> void:
 ## A bullet or arrow in the trunk: the crown shivers and drops leaves. Enough
 ## hits (130 damage: a few rifle rounds, two palm blasts) and it comes down.
 var _wounds := 0.0
-func shake_tree(damage: float, _from: Vector3) -> bool:
+var _holes := []
+func _trunk_radius() -> float:return float(climb_shape().get("radius",.15))
+func shake_tree(damage: float, from: Vector3, at: Vector3=Vector3.INF, kind: String="blow") -> bool:
 	if _stage in [Stage.FALLING,Stage.STUMP] or _def.get("category","")!="FRUIT_TREE" or _health<=0:return false
 	if is_instance_valid(_container):
 		var tw := create_tween()
 		_container.rotation.z += 0.03
 		tw.tween_property(_container, "rotation:z", 0.0, 0.45).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	_wounds += damage
+	WOOD_SPLIT.wound_tree(self,_holes,at,from,damage,kind,_trunk_radius(),_container)
 	if _wounds>=130.0:
 		_wounds=0.0;_health=0;_start_fall(true)
 	return true
@@ -1374,8 +1382,14 @@ func _spawn_reward_pickup(item_name: String, amount: int) -> void:
 	(pickup as Node3D).global_position = global_position + offset
 
 
+var _fall_radius := .15
+func actor_effects() -> Node:
+	var actor := _get_player()
+	var director: Node = actor.get_node_or_null("RobotDirector") if actor!=null else null
+	return director.effects if director!=null and is_instance_valid(director.effects) else null
+
 func _finish_fell() -> void:
-	if plant_id!="Banana":preload("res://scripts/tree_log.gd").lay(global_position,_fall_away,_fall_length,.15)
+	if plant_id!="Banana":_leave_trunk()
 	_deliver_rewards(_pending_fell_drops)
 	_pending_fell_drops.clear()
 	_spawn_chips(_def.get("trunk_color", Color(0.5, 0.36, 0.2)).darkened(0.1), 6, 0.5)
@@ -1392,6 +1406,19 @@ func _finish_fell() -> void:
 	_build_stump_visual()
 	_container.scale = Vector3.ONE
 	_visual.rotation = Vector3.ZERO
+
+
+## The tree stays on the ground exactly as it fell; only its fruit has come off.
+func _leave_trunk() -> void:
+	for fruit in _fruits:
+		if is_instance_valid(fruit.get("mesh")):
+			fruit.mesh.get_parent().remove_child(fruit.mesh);fruit.mesh.queue_free()
+			fruit.mesh=null
+	var copy := _container.duplicate(0) as Node3D
+	get_tree().current_scene.add_child(copy)
+	copy.global_transform = _container.global_transform
+	preload("res://scripts/tree_log.gd").lie(copy,_fall_length,_fall_radius,WOOD_SPLIT.worst(_holes))
+	_holes.clear()
 
 
 func _do_remove_stump() -> void:

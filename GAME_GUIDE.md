@@ -76,7 +76,7 @@ The only thing in the game already built under the ground. One hidden hatch on *
 ### Temple Isle (2026-12-23)
 
 - **Island:** node `TempleIsle` in `scenes/main.tscn` at (-560, 0, 1380), `biome="temple"` in `biome_island.gd`, radius 60 m, ground shader `jungle_ground.gdshader`. It is built over several frames.
-- **Buried temple** (`scripts/buried_temple.gd`, `models/temple/`, made by `tools/modelling/temple.py`): a half-buried tower, a court wall and a root gate that takes five Axe hits.
+- **Buried temple** (`scripts/buried_temple.gd`, `models/temple/`, made by `tools/modelling/temple.py`): a half-buried tower, a court wall and a root gate (see "Trees, roots and grass (1.3.4)").
 - **Four lamps:** one is under creepers (Axe), one under sand (Shovel). Lighting needs a held burning torch.
 - **The light:** after the fourth lamp `holy_light.gd` appears. It refills health, food, water and suit power, and sets `light_ward`: once per fight a deadly machine hit leaves the survivor at 45 health instead.
 - **Forest** (`scripts/jungle.gd`): up to 84 trees that can be chopped and regrow, `hanging_vines.gd` vines, and grass and ferns in distance-culled blocks.
@@ -2010,3 +2010,15 @@ The owner's rules for every surface, old or new. New shaders include `shaders/su
 - **Sitting** (`survivor_moves.gd`, pose in `held_arm_pose.gd`): the SIT button shows only beside a felled log at least .13 m in radius and .7 m long, level, .20 to .62 m high and with ground for the feet (`seat_near()`). The survivor steps to it, turns, sits on its top with the hands on the knees, and steps clear when getting up. Bare ground never offers a button: SIT DOWN in the weapon wheel (or Z) sits cross-legged.
 - **Logs on a raft** now ride with it (`tree_log.gd` `_deck`), and a log whose end hangs over nothing rests on what is under its middle.
 - **Loading crash fixed** (`prop_warmup.gd`, `main_menu.gd`): the loading worker built the walkie-talkie's written screen while the menu drew text, and both use one glyph cache. Under load about 4 in 10 starts crashed on a busy desktop. Props with writing (`WRITTEN`) are now made on the main thread. Never create `Label3D`, `Label` or text on a worker thread.
+
+## Trees, roots and grass (1.3.4)
+
+- **A felled tree keeps its size.** `tree_log.gd` `lie()` gives the fallen trunk the tree's own model, branches included, with colliders along its real trunk line. It stays until the player is more than 45 m away and the tree is ready to regrow. At most 24 trunks lie at once; they are not saved.
+- **Any blade cuts.** `wood_split.gd` `CUTTERS`: Axe and Power Sword take 2 steps a blow, Pickaxe 1. Use `cuts(item,needs)` before refusing a tool. Fallen trunks part where they are hit; pieces short enough go in the bag or on the shoulder.
+- **Splitting** runs on a worker thread (`gather` on the main thread, `part` on the worker, `build` on the main thread). Bark is cut exactly on the plane; every limb gets its own ringed face.
+- **Shots.** A bullet leaves a hole in the bark; holes at one height join into a crack (`wound_tree`, `crack`), and the trunk breaks at the worst wound. Plasma chars and cracks. Holes are part of the tree, so they fall with it.
+- **Temple gate** (`buried_temple.gd` `Gate`): sealed until the chapter THE BURIED TEMPLE. While sealed it shows SEALED and the level that opens it, NOVA explains it, and shots scorch the roots but they heal. When awake, axe, sword and plasma cut it.
+- **Living lawn** (`near_grass.gd`, `near_grass.gdshader`): one batch of short solid blades on a grid round the survivor (reach 6–10 m by quality profile, no shadows, no cut-out texture). Rows left behind are planted ahead within 0.9 ms a frame. Gusts run through it and feet press it down. `clear_box()` keeps it out of laid floors. A new lawn ground must use `home_ground` or `jungle_ground`.
+- **One rule for turf:** `turf.gdshaderinc` decides where turf grows and its tone, for the ground and the blades. Change it there only.
+- **Turf picture:** `tools/generate_turf_texture.py` draws `turf.jpg` and `turf_normal.jpg`.
+- Tests: `tests/fallen_tree_smoke.gd`, `tests/near_grass_smoke.gd`, `tests/temple_isle_smoke.gd`.

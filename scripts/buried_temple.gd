@@ -7,6 +7,7 @@ const SCALE := 1.25
 const SAND := 7.0*SCALE            # how deep the tower stands in the sand
 const WALL := 19.0
 const LAMPS := [Vector2(-9.5,11.0),Vector2(9.5,11.0),Vector2(-12.0,-9.0),Vector2(12.0,-9.0)]
+const SPLIT := preload("res://scripts/wood_split.gd")
 const FLAME := preload("res://scripts/torch_visual.gd")
 var island: Node3D
 var player: Node3D
@@ -31,8 +32,17 @@ class Lamp extends StaticBody3D:
 	func interaction_caption() -> String:
 		if burning: return "LAMP IS BURNING"
 		return {"Axe":"CUT THE CREEPERS","Shovel":"DIG OUT THE LAMP"}.get(cover,"LIGHT THE LAMP")
+	## Blades and fire clear creepers; nothing but a shovel moves the sand.
+	func shake_tree(damage: float, _from: Vector3, _at: Vector3 = Vector3.INF, kind: String = "blow") -> bool:
+		var actor := temple.player as Node3D
+		if cover!="Axe":
+			if cover=="Shovel" and damage>10.0: actor.call("_hud_toast","THE LAMP IS UNDER SAND · DIG WITH A SHOVEL")
+			return cover=="Shovel"
+		if kind in ["blade","plasma"] and Time.get_ticks_msec()>=_next: _next = Time.get_ticks_msec()+350;tool_hit(actor,"Axe")
+		return true
+	var _next := 0
 	func tool_hit(actor: Node3D, item: String) -> bool:
-		if cover.is_empty() or item!=cover: return false
+		if cover.is_empty() or not SPLIT.cuts(item,cover): return false
 		left -= 1
 		actor.call("play_world_sfx",temple.sound("sand" if cover=="Shovel" else "grass"),-6.0,global_position+Vector3.UP*.6)
 		var director := actor.get_node_or_null("RobotDirector")
@@ -49,6 +59,7 @@ class Lamp extends StaticBody3D:
 	func interact_survival(actor: Node3D) -> void:
 		if burning: return
 		if not cover.is_empty():
+			if cover=="Axe" and SPLIT.chop_with(actor): return
 			if actor.get("active_item")==cover: actor.get_node("SurvivalTools").call("use")
 			else: actor.call("_hud_toast","EQUIP "+cover.to_upper())
 			return
@@ -60,19 +71,83 @@ class Lamp extends StaticBody3D:
 		var flame := FLAME.new();add_child(flame);flame.position = Vector3(0,1.36,0);flame.scale = Vector3.ONE*1.5;flame.call("set_burning",true)
 
 class Gate extends StaticBody3D:
+	## Living roots over the gate. The Root King feeds them, so before his
+	## chapter is over every cut and burn closes again at once. In the chapter
+	## that belongs to this gate they give way to a blade, to plasma or to enough
+	## bullets. The gate always says which of the two it is.
+	const CHAPTER := "THE BURIED TEMPLE"
+	const TOLD_AT := 9.0
 	var temple: Node3D
 	var required_tool := "Axe"
 	var left := 5
 	var health: int: get = _health
 	func _health() -> int: return left
 	var roots: Array[Node3D] = []
-	func interaction_caption() -> String: return "CUT THE ROOTS %d/5"%(5-left)
+	var _burn := 0.0
+	var _tick := 0.0
+	var _near := false
+	var _next_word := 0
+	var _shiver: Tween
+	func level_needed() -> int:
+		var chapters: Array = temple.progress().CHAPTERS
+		for index in chapters.size():
+			if chapters[index][0]==CHAPTER: return index+1
+		return 1
+	func is_awake() -> bool:                 # may it be opened now?
+		return temple.progress()==null or int(temple.progress().level)>=level_needed()
+	func interaction_caption() -> String:
+		return "CUT THE ROOTS %d/5"%(5-left) if is_awake() else "SEALED · OPENS IN LEVEL %d"%level_needed()
+	func instruction() -> String:
+		if is_awake(): return "ROOTS OVER THE GATE %d/5 · CUT WITH AXE OR SWORD, OR BURN WITH PLASMA"%(5-left)
+		return "SEALED BY LIVING ROOTS · OPENS IN LEVEL %d: %s · YOU ARE IN LEVEL %d"%[level_needed(),CHAPTER,int(temple.progress().level)]
+	func tell(force := false) -> void:
+		if not force and Time.get_ticks_msec()<_next_word: return
+		_next_word = Time.get_ticks_msec()+3500
+		temple.player.call("_hud_toast",instruction(),5.0)
+	func _process(delta: float) -> void:
+		_tick -= delta
+		if _tick>0.0 or left<=0 or not is_instance_valid(temple.player): return
+		_tick = .5
+		var near: bool = temple.player.global_position.distance_to(global_position)<TOLD_AT
+		if near and not _near:
+			tell(true)
+			var hud: Node = temple.player.get_node_or_null("CanvasLayer/CombatHUD")
+			if hud!=null and not is_awake():
+				hud.say("NOVA","Those roots are alive. The Root King of Spring Isle feeds them, so every cut closes again.")
+				hud.say("NOVA","Follow the story. Once he falls, an axe, your sword or plasma will open this gate.")
+			elif hud!=null: hud.say("NOVA","The Root King is gone and the roots are only wood now. Cut them, or burn them with plasma.")
+		_near = near
+	func interact_survival(actor: Node3D) -> void:
+		if not is_awake(): tell(true);_shudder(.05);return
+		if SPLIT.chop_with(actor): return
+		if not actor.get_node("SurvivorMoves").take_tool("Axe"): tell(true);return
+		actor.get_node("SurvivalTools").call("use")
+	## Bullets, plasma, the sword and stones all arrive here.
+	func shake_tree(damage: float, _from: Vector3, at: Vector3 = Vector3.INF, kind: String = "blow") -> bool:
+		if left<=0: return false
+		var place := at if at.is_finite() else global_position+Vector3.UP*1.4
+		_shudder(clampf(damage/500.0,.02,.16))
+		if kind=="plasma": _scorch(place,damage)
+		if not is_awake(): tell();return true
+		if kind=="blade": _give_way(temple.player,place)
+		else:
+			_burn += damage*(1.0 if kind=="plasma" else .5)
+			if _burn>=45.0: _burn = 0.0;_give_way(temple.player,place)
+		if left>0: tell()
+		return true
 	func tool_hit(actor: Node3D, item: String) -> bool:
-		if item!="Axe" or left<=0: return false
+		if not SPLIT.CUTTERS.has(item) or left<=0: return false
+		_shudder(.07)
+		if not is_awake():
+			actor.call("play_world_sfx",preload("res://audio/chop.ogg"),-7.0,global_position+Vector3.UP)
+			tell();return false
+		_give_way(actor,actor.aim_point)
+		return true
+	func _give_way(actor: Node3D, at: Vector3) -> void:
 		left -= 1
 		actor.call("play_world_sfx",preload("res://audio/chop.ogg"),-7.0,global_position+Vector3.UP)
 		var director := actor.get_node_or_null("RobotDirector")
-		if director!=null: director.effects.surfaces.wood(actor.aim_point,actor.aim_normal,900.0)
+		if director!=null: director.effects.surfaces.wood(at,actor.aim_normal,900.0)
 		for unused in 3:
 			if roots.is_empty(): break
 			var root: Node3D = roots.pop_back()
@@ -82,10 +157,34 @@ class Gate extends StaticBody3D:
 			fall.chain().tween_callback(root.queue_free)
 		if left<=0:
 			temple.note("temple:gate");collision_layer = 0
+			if director!=null: director.effects.clear_marks(global_position-Vector3.UP*.4,2.2,4.5)
 			for root in roots: root.queue_free()
 			roots.clear();remove_from_group("story_glint")
-			actor.call("_hud_toast","THE OLD GATE IS OPEN")
-		return true
+			actor.call("_hud_toast","THE OLD GATE IS OPEN · LIGHT THE FOUR LAMPS")
+	func _shudder(far: float) -> void:
+		if _shiver!=null: _shiver.kill()
+		_shiver = create_tween()
+		for step in 5:
+			_shiver.tween_callback(func() -> void:
+				for index in roots.size(): roots[index].position.x = far*(1.0-step*.25)*sin(index*2.3+step*2.6))
+			_shiver.tween_interval(.05)
+	## Burnt bark glows, then blackens. Fed roots turn green again in seconds.
+	func _scorch(at: Vector3, damage: float) -> void:
+		for root in roots:
+			var mesh := root as MeshInstance3D
+			if absf(root.get_meta("x",0.0)-to_local(at).x)>1.1: continue
+			var ember := mesh.material_overlay as ShaderMaterial
+			if ember==null: ember = ShaderMaterial.new();ember.shader = preload("res://shaders/root_ember.gdshader");mesh.material_overlay = ember
+			var burnt := minf(1.0,float(ember.get_meta("burnt",0.0))+.45*clampf(damage/40.0,.4,1.4));ember.set_meta("burnt",burnt)
+			ember.set_shader_parameter("hit",at);ember.set_shader_parameter("heat",1.0);ember.set_shader_parameter("spread",.45+.55*burnt);ember.set_shader_parameter("burnt",burnt);ember.set_shader_parameter("healing",0.0)
+			if ember.has_meta("cool") and (ember.get_meta("cool") as Tween).is_valid(): (ember.get_meta("cool") as Tween).kill()
+			var cool := mesh.create_tween();ember.set_meta("cool",cool)
+			cool.tween_property(ember,"shader_parameter/heat",0.0,2.4)
+			if not is_awake():
+				cool.tween_property(ember,"shader_parameter/healing",1.0,.5)
+				cool.tween_property(ember,"shader_parameter/burnt",0.0,1.6)
+				cool.parallel().tween_property(ember,"shader_parameter/healing",0.0,1.8)
+				cool.tween_callback(func() -> void: mesh.material_overlay = null)
 
 func sound(bank: String) -> AudioStream: return preload("res://scripts/contact_audio.gd").pick(bank)
 func progress() -> Node: return player.get_node_or_null("SurvivalProgression") if is_instance_valid(player) else null
@@ -214,7 +313,7 @@ func _walls() -> void:
 		var from := rng.randf_range(-1.6,1.6);var to := rng.randf_range(-1.6,1.6);var z := rng.randf_range(-.3,.3)
 		bark._tube(tube,[Vector3(from,3.1,z),Vector3(lerpf(from,to,.4)+rng.randf_range(-.4,.4),2.0,z+rng.randf_range(-.2,.2)),Vector3(lerpf(from,to,.7)+rng.randf_range(-.4,.4),.9,z+rng.randf_range(-.2,.2)),Vector3(to,-.2,z)],[.05,.08,.10,.13],7,Color.WHITE*rng.randf_range(.8,1.05))
 		tube.generate_normals();tube.generate_tangents()
-		var root := MeshInstance3D.new();root.mesh = tube.commit();root.material_override = bark._bark_material("Root");gate.add_child(root);gate.roots.append(root)
+		var root := MeshInstance3D.new();root.mesh = tube.commit();root.material_override = bark._bark_material("Root");root.set_meta("x",(from+to)*.5);gate.add_child(root);gate.roots.append(root)
 
 func plain_stone() -> ShaderMaterial:
 	var plain := stone().duplicate() as ShaderMaterial;plain.set_shader_parameter("baked_ao",0.0);return plain

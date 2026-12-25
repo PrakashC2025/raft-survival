@@ -313,7 +313,7 @@ func _ready() -> void:
 	var land:=preload("res://scripts/land_builder.gd").new();land.name="LandBuilder";add_child(land)
 	var story:=preload("res://scripts/story_missions.gd").new();story.name="StoryMissions";add_child(story)
 	var suit:=preload("res://scripts/exo_suit.gd").new();suit.name="ExoSuit";add_child(suit)
-	for part in [["dodge","Dodge"],["power_sword","PowerSword"],["suit_powers","SuitPowers"]]:
+	for part in [["dodge","Dodge"],["power_sword","PowerSword"],["suit_powers","SuitPowers"],["near_grass","NearGrass"]]:
 		var power: Node=load("res://scripts/%s.gd"%part[0]).new();power.name=part[1];add_child(power)
 	var guns:=preload("res://scripts/firearms.gd").new();guns.name="Firearms";add_child(guns)
 	var sea_weapons:=preload("res://scripts/sea_weapons.gd").new();sea_weapons.name="SeaWeapons";add_child(sea_weapons)

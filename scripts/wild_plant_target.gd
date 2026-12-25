@@ -1,5 +1,6 @@
 extends StaticBody3D
 ## One lightweight interaction target; the island controller owns its lifecycle.
+const SPLIT:=preload("res://scripts/wood_split.gd")
 var garden: Node
 var plant_index := 0
 var required_tool: String:
@@ -21,17 +22,16 @@ var tree_height: float:
 	get: return garden.tall(plant_index)
 var leaf_tint := Color(.22,.40,.14)
 func crown_point() -> Vector3: return global_position+Vector3.UP*(garden.tall(plant_index)*.8 if is_instance_valid(garden) else 2.0)
-func shake_tree(damage: float, from: Vector3) -> bool:
-	return is_instance_valid(garden) and required_tool=="Axe" and garden.shoot_tree(plant_index,damage,from)
+func shake_tree(damage: float, from: Vector3, at: Vector3=Vector3.INF, kind: String="blow") -> bool:
+	return is_instance_valid(garden) and required_tool=="Axe" and garden.shoot_tree(plant_index,damage,from,at,kind,self)
 func uproot() -> Node3D: return garden.uproot(plant_index)
 
 func interact_survival(actor: Node3D) -> void:
-	if required_tool=="Axe" and actor.get("active_item")=="Axe":
-		actor.get_node("SurvivalTools").call("use");return
+	if required_tool=="Axe" and SPLIT.chop_with(actor):return
 	if is_instance_valid(garden): garden.collect(plant_index, actor)
 
 func tool_hit(actor: Node3D,item: String) -> bool:
-	return item=="Axe" and required_tool=="Axe" and is_instance_valid(garden) and garden.collect(plant_index,actor,false)
+	return SPLIT.CUTTERS.has(item) and required_tool=="Axe" and is_instance_valid(garden) and garden.collect(plant_index,actor,false)
 
 func interaction_caption() -> String:
 	if not is_instance_valid(garden): return "USE"

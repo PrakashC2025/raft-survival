@@ -146,7 +146,7 @@ func strike(target: Node, amount: float, at: Vector3, normal: Vector3) -> bool:
 	elif node.has_method("take_power"): node.call("take_power",amount,player.global_position)
 	elif node.is_in_group("huntable_bird"): node.get_meta("flock").call("hit_bird",int(node.get_meta("bird_index")))
 	elif node.has_method("shake_tree"):
-		node.call("shake_tree",amount,player.global_position)
+		node.call("shake_tree",amount,player.global_position,at,"bullet" if chosen=="Wrist Guns" else "plasma")
 		var effects := _effects()
 		if effects!=null and effects.surfaces!=null:
 			effects.surfaces.wood(at,normal,60.0*amount)
