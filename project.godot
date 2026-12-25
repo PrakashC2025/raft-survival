@@ -162,6 +162,14 @@ visual_tier={
 "type": "float",
 "value": 0.5
 }
+sun_way={
+"type": "vec3",
+"value": Vector3(0.3, 0.8, 0.2)
+}
+sun_tint={
+"type": "vec3",
+"value": Vector3(1, 0.93, 0.8)
+}
 rain_wet={
 "type": "float",
 "value": 0.0

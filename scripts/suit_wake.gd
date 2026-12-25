@@ -29,7 +29,8 @@ func _spray() -> void:
 	for side in 2:
 		var drops: CPUParticles3D = effects.surfaces._emitter(effects.surfaces.DROP,.075,130,Color(.90,.97,1.0,.92))
 		var fog: CPUParticles3D = effects.surfaces._emitter(effects.SMOKE,1.25,72,Color(.93,.98,1.0,.30),2)
-		((fog.mesh as QuadMesh).material as StandardMaterial3D).albedo_color = Color(1.5,1.54,1.58)
+		var thick := (fog.mesh as QuadMesh).material as ShaderMaterial
+		if thick!=null: thick = thick.duplicate();thick.set_shader_parameter("gain",1.35);(fog.mesh as QuadMesh).material = thick
 		for cloud in [drops,fog]:
 			cloud.one_shot = false;cloud.explosiveness = 0.0;cloud.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 			cloud.lifetime = .85 if cloud==drops else .7

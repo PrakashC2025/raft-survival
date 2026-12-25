@@ -166,6 +166,8 @@ func _ready() -> void:
 		_push_factors(0.0, 0.0, 0.0)
 	_create_far_water()
 	var mirror := preload("res://scripts/sea_mirror.gd").new();mirror.sea = self;add_child(mirror)
+	var wakes := preload("res://scripts/sea_wakes.gd").new();wakes.sea = self;add_child(wakes)
+	var mist := preload("res://scripts/sea_mist.gd").new();mist.sea = self;add_child(mist)
 	# Prepare the dive pipeline while the world is loading, before entering water.
 	_ensure_underwater();_under_layer.show()
 
@@ -261,6 +263,13 @@ func _push_factors(night: float, twilight: float, moon_factor: float) -> void:
 	if _sun_light != null and is_instance_valid(_sun_light):
 		_mat.set_shader_parameter("sun_dir", _sun_light.global_transform.origin.normalized())
 		_mat.set_shader_parameter("sun_glint_color", _sun_light.light_color)
+	# Spray, mist and light shafts read the light that rules the hour.
+	var by_day := 1.0-night
+	var way := _sun_light.global_transform.origin.normalized() if _sun_light!=null and night<.6 else (_moon_light.global_transform.origin.normalized() if _moon_light!=null else Vector3.UP)
+	var tint := (_sun_light.light_color if _sun_light!=null else Color.WHITE).lerp(Color(.42,.52,.70),night)
+	var power := maxf(by_day*clampf(way.y*3.0+.35,0.0,1.0),moon_factor*.10)*(1.0-storm*.72)
+	RenderingServer.global_shader_parameter_set("sun_way",way)
+	RenderingServer.global_shader_parameter_set("sun_tint",Vector3(tint.r,tint.g,tint.b)*power)
 	if _moon_light != null and is_instance_valid(_moon_light):
 		_mat.set_shader_parameter("moon_dir", _moon_light.global_transform.origin.normalized())
 		_mat.set_shader_parameter("moon_glint_color", _moon_light.light_color)

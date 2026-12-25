@@ -181,6 +181,47 @@ vec3 impact_rings(vec2 at) {
 	return total;
 }
 
+// The trail of the thing that moves through the water (sea_wakes.gd).
+uniform int wake_count = 0;
+uniform vec3 wake_zone = vec3(0.0);
+uniform vec4 wake_mark[14];   // x, z, age, half width of the body
+uniform vec4 wake_more[14];   // pace
+
+// xy = surface slope, z = foam
+vec3 wake_trail(vec2 at) {
+	vec3 total = vec3(0.0);
+	if (wake_count < 2 || distance(at, wake_zone.xy) > wake_zone.z) { return total; }
+	for (int i = 0; i < wake_count - 1; i++) {
+		vec2 a = wake_mark[i].xy, way = wake_mark[i + 1].xy - a;
+		float t = clamp(dot(at - a, way) / max(dot(way, way), 0.0001), 0.0, 1.0);
+		vec2 off = at - a - way * t;
+		float d = length(off);
+		if (d > 6.0) { continue; }
+		float age = mix(wake_mark[i].z, wake_mark[i + 1].z, t);
+		float pace = mix(wake_more[i].x, wake_more[i + 1].x, t);
+		float body = wake_mark[i].w;
+		float old = exp(-age * 0.42) * pace;
+		// Churn in the middle: thick at first, then it spreads and thins.
+		float wide = body * (0.75 + age * 0.22);
+		total.z = max(total.z, exp(-d * d / (wide * wide)) * old);
+		// The two arms leave sideways; small waves ride behind their crests.
+		float arm = d - body - age * 0.52 * (0.5 + pace * 0.5);
+		float crest = exp(-arm * arm / (0.03 + age * 0.05));
+		total.z = max(total.z, crest * old * 0.55 * smoothstep(0.0, 0.25, age));
+		total.xy += off / max(d, 0.05) * sin(arm * 8.5) * exp(-arm * arm * 1.6) * old * 0.20;
+	}
+	return total;
+}
+
+// Small rings that keep leaving anything that floats or stands in the water.
+vec2 lapping(vec4 thing, vec2 at) {
+	if (thing.z < 0.1) { return vec2(0.0); }
+	vec2 off = at - thing.xy;
+	float d = length(off), away = d - thing.z;
+	if (away < -0.4 || away > 3.5) { return vec2(0.0); }
+	return off / max(d, 0.05) * sin(away * 9.0 - wave_time * 3.4 + sin(atan(off.y, off.x) * 3.0) * 0.8) * exp(-max(away, 0.0) * 1.15) * 0.075;
+}
+
 varying vec2 v_warp;  // meander offset, shared by the fragment fine-detail layers
 
 float water_hash(vec2 p) {
@@ -402,6 +443,9 @@ void fragment() {
 		impact.xy *= 1.0 - smoothstep(60.0, 110.0, dist);
 		n = normalize(vec3(n.x - impact.x, n.y, n.z - impact.y));
 	}
+	vec3 wake = wake_trail(world_pos.xz);
+	vec2 rings = visual_tier > 0.25 && dist < 45.0 ? lapping(mirror_raft, world_pos.xz) + lapping(mirror_boat, world_pos.xz) : vec2(0.0);
+	n = normalize(vec3(n.x - wake.x - rings.x, n.y, n.z - wake.y - rings.y));
 	ripple_slope *= mix(0.55, 1.15, fine) * mix(0.70, 1.0, detail_lod);
 	n = normalize(vec3(n.x - ripple_slope.x, n.y, n.z - ripple_slope.y));
 	// A wavelet seen from behind shows its neighbour, not a flat bright patch.
@@ -683,6 +727,12 @@ void fragment() {
 	light_add += foam_col * shore_foam * 0.38 * (1.0 - night_factor * 0.82);
 
 	light_add += foam_col * boat_foam * 0.3;
+	// Trail foam breaks into a net of bubbles as it ages.
+	if (wake.z > 0.01) {
+		float lacework = water_noise(world_pos.xz * 4.2 + ripple.yz * 0.3).x * 0.55 + water_noise(world_pos.xz * 10.5).x * 0.45;
+		light_add += foam_col * smoothstep(0.62 - wake.z * 0.62, 0.92 - wake.z * 0.42, lacework) * smoothstep(0.02, 0.25, wake.z) * 0.42 * (1.0 - night_factor * 0.8);
+		base = mix(base, base * 1.25 + vec3(0.0, 0.03, 0.03) * (1.0 - night_factor), wake.z * 0.6);
+	}
 
 	// Never-black floor keeps the water reading as water even in deep night.
 	// A small additive night fill retains wave/reflection contrast. A large
