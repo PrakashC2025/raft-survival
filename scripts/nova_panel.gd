@@ -19,6 +19,7 @@ var _press_at := 0
 var _press_id := -99
 var _mouse := Input.MOUSE_MODE_CAPTURED
 var _clock := 0.0
+var _opened := 0               # the finger that opened it also sends a mouse press
 
 func _ready() -> void:
 	name = "NovaPanel";mouse_filter = Control.MOUSE_FILTER_IGNORE;set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -89,10 +90,10 @@ func _notification(what: int) -> void:
 
 func open() -> void:
 	if is_open() or not _usable(): return
-	GameSettings.release_gameplay_input();_mouse = Input.mouse_mode;Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_opened = Time.get_ticks_msec();GameSettings.release_gameplay_input();_mouse = Input.mouse_mode;Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_layer = CanvasLayer.new();_layer.layer = 58;add_child(_layer)
 	var shade := ColorRect.new();shade.color = Color(0,.02,.03,.28);shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);_layer.add_child(shade)
-	shade.gui_input.connect(func(event: InputEvent): if event is InputEventMouseButton and event.pressed: close())
+	shade.gui_input.connect(func(event: InputEvent): if event is InputEventMouseButton and event.pressed and Time.get_ticks_msec()-_opened>350: close())
 	_panel = PanelContainer.new();_panel.theme = OCEAN.theme();_panel.add_theme_stylebox_override("panel",OCEAN.box(Color(.02,.07,.095,.93),Color(.42,.82,1.0,.55),18));_layer.add_child(_panel)
 	var unit := clampf(size.y/720.0,.8,1.35)
 	_panel.custom_minimum_size = Vector2(minf(470*unit,size.x*.52),0);_panel.position = Vector2(maxf(14.0,size.x*.02),size.y*.09)

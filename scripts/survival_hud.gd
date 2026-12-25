@@ -937,6 +937,8 @@ func _input(event: InputEvent) -> void:
 	if GameSettings.is_open:
 		return
 	var actor:=_get_player()
+	var nova_panel:=get_node_or_null("../NovaPanel")
+	if nova_panel!=null and nova_panel.is_open():return   # its buttons need the finger's mouse events
 	var service:=actor.get_node_or_null("SurvivalServices") if actor!=null else null
 	if service!=null and service.is_modal():
 		if event is InputEventKey and event.pressed and event.is_action_pressed("ui_cancel"):

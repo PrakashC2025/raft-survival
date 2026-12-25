@@ -233,7 +233,7 @@ def main():
         for who, text in found: print(key_of(who, text), who, "|", text)
         return
     os.makedirs(OUT, exist_ok=True); path = os.path.join(OUT, "index.json")
-    index = json.load(open(path)) if os.path.exists(path) else {}
+    index = {k: v for k, v in json.load(open(path)).items() if os.path.exists(os.path.join(OUT, k + ".ogg"))} if os.path.exists(path) else {}
     want = {key_of(*l): l for l in found}
     for key in list(index):
         if key not in want: del index[key]
