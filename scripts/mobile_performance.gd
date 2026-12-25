@@ -26,6 +26,7 @@ var _slow_windows := 0
 var _fast_windows := 0
 var _last_quality := -1
 var _last_fps := -1
+var _shadow_atlas := 0
 var _foliage_reduced := false
 # Every change of the 3D buffer or the plants costs a visible hitch, so Auto
 # changes seldom: it holds still after a change and never climbs back to a size
@@ -322,13 +323,26 @@ func _limit_mobile_shadow_distance() -> void:
 	if scene == null:
 		return
 	# Soft edges from filtering, not from a wide sun (that needs a blocker search
-	# for every pixel). Two cascades instead of four pay for it.
-	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW if GameSettings.profile_index()==1 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	# for every pixel). Cascades: the first is small and sharp round the player,
+	# the later ones are wide, and the same filter makes them softer with
+	# distance. High blends each step into the next and fades the last one out.
+	var step := clampi(GameSettings.profile_index(),0,4)
+	var rich := step>=3 or (step==0 and not _mobile)
+	var plain := step==1
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW if plain else (RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if rich else RenderingServer.SHADOW_QUALITY_SOFT_LOW))
+	var atlas := 4096 if rich else 2048     # the engine rounds to a power of two
+	if atlas!=_shadow_atlas: _shadow_atlas = atlas;RenderingServer.directional_shadow_atlas_set_size(atlas,true)
 	for node in scene.find_children("*", "DirectionalLight3D", true, false):
 		var light := node as DirectionalLight3D
 		if light.shadow_enabled:
-			light.directional_shadow_max_distance = 32.0 if GameSettings.profile_index()==1 else 45.0
-			light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			light.directional_shadow_max_distance = 34.0 if plain else (110.0 if rich else 60.0)
+			light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if rich else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			light.directional_shadow_split_1 = .07 if rich else (.20 if plain else .14)
+			light.directional_shadow_split_2 = .20;light.directional_shadow_split_3 = .48
+			light.directional_shadow_blend_splits = rich
+			light.directional_shadow_fade_start = .72
+			# Close to the caster without stripes on it; long casters stay whole.
+			light.shadow_bias = .035;light.shadow_normal_bias = 1.1;light.directional_shadow_pancake_size = 30.0
 			light.light_angular_distance = 0.0
-			light.shadow_blur = 1.7
-			light.shadow_opacity = 0.88
+			light.shadow_blur = 1.25 if rich else 1.6
+			light.shadow_opacity = 0.92
