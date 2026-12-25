@@ -27,6 +27,7 @@ var _from := Transform3D.IDENTITY
 var _fov := 75.0
 var _view := 1
 var _trigger := false
+var _rise := 0.0                # the empty suit lifts off by itself
 var _warned := 0.0
 var _health := 100.0
 var _pitch := 0.0
@@ -93,7 +94,7 @@ func enter(robot: Node3D) -> bool:
 	else:
 		hull = 100.0;suit.worn = true;suit._build();suit.clock = 0.0
 		var up := home_frame().origin-home_frame().basis.z*1.2+Vector3.UP*1.4
-		player.global_position = up;suit.flying = true;suit._air = 1.0;suit._jet.play()
+		player.global_position = up;suit.flying = true;suit._air = 1.0;_rise = .5
 	player.call("_apply_camera_mode");fix_view()
 	player.get_node("SurvivalEquipment").call("set_aiming",false)
 	army.toast(("%s · POWER: %s · TAP YOUR OWN ICON TO COME BACK"%[name_of(robot),robot.spec().power]) if robot!=null else "THE SUIT FLIES ALONE · YOU COMMAND FROM HERE",3.0)
@@ -216,7 +217,9 @@ func drive(delta: float) -> bool:
 	if away.length()>reach*.85 and _warned<=0.0: _warned = 4.0;army.hud().warn("SIGNAL WEAK","TURN BACK TO YOUR BODY",1.6)
 	if away.length()>reach:
 		player.global_position = home_point()+away.normalized()*reach;player.velocity = player.velocity.slide(away.normalized())
-	if driving==null: _keep_suit_up();return false
+	if driving==null:
+		if _rise>0.0: _rise -= delta;player.get_node("ExoSuit").flying = true;player.velocity.y = maxf(player.velocity.y,2.2)
+		_keep_suit_up();return false
 	if not is_instance_valid(driving) or not driving.alive(): return true
 	var robot := driving;var stuck := _blocked()
 	var stick := Vector2.ZERO if stuck else Input.get_vector("move_left","move_right","move_back","move_forward")
