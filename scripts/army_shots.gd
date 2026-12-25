@@ -28,7 +28,7 @@ func fire(from: Vector3, way: Vector3, speed: float, damage: float, foe: bool, s
 	if pick.is_empty(): return false
 	way = way.normalized()
 	var reach := speed*2.6 if missile==null else 70.0
-	var hit := army.player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,from+way*reach,1,[army.player.get_rid()]))
+	var hit: Dictionary = army.player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,from+way*reach,1,[army.player.get_rid()]))
 	pick.live = true;pick.at = from;pick.velocity = way*speed;pick.damage = damage;pick.foe = foe;pick.source = source;pick.gone = 0.0
 	pick.origin = from;pick.reach = from.distance_to(hit.position) if not hit.is_empty() else reach
 	pick.wall = hit.get("normal",Vector3.ZERO);pick.target = missile;pick.homing = missile!=null

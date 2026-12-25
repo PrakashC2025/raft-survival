@@ -153,7 +153,7 @@ func _choose() -> void:
 	var wing := Vector3((1.4+.9*floorf(slot/2.0))*(1.0 if slot%2==0 else -1.0),1.1+.35*(slot%3),1.0+.5*floorf(slot/2.0))
 	var post: Vector3 = army.hold_point+wing if army.order=="hold" else lead+turn*wing
 	if target==null: _goal = post;return
-	var foe := target.chest();var gap := global_position.distance_to(foe);var away := (lead-foe)*Vector3(1,0,1);away = away.normalized() if away.length()>.5 else Vector3.BACK
+	var foe: Vector3 = target.chest();var gap := global_position.distance_to(foe);var away: Vector3 = (lead-foe)*Vector3(1,0,1);away = away.normalized() if away.length()>.5 else Vector3.BACK
 	_orbit += .10*_way
 	if randf()<.03: _way = -_way
 	if health<full()*.32:                            # hurt: behind the shield bearer, or behind him
@@ -165,7 +165,7 @@ func _choose() -> void:
 			var friend: Node3D = army.weakest(self)
 			_goal = (friend.global_position if friend!=null else lead)+away*1.8+Vector3.UP*.9
 		_:
-			var side := away.rotated(Vector3.UP,sin(_orbit)*1.15+(slot-2)*.35)
+			var side: Vector3 = away.rotated(Vector3.UP,sin(_orbit)*1.15+(slot-2)*.35)
 			_goal = foe+side*float(spec().range)*.72+Vector3.UP*(1.5+sin(_orbit*1.7)*1.6)
 	var leash := 11.0 if army.order=="hold" else (46.0 if army.order=="attack" else 24.0)
 	var root: Vector3 = army.hold_point if army.order=="hold" else lead
@@ -206,7 +206,7 @@ func _fly(delta: float) -> void:
 		if gap.length_squared()<2.9 and gap.length_squared()>.0001: wish += gap.normalized()*3.0
 	velocity = velocity.lerp(wish,1.0-exp(-3.4*delta))
 	_move(delta)
-	var has := target!=null and is_instance_valid(target) and not target.dying
+	var has: bool = target!=null and is_instance_valid(target) and not target.dying
 	var look: Vector3 = target.chest()-global_position if has else (velocity if velocity.length()>2.0 else -army.leader_basis().z)
 	aim = aim.lerp(look.normalized(),1.0-exp(-7.0*delta)).normalized()
 	if has and (kind!="Mender" or not army.needs_mending()) and look.length()<float(spec().range)*1.5 and aim.angle_to(look)<.25:
