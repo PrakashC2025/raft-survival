@@ -68,3 +68,14 @@ float caustic_web(vec2 p, float t) {
 	c = 1.17 - pow(c / 4.0, 1.4);
 	return clamp(pow(abs(c), 8.0), 0.0, 1.6);
 }
+
+// The sun's net on anything under water. Red, green and blue bend by slightly
+// different amounts, so bright lines get thin coloured edges (High only), and a
+// slanting sun shifts the net along with height, which carries it down walls.
+vec3 caustic_light(vec3 at, float t) {
+	vec2 p = (at.xz - at.y * vec2(0.34, 0.22)) * 0.125 + sin(at.zx * 0.31 + t * 0.35) * 0.018;
+	float web = caustic_web(p, t);
+	if (visual_tier < 0.9) { return vec3(web); }
+	float edge = caustic_web(p + vec2(0.0045, 0.003), t);
+	return vec3(edge, mix(edge, web, 0.5), web);
+}

@@ -46,12 +46,12 @@ void fragment() {
 	NORMAL_MAP_DEPTH = .35+.5*stone;
 	float depth = max(0.0,-sea_point.y);
 	float sun = daylight*exp(-depth*.030);
-	vec2 c = sea_point.xz*1.7+sea_point.y*.6;
-	float net = sin(c.x+TIME*.9+sin(c.y*1.3-TIME*.6)*1.4)*sin(c.y*1.1-TIME*.7+sin(c.x*.9+TIME*.5)*1.6);
-	float caustic = pow(1.0-abs(net),7.0)*smoothstep(.0,.8,sea_normal.y)*sun;
+	// The same net as on the sand beside it.
+	vec3 caustic = vec3(0.0);
+	if (range<32.0) { caustic = caustic_light(sea_point,TIME*.45)*(.2+.8*smoothstep(-.1,.7,sea_normal.y))*sun*(1.0-smoothstep(22.0,32.0,range)); }
 	vec3 haze = mix(vec3(.055,.24,.27),vec3(.012,.055,.095),smoothstep(8.0,65.0,depth));
 	float fade = 1.0-exp(-range*.021);
 	ALBEDO = mix(pigment,haze,fade*.88);
 	ROUGHNESS = .78;SPECULAR = .3;
-	EMISSION = haze*fade*.10+pigment*(.10*sun+caustic*.55)*(1.0-fade);
+	EMISSION = haze*fade*.10+pigment*(.10*sun+caustic*1.25)*(1.0-fade);
 }
