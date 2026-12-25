@@ -26,6 +26,9 @@ func _process(delta: float) -> void:
 		clock = float(progress.events.get("first:clock",0))
 		if progress.events.has("first:off") or (int(progress.level)>1 and not progress.events.has("first:clock")):
 			progress.events["first:off"] = 1;set_process(false);return
+		# This pod is called here, so the sea does not send its own just before.
+		var life := get_tree().get_first_node_in_group("sea_life")
+		if life!=null and not progress.events.has("first:dolphins"): life._pod_wait = maxf(float(life._pod_wait),150.0)
 	if Stats.health<=0.0 or player.get_node("CanvasLayer/SurvivalHUD").gameplay_input_blocked() or player.get_node("Cinematics").busy(): return
 	clock += step
 	progress.events["first:clock"] = int(clock)
@@ -47,8 +50,16 @@ func _process(delta: float) -> void:
 		break
 	if not left: progress.events["first:off"] = 1;set_process(false)
 
+## A mission step just ended: its beat is spoken before the next chapter's words.
+func ended(event: String) -> void:
+	if not is_processing() or not _ready_to_go: return
+	var progress := player.get_node("SurvivalProgression")
+	for beat in DONE:
+		if beat[1]==event and beat[2].is_empty() and not progress.events.has("first:"+beat[0]): _play(beat[0],progress)
+
 func _play(beat: String, progress: Node) -> void:
 	progress.events["first:"+beat] = 1
+	if beat=="salvage": progress.events["first:hello"] = 1   # already knows
 	for line in RADIO.FIRST[beat]: player.get_node("CanvasLayer/CombatHUD").say(line[0],line[1])
 	player.call("_queue_save")
 

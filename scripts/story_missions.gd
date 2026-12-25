@@ -162,6 +162,7 @@ func _finish_steps(progress: Node) -> void:
 				fresh.append("+%d %s"%[int(gift[item]),item])
 			if fresh.is_empty():fresh.append(GUIDE.entry(event)[0])
 			closed = closed or chapter<index
+			get_node("FirstSteps").ended(str(event))
 			var overlay := player.get_node_or_null("CanvasLayer/CombatHUD")
 			if overlay!=null:
 				for line in preload("res://scripts/story_radio.gd").CLUES.get(event,[]):overlay.say(line[0],line[1])
