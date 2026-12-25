@@ -53,6 +53,7 @@ var _guide: Dictionary = {}
 var _guide_at := -1000
 var _known := false          # steps finished before this session are not paid again
 var _pay_wait := 0.0
+var _no_army := 0.0
 
 func _ready() -> void:
 	player = get_parent() as CharacterBody3D
@@ -85,6 +86,10 @@ func refresh() -> void:
 	_finish_steps(progress)
 	_speak(chapter)
 	_mark_island(_island_named(str(current.get("island",""))) if not current.is_empty() else null)
+	if current.get("event","")=="story:robot_war":
+		# Without the robot squad in the game the war cannot be fought; go on.
+		_no_army = 0.0 if player.has_node("RobotArmy") else _no_army+.4
+		if _no_army>10.0:progress.record("story:robot_war")
 	if current.has("kill"):
 		var key := "hunt:"+str(current.kill)
 		var base_key := "story_base:"+chapter
@@ -162,6 +167,7 @@ func _finish_steps(progress: Node) -> void:
 				fresh.append("+%d %s"%[int(gift[item]),item])
 			if fresh.is_empty():fresh.append(GUIDE.entry(event)[0])
 			closed = closed or chapter<index
+			get_node("FirstSteps").ended(str(event))
 			var overlay := player.get_node_or_null("CanvasLayer/CombatHUD")
 			if overlay!=null:
 				for line in preload("res://scripts/story_radio.gd").CLUES.get(event,[]):overlay.say(line[0],line[1])

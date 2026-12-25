@@ -8,7 +8,7 @@
 
 **Card.** A new step opens it for 10 seconds; a tap opens it again, a second tap opens the recipe or the map. **Map.** The mission place is chosen when the map opens, so SET COURSE takes one tap; a step on the raft puts the gold ring in the middle. **Marker.** One in the world, with name and distance, an arrow at the screen edge; it gives way to a running side job and hides in giant fights.
 
-**THE IRON TIDE** (chapter 23, event `story:robot_war` 1) is won with `progress.record("story:robot_war",1)`. If the player has a `RobotArmy` node with `guide()`, its keys replace those of the general guide. Chapters are saved by name, so a save already past it is not sent back and does not play it.
+**THE IRON TIDE** (chapter 23, event `story:robot_war` 1) is won with `progress.record("story:robot_war",1)`. If the player has a `RobotArmy` node with `guide()`, its keys replace those of the general guide. Chapters are saved by name, so a save already past it is not sent back and does not play it. With no `RobotArmy` node in the game the chapter ends by itself after ten seconds, so the story cannot stop there.
 
 **First minutes** (new games only): a word at 22 s, a drifting box at 62 s, dolphins at 105 s, a machine scout at 190 s of play, and small gifts for the first catch, fish and drink.
 

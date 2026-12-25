@@ -97,4 +97,10 @@ static func mark_raft(hud: Control) -> void:
 	at = at.clamp(hud._map_area_rect.position+Vector2(20,20),hud._map_area_rect.end-Vector2(20,20))
 	hud.draw_arc(at,17.0,0.0,TAU,32,GOLD,2.6,true)
 	hud.call("_draw_text","!",at+Vector2(-3.5,-20),15,GOLD)
-	hud.call("_draw_text","%s · MISSION"%now.place,at+Vector2(22,-12),13,INK)
+	# On its own plate, clear of the island names round the middle.
+	var words := "%s · MISSION"%now.place
+	var wide := ThemeDB.fallback_font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+18.0
+	var plate := Rect2(at+Vector2(26,-62),Vector2(wide,24))
+	hud.draw_line(at+Vector2(13,-12),plate.position+Vector2(8,24),GOLD,1.6,true)
+	hud.call("_draw_rounded",plate,7,Color(.10,.09,.04,.94))
+	hud.call("_draw_text",words,plate.position+Vector2(9,17),14,GOLD)
