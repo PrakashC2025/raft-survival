@@ -43,6 +43,8 @@ var _gauntlet: MeshInstance3D
 var _jet: AudioStreamPlayer
 var _dressed := false
 var _press := 0.0
+var push := 0.0                      # 0 hovering .. 1 sonic: length and heat of the jets
+var wake: Node3D
 var _flames: Array[MeshInstance3D] = []
 
 func _ready() -> void:
@@ -156,7 +158,8 @@ func _physics_process(delta: float) -> void:
 	if flying!=was:
 		if flying: _jet.play();player.call("play_world_sfx",CONTACT.pick("blast"),-12.0)
 		else: _jet.stop()
-	if flying: _jet.volume_db = lerpf(-19.0,-10.0,maxf(rush,1.0 if jetting else 0.0));_jet.pitch_scale = 1.0+.28*rush+(.12 if jetting else 0.0)
+	push = lerpf(push,clampf(player.velocity.length()/SONIC_SPEED,0,1)*.94+(.16 if jetting else 0.0) if flying else 0.0,1.0-exp(-5.0*delta))
+	if flying: _jet.volume_db = lerpf(-20.0,-7.0,push);_jet.pitch_scale = .82+.62*push
 	if on and _quiet>2.5: energy = minf(CAPACITY,energy+24.0*delta)
 	if on and flying and _quiet>1.2: energy = minf(CAPACITY,energy+2.0*delta)
 
@@ -192,6 +195,8 @@ func _press_water(delta: float) -> void:
 	if not player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,from+Vector3.DOWN*(high+.4),1,[player.get_rid()])).is_empty(): return
 	var near := 1.0-high/5.0
 	_press = .16
+	# At speed suit_wake.gd draws the furrow and its spray instead.
+	if is_instance_valid(wake) and wake.strength>.1: return
 	effects.surfaces.ring(from,.30+.35*(1.0-near),.35+.75*near)
 	if near>.35: effects.surfaces.splash(from,Vector3(player.velocity.x,0,player.velocity.z)*.2+Vector3.DOWN*(1.6+2.4*near),.22,false,.7)
 
@@ -250,13 +255,8 @@ func _build() -> void:
 	_body = ARMOURY.wear(_rig)
 	if _body==null: return
 	_body.visible = false
-	# One flame: a white-hot heart inside a longer blue one, pointing down -Y.
-	var flame := KIT.cached("suit_flame")
-	if flame==null:
-		var kit := KIT.new()
-		kit.lathe(PackedVector2Array([Vector2(.019,0),Vector2(.031,.05),Vector2(.021,.22),Vector2(.008,.40),Vector2(0,.50)]),Vector3.ZERO,Color(.10,.42,1.0),0,Vector3(PI,0,0),12,true)
-		kit.lathe(PackedVector2Array([Vector2(.012,-.004),Vector2(.017,.03),Vector2(.009,.13),Vector2(0,.22)]),Vector3.ZERO,Color(.80,.95,1.0),0,Vector3(PI,0,0),10,true)
-		flame = kit.finish("suit_flame")
+	if wake==null: wake = preload("res://scripts/suit_wake.gd").new();wake.suit = self;wake.player = player;player.add_child.call_deferred(wake)
+	var flame := _cone()
 	_back = Node3D.new()
 	_back.name = "SuitJets"
 	_back.top_level = true
@@ -264,6 +264,7 @@ func _build() -> void:
 	_flames.clear()
 	for label in ["FootR","FootL","PalmR","PalmL"]:
 		var made: MeshInstance3D = KIT.node(_back,flame,Vector3.ZERO,label)
+		made.material_override = _fire();made.set_instance_shader_parameter("seed",_flames.size()*11.0)
 		made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var halo := MeshInstance3D.new();var quad := QuadMesh.new();quad.size = Vector2.ONE*.34
 		halo.mesh = quad;halo.material_override = _halo();halo.position.y = -.05;halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -272,6 +273,17 @@ func _build() -> void:
 	_back.add_child(_glow)
 	_rig.skeleton_updated.connect(_follow)
 	preload("res://scripts/rope_hand_grip.gd").ensure_pose(_rig,player)
+
+static var _cone_mesh: CylinderMesh
+static func _cone() -> CylinderMesh:
+	if _cone_mesh==null:
+		_cone_mesh = CylinderMesh.new();_cone_mesh.height = 1.0;_cone_mesh.top_radius = 1.0;_cone_mesh.bottom_radius = .10
+		_cone_mesh.radial_segments = 14;_cone_mesh.rings = 7;_cone_mesh.cap_top = false;_cone_mesh.cap_bottom = false
+	return _cone_mesh
+static var _fire_paint: ShaderMaterial
+static func _fire() -> ShaderMaterial:
+	if _fire_paint==null: _fire_paint = ShaderMaterial.new();_fire_paint.shader = preload("res://shaders/jet_flame.gdshader")
+	return _fire_paint
 
 var _glow: OmniLight3D
 static var _halo_paint: StandardMaterial3D
@@ -320,7 +332,7 @@ func _follow() -> void:
 		var flame := _flames[index]
 		var at: Vector3
 		var way: Vector3
-		var size := lift*(.80+.55*rush+(.45 if jetting else 0.0))
+		var size := lift
 		if index<2:
 			var knee := (_rig.global_transform*_rig.get_bone_global_pose(_rig.find_bone("LowerLeg."+mark))).origin
 			var foot: Vector3 = boot_at[side]
@@ -328,7 +340,7 @@ func _follow() -> void:
 		else:
 			at = palm_at[side];way = palm_way[side]
 			at += way*.018
-			size *= .62
+			size *= .60
 			var firing: float = powers.arm_weight(side) if powers!=null else 0.0
 			size *= 1.0-firing
 			if hold: size = 0.0
@@ -336,11 +348,17 @@ func _follow() -> void:
 		if not flame.visible: continue
 		var y := -way
 		var x := y.cross(Vector3.FORWARD if absf(y.z)<.9 else Vector3.RIGHT).normalized()
-		var wide := size*randf_range(.92,1.08)
-		flame.global_transform = Transform3D(Basis(x*wide,y*size*randf_range(.78,1.22),x.cross(y)*wide),at)
+		# Slow flight burns short and soft, fast flight long, narrow and white.
+		var long := size*lerpf(.28,1.70,push)
+		var wide := size*lerpf(.060,.100,push)
+		at += y*.02
+		flame.global_transform = Transform3D(Basis(x*wide,y*long,x.cross(y)*wide),at-y*long*.5)
+		flame.set_instance_shader_parameter("push",push)
+		var halo := flame.get_child(0) as Node3D
+		halo.global_transform = Transform3D(Basis.from_scale(Vector3.ONE*size*lerpf(.7,1.5,push)),at)
 	_glow.visible = true
 	_glow.global_position = _flames[0].global_position.lerp(_flames[1].global_position,.5)
-	_glow.light_energy = lift*(1.1+.5*rush)*randf_range(.85,1.1)
+	_glow.light_energy = lift*(.9+1.6*push)*(1.0+.07*sin(clock*31.0)+.05*sin(clock*19.0+1.0))
 
 func _process(_delta: float) -> void:
 	# First person: the gauntlet rides on the player's own forearm.

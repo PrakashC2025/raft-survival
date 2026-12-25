@@ -15,6 +15,7 @@ var invert_look := false
 var volume := 0.8
 var third_person := false
 var camera_view := 0          # 0 first person, 1 shoulder, 2 adventure, 3 wide
+var fly_look := true         # flying: the view turns freely round the suit
 var fight_camera := true     # boss framing, story shots' slow motion
 var day_minutes := DEFAULT_DAY_MINUTES
 var head_bob := false
@@ -66,6 +67,7 @@ func _ready() -> void:
 		third_person = bool(config.get_value("game", "third_person", false))
 		camera_view = clampi(int(config.get_value("game", "camera_view", 1 if third_person else 0)), 0, 3)
 		third_person = camera_view > 0
+		fly_look = bool(config.get_value("game", "fly_look", true))
 		fight_camera = bool(config.get_value("game", "fight_camera", true))
 		day_minutes = valid_day_minutes(float(config.get_value("game", "day_minutes", DEFAULT_DAY_MINUTES)))
 		head_bob = bool(config.get_value("game", "head_bob", false))
@@ -88,13 +90,14 @@ func update_setting(key: String, value: Variant) -> void:
 		"camera_view":
 			camera_view = clampi(int(value), 0, 3)
 			third_person = camera_view > 0
+		"fly_look": fly_look = bool(value)
 		"fight_camera": fight_camera = bool(value)
 		"day_minutes": day_minutes = clampf(float(value), MIN_DAY_MINUTES, MAX_DAY_MINUTES)
 		"head_bob": head_bob = bool(value)
 		"smooth_look": smooth_look = bool(value)
 	_apply()
 	var config := ConfigFile.new()
-	for property in ["quality", "fps_auto", "look_speed", "invert_look", "volume", "third_person", "camera_view", "fight_camera", "day_minutes", "head_bob", "smooth_look"]:
+	for property in ["quality", "fps_auto", "look_speed", "invert_look", "volume", "third_person", "camera_view", "fly_look", "fight_camera", "day_minutes", "head_bob", "smooth_look"]:
 		config.set_value("game", property, get(property))
 	config.set_value("game", "fps", target_fps)
 	if config.save(SETTINGS_PATH) != OK:
@@ -215,6 +218,8 @@ func _build_panel() -> void:
 	var camera_options:=OptionButton.new();camera_options.name="CameraChoice";camera_options.add_item("First person");camera_options.add_item("Third person · Shoulder");camera_options.add_item("Third person · Adventure");camera_options.add_item("Third person · Wide")
 	camera_options.selected=camera_view
 	camera_options.item_selected.connect(func(index: int):update_setting("camera_view",index));_add_row(controls,"Camera",camera_options)
+	var around:=CheckButton.new();around.name="FlyLookToggle";around.text="On" if fly_look else "Off";around.button_pressed=fly_look
+	around.toggled.connect(func(value: bool):around.text="On" if value else "Off";update_setting("fly_look",value));_add_row(controls,"Look all around while flying",around)
 	var fights:=CheckButton.new();fights.name="FightCameraToggle";fights.text="On" if fight_camera else "Off";fights.button_pressed=fight_camera
 	fights.toggled.connect(func(value: bool):fights.text="On" if value else "Off";update_setting("fight_camera",value));_add_row(controls,"Fight camera & slow motion",fights)
 	var bob:=CheckButton.new();bob.name="HeadBobToggle";bob.text="On" if head_bob else "Off";bob.button_pressed=head_bob

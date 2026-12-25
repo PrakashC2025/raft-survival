@@ -890,6 +890,32 @@ func add_look_input(rel: Vector2, sens: float = MOUSE_SENSITIVITY) -> void:
 func reset_look_input() -> void:
 	_look_remaining=Vector2.ZERO
 
+## Looking round without turning the body: always with the LOOK button, and
+## while flying in third person unless the setting is off.
+var orbit := 0.0
+var look_around := false
+var _swing_back := false
+func orbiting() -> bool: return look_around or (GameSettings.fly_look and is_third_person() and get_node("ExoSuit").flying)
+
+func toggle_look_around() -> void:
+	look_around = not look_around
+	_swing_back = not look_around
+	_hud_toast("LOOK AROUND · YOU KEEP YOUR HEADING" if look_around else "VIEW BEHIND YOU AGAIN",1.6)
+
+func _settle_orbit(delta: float) -> void:
+	if orbit==0.0: _swing_back = false
+	elif not look_around:
+		var share := 1.0-exp(-6.0*delta)
+		if _swing_back and not orbiting(): orbit = lerpf(orbit,0.0,share)
+		else:
+			# In flight the suit turns to where you look once it moves or fires.
+			var powers := get_node("SuitPowers")
+			var moves := Input.get_vector("move_left","move_right","move_back","move_forward").length()>.15
+			if moves or powers.trigger or powers.beam_left>0.0 or powers.arm_weight(1.0)+powers.arm_weight(-1.0)>0.0 or not orbiting():
+				rotate_y(orbit*share);orbit -= orbit*share
+		if absf(orbit)<.002: orbit = 0.0
+	if cam_pivot!=null and cam_pivot.rotation.y!=orbit: cam_pivot.rotation.y = orbit
+
 func _advance_look(delta: float) -> void:
 	if cam_pivot==null or _look_remaining.is_zero_approx():return
 	# Drain event batches once per rendered frame. Exponential response has the
@@ -897,7 +923,8 @@ func _advance_look(delta: float) -> void:
 	var step := _look_remaining*(1.0-exp(-60.0*delta)) if GameSettings.smooth_look else _look_remaining
 	_look_remaining-=step
 	if _look_remaining.length_squared()<0.00000001:step+=_look_remaining;_look_remaining=Vector2.ZERO
-	rotate_y(step.x)
+	if orbiting(): orbit = wrapf(orbit+step.x,-PI,PI)
+	else: rotate_y(step.x)
 	cam_pivot.rotation.x=clampf(cam_pivot.rotation.x+step.y,-_look_pitch_limit(),1.4)
 	if cam_pivot.rotation.x<=-_look_pitch_limit() or cam_pivot.rotation.x>=1.4:_look_remaining.y=0
 
@@ -1856,6 +1883,7 @@ func _collect_debris(debris: Node3D) -> void:
 # ============================================================
 func _process(delta: float) -> void:
 	_advance_look(delta)
+	_settle_orbit(delta)
 	_tick_save(delta)
 	_tick_fishing(delta)
 	_tick_build_action(delta)

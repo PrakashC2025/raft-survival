@@ -324,7 +324,8 @@ func _frame_fight(delta: float) -> void:
 			player.cam_pivot.rotation.x = lerpf(pitch,clampf(tilt,-.40,.75),rate)
 	# Flying: farther back, so the boots and their flames are in the picture.
 	var suit := player.get_node_or_null("ExoSuit")
-	if third and suit!=null and suit.lift>0.0: goal = maxf(goal,suit.lift*(3.4-float(player.call("camera_distance"))*.35+.5*suit.rush))
+	if third and suit!=null and suit.lift>0.0: goal = maxf(goal,suit.lift*(3.4-float(player.call("camera_distance"))*.35+1.1*suit.push))
+	if third and suit!=null and suit.lift>0.0 and enemy==null: wide = suit.lift*suit.push*1.35
 	_lens(delta,lift,wide)
 	_last_yaw = player.rotation.y
 	_last_pitch = player.cam_pivot.rotation.x

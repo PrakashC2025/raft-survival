@@ -70,6 +70,7 @@ var _btn_next: Button
 var _btn_remove: Button
 var _btn_help: Button
 var _btn_cam: Button
+var _btn_look: Button
 var _btn_leave: Button
 var _all_buttons: Array[Button] = []
 
@@ -462,11 +463,12 @@ func _build_buttons() -> void:
 	_btn_remove = _make_button("trash")
 	_btn_help = _make_button("help")
 	_btn_cam = _make_button("cam")
+	_btn_look = _make_button("look")
 	_btn_leave = _make_button("back")
 
 	_all_buttons = [_btn_jump, _btn_rope, _btn_recall, _btn_run, _btn_use, _btn_aim, _btn_reload, _btn_blast, _btn_dodge, _btn_sit, _btn_wheel, _btn_fire2, _btn_dive,
 			_btn_climb, _btn_edit, _btn_build, _btn_place, _btn_rotate, _btn_next,
-			_btn_remove, _btn_help, _btn_cam, _btn_leave]
+			_btn_remove, _btn_help, _btn_cam, _btn_look, _btn_leave]
 
 	# Hold-style buttons: press the action on touch-down, release on touch-up.
 	_btn_jump.button_down.connect(_press_action.bind("jump"))
@@ -509,6 +511,9 @@ func _build_buttons() -> void:
 	_btn_climb.pressed.connect(_on_climb_pressed)
 	_btn_help.pressed.connect(_toggle_help)
 	_btn_cam.pressed.connect(_on_cam_pressed)
+	_btn_look.pressed.connect(func() -> void:
+		var p := _get_player()
+		if p!=null and not _input_blocked(): p.call("toggle_look_around"))
 	_btn_leave.pressed.connect(func():
 		var actor:=_get_player()
 		if actor!=null and not _input_blocked() and is_instance_valid(actor.boat_vehicle):actor.boat_vehicle.disembark())
@@ -729,6 +734,7 @@ func _sync_mode() -> void:
 	_btn_build.visible = can_build
 	_btn_help.visible = true
 	_btn_cam.visible = true
+	_btn_look.visible = true
 	for index in _button_touches.keys():
 		var held: Button = _button_touches[index]
 		if not held.visible:
@@ -843,6 +849,8 @@ func _layout() -> void:
 	_btn_help.size = Vector2.ONE * utility
 	_btn_cam.position = Vector2(utility_x - utility * 2.0 - gap * 2.0, utility_y)
 	_btn_cam.size = Vector2.ONE * utility
+	_btn_look.position = _btn_cam.position - Vector2(utility + gap, 0)
+	_btn_look.size = Vector2.ONE * utility
 	queue_redraw()
 
 
@@ -951,7 +959,7 @@ func _button_caption(b: Button) -> String:
 		if player != null and player.has_method("interaction_caption"):
 			return str(player.call("interaction_caption"))
 	var suited: bool = _fight_state.size() > 4 and _fight_state[4] != ""
-	var captions := {"jump": "FLY" if suited else "JUMP", "run": ["FAST FLY","SONIC","SLOW"][_fight_state[5]] if suited and _fight_state[0] else "RUN", "hand": "USE", "down": "DOWN" if _fight_state.size() > 0 and _fight_state[0] else "DIVE", "dodge": "DODGE", "sit": "STAND" if _get_player() != null and _get_player().get_node("SurvivorMoves").sitting else "SIT", "wheel": "WEAPONS", "shoot": "FIRE", "reload": "RELOAD", "blast": "BLAST", "hook": "CAST", "back": "RETURN", "climb": "CLIMB", "hammer": "BUILD", "x": "CANCEL", "check": "PLACE", "rot": "ROTATE", "next": "NEXT", "pencil": "EDIT", "trash": "REMOVE", "help": "HELP", "cam": "VIEW"}
+	var captions := {"jump": "FLY" if suited else "JUMP", "run": ["FAST FLY","SONIC","SLOW"][_fight_state[5]] if suited and _fight_state[0] else "RUN", "hand": "USE", "down": "DOWN" if _fight_state.size() > 0 and _fight_state[0] else "DIVE", "dodge": "DODGE", "sit": "STAND" if _get_player() != null and _get_player().get_node("SurvivorMoves").sitting else "SIT", "wheel": "WEAPONS", "shoot": "FIRE", "reload": "RELOAD", "blast": "BLAST", "hook": "CAST", "back": "RETURN", "climb": "CLIMB", "hammer": "BUILD", "x": "CANCEL", "check": "PLACE", "rot": "ROTATE", "next": "NEXT", "pencil": "EDIT", "trash": "REMOVE", "help": "HELP", "cam": "VIEW", "look": "BACK" if _get_player() != null and _get_player().look_around else "LOOK"}
 	return str(captions.get(_button_icon_kind(b), "USE"))
 
 
@@ -964,6 +972,14 @@ func _draw_icon_glyph(b: Button, center: Vector2, r: float, col: Color) -> void:
 			draw_arc(center, r * 0.72, PI * 0.65, PI * 1.35, 16, col, maxf(w * 0.45, 1.5), true)
 			draw_circle(center, r * 0.34, col)
 			draw_circle(center + Vector2(r * 0.1, -r * 0.1), r * 0.12, Color(0.08, 0.12, 0.18))
+		"look":
+			# An eye inside a turning arrow.
+			draw_arc(center,r*.80,-PI*.05,PI*1.55,30,col,maxf(w*.45,1.5),true)
+			var end := center+Vector2.from_angle(PI*1.55)*r*.80
+			draw_colored_polygon(PackedVector2Array([end+Vector2(-r*.10,-r*.24),end+Vector2(r*.30,r*.04),end+Vector2(-r*.14,r*.24)]),col)
+			draw_arc(center+Vector2(0,r*.30),r*.52,-PI*.82,-PI*.18,16,col,maxf(w*.5,1.6),true)
+			draw_arc(center-Vector2(0,r*.30),r*.52,PI*.18,PI*.82,16,col,maxf(w*.5,1.6),true)
+			draw_circle(center,r*.18,col)
 		"sit":
 			draw_circle(center+Vector2(-r*.22,-r*.58),r*.20,col)
 			draw_polyline(PackedVector2Array([center+Vector2(-r*.26,-r*.28),center+Vector2(-r*.34,r*.42),center+Vector2(r*.16,r*.02),center+Vector2(r*.42,r*.52),center+Vector2(r*.70,r*.52)]),col,w*.9,true)

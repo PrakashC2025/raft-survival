@@ -60,7 +60,7 @@ func run() -> void:
 	for flame in suit._flames: if flame.visible and flame.is_visible_in_tree(): shown += 1
 	check(shown==4,"Flames burn under both boots and both palms (%d)"%shown)
 	var foot: Vector3 = suit.boot_at[1.0]
-	check(suit._flames[0].global_position.distance_to(foot)<.15 and (-suit._flames[0].global_basis.y).normalized().y<-.5,"The boot flame sits on the boot and points down (%.2f m, %s)"%[suit._flames[0].global_position.distance_to(foot),-suit._flames[0].global_basis.y])
+	check(suit._flames[0].to_global(Vector3.UP*.5).distance_to(foot)<.15 and (-suit._flames[0].global_basis.y).normalized().y<-.5,"The boot flame sits on the boot and points down (%.2f m, %s)"%[suit._flames[0].to_global(Vector3.UP*.5).distance_to(foot),-suit._flames[0].global_basis.y])
 	Input.action_press("move_forward");Input.action_press("sprint");await ticks(90)
 	var speed := Vector2(player.velocity.x,player.velocity.z).length()
 	var forward: Vector3 = -(player.get_node("Body") as Node3D).global_basis.z
