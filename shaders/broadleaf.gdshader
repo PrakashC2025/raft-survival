@@ -61,15 +61,22 @@ float leaf(vec2 p, vec2 base, float ang, float len, float wid, out float along) 
 void fragment() {
 	if (has_spray) {
 		vec4 leafs = texture(spray, UV);
-		// Mipmaps thin the leaves out; give the lost cover back with distance.
+		// Smaller mips thin the leaves out; give the lost cover back with
+		// distance, so a far crown neither melts away nor sparkles.
 		float lod = max(0.0, textureQueryLod(spray, UV).x);
 		if (leafs.a * (1.0 + lod * 0.32) < 0.5) {
 			discard;
 		}
-		float old = fract(card_color.r * 7.3);
-		vec3 leaf = mix(leaf_color, leaf_young_color, leafs.g * 0.55 + leafs.r * 0.22 + old * 0.14) * card_color.rgb;
-		leaf = mix(leaf * (0.42 + leafs.r * 0.95), vec3(0.17, 0.12, 0.07), leafs.b);
-		leaf = mix(leaf, flush_color * (0.45 + leafs.r * 0.85), flush * 0.62);
+		// Each card a little different, and every leaf on it too (channel G).
+		float own = fract(card_color.r * 7.3);
+		float hue = clamp(leafs.g * 0.62 + own * 0.30 + (leafs.r - 0.5) * 0.35, 0.0, 1.0);
+		vec3 leaf = mix(leaf_color, leaf_young_color, hue) * card_color.rgb;
+		float light = 0.32 + leafs.r * 1.10;
+		// Now and then a tired yellow leaf cluster, as on any real tree.
+		leaf = mix(leaf, vec3(0.42, 0.36, 0.09), step(0.965, own) * 0.55 * smoothstep(0.15, 0.4, leafs.g));
+		leaf = mix(leaf, flush_color, flush * 0.62) * light;
+		vec3 wood = vec3(0.17, 0.12, 0.07) * (0.4 + leafs.r);
+		leaf = mix(leaf, wood, leafs.b);
 		if (glow_strength > 0.0) {
 			// Light travels slowly outward along the cords and leaves.
 			float wave = 0.55 + 0.45 * sin(at_world.y * 2.6 + TIME * 0.9 + at_world.x * 0.7 + at_world.z * 0.5);
@@ -77,13 +84,18 @@ void fragment() {
 			EMISSION = glow_color * glow_strength * night_glow * wave * (0.10 + 0.90 * bead);
 		}
 		ALBEDO = leaf;
-		// Crown normals already face outward; a back side must not turn dark.
-		NORMAL = normalize(mix(NORMAL * (FRONT_FACING ? 1.0 : -1.0), vec3(0.0, 0.0, 1.0), 0.18));
-		// The underside is lit by sky and ground around it, never by nothing.
-		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.42));
-		ROUGHNESS = mix(0.62, 0.48, gloss) + leafs.b * 0.3;
-		SPECULAR = 0.08;
-		BACKLIGHT = leaf * vec3(1.0, 1.25, 0.45) * (1.0 - leafs.b);
+		// Crown normals already face outward; a back side must not turn dark,
+		// so the picture's own light and shade gives each leaf its turn.
+		vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+		vec3 n = NORMAL * (FRONT_FACING ? 1.0 : -1.0);
+		n = normalize(n + (leafs.r - 0.55) * up * 0.8);
+		NORMAL = normalize(mix(normalize(mix(n, vec3(0.0, 0.0, 1.0), 0.14)), up, 0.34));
+		AO = mix(0.62, 1.0, clamp(leafs.r * 1.35, 0.0, 1.0)) * mix(0.70, 1.0, clamp(card_color.g * 1.5 - 0.5, 0.0, 1.0));
+		AO_LIGHT_AFFECT = 0.25;
+		ROUGHNESS = mix(0.66, 0.44, gloss) + leafs.b * 0.3;
+		SPECULAR = mix(0.12, 0.30, gloss) * (1.0 - leafs.b);
+		// Sun shining through: clear yellow green between darker veins.
+		BACKLIGHT = leaf * vec3(1.45, 1.55, 0.42) * (1.0 - leafs.b);
 	} else {
 	vec2 p = vec2(UV.x, 1.0 - UV.y);
 	float cover = 0.0;

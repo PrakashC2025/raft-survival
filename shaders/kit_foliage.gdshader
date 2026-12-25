@@ -11,9 +11,15 @@ uniform vec3 tint : source_color = vec3(1.0, 1.0, 0.96);
 uniform float wind_strength = 0.06;
 uniform float sway_height = 3.0;
 
+varying float patch_tone;
+varying float height_open;
+
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 root = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	patch_tone = fract(sin(dot(floor(wp * 1.6), vec3(12.9, 78.2, 37.7))) * 4375.85);
+	patch_tone = mix(fract(sin(dot(root.xz, vec2(12.99, 78.23))) * 4375.85), patch_tone, 0.35);
+	height_open = clamp(VERTEX.y / sway_height * 1.3, 0.0, 1.0);
 	float h = clamp(VERTEX.y / sway_height, 0.0, 1.6);
 	float phase = dot(root.xz, vec2(0.37, 0.21));
 	float gust = 0.6 + 0.4 * sin(TIME * 0.41 + wp.x * 0.05 + wp.z * 0.04);
@@ -26,13 +32,20 @@ void vertex() {
 
 void fragment() {
 	vec4 tex = texture(albedo_texture, UV);
-	if (tex.a < alpha_cut) {
+	// Smaller mips thin the leaves; give the cover back so nothing sparkles.
+	float lod = max(0.0, textureQueryLod(albedo_texture, UV).x);
+	if (tex.a * (1.0 + lod * 0.22) < alpha_cut) {
 		discard;
 	}
-	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
-	ALBEDO = tex.rgb * tint;
-	ROUGHNESS = 0.82;
-	SPECULAR = 0.3;
+	// Leaves are lit by the sky above as much as by the way they face.
+	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+	NORMAL = normalize(mix(FRONT_FACING ? NORMAL : -NORMAL, up, 0.40));
+	// No two plants, and no two leaf cards, are quite the same green.
+	vec3 leaf = tex.rgb * tint * mix(vec3(0.72, 0.80, 0.62), vec3(1.05, 1.02, 0.80), patch_tone);
+	// Dark low inside the plant, open to the light on top.
+	ALBEDO = leaf * mix(0.80, 1.0, height_open);
+	ROUGHNESS = 0.62;
+	SPECULAR = 0.22;
 	// Sunlight glowing through thin leaves when seen against the sun.
-	BACKLIGHT = tex.rgb * vec3(0.45, 0.62, 0.26);
+	BACKLIGHT = leaf * vec3(0.95, 1.15, 0.38);
 }

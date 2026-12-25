@@ -166,7 +166,7 @@ var _warming_scripts := false
 # prepared resources before loading scripts in dependency order on one worker.
 const MODEL_WARM_PATHS := [
 	"res://textures/underwater/kelp.svg",
-	"res://models/coconut_palm.glb",
+	"res://models/coconut_palm_grown.glb",
 	"res://models/realistic_grass.glb",
 	"res://models/island_lowpoly_plants.glb",
 	"res://models/portable_electronics.glb",

@@ -54,14 +54,34 @@ static func _build(kind: int) -> Array:
 			var start := Vector3(0.06,stem_height-1.3+tier*0.42,0)
 			var end := start+Vector3(cos(angle),0.35,sin(angle))*(1.0+tier*0.22)
 			_branch(bark,start,end,0.045,kind)
-			for spray in range(6):
-				var center := start.lerp(end,0.30+float(spray)*0.135)
-				_ribbon(leaves,center,angle+sin(float(spray)*1.7)*0.8,0.58,0.40,1)
+			# Side twigs carry whole photographed sprays, thick at the branch end.
+			for spray in range(13):
+				var t := 0.26+float(spray)*0.062
+				var turn := float(spray)*2.4+float(branch)
+				var away := Vector3(cos(turn),0.35+0.5*sin(turn*1.7),sin(turn))*(0.10+0.30*sin(t*PI*.9))
+				_spray(leaves,start.lerp(end,t)+away*.5,(end-start).normalized()*.55+away.normalized()*.9,0.78+0.16*sin(turn*3.1),Vector3(0.06,stem_height-.55,0))
+		# The leader ends inside a dome of leaves, not in the open.
+		for spray in range(26):
+			var turn := float(spray)*2.4;var high := 1.0-float(spray)/26.0;var ring := sqrt(1.0-high*high)
+			var away := Vector3(cos(turn)*ring,high*.75,sin(turn)*ring)
+			_spray(leaves,Vector3(0.08,stem_height-.18,0)+away*(.35+.25*sin(turn*1.3)),away+Vector3.UP*.15,0.82,Vector3(0.06,stem_height-.55,0))
 	bark.generate_normals()
-	leaves.generate_normals()
+	if kind==0: leaves.generate_normals()
 	bark.index()
 	leaves.index()
 	return [bark.commit(),leaves.commit()]
+## One bent card holding a photographed twig; its normals look out of the crown.
+static func _spray(builder: SurfaceTool, at: Vector3, way: Vector3, size: float, heart: Vector3) -> void:
+	way = way.normalized();var out := (at-heart).normalized()
+	var right := way.cross(out+Vector3.UP*.8).normalized();var face := right.cross(way).normalized()
+	if face.y<0: face = -face
+	var line := [at,at+way*size*.5+face*size*.10,at+way*size-Vector3.UP*size*.24]
+	for row in 2:
+		for corner: Vector2i in [Vector2i(0,0),Vector2i(1,0),Vector2i(1,1),Vector2i(0,0),Vector2i(1,1),Vector2i(0,1)]:
+			var x := float(corner.x)*2.0-1.0;var t := (row+corner.y)*.5
+			builder.set_normal((out+face*.6+right*x*.35).normalized())
+			builder.set_uv(Vector2(.75+x*.245,.495-t*.485))
+			builder.add_vertex((line[row+corner.y] as Vector3)+right*x*size*.5-face*absf(x)*size*.05)
 static func _branch(builder: SurfaceTool, start: Vector3, end: Vector3, radius: float, kind: int) -> void:
 	var direction := (end-start).normalized()
 	var axis := Vector3.UP.cross(direction)

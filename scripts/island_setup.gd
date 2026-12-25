@@ -4,11 +4,12 @@ extends Node3D
 
 const VEGETATION_VISUAL := preload("res://scripts/vegetation_visual.gd")
 const OWNER_PALM_SOURCE := "res://3d models/coconut_palm (1).glb"
-# models/coconut_palm.glb is an identical prepared copy of OWNER_PALM_SOURCE.
-const DEFAULT_PALM: PackedScene = preload("res://models/coconut_palm.glb")
+# models/coconut_palm.glb is an identical prepared copy of OWNER_PALM_SOURCE;
+# coconut_palm_grown.glb is that palm with leaves grown by build_palm_crowns.py.
+const DEFAULT_PALM: PackedScene = preload("res://models/coconut_palm_grown.glb")
 static var _collision_shapes: Dictionary = {}
 @export var island_root: NodePath = ^"../Island"
-@export_file("*.glb", "*.gltf") var sketchfab_palm_model := "res://models/coconut_palm.glb"
+@export_file("*.glb", "*.gltf") var sketchfab_palm_model := "res://models/coconut_palm_grown.glb"
 @export var generate_collision := true
 @export var snap_palms := true
 
@@ -210,7 +211,7 @@ func _apply_imported_palm_models(island: Node3D) -> void:
 	var candidates: Array[String] = []
 	if not sketchfab_palm_model.is_empty():
 		candidates.append(sketchfab_palm_model)
-	candidates.append("res://models/coconut_palm.glb")
+	candidates.append("res://models/coconut_palm_grown.glb")
 	candidates.append("res://3d models/coconut_palm (1).glb")
 	var template: Node3D = null
 	for candidate in candidates:
@@ -258,7 +259,7 @@ func _apply_imported_palm_models(island: Node3D) -> void:
 func _load_glb_node(path: String) -> Node3D:
 	if path.is_empty():
 		return null
-	if path == "res://models/coconut_palm.glb":
+	if path == "res://models/coconut_palm_grown.glb":
 		return DEFAULT_PALM.instantiate() as Node3D
 	if ResourceLoader.exists(path):
 		var res := load(path)

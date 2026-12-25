@@ -212,7 +212,7 @@ static func _leaf_material(species: String) -> ShaderMaterial:
 			m.set_shader_parameter("leaf_width", 0.045)
 			m.set_shader_parameter("leaf_length", 0.55)
 			m.set_shader_parameter("leaves_per_card", 8)
-	var art: String = {"Mango":"mango","Apple":"apple","Jackfruit":"jack","Neem":"neem","Lantern":"apple","Strand":"strand","Arali":"long","Banyan":"broad","Broad":"broad","Kapok":"palm"}.get(species,"")
+	var art: String = {"Mango":"mango","Apple":"apple","Jackfruit":"jack","Neem":"neem","Lantern":"apple","Strand":"strand","Arali":"long","Banyan":"broad","Broad":"broad","Kapok":"palm","Bamboo":"bamboo"}.get(species,"")
 	if art!="":
 		m.set_shader_parameter("has_spray",true)
 		m.set_shader_parameter("spray",load("res://textures/foliage/spray_%s.png"%art))
@@ -234,7 +234,7 @@ static func _generate(species: String, variant: int, sapling: bool) -> Dictionar
 		var strands := SurfaceTool.new();strands.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var fruit := _grow(bark, leaves, strands, rng, GROWN[species])
 		bark.generate_normals();bark.generate_tangents()
-		var made := {"bark": bark.commit(), "leaves": leaves.commit(), "fruit_center": Vector3(GROWN[species].crown)+Vector3.DOWN*.25, "fruit":fruit}
+		var made := {"bark": bark.commit(), "leaves": _leaf_mesh(leaves), "fruit_center": Vector3(GROWN[species].crown)+Vector3.DOWN*.25, "fruit":fruit}
 		if GROWN[species].has("strands"): made["strands"] = strands.commit()
 		return made
 	match species:
@@ -247,7 +247,7 @@ static func _generate(species: String, variant: int, sapling: bool) -> Dictionar
 		_:
 			fruit_center = _bamboo(bark, leaves, rng, sapling)
 	bark.generate_normals();bark.generate_tangents()
-	return {"bark": bark.commit(), "leaves": leaves.commit(), "fruit_center": fruit_center}
+	return {"bark": bark.commit(), "leaves": _leaf_mesh(leaves), "fruit_center": fruit_center}
 
 
 ## Where fruit hangs on a grown tree, as transforms in the tree's own space.
@@ -299,7 +299,7 @@ static func _grow(bark: SurfaceTool, leaves: SurfaceTool, strands: SurfaceTool, 
 		_tube(bark,[from,middle,tuft],[clampf(length*.035,.018,.05),clampf(length*.022,.012,.032),.007],5,Color(.93,.93,.92))
 		var bronze := rng.randf()<float(g.flush)
 		_tuft(leaves,tuft,out,int(g.cards),float(g.card),float(g.droop),bronze,rng)
-		_tuft(leaves,middle.lerp(tuft,.55),out,maxi(2,int(g.cards)/2),float(g.card)*.9,float(g.droop),false,rng)
+		_tuft(leaves,middle.lerp(tuft,.55),out,maxi(2,int(g.cards)/2),float(g.card)*.9,float(g.droop),false,rng,.70)
 		if g.has("fruit") and g.fruit!="Jackfruit" and out.y<.72 and spots.size()<int(g.fruits):
 			for pair in (1 if g.fruit=="Mango" else 2):
 				# Mangoes hang free on long stalks; apples sit close to their spurs.
@@ -325,7 +325,7 @@ static func _grow(bark: SurfaceTool, leaves: SurfaceTool, strands: SurfaceTool, 
 
 ## A tuft: sprays that point outward from the twig end and droop as the real
 ## leaves do. UV2.x marks a flush of new leaves.
-static func _tuft(st: SurfaceTool, at: Vector3, out: Vector3, cards: int, size: float, droop: float, bronze: bool, rng: RandomNumberGenerator) -> void:
+static func _tuft(st: SurfaceTool, at: Vector3, out: Vector3, cards: int, size: float, droop: float, bronze: bool, rng: RandomNumberGenerator, open: float = 1.0) -> void:
 	for index in cards:
 		var fresh := 1.0 if bronze and index%5<3 else 0.0
 		var way := Vector3(rng.randf_range(-1,1),rng.randf_range(-.5,1),rng.randf_range(-1,1)).normalized()
@@ -333,10 +333,35 @@ static func _tuft(st: SurfaceTool, at: Vector3, out: Vector3, cards: int, size: 
 		var face := axis.cross(Vector3(rng.randf_range(-1,1),rng.randf_range(-.3,.3),rng.randf_range(-1,1))).normalized()
 		var s := size*rng.randf_range(.80,1.18);var base := at-axis*s*.30+way*size*.22
 		var shade := rng.randf_range(.80,1.0);var normal := (out*1.3+way*.5+Vector3.UP*.35).normalized()
-		st.set_normal(normal)
-		var quad := [[base-face*s*.5,Vector2(0,1)],[base+face*s*.5,Vector2(1,1)],[base+face*s*.5+axis*s,Vector2(1,0)],[base-face*s*.5+axis*s,Vector2(0,0)]]
-		for corner in [0,1,2,0,2,3]:
-			st.set_color(Color(shade,shade*rng.randf_range(.97,1.0),shade*.95,.35 if corner in [0,1] else .95));st.set_uv(quad[corner][1]);st.set_uv2(Vector2(fresh,0));st.add_vertex(quad[corner][0])
+		# Low on the crown and deep inside it the leaves stand in shade.
+		shade *= open*lerpf(.78,1.0,clampf(out.y*.8+.6,0,1))
+		var tints := []
+		for corner in 6: tints.append(rng.randf_range(.97,1.0))
+		var color := Color(shade,shade*tints[0],shade*.95)
+		_spray(st,base,face*s*.5,axis*s,normal,color,.35,.95,droop,Vector2(fresh,0),int(tints[1]*9973.0)%2==0)
+
+
+## One twig of leaves on a bent card: its tip hangs and its middle bulges, so
+## no crown ever shows a flat board. Four triangles, six shared points.
+static func _spray(st: SurfaceTool, base: Vector3, right: Vector3, up: Vector3, normal: Vector3, color: Color, low: float, high: float, droop: float, mark: Vector2, mirror: bool) -> void:
+	var bulge := right.cross(up).normalized()*right.length()*.42
+	if bulge.dot(normal)<0: bulge = -bulge
+	var hang := Vector3.DOWN*up.length()*(.08+.20*droop)
+	var rows := [[base,0.0],[base+up*.52+bulge,.52],[base+up*.98-bulge*.35+hang,1.0]]
+	for row in 2:
+		for corner: Vector2i in [Vector2i(0,0),Vector2i(1,0),Vector2i(1,1),Vector2i(0,0),Vector2i(1,1),Vector2i(0,1)]:
+			var line: Array = rows[row+corner.y];var t: float = line[1];var x := float(corner.x)*2.0-1.0
+			color.a = lerpf(low,high,t)
+			st.set_color(color);st.set_normal((normal+right.normalized()*x*.30+up.normalized()*(t-.5)*.4).normalized())
+			st.set_uv(Vector2(1.0-corner.x if mirror else float(corner.x),1.0-t));st.set_uv2(mark)
+			st.add_vertex((line[0] as Vector3)+right*x)
+
+
+## Shared corners are stored once: a bent card costs no more memory than the
+## old flat one did.
+static func _leaf_mesh(st: SurfaceTool) -> ArrayMesh:
+	st.index()
+	return st.commit()
 
 
 static func _mango(bark: SurfaceTool, leaves: SurfaceTool, rng: RandomNumberGenerator, sapling: bool) -> Vector3:
@@ -497,6 +522,7 @@ static func _leaf_ball(st: SurfaceTool, center: Vector3, extent: Vector3, cards:
 		var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.6, 1), rng.randf_range(-1, 1)).normalized()
 		var at := center + dir * extent * rng.randf_range(0.35, 1.0)
 		var n := ((at - center) / extent).normalized()
+		var depth := lerpf(0.62, 1.0, clampf(((at - center) / extent).length() * 0.8 + n.y * 0.25, 0.0, 1.0))
 		var s := size * rng.randf_range(0.75, 1.2)
 		var yaw := rng.randf_range(0, TAU)
 		var tilt := rng.randf_range(-0.5, 0.5)
@@ -505,14 +531,9 @@ static func _leaf_ball(st: SurfaceTool, center: Vector3, extent: Vector3, cards:
 		for k in 2:
 			var b := Basis(Vector3.UP, yaw + k * PI * 0.5) * Basis(Vector3.RIGHT, tilt)
 			var right: Vector3 = b.x * s * 0.5
-			var up: Vector3 = b.y * s
+			var up: Vector3 = (b.y + Vector3(n.x, -0.25, n.z) * 0.8).normalized() * s
 			# Card hangs from its twig base slightly below the leaf mass.
 			var base := at - up * 0.35
-			var quad := [
-				[base - right, Vector2(0, 1)], [base + right, Vector2(1, 1)],
-				[base + right + up, Vector2(1, 0)], [base - right + up, Vector2(0, 0)]]
-			st.set_color(col)
-			st.set_normal(n)
-			for idx in [0, 1, 2, 0, 2, 3]:
-				st.set_uv(quad[idx][1])
-				st.add_vertex(quad[idx][0])
+			# Alternate crossed cards lean away from each other and droop.
+			col = Color(shade * depth, shade * depth * 0.99, shade * depth * 0.95)
+			_spray(st, base, right, up, (n + Vector3.UP * 0.25).normalized(), col, sway.a * 0.4, sway.a, 0.45, Vector2.ZERO, (i + k) % 2 == 0)

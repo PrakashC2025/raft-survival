@@ -21,7 +21,7 @@ enum Stage { SEED, SPROUT, GROWING, MATURE, FALLING, STUMP }
 const WOOD_SPLIT := preload("res://scripts/wood_split.gd")
 const CAT_ROOT := "ROOT"
 const CAT_FRUIT := "FRUIT_TREE"
-const PALM_TALL_SCENE: PackedScene = preload("res://models/coconut_palm_single.glb")
+const PALM_TALL_SCENE: PackedScene = preload("res://models/coconut_palm_grown_single.glb")
 const MODEL_FALLBACK := preload("res://scripts/model_fallback.gd")
 const CONTACT_AUDIO := preload("res://scripts/contact_audio.gd")
 const CARROT_SCENE: PackedScene = preload("res://models/carrot_plant.glb")

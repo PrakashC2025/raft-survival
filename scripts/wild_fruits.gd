@@ -119,7 +119,7 @@ func _bush() -> Node3D:
 			TREES._leaf_ball(leaves,out*.45+Vector3.UP*1.3,Vector3(.42,.42,.42),15,.46,rng,Color(1,1,1,.7))
 		TREES._leaf_ball(leaves,Vector3(0,1.45,0),Vector3(.62,.42,.62),18,.48,rng,Color(1,1,1,.7))
 		bark.generate_normals();bark.generate_tangents()
-		_bushes[kind] = [bark.commit(),leaves.commit()]
+		_bushes[kind] = [bark.commit(),TREES._leaf_mesh(leaves)]
 	var root := Node3D.new();root.name = "Bush"
 	for part in 2:
 		var mesh := MeshInstance3D.new();mesh.name = ["Bark","Leaves"][part];mesh.mesh = _bushes[kind][part]

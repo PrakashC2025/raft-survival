@@ -27,6 +27,8 @@ static func parts_of(look: Node3D) -> Array[MeshInstance3D]:
 	var found: Array[MeshInstance3D] = []
 	if look is MeshInstance3D: found.append(look)
 	for part in look.find_children("*","MeshInstance3D",true,false):
+		# A palm crown is cut from its light drawing, never from every leaflet.
+		if str(part.name) in ["leafs","leafs_shade"]: continue
 		if (part as MeshInstance3D).mesh!=null and (part as MeshInstance3D).visible: found.append(part)
 	return found
 

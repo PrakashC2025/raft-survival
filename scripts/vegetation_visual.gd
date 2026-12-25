@@ -3,7 +3,12 @@ extends RefCounted
 ## fruit sockets and saved transforms keep their existing geometry.
 
 static var _leaves: ShaderMaterial
-static var _textured_leaves: Dictionary = {}
+static var _crowns: Array[ShaderMaterial] = []
+## Crowns nearer than this show every leaflet; farther ones are baked cards.
+const CROWN_NEAR := {0:12.0,1:8.0,2:12.0,3:17.0,4:24.0}
+## Heights are measured to where the first palm model ended, so island and
+## planted trees, their fruit and old saves keep the size they always had.
+const CROWN_BOX := AABB(Vector3(-.82,.63,-.47),Vector3(1.45,.82,.93))
 static var _bark: ShaderMaterial
 static var _grass_tuft: ArrayMesh
 static var _fronds: ArrayMesh
@@ -114,6 +119,8 @@ static func apply_palm(root: Node3D) -> void:
 			if original == null:
 				original = mesh_instance.mesh.surface_get_material(surface)
 			var tex: Texture2D = null
+			if str(mesh_instance.name).begins_with("leafs"):
+				_dress_crown(mesh_instance,surface);continue
 			if original is BaseMaterial3D:
 				tex = (original as BaseMaterial3D).albedo_texture
 			var node_name := str(mesh_instance.name).to_lower()
@@ -121,21 +128,7 @@ static func apply_palm(root: Node3D) -> void:
 			if original != null:
 				label += original.resource_name.to_lower()
 			if tex != null:
-				# Textured Sketchfab coconut palm: keep its real 3D geometry and
-				# bark/collar textures, and animate its main frond mesh ('leafs')
-				# with palm_leaf.gdshader while preserving its frond texture.
-				if node_name == "leafs":
-					var key := tex.get_rid().get_id()
-					var mat: ShaderMaterial = _textured_leaves.get(key)
-					if mat == null:
-						mat = ShaderMaterial.new()
-						mat.shader = preload("res://shaders/palm_leaf.gdshader")
-						mat.set_shader_parameter("use_albedo_texture", true)
-						mat.set_shader_parameter("albedo_texture", tex)
-						mat.set_shader_parameter("coconut_crown", true)
-						_textured_leaves[key] = mat
-					mesh_instance.set_surface_override_material(surface, mat)
-					mesh_instance.extra_cull_margin = maxf(mesh_instance.extra_cull_margin, 0.3)
+				# Trunk, fibre collar and nuts keep the owner's own photographs.
 				continue
 			if label.contains("leaf"):
 				mesh_instance.mesh = palm_fronds()
@@ -143,6 +136,47 @@ static func apply_palm(root: Node3D) -> void:
 				mesh_instance.extra_cull_margin = maxf(mesh_instance.extra_cull_margin, 0.3)
 			elif label.contains("palm") or label.contains("bark"):
 				mesh_instance.set_surface_override_material(surface, _bark)
+
+static func crown_near() -> float:
+	var tree := Engine.get_main_loop() as SceneTree
+	var settings := tree.root.get_node_or_null("GameSettings") if tree!=null else null
+	return float(CROWN_NEAR.get(int(settings.call("profile_index")) if settings!=null else 2,12.0))
+
+## One crown, two drawings: folded leaflets close by, curved cards beyond. Only
+## one of them is ever drawn. The cards always throw the shadow.
+static func _dress_crown(part: MeshInstance3D, surface: int) -> void:
+	if _crowns.is_empty():
+		for far in 2:
+			var mat := ShaderMaterial.new();mat.shader = preload("res://shaders/palm_leaf.gdshader")
+			var picture: Texture2D = preload("res://textures/foliage/palm_frond.png")
+			mat.set_shader_parameter("grown",true);mat.set_shader_parameter("card",far==1)
+			mat.set_shader_parameter("card_texture",picture);mat.set_shader_parameter("use_albedo_texture",true);mat.set_shader_parameter("albedo_texture",picture)
+			_crowns.append(mat)
+	var is_far := part.name=="leafs_far"
+	part.set_surface_override_material(surface,_crowns[1 if is_far else 0])
+	part.extra_cull_margin = maxf(part.extra_cull_margin,.3)
+	if part.has_meta("crown"): return
+	part.set_meta("crown",true)
+	part.add_to_group("palm_crown")
+	# The distance is taken from the middle of the box: one box for all, or a
+	# crown could drop out for a step where near and far meet.
+	var twin := part.get_parent().get_node_or_null("leafs_far") as MeshInstance3D
+	if twin!=null: part.custom_aabb = twin.mesh.get_aabb()
+	if is_far:
+		var shade := part.duplicate() as MeshInstance3D;shade.name = "leafs_shade"
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		part.get_parent().add_child(shade);_crown_ranges(shade,crown_near())
+	else: part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_crown_ranges(part,crown_near())
+
+static func _crown_ranges(part: MeshInstance3D, near: float) -> void:
+	var far := str(part.name)=="leafs_far"
+	part.visibility_range_begin = near if far else 0.0
+	if not far: part.visibility_range_end = near
+
+## Called when the graphics choice changes.
+static func refresh_crowns(tree: SceneTree) -> void:
+	for part in tree.get_nodes_in_group("palm_crown"): _crown_ranges(part,crown_near())
 
 static func local_bounds(root: Node3D) -> AABB:
 	var found := false
@@ -160,7 +194,7 @@ static func local_bounds(root: Node3D) -> AABB:
 			ancestor = ancestor.get_parent()
 		if ancestor != root:
 			continue
-		var mesh_bounds := mesh_instance.mesh.get_aabb()
+		var mesh_bounds := CROWN_BOX if str(mesh_instance.name).begins_with("leafs") else mesh_instance.mesh.get_aabb()
 		for corner in range(8):
 			var point: Vector3 = relative * mesh_bounds.get_endpoint(corner)
 			if not found:
