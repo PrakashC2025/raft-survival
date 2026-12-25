@@ -166,6 +166,7 @@ func _ready() -> void:
 		_push_factors(0.0, 0.0, 0.0)
 	_create_far_water()
 	var mirror := preload("res://scripts/sea_mirror.gd").new();mirror.sea = self;add_child(mirror)
+	var wakes := preload("res://scripts/sea_wakes.gd").new();wakes.sea = self;add_child(wakes)
 	# Prepare the dive pipeline while the world is loading, before entering water.
 	_ensure_underwater();_under_layer.show()
 
