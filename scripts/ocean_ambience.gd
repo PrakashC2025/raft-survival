@@ -109,7 +109,7 @@ func _process(delta: float) -> void:
 	_foliage.volume_db = lerpf(_foliage.volume_db, leaf_target, smoothing)
 	# Fade amplitude so even shallow dives are audible; dB interpolation from
 	# -80 kept most of the transition effectively silent on small speakers.
-	_underwater.volume_db=linear_to_db(maxf(.17*_under_mix,.0001))
+	_underwater.volume_db=linear_to_db(maxf(.30*_under_mix,.0001))
 	_low_pass.cutoff_hz = lerpf(18000.0, 850.0, _under_mix)
 	_set_master_muffle(_under_mix)
 
@@ -120,7 +120,7 @@ func _set_master_muffle(amount: float) -> void:
 	var on := amount > 0.02
 	if AudioServer.is_bus_effect_enabled(0, _master_effect_index) != on:
 		AudioServer.set_bus_effect_enabled(0, _master_effect_index, on)
-	_master_low_pass.cutoff_hz = lerpf(20000.0, 1100.0, amount)
+	_master_low_pass.cutoff_hz = lerpf(20000.0, 2400.0, amount)
 
 
 func shoreline_factor(listener: Vector3) -> float:

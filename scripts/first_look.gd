@@ -82,6 +82,8 @@ func _copy(node: Node) -> Node3D:
 func _prepare() -> void:
 	player.call("_make_swim_splash");player.call("_make_sand_puffs")
 	player.get_node("SuitPowers").prepare()
+	var life := get_tree().get_first_node_in_group("sea_life")
+	if life!=null: life.prepare()
 	if Inventory.has("Exo Suit",1): player.get_node("ExoSuit")._build()
 
 func run(owner_player: Node3D) -> void:

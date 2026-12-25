@@ -98,7 +98,7 @@ func food_and_audio_probe() -> void:
 	Input.action_release("move_forward");boat._release_driver()
 	check(not boat._oar_audio.playing and not boat._hull_audio.playing,"Releasing the driver stops active rowing audio")
 	player.is_swimming=true;player.velocity=Vector3(2,-1,0);player._swim_audio_clock=0;player._update_movement_audio(.1,false,false)
-	check(player._motion_audio.playing,"Entering water plays a splash")
+	check(player._entry_audio.playing,"Entering water plays a splash")
 	player._update_movement_audio(.3,true,false)
 	check((player._motion_audio.stream.resource_path.contains("water/swim_stroke") and player._motion_audio.volume_db>=-8) or (player._motion_audio.stream.resource_path.contains("water/under_stroke") and player._motion_audio.volume_db>=-10),"Swimming emits an audible stroke at movement cadence")
 	var ambience:=current_scene.get_node("OceanAmbience");var camera: Camera3D=player.camera

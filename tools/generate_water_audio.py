@@ -374,25 +374,17 @@ def underwater_loop(seconds=24.0, seed=47):
 
 
 def main():
-    for index in range(3):
-        write_wav(WATER / f"swim_stroke{index + 1}.wav", surface_stroke(101 + index))
-    for index in range(2):
-        write_wav(WATER / f"under_stroke{index + 1}.wav", under_stroke(201 + index))
-    write_wav(WATER / "water_entry.wav", water_entry(301))
-    for index in range(2):
-        write_wav(WATER / f"tread{index + 1}.wav", tread(311 + index))
+    # Swimming, water entry, treading, fish splashes and the underwater bed now
+    # come from real recordings: generate_recorded_water_audio.py.
     write_wav(WATER / "line_whiz.wav", line_whiz(401))
     write_wav(WATER / "lure_plop.wav", lure_plop(402))
     for index in range(2):
         write_wav(WATER / f"nibble{index + 1}.wav", nibble(403 + index))
-    for index in range(2):
-        write_wav(WATER / f"fish_splash{index + 1}.wav", fish_splash(411 + index))
     write_wav(WATER / "reel_crank.wav", reel_crank(421))
     for index in range(3):
         write_wav(WATER / f"chew{index + 1}.wav", chew(501 + index))
     write_wav(WATER / "swallow.wav", swallow(511))
     write_ogg(WATER / "ocean_waves.ogg", ocean_loop())
-    write_ogg(WATER / "underwater_bed.ogg", underwater_loop())
 
 
 if __name__ == "__main__":

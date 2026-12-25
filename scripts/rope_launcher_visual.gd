@@ -10,7 +10,7 @@ static func create_launcher(with_hand: bool = true) -> Node3D:
 	var batches: Dictionary = {}
 	var steel := _material(Color(0.43, 0.48, 0.50), 0.32, 0.82)
 	var dark := _material(Color(0.07, 0.09, 0.10), 0.66, 0.2)
-	var body := _material(Color(0.27, 0.31, 0.23), 0.62, 0.35)
+	var body := _material(Color(0.78, 0.27, 0.06), 0.46, 0.25)
 	var brass := _material(Color(0.63, 0.42, 0.15), 0.42, 0.65)
 	var cord := _material(Color(0.58, 0.43, 0.25), 0.95, 0.0)
 	# Receiver, barrel shroud, exposed steel muzzle and bore.

@@ -170,7 +170,7 @@ func splash(at: Vector3, velocity: Vector3, radius: float, sound: bool = true, c
 	mist.scale_amount_min = clampf(high*.35,.12,1.1);mist.scale_amount_max = clampf(high*.85,.25,2.2)
 	mist.restart()
 	ring(at,radius,high)
-	if sound: _sound("fish_splash" if radius<.12 else "dive",at,clampf(-16.0+high*13.0,-16.0,2.0),clampf(1.25-radius*1.1,.62,1.2)*randf_range(.96,1.04))
+	if sound: _sound("fish_splash" if radius<.12 else "dive",at,clampf(-16.0+high*13.0,-16.0,2.0),clampf(1.2-radius*.6,.78,1.2)*randf_range(.96,1.04))
 	return high
 
 ## Adds a travelling ring to the real water surface.

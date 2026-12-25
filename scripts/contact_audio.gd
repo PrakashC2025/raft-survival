@@ -58,7 +58,7 @@ const BANK := {
 	"armor_hit": [preload("res://audio/combat/armor_hit.wav")],
 	"radio_open": [preload("res://audio/combat/radio_open.wav")],
 	"alarm": [preload("res://audio/combat/alarm.wav")],
-	"dive": [preload("res://audio/combat/dive1.wav"),preload("res://audio/combat/dive2.wav")],
+	"dive": [preload("res://audio/water/water_entry.wav"),preload("res://audio/water/water_entry2.wav"),preload("res://audio/water/water_entry3.wav")],
 	"bullet_water": [preload("res://audio/combat/bullet_water1.wav"),preload("res://audio/combat/bullet_water2.wav"),preload("res://audio/combat/bullet_water3.wav")],
 	"robot_hit": [preload("res://audio/combat/robot_hit1.wav"),preload("res://audio/combat/robot_hit2.wav")],
 	"robot_shot": [preload("res://audio/combat/robot_shot1.wav"),preload("res://audio/combat/robot_shot2.wav")]
@@ -71,11 +71,13 @@ const ACTION := {
 	"bite": [preload("res://audio/contact/bite1.wav"),preload("res://audio/contact/bite2.wav"),preload("res://audio/contact/bite3.wav")],
 	"water": [preload("res://audio/contact/water1.wav"),preload("res://audio/contact/water2.wav"),preload("res://audio/contact/water3.wav")],
 	# Owner (2026-12-22): new swimming, underwater, fishing and eating sounds,
-	# made by tools/generate_water_audio.py (audio/water). Each swim stroke
+	# made by tools/generate_water_audio.py and, from real recordings,
+	# generate_recorded_water_audio.py (audio/water). Each swim stroke
 	# starts on the hand entering the water so it can be played on that frame.
-	"entry": [preload("res://audio/water/water_entry.wav")],
+	"entry": [preload("res://audio/water/water_entry.wav"),preload("res://audio/water/water_entry2.wav"),preload("res://audio/water/water_entry3.wav")], "plunge": [preload("res://audio/water/plunge.wav")], "surface": [preload("res://audio/water/surface.wav")],
+	"fish_dart": [preload("res://audio/water/fish_dart1.wav"),preload("res://audio/water/fish_dart2.wav")],
 	"swim": [preload("res://audio/water/swim_stroke1.wav"),preload("res://audio/water/swim_stroke2.wav"),preload("res://audio/water/swim_stroke3.wav")],
-	"swim_under": [preload("res://audio/water/under_stroke1.wav"),preload("res://audio/water/under_stroke2.wav")],
+	"swim_under": [preload("res://audio/water/under_stroke1.wav"),preload("res://audio/water/under_stroke2.wav"),preload("res://audio/water/under_stroke3.wav")],
 	"tread": [preload("res://audio/water/tread1.wav"),preload("res://audio/water/tread2.wav")],
 	"line_whiz": [preload("res://audio/water/line_whiz.wav")], "lure_plop": [preload("res://audio/water/lure_plop.wav")],
 	"nibble": [preload("res://audio/water/nibble1.wav"),preload("res://audio/water/nibble2.wav")],

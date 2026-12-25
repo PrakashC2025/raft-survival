@@ -75,19 +75,21 @@ def torso():
     p = []
     under = shell(TORSO, .865, 1.60, 0, "undersuit", None, inner=-.02, bevel=.002); p.append(under)
     c = 1.352   # reactor height
-    hole = rod((0,c,0),(0,c,.30),.0445,mat="dark",flat=True)
+    KEEL = [(0,.062),(.021,.040),(.026,-.012),(0,-.072),(-.026,-.012),(-.021,.040)]
+    keel = lambda k, half, mat, z, r=.0015: plan([(x*k,y*(k+(1-k)*.35)) for x,y in KEEL], half, at=(0,c,z), mat=mat, r=r)
+    hole = keel(1.32,.20,"dark",.20)
     for s in (-1, 1):
-        pec = shell(TORSO, 1.272, 1.452, .0155, "red", "Chest", tilt=(-.10,-.35),
+        pec = shell(TORSO, 1.272, 1.452, .0155, "pearl", "Chest", tilt=(-.10,-.35),
             region=lambda Q, s=s: np.maximum.reduce([.0045 - s*X(Q) + np.maximum(0, .060 - np.abs(Y(Q)-c))*.55, s*X(Q) - .176 - (Y(Q)-1.36)*.12, .012 - Z(Q), 1.292 - Y(Q) + (s*X(Q)-.05)*-.16]))
         groove(pec, hole, soft=.004)
         groove(pec, box((.16,.0034,.30),(s*.115,1.408,.12),r=.0004,turn=(0,0,s*-.20)), box((.0034,.10,.30),(s*.128,1.345,.12),r=.0004,turn=(0,0,s*.22)))
         p.append(pec)
-        p.append(shell(TORSO, 1.408, 1.466, .0185, "gold", "Chest", tilt=(0,-.30), region=lambda Q, s=s: np.maximum.reduce([.052 - s*X(Q), s*X(Q)-.158, .020 - Z(Q), 1.414 - Y(Q) + (s*X(Q)-.05)*-.22, Y(Q) - 1.448 + (s*X(Q)-.05)*.22])))
+        p.append(shell(TORSO, 1.408, 1.466, .0185, "navy", "Chest", tilt=(0,-.30), region=lambda Q, s=s: np.maximum.reduce([.052 - s*X(Q), s*X(Q)-.158, .020 - Z(Q), 1.414 - Y(Q) + (s*X(Q)-.05)*-.22, Y(Q) - 1.448 + (s*X(Q)-.05)*.22])))
         # Side ribs: overlapping lames
         for i in range(4):
             p.append(shell(TORSO, 1.262+.036*i, 1.262+.036*i+.032, .009+.0010*i, "plate", "Chest" if i > 0 else "Abdomen", tilt=(.10,.10), region=lambda Q, s=s: np.maximum(.128 - s*X(Q), np.abs(Z(Q)) - .085)))
         # Upper back plates, jet nozzles
-        back = shell(TORSO, 1.250, 1.462, .0150, "red", "Chest", region=lambda Q, s=s: np.maximum.reduce([.020 - s*X(Q), Z(Q) + .012, s*X(Q) - .172, 1.262 - Y(Q) + (.16 - s*X(Q))*.30]))
+        back = shell(TORSO, 1.250, 1.462, .0150, "pearl", "Chest", region=lambda Q, s=s: np.maximum.reduce([.020 - s*X(Q), Z(Q) + .012, s*X(Q) - .172, 1.262 - Y(Q) + (.16 - s*X(Q))*.30]))
         groove(back, rod((s*.088,1.352,-.05),(s*.088,1.352,-.30),.0375,flat=True), soft=.003)
         groove(back, box((.14,.0034,.3),(s*.10,1.415,-.15),r=.0004,turn=(0,0,s*-.12)), box((.14,.0034,.3),(s*.10,1.298,-.15),r=.0004,turn=(0,0,s*.22)))
         p.append(back)
@@ -99,20 +101,20 @@ def torso():
         # Abdomen: three flexing rows, front centre + flanks, then the back
         for i, bone in enumerate(("Spine","Abdomen","Abdomen")):
             lo = 1.094 + .058*i
-            front = shell(TORSO, lo, lo+.0535, .0105+.0012*i, "red", bone, tilt=(-.10,-.10), region=lambda Q, s=s: np.maximum.reduce([.0032 - s*X(Q), s*X(Q) - .074 - (Y(Q)-1.1)*.10, -Z(Q)+.02]))
+            front = shell(TORSO, lo, lo+.0535, .0105+.0012*i, "pearl", bone, tilt=(-.10,-.10), region=lambda Q, s=s: np.maximum.reduce([.0032 - s*X(Q), s*X(Q) - .074 - (Y(Q)-1.1)*.10, -Z(Q)+.02]))
             groove(front, box((.0030,.05,.3),(s*.040,lo+.027,.12),r=.0003)); p.append(front)
             p.append(shell(TORSO, lo-.004, lo+.0475, .0085, "gunmetal", bone, tilt=(-.06,-.06), region=lambda Q, s=s: np.maximum(.078 + (Y(Q)-1.1)*.10 - s*X(Q), -Z(Q) - .045)))
-            p.append(shell(TORSO, lo, lo+.0530, .0100, "red" if i == 2 else "plate", bone, region=lambda Q, s=s: np.maximum(.022 - s*X(Q), Z(Q) + .050)))
+            p.append(shell(TORSO, lo, lo+.0530, .0100, "pearl" if i == 2 else "plate", bone, region=lambda Q, s=s: np.maximum(.022 - s*X(Q), Z(Q) + .050)))
         # Hips
-        p.append(shell(TORSO, .905, 1.055, .0170, "red", "Hips", tilt=(0,.0), region=lambda Q, s=s: np.maximum.reduce([.108 - s*X(Q), np.abs(Z(Q)+.005) - .078, .945 - Y(Q) + np.abs(Z(Q)+.005)*.6])))
+        p.append(shell(TORSO, .905, 1.055, .0170, "pearl", "Hips", tilt=(0,.0), region=lambda Q, s=s: np.maximum.reduce([.108 - s*X(Q), np.abs(Z(Q)+.005) - .078, .945 - Y(Q) + np.abs(Z(Q)+.005)*.6])))
         p.append(shell(TORSO, .880, 1.030, .0120, "plate", "Hips", region=lambda Q, s=s: np.maximum.reduce([.008 - s*X(Q), Z(Q) + .030, s*X(Q) - .125, .900 - Y(Q) + (s*X(Q)-.04)*.25])))
         tri = shell(TORSO, .905, 1.030, .0110, "plate", "Hips", region=lambda Q, s=s: np.maximum.reduce([.046 - s*X(Q) - (1.03-Y(Q))*.10, s*X(Q)-.118, .010 - Z(Q), .962 - Y(Q) + (.06 - s*X(Q))*.9])); p.append(tri)
-        p += on("Hips", screw((s*.182,1.012,-.026),.010,(s,0,0),"gold"))
+        p += on("Hips", screw((s*.182,1.012,-.026),.010,(s,0,0),"amber"))
         # Collar bone hydraulics
-        p += on("Chest", rod((s*.060,1.468,.040),(s*.135,1.448,.052),.0060,mat="steel"), rod((s*.078,1.4635,.043),(s*.120,1.453,.050),.0088,mat="gold",flat=True))
+        p += on("Chest", rod((s*.060,1.468,.040),(s*.135,1.448,.052),.0060,mat="steel"), rod((s*.078,1.4635,.043),(s*.120,1.453,.050),.0088,mat="navy",flat=True))
     p.append(shell(TORSO, 1.030, 1.084, .0165, "gunmetal", "Hips", bevel=.005))
-    p.append(shell(TORSO, 1.040, 1.074, .0215, "gold", "Hips", region=lambda Q: np.maximum(np.abs(X(Q)) - .040 - (Y(Q)-1.04)*.4, -Z(Q))))
-    p.append(shell(TORSO, .868, 1.030, .0165, "red", "Hips", region=lambda Q: np.maximum(np.abs(X(Q)) - .024 - np.maximum(0,(Y(Q)-.90))*.34, -Z(Q)+.0)))
+    p.append(shell(TORSO, 1.040, 1.074, .0215, "navy", "Hips", region=lambda Q: np.maximum(np.abs(X(Q)) - .040 - (Y(Q)-1.04)*.4, -Z(Q))))
+    p.append(shell(TORSO, .868, 1.030, .0165, "pearl", "Hips", region=lambda Q: np.maximum(np.abs(X(Q)) - .024 - np.maximum(0,(Y(Q)-.90))*.34, -Z(Q)+.0)))
     # Spine: stacked vertebrae with a light line
     for i in range(9):
         y = 1.098 + .042*i; b = -.022 - np.interp(y, TORSO.f[:,0], TORSO.f[:,3])
@@ -120,16 +122,18 @@ def torso():
         p += on(bone, box((.034,.034,.034),(0,y,b+.004),"gunmetal",r=.006), box((.010,.022,.008),(0,y,b-.0135),"cyan_glow" if i > 4 else "steel",r=.002))
     # Reactor
     z = -.022 + float(np.interp(c, TORSO.f[:,0], TORSO.f[:,2])) + .006
-    f = dict(turn=(math.pi/2,0,0))
-    p += on("Chest", ringed([(.031,-.030),(.043,-.030),(.043,.006),(.039,.011),(.034,.011),(.031,.004)],(0,c,z),"steel",**f),
-        lathe([(.031,-.02),(.031,.0005),(0,.0005)],(0,c,z),"dark",**f), ringed([(.0225,-.01),(.0275,-.01),(.0275,.0045),(.0225,.0045)],(0,c,z),"cyan_glow",**f), lathe([(.0145,-.01),(.0135,.0045),(.009,.007),(0,.0075)],(0,c,z),"cyan_glow",**f))
-    for i in range(10):
-        a = i/10*2*math.pi
-        p += on("Chest", box((.0085,.0095,.0095),(math.cos(a)*.0295,c+math.sin(a)*.0295,z+.003),"copper",r=.0012,turn=(0,0,a-math.pi/2)))
-    p.append(shell(TORSO, 1.262, 1.325, .0135, "gold", "Chest", region=lambda Q: np.maximum(np.abs(X(Q)) - .012 - np.maximum(0, Y(Q)-1.262)*.50, -Z(Q))))
+    p += on("Chest", keel(1.26,.016,"steel",z-.010,.003).cut(keel(1.02,.05,"dark",z)), keel(1.05,.010,"dark",z-.012), keel(.70,.008,"cyan_glow",z-.004,.003))
+    for i in range(4):          # cooling ribs across the keel
+        y = c+.034-.024*i; p += on("Chest", box((.050-.006*abs(i-1.2),.0030,.007),(0,y,z+.003),"navy",r=.001))
+    for s in (-1,1):            # a line of light runs from the keel to each shoulder
+        p.append(shell(TORSO, 1.30, 1.45, .0172, "cyan_glow", "Chest", region=lambda Q, s=s: np.maximum.reduce([.040 - s*X(Q), s*X(Q)-.150, np.abs(Y(Q)-1.345-(s*X(Q)-.04)*.62)-.0019, .02-Z(Q)]), bevel=.0008))
+        p.append(shell(TORSO, 1.278, 1.340, .0195, "navy", "Chest", tilt=(-.10,0), region=lambda Q, s=s: np.maximum.reduce([.046 - s*X(Q), s*X(Q)-.150, Y(Q)-1.332+(s*X(Q)-.05)*.10, .02-Z(Q)])))
+        for i in range(3): p[-1].cut(box((.040,.0044,.06),(s*.105,1.296+.0105*i,.12),r=.001,turn=(0,0,s*-.10)))
+        p += on("Chest", pipe([(s*.120,1.255,.075),(s*.142,1.225,.055),(s*.138,1.180,.040),(s*.128,1.140,.045)],.0062,"rubber"))
+    p.append(shell(TORSO, 1.262, 1.325, .0135, "navy", "Chest", region=lambda Q: np.maximum(np.abs(X(Q)) - .012 - np.maximum(0, Y(Q)-1.262)*.50, -Z(Q))))
     # Neck rings
     neck = Loft((0,0,-.012),[(1.44,.088,.078,.088),(1.475,.086,.076,.084),(1.50,.076,.070,.076),(1.60,.070,.068,.070)])
-    p.append(shell(neck, 1.452, 1.486, .013, "red", "Chest", bevel=.006))
+    p.append(shell(neck, 1.452, 1.486, .013, "pearl", "Chest", bevel=.006))
     for i in range(6): p.append(shell(neck, 1.489+.0155*i, 1.489+.0155*i+.012, .0065, "gunmetal", "Neck", bevel=.0045))
     return p
 
@@ -137,30 +141,29 @@ def torso():
 def head():
     H = Loft((.004,0,-.004),[(1.545,.050,.070,.050),(1.560,.066,.088,.066),(1.590,.080,.104,.088),(1.635,.092,.110,.104),(1.685,.097,.108,.112),(1.735,.092,.098,.108),(1.775,.074,.074,.086),(1.803,.044,.040,.052),(1.815,.012,.012,.014)], power=2.25)
     p = [shell(H,1.548,1.812,.0,"dark","Head",inner=-.012,bevel=.004)]
-    face = lambda Q: np.maximum.reduce([np.abs(X(Q)) - .064 + np.maximum(0, 1.640 - Y(Q))*.34 - np.maximum(0,Y(Q)-1.70)*.10, .030 - Z(Q), Y(Q) - 1.748 - np.abs(X(Q))*.10])
-    skull = shell(H,1.590,1.812,.0125,"red","Head",bevel=.003, region=lambda Q: -face(Q) + .0022)
+    V = lambda Q: np.abs(X(Q)-.004)
+    visor = lambda Q: np.maximum.reduce([1.640 + V(Q)*.36 - np.maximum(0,V(Q)-.055)*.9 - Y(Q), Y(Q) - 1.722 - V(Q)*.10 + np.maximum(0,V(Q)-.070)*1.3, -.012 - Z(Q)])
+    chin = lambda Q: np.maximum.reduce([V(Q) - .050 + np.maximum(0,1.600-Y(Q))*.45, .022 - Z(Q), Y(Q) - 1.634 - V(Q)*.36])
+    skull = shell(H,1.586,1.812,.0125,"pearl","Head",bevel=.003, region=lambda Q: np.maximum(-visor(Q) + .0024, -chin(Q) + .0020))
     for s in (-1,1):
-        groove(skull, box((.0030,.25,.25),(.004+s*.034,1.80,-.02),r=.0003), box((.20,.0030,.20),(s*.10,1.690,-.110),r=.0003,turn=(.15,0,0)))
+        groove(skull, box((.0030,.25,.25),(.004+s*.030,1.80,-.02),r=.0003), box((.20,.0030,.20),(s*.10,1.690,-.110),r=.0003,turn=(.15,0,0)), box((.10,.0030,.16),(s*.075,1.752,.02),r=.0003,turn=(.30,0,s*-.35)))
         groove(skull, rod((s*.07,1.655,-.012),(s*.20,1.655,-.012),.0285,flat=True))
     p.append(skull)
-    mask = shell(H,1.583,1.760,.0140,"gold","Head",region=face,bevel=.0035)
+    p.append(shell(H,1.620,1.760,.0105,"glass","Head",region=visor,bevel=.004))
+    p.append(shell(H,1.630,1.745,.0116,"cyan_glow","Head",region=lambda Q: np.maximum.reduce([np.abs(Y(Q)-1.6835-V(Q)*.20)-.0021, V(Q)-.078, .0-Z(Q)]),bevel=.0008))
     for s in (-1,1):
-        eye = plan([(.016,-.0052),(.050,.0005),(.056,.0098),(.046,.0112),(.018,.0040)] if s > 0 else [(-.016,-.0052),(-.018,.0040),(-.046,.0112),(-.056,.0098),(-.050,.0005)],.08,at=(.004,1.6640,.10),mat="cyan_glow",r=.0012)
-        groove(mask, eye, soft=.0035)
-        # Brow line, cheek planes and the seam beside the mouth
-        groove(mask, box((.050,.0028,.08),(.004+s*.036,1.6905,.115),r=.0003,turn=(0,0,s*.20)), box((.0028,.050,.08),(.004+s*.043,1.619,.11),r=.0003,turn=(0,0,s*-.36)))
-        lit = plan([(.012,-.009),(.056,-.002),(.062,.014),(.046,.016),(.014,.008)] if s > 0 else [(-.012,-.009),(-.014,.008),(-.046,.016),(-.062,.014),(-.056,-.002)],.03,at=(.004,1.6640,.085),mat="cyan_glow",r=.001)
-        def eyes(P, lit=lit): return np.maximum(lit.fn(P - lit.at.astype(np.float32)), np.abs(H.dist(H.local(P)) - .003) - .0035)
-        l, h = lit.bounds(); p += on("Head", field(eyes, l, h, "cyan_glow"))
-        # Ear drum
+        p.append(shell(H,1.700,1.760,.0185,"navy","Head",region=lambda Q, s=s: np.maximum.reduce([.006 - s*(X(Q)-.004), 1.7265 + V(Q)*.10 - np.maximum(0,V(Q)-.070)*1.3 - Y(Q), Y(Q) - 1.7405 - V(Q)*.16, -.02 - Z(Q)]),bevel=.003))   # brow
+        p.append(shell(H,1.556,1.648,.0170,"navy","Head",region=lambda Q, s=s: np.maximum.reduce([.055 - s*X(Q) - np.maximum(0,1.640-Y(Q))*.40, -.040 - Z(Q), Y(Q) - 1.634 - np.maximum(0,.05-Z(Q))*.14])))              # jaw
         x = .004 + s*.104
-        p += on("Head", lathe([(.0265,-.02),(.0265,.004),(.0235,.008),(.018,.008),(.016,.004),(0,.004)],(x,1.655,-.012),"gunmetal",turn=(0,0,-s*math.pi/2)), lathe([(.0115,0),(.0105,.010),(0,.0105)],(x,1.655,-.012),"gold",turn=(0,0,-s*math.pi/2)))
-        # Jaw guard
-        p.append(shell(H,1.556,1.650,.0165,"red","Head",region=lambda Q, s=s: np.maximum.reduce([.052 - s*X(Q) - np.maximum(0,1.640-Y(Q))*.44, -.030 - Z(Q), Y(Q) - 1.640 + np.maximum(0, .03-Z(Q))*.2])))
-    for i in range(3): groove(mask, box((.030-.005*i,.0030,.06),(.004,1.6085-.0072*i,.115),r=.0004))
-    p.append(mask)
-    p.append(shell(H,1.552,1.590,.0165,"gunmetal","Head",region=lambda Q: np.maximum(np.abs(X(Q)) - .036, .02 - Z(Q))))
-    p.append(shell(H,1.738,1.813,.0165,"gold","Head",region=lambda Q: np.abs(X(Q)) - .0085 - np.maximum(0, Z(Q))*.07))
+        p += on("Head", lathe([(.0265,-.02),(.0265,.004),(.0235,.008),(.018,.008),(.016,.004),(0,.004)],(x,1.655,-.012),"gunmetal",turn=(0,0,-s*math.pi/2)), lathe([(.0125,0),(.0115,.008),(0,.0085)],(x,1.655,-.012),"cyan_glow",turn=(0,0,-s*math.pi/2)))
+        fin = globals()["side"]([(.026,1.668),(.010,1.690),(-.060,1.742),(-.150,1.800),(-.138,1.768),(-.085,1.700),(-.040,1.655),(-.008,1.640)],.0050,at=(s*.113,0,0),mat="navy",r=.0022)
+        fin.cut(globals()["side"]([(.000,1.678),(-.060,1.722),(-.108,1.752),(-.070,1.706),(-.020,1.668)],.0016,at=(s*.1185,0,0),r=.0005))
+        p += on("Head", fin, globals()["side"]([(-.012,1.683),(-.060,1.718),(-.096,1.740),(-.058,1.708)],.0012,at=(s*.1175,0,0),mat="amber",r=.0004))
+    breath = shell(H,1.552,1.660,.0200,"gunmetal","Head",region=chin,bevel=.004)
+    for s in (-1,1):
+        for i in range(3): groove(breath, box((.024,.0036,.06),(.004+s*(.022-.002*i),1.612-.0125*i,.115),r=.0008,turn=(0,0,s*.36)))
+    p.append(breath)
+    p += on("Head", globals()["side"]([(.112,1.738),(.090,1.778),(.030,1.822),(-.050,1.836),(-.120,1.800),(-.126,1.760),(-.09,1.76),(.0,1.79),(.08,1.745)],.0052,at=(.004,0,0),mat="navy",r=.0024))
     p.append(shell(H,1.560,1.625,.0145,"plate","Head",region=lambda Q: Z(Q) + .045))
     for i in range(3): p[-1].cut(box((.10,.0040,.08),(.004,1.578+.012*i,-.12),r=.001))
     return p
@@ -181,28 +184,30 @@ def arm(side):
     ub, fb = "UpperArm."+side, "LowerArm."+side
     # Pauldron: three overlapping shells round the shoulder
     ball_ = Loft(sh, [(-.072,.032,.032,.032),(-.054,.068,.068,.068),(-.02,.089,.086,.086),(.02,.092,.088,.088),(.06,.084,.081,.081),(.085,.074,.071,.071)], U.basis)
-    cap = shell(ball_,-.062,.030,.006,"red",ub,tilt=(0,0),region=lambda Q: -.030 - out(Q),bevel=.006)
+    cap = shell(ball_,-.062,.030,.006,"pearl",ub,tilt=(0,0),region=lambda Q: -.030 - out(Q),bevel=.006)
     groove(cap, tube(.052,.0495,.2,(sh[0],sh[1]+.02,sh[2]),axis="y"))
-    p += [cap, shell(ball_,.034,.062,.002,"gold",ub,region=lambda Q: -.050 - out(Q),bevel=.005), shell(ball_,.066,.084,.001,"red",ub,region=lambda Q: -.055 - out(Q),bevel=.005)]
-    p += on(ub, screw(sh+np.array((s*.004,.0985,0)),.012,(0,1,0),"gold"))
+    p += [cap, shell(ball_,.034,.062,.002,"navy",ub,region=lambda Q: -.050 - out(Q),bevel=.005), shell(ball_,.066,.084,.001,"pearl",ub,region=lambda Q: -.055 - out(Q),bevel=.005)]
+    blade = shell(ball_,-.040,.052,.0165,"navy",ub,tilt=(.30,-.30),region=lambda Q: np.maximum(np.abs(Z(Q)) - .034 + np.maximum(0,Y(Q))*.35, .030 - out(Q)),bevel=.005)
+    p += [blade, shell(ball_,-.018,.034,.0180,"cyan_glow",ub,region=lambda Q: np.maximum(np.abs(Z(Q)) - .0022, .030 - out(Q)),bevel=.0008)]
+    p += on(ub, screw(sh+np.array((s*.004,.0985,0)),.012,(0,1,0),"amber"))
     # Upper arm: outer plate, inner dark plates
-    a = shell(U,.090,.222,.0125,"red",ub,tilt=(.12,-.12),region=lambda Q: -.012 - out(Q)); groove(a, *[box((.0034,.2,.2),(sh[0]+s*(.135+.034*i),sh[1]+.08,sh[2]),r=.0003) for i in range(2)]); p.append(a)
+    a = shell(U,.090,.222,.0125,"pearl",ub,tilt=(.12,-.12),region=lambda Q: -.012 - out(Q)); groove(a, *[box((.0034,.2,.2),(sh[0]+s*(.135+.034*i),sh[1]+.08,sh[2]),r=.0003) for i in range(2)]); p.append(a)
     p.append(shell(U,.094,.214,.0085,"gunmetal",ub,region=lambda Q: out(Q) + .016))
-    p.append(shell(U,.226,.246,.0105,"gold",ub,bevel=.005))
+    p.append(shell(U,.226,.246,.0105,"navy",ub,bevel=.005))
     # Elbow: hinge discs and a cop
-    for d in (-1,1): p += on(fb, lathe([(.028,-.03),(.028,.004),(.023,.009),(.012,.009),(.010,.005),(0,.005)],el+np.array((0,0,d*.050)),"gunmetal",turn=(d*math.pi/2,0,0)), screw(el+np.array((0,0,d*.058)),.0075,(0,0,d),"gold"))
-    p.append(shell(F,-.018,.030,.0145,"red",fb,region=lambda Q: .006 - out(Q),bevel=.006))
+    for d in (-1,1): p += on(fb, lathe([(.028,-.03),(.028,.004),(.023,.009),(.012,.009),(.010,.005),(0,.005)],el+np.array((0,0,d*.050)),"gunmetal",turn=(d*math.pi/2,0,0)), screw(el+np.array((0,0,d*.058)),.0075,(0,0,d),"amber"))
+    p.append(shell(F,-.018,.030,.0145,"pearl",fb,region=lambda Q: .006 - out(Q),bevel=.006))
     # Gauntlet: two main shells, a raised spine with a light strip, cuff
-    g = shell(F,.036,L_-.032,.0135,"red",fb,tilt=(.10,0),region=lambda Q: .002 - out(Q))
+    g = shell(F,.036,L_-.032,.0135,"navy",fb,tilt=(.10,0),region=lambda Q: .002 - out(Q))
     x0 = lambda t: el + (wr-el)*t
     groove(g, box((.0034,.2,.2),x0(.40)+np.array((0,.08,0)),r=.0003), box((.0034,.2,.2),x0(.72)+np.array((0,.08,0)),r=.0003)); p.append(g)
-    g2 = shell(F,.036,L_-.032,.0120,"red",fb,tilt=(-.10,0),region=lambda Q: out(Q) + .002)
+    g2 = shell(F,.036,L_-.032,.0120,"navy",fb,tilt=(-.10,0),region=lambda Q: out(Q) + .002)
     for i in range(4): groove(g2, box((.0050,.05,.034),x0(.34+.055*i)+np.array((0,-.055,0)),r=.001))
     p.append(g2)
-    spine = shell(F,.050,L_-.050,.0215,"plate",fb,tilt=(.3,-.1),region=lambda Q: np.maximum(np.abs(Z(Q)) - .0165 + (Y(Q)-.05)*.045, .010 - out(Q)),bevel=.004)
+    spine = shell(F,.050,L_-.050,.0215,"pearl",fb,tilt=(.3,-.1),region=lambda Q: np.maximum(np.abs(Z(Q)) - .0165 + (Y(Q)-.05)*.045, .010 - out(Q)),bevel=.004)
     strip = shell(F,.074,L_-.076,.0225,"cyan_glow",fb,region=lambda Q: np.maximum(np.abs(Z(Q)) - .0030, .010 - out(Q)),bevel=.001)
     p += [spine, strip]
-    p += [shell(F,L_-.029,L_-.006,.0145,"gold",fb,bevel=.005), shell(F,L_-.004,L_+.012,.0060,"gunmetal","Wrist."+side,bevel=.004)]
+    p += [shell(F,L_-.029,L_-.006,.0145,"amber",fb,bevel=.005), shell(F,L_-.004,L_+.012,.0060,"gunmetal","Wrist."+side,bevel=.004)]
     return p
 
 def hand(side):
@@ -215,10 +220,10 @@ def hand(side):
     side_z = (J["Index1."+side][2] + J["Pinky1."+side][2])/2 - w[2]
     P0.a = P0.a + np.array((0,0,side_z), np.float32)
     p = [shell(P0,.001,reach+.002,0,"undersuit",None,inner=-.02,bevel=.004)]
-    back = shell(P0,.020,reach-.006,.0085,"red",hb,region=lambda Q: np.maximum(np.abs(X(Q)) - .037, .004 - Z(Q)),bevel=.004)
+    back = shell(P0,.020,reach-.006,.0085,"navy",hb,region=lambda Q: np.maximum(np.abs(X(Q)) - .037, .004 - Z(Q)),bevel=.004)
     c = w + np.array((s*reach*.56,0,side_z))
     groove(back, *[box((.05,.05,.0026),c+np.array((s*.01,.03,z)),r=.0003) for z in (-.013,.013)], soft=.001)
-    p += [back] + on(hb, box((.040,.008,.016),c+np.array((-s*.006,.0290,0)),"gold",r=.003))
+    p += [back] + on(hb, box((.040,.008,.016),c+np.array((-s*.006,.0290,0)),"pearl",r=.003))
     p += on(hb, ringed([(.0135,-.02),(.0205,-.02),(.0205,.003),(.0180,.006),(.0145,.006),(.0135,.001)],c+np.array((0,-.0225,0)),"steel",turn=(math.pi,0,0)), lathe([(.0138,-.02),(.0138,-.0005),(0,.0015)],c+np.array((0,-.0225,0)),"cyan_glow",turn=(math.pi,0,0)))
     p.append(shell(P0,.016,reach-.010,.0050,"gunmetal",hb,region=lambda Q: Z(Q) + .008,bevel=.003).cut(rod(c,c+np.array((0,-.08,0)),.0208,flat=True)))
     for name, r in (("Index",.0102),("Middle",.0106),("Ring",.0100),("Pinky",.0088),("Thumb",.0118)):
@@ -231,7 +236,7 @@ def hand(side):
             up = (0,1,0) if name != "Thumb" else (0,.75,.66)
             n = np.linalg.norm(b-a); m = frame(a, b, up)
             plate = Loft(a, [(0,rr,rr,rr),(n,rr*.93,rr*.93,rr*.93)], m, power=2.8)
-            p.append(shell(plate,n*.10+(.002 if i else .004),n*(.90 if i < 2 else 1.02),.0030,("red","gold","red")[i],bone,region=lambda Q: .001 - Z(Q),bevel=.0020))
+            p.append(shell(plate,n*.10+(.002 if i else .004),n*(.90 if i < 2 else 1.02),.0030,("navy","pearl","navy")[i],bone,region=lambda Q: .001 - Z(Q),bevel=.0020))
             p += on(bone, rod(a - m[:,0]*rr*1.05, a + m[:,0]*rr*1.05, rr*.62, mat="gunmetal", flat=True))
     return p
 
@@ -246,29 +251,32 @@ def leg(side):
     out = lambda Q: lat*X(Q)
     tb, cb, fb = "UpperLeg."+side, "LowerLeg."+side, "Foot."+side
     p = [shell(T,-.040,n1+.01,0,"undersuit",None,inner=-.02,bevel=.002), shell(C,-.01,n2+.02,0,"undersuit",None,inner=-.02,bevel=.002)]
-    front = shell(T,.055,n1-.070,.0145,"red",tb,tilt=(-.25,.15),region=lambda Q: np.maximum(np.abs(X(Q)) - .056 + Y(Q)*.045, .018 - Z(Q)))
+    front = shell(T,.055,n1-.070,.0145,"pearl",tb,tilt=(-.25,.15),region=lambda Q: np.maximum(np.abs(X(Q)) - .056 + Y(Q)*.045, .018 - Z(Q)))
     at = lambda t: hip + (kn-hip)*t
     groove(front, box((.0034,.30,.2),at(.45)+np.array((lat*0+.024,0,.09)),r=.0003), box((.0034,.30,.2),at(.45)+np.array((-.024,0,.09)),r=.0003), box((.2,.0034,.2),at(.70)+np.array((0,0,.09)),r=.0003)); p.append(front)
-    outer = shell(T,.020,n1-.060,.0130,"red",tb,tilt=(0,0),region=lambda Q: np.maximum(.030 - out(Q), np.abs(Z(Q)+.008) - .044 + np.abs(Y(Q)-.17)*.10)); p.append(outer)
-    p.append(shell(T,.075,n1-.115,.0170,"gold",tb,tilt=(.35,.35),region=lambda Q: np.maximum(.030 - out(Q), np.abs(Z(Q)+.008) - .0095)))
+    outer = shell(T,.020,n1-.060,.0130,"pearl",tb,tilt=(0,0),region=lambda Q: np.maximum(.030 - out(Q), np.abs(Z(Q)+.008) - .044 + np.abs(Y(Q)-.17)*.10)); p.append(outer)
+    p.append(shell(T,.075,n1-.115,.0170,"navy",tb,tilt=(.35,.35),region=lambda Q: np.maximum(.030 - out(Q), np.abs(Z(Q)+.008) - .0095)))
     for i in range(5): p.append(shell(T,.050+.052*i,.050+.052*i+.047,.0085,"gunmetal",tb,tilt=(.08,.08),region=lambda Q: np.maximum(out(Q) - .036, Z(Q) - .010)))
-    p.append(shell(T,n1-.062,n1-.040,.0115,"gold",tb,bevel=.005))
+    p.append(shell(T,n1-.062,n1-.040,.0115,"navy",tb,bevel=.005))
     # Knee
-    for d in (-1,1): p += on(cb, lathe([(.031,-.03),(.031,.004),(.026,.010),(.014,.010),(.012,.005),(0,.005)],kn+np.array((d*.058,0,-.004)),"gunmetal",turn=(0,0,-d*math.pi/2)), screw(kn+np.array((d*.067,0,-.004)),.0085,(d,0,0),"gold"))
-    knee = shell(C,-.034,.046,.0190,"red",cb,tilt=(-.15,.25),region=lambda Q: np.maximum(np.abs(X(Q)) - .040 + np.abs(Y(Q)-.004)*.30, .012 - Z(Q)),bevel=.007)
+    for d in (-1,1): p += on(cb, lathe([(.031,-.03),(.031,.004),(.026,.010),(.014,.010),(.012,.005),(0,.005)],kn+np.array((d*.058,0,-.004)),"gunmetal",turn=(0,0,-d*math.pi/2)), screw(kn+np.array((d*.067,0,-.004)),.0085,(d,0,0),"amber"))
+    knee = shell(C,-.034,.046,.0190,"pearl",cb,tilt=(-.15,.25),region=lambda Q: np.maximum(np.abs(X(Q)) - .040 + np.abs(Y(Q)-.004)*.30, .012 - Z(Q)),bevel=.007)
     knee.cut(box((.2,.0034,.2),kn+np.array((0,-.006,.09)),r=.0003)); p.append(knee)
     # Shin and calf
     c_at = lambda t: kn + (an-kn)*t
-    shin = shell(C,.060,n2-.040,.0145,"red",cb,tilt=(.35,-.15),region=lambda Q: np.maximum(np.abs(X(Q)) - .044 + np.maximum(0,Y(Q)-.12)*.05, .006 - Z(Q)))
+    shin = shell(C,.060,n2-.040,.0145,"navy",cb,tilt=(.35,-.15),region=lambda Q: np.maximum(np.abs(X(Q)) - .044 + np.maximum(0,Y(Q)-.12)*.05, .006 - Z(Q)))
     groove(shin, box((.2,.0034,.2),c_at(.66)+np.array((0,0,.08)),r=.0003,turn=(.25,0,0))); p.append(shin)
-    p.append(shell(C,.085,n2-.085,.0195,"plate",cb,tilt=(.4,-.3),region=lambda Q: np.maximum(np.abs(X(Q)) - .0135 + Y(Q)*.018, .006 - Z(Q))))
+    p.append(shell(C,.085,n2-.085,.0195,"pearl",cb,tilt=(.4,-.3),region=lambda Q: np.maximum(np.abs(X(Q)) - .0135 + Y(Q)*.018, .006 - Z(Q))))
     p.append(shell(C,.130,n2-.130,.0205,"cyan_glow",cb,region=lambda Q: np.maximum(np.abs(X(Q)) - .0028, .006 - Z(Q)),bevel=.001))
-    calf = shell(C,.040,n2-.070,.0120,"red",cb,tilt=(-.2,.2),region=lambda Q: np.maximum(Z(Q) + .002, .0016 - np.abs(X(Q))))
+    calf = shell(C,.040,n2-.070,.0120,"pearl",cb,tilt=(-.2,.2),region=lambda Q: np.maximum(Z(Q) + .002, .0016 - np.abs(X(Q))))
     for i in range(4): groove(calf, box((.050,.0060,.06),c_at(.30+.055*i)+np.array((0,0,-.085)),r=.0015))
     p.append(calf)
     p.append(shell(C,n2-.066,n2-.040,.0125,"gunmetal",cb,region=lambda Q: Z(Q)+.0,bevel=.004))
-    p.append(shell(C,n2-.036,n2-.014,.0125,"gold",cb,bevel=.005))
+    p.append(shell(C,n2-.036,n2-.014,.0125,"amber",cb,bevel=.005))
     for i in range(2): p.append(shell(C,n2-.011+.014*i,n2+.001+.014*i,.0075-.001*i,"gunmetal",fb,bevel=.0045))
+    cx = c_at(.45)[0]; cy = c_at(1.0)[1]
+    p += on(cb, globals()["side"]([(-.050,cy+.315),(-.088,cy+.290),(-.128,cy+.215),(-.112,cy+.200),(-.084,cy+.150),(-.040,cy+.130)],.0050,at=(cx,0,kn[2]),mat="navy",r=.0022))
+    p.append(shell(T,.090,n1-.130,.0186,"cyan_glow",tb,tilt=(.35,.35),region=lambda Q: np.maximum(.030 - out(Q), np.abs(Z(Q)+.008) - .0026),bevel=.0008))
     # Boot: side outline kept inside a foot-shaped plan
     x = an[0]*.5 + toe[0]*.5; heel, tip = -.098, .188
     foot = [(x-.034,heel+.012),(x-.022,heel),(x+.022,heel),(x+.034,heel+.012),(x+.039,.02),(x+.049,.095),(x+.043,.150),(x+.020,tip),(x-.014,tip),(x-.040,.150),(x-.049,.095),(x-.039,.02)]
@@ -279,13 +287,13 @@ def leg(side):
         if keep: q.within(keep, soft=.004)
         q.bone = bone; return q
     upper = [(heel-.004,.018),(heel-.002,.075),(-.080,.118),(.012,.120),(.050,.092),(.110,.066),(.165,.050),(tip+.004,.034),(tip+.006,.018)]
-    b1 = part(upper,.060,"red",fb,0,box((.2,.3,.4),(x,.1,split-.2016),r=.001))
+    b1 = part(upper,.060,"navy",fb,0,box((.2,.3,.4),(x,.1,split-.2016),r=.001))
     groove(b1, box((.2,.0034,.12),(x,.050,-.060),r=.0004), box((.2,.2,.0034),(x,.05,-.028),r=.0004,turn=(-.25,0,0)))
-    b2 = part(upper,.060,"red","Toe."+side,0,box((.2,.3,.4),(x,.1,split+.2016),r=.001))
+    b2 = part(upper,.060,"navy","Toe."+side,0,box((.2,.3,.4),(x,.1,split+.2016),r=.001))
     groove(b2, box((.0034,.1,.2),(x-.018,.07,.15),r=.0004), box((.0034,.1,.2),(x+.018,.07,.15),r=.0004))
     sole = [(heel-.006,.002),(heel-.006,.020),(tip+.008,.020),(tip+.008,.008),(tip-.012,.001)]
     p += [b1, b2, part(sole,.060,"rubber",fb,.005,box((.2,.3,.4),(x,.1,split-.2008),r=.001)), part(sole,.060,"rubber","Toe."+side,.005,box((.2,.3,.4),(x,.1,split+.2008),r=.001))]
-    p.append(part([(.128,.016),(.128,.068),(.165,.056),(tip+.009,.038),(tip+.009,.016)],.060,"gold","Toe."+side,.004))
+    p.append(part([(.128,.016),(.128,.068),(.165,.056),(tip+.009,.038),(tip+.009,.016)],.060,"pearl","Toe."+side,.004))
     p.append(part([(-.004,.110),(.030,.124),(.056,.098),(.082,.084),(.080,.070),(.0,.08)],.026,"plate",fb,0))
     p += on(fb, lathe([(.017,-.02),(.017,.004),(.013,.008),(0,.008)],(x+s*.040,.072,-.034),"gunmetal",turn=(0,0,-s*math.pi/2)))
     return p
@@ -372,8 +380,8 @@ if __name__ == "__main__":
     read_bones(source)
     if os.environ.get("ONLY") == "Gauntlet":
         export("gauntlet", build("gauntlet", [Piece("Gauntlet",gauntlet(),step=.0011,faces=3200)], out, 1024, 2.0, True), out); sys.exit()
-    pieces = [Piece("Torso",torso(),step=.0021,faces=5200), Piece("Head",head(),step=.0013,faces=3400)]
-    for d in ("L","R"): pieces += [Piece("Arm"+d,arm(d),step=.0019,faces=1700), Piece("Hand"+d,hand(d),step=.0010,faces=2000), Piece("Leg"+d,leg(d),step=.0021,faces=2500)]
+    pieces = [Piece("Torso",torso(),step=.0021,faces=7200), Piece("Head",head(),step=.0013,faces=4600)]
+    for d in ("L","R"): pieces += [Piece("Arm"+d,arm(d),step=.0019,faces=2500), Piece("Hand"+d,hand(d),step=.0010,faces=2000), Piece("Leg"+d,leg(d),step=.0021,faces=3500)]
     if os.environ.get("ONLY"): pieces = [p for p in pieces if p.name in os.environ["ONLY"].split(",")]
     lows = build("suit", pieces, out, int(sys.argv[3]) if len(sys.argv) > 3 else 2048, 3.0, True)
     if os.environ.get("ONLY"): export("suit", lows, out)

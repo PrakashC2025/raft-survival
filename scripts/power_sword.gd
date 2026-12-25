@@ -254,7 +254,7 @@ static var _sleeves := {}
 static func _sleeve(suited: bool) -> StandardMaterial3D:
 	if not _sleeves.has(suited):
 		var made := StandardMaterial3D.new()
-		made.albedo_color = Color(.42,.035,.03) if suited else Color(.10,.105,.11)
+		made.albedo_color = Color(.055,.075,.14) if suited else Color(.10,.105,.11)
 		made.metallic = .7 if suited else 0.0;made.roughness = .36 if suited else .95
 		_sleeves[suited] = made
 	return _sleeves[suited]

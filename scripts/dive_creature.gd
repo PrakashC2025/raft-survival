@@ -27,13 +27,15 @@ var _pause:=0.0
 var _next_pause:=4.0
 var _knock:=Vector3.ZERO
 var _rng:=RandomNumberGenerator.new()
+var _lunge:=0.0
+var _sated:=0.0
 func maximum_health() -> float:return DATA.health(species)
 
 func _ready() -> void:
 	add_to_group("huntable_animal");add_to_group("dive_creature")
 	collision_layer=2;collision_mask=1
 	health=maximum_health()
-	var collider:=CollisionShape3D.new();var sphere:=SphereShape3D.new();sphere.radius=.32 if species=="Fish" else (.60 if species=="Ray" else (.38 if species=="Turtle" else .24));collider.shape=sphere;add_child(collider)
+	var collider:=CollisionShape3D.new();var sphere:=SphereShape3D.new();sphere.radius=.32 if species=="Fish" else (.60 if species in ["Ray","Angler"] else (.38 if species=="Turtle" else .24));collider.shape=sphere;add_child(collider)
 	if species=="Fish":
 		_model=FISH.create(.445,true);_model.scale=Vector3.ONE*1.3;add_child(_model)
 		_body=_model.get_child(0) as MeshInstance3D
@@ -49,6 +51,10 @@ func _ready() -> void:
 			"Octopus":skinned.position.y=-.2;_model.scale=Vector3.ONE
 			"Turtle":skinned.position.y=-.11;_model.scale=Vector3.ONE*.95
 			"Ray":_model.scale=Vector3.ONE*1.1
+			"Eel":_model.scale=Vector3.ONE*.95
+			"Angler":
+				_model.scale=Vector3.ONE*1.5
+				var lamp:=OmniLight3D.new();lamp.light_color=Color(.45,1.0,.82);lamp.omni_range=6.0;lamp.light_energy=1.6;lamp.position=Vector3(0,.26,-.64);lamp.distance_fade_enabled=true;lamp.distance_fade_begin=26.0;skinned.add_child(lamp)
 	for part in _model.find_children("*","MeshInstance3D",true,false):
 		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;part.visibility_range_end=110
 		part.material_overlay=preload("res://scripts/survival_animal.gd").night_outline()
@@ -79,6 +85,15 @@ func _pose(delta: float,pace: float,turned: float) -> void:
 					_rig.turn("wing_%s%d"%[side[0],part+1],0,0,float(side[1])*sin(_beat*.55-part*.75)*(.13+part*.09)*swell-bend*.3)
 			_rig.shift("hips",Vector3(0,-sin(_beat*.55)*.03*swell,0))
 			_rig.spine_wave(["tail1","tail2","tail3"],[.05,.08,.1],_beat*.3,1.0,bend)
+		"Eel":
+			_rig.spine_wave(["spine1","spine2","spine3","spine4","fluke"],[.16,.24,.32,.38,.42],_beat*.6,clampf(.55+pace*.5,.5,1.2),bend)
+			_rig.turn("head",0,-sin(_beat*.6+1.0)*.10-bend);_rig.turn("jaw",-.10-maxf(0.0,sin(_time*1.7+_phase))*.22)
+		"Angler":
+			_rig.spine_wave(["spine1","spine2","fluke"],[.08,.18,.34],_beat*.8,clampf(.35+pace*.7,.3,1.3),bend)
+			var gape:=1.0 if _alarm>0 or _lunge>0 else 0.0
+			_rig.turn("jaw",-.12-maxf(0.0,sin(_time*.9+_phase))*.10-gape*.5);_rig.turn("head",gape*.18,0)
+			_rig.turn("lure_a",sin(_time*1.1)*.10,sin(_time*.8+_phase)*.18);_rig.turn("lure_b",sin(_time*1.7)*.16,sin(_time*1.3)*.24)
+			for side in [["l",-1.0],["r",1.0]]:_rig.turn("fin_%s"%side[0],0,float(side[1])*sin(_time*4.0+float(side[1]))*.35)
 		"Turtle":
 			var stroke:=_beat*.5
 			for index in 4:
@@ -173,7 +188,7 @@ func _physics_process(delta: float) -> void:
 			var ease:=1-exp(-delta*3)
 			# Lean into the turn and nose up or down with the climb.
 			_model.rotation.z=lerpf(_model.rotation.z,clampf(angle_difference(before,rotation.y)/maxf(delta,.001)*speed*.25,-.45,.45),ease)
-			if species in ["Fish","Grouper","Ray","Turtle"]:_model.rotation.x=lerp_angle(_model.rotation.x,asin(clampf(velocity.normalized().y,-.7,.7)),ease)
+			if species in ["Fish","Grouper","Ray","Turtle","Eel","Angler"]:_model.rotation.x=lerp_angle(_model.rotation.x,asin(clampf(velocity.normalized().y,-.7,.7)),ease)
 
 func _steer() -> void:
 	var target:=home+Vector3(sin(_time*.18+home.x)*4.5,sin(_time*.37)*.9 if species!="Crab" else 0.0,cos(_time*.16+home.z)*4.5)
@@ -197,13 +212,28 @@ func _steer() -> void:
 		_pause=_rng.randf_range(.8,3.5 if species in ["Crab","Octopus"] else 1.6);_next_pause=_rng.randf_range(4.0,12.0)
 	_pause=maxf(0,_pause-.1)
 	if _pause>0 and _alarm<=0 and titan==null:speed*=0.0 if species in ["Crab","Octopus"] else .25
+	if species=="Angler" and _hunt():return
 	_desired_velocity=direction*speed*(1.65 if _alarm>0 or titan!=null else 1.0)
+
+## The changed anglerfish lies still behind its light and strikes what comes
+## near: one bite, then it sinks back and waits.
+func _hunt() -> bool:
+	_sated=maxf(0,_sated-.1);_lunge=maxf(0,_lunge-.1)
+	if _player==null or not bool(_player.get("is_swimming")) or Stats.health<=0 or _sated>0:return false
+	var apart:=global_position.distance_to(_player.global_position)
+	if apart>(8.0 if _alarm<=0 else 14.0):return false
+	_lunge=.5
+	_desired_velocity=global_position.direction_to(_player.global_position)*(3.4 if apart<5.0 else 1.3)
+	if apart<1.5:
+		_sated=9.0;_lunge=0.0
+		if _player.has_method("take_shark_damage"):_player.call("take_shark_damage",9.0)
+	return true
 
 func take_damage(amount: float, actor: Node=null) -> void:
 	if amount<=0 or respawn>0:return
 	if is_instance_valid(actor):actor.call("play_world_sfx",preload("res://scripts/contact_audio.gd").pick_action("water"),-5.0,global_position)
 	if health<=amount:
-		var item:="Fish" if species in ["Fish","Ray","Grouper"] else ("Raw Crab" if species=="Crab" else "Raw Meat")
+		var item:="Fish" if species in ["Fish","Ray","Grouper","Eel","Angler"] else ("Raw Crab" if species=="Crab" else "Raw Meat")
 		var service:=actor.get_node_or_null("SurvivalServices") if is_instance_valid(actor) else null
 		if service!=null:
 			service.drop_items([{"item":item,"count":2 if species=="Grouper" else 1}],global_position,species)
@@ -227,7 +257,7 @@ func take_projectile_damage(amount: float,actor: Node=null) -> void:
 	if health>amount:health-=amount;_alarm=6;return
 	var service:=actor.get_node_or_null("SurvivalServices") if is_instance_valid(actor) else null
 	if service==null:take_damage(amount,actor);return
-	var item:="Fish" if species in ["Fish","Ray","Grouper"] else ("Raw Crab" if species=="Crab" else "Raw Meat")
+	var item:="Fish" if species in ["Fish","Ray","Grouper","Eel","Angler"] else ("Raw Crab" if species=="Crab" else "Raw Meat")
 	service.call("drop_items",[{"item":item,"count":2 if species=="Grouper" else 1}],global_position,species)
 	health=0;respawn=600;visible=false;set_deferred("collision_layer",0)
 	actor.call("_hud_toast","HUNTED "+species.to_upper()+" · COLLECT FLOATING LOOT")
@@ -238,7 +268,7 @@ func take_projectile_damage(amount: float,actor: Node=null) -> void:
 ## What this animal gives when taken whole (by harpoon or net).
 func loot() -> Dictionary:
 	if respawn>0:return {}
-	return {"item":"Fish" if species in ["Fish","Ray","Grouper"] else ("Raw Crab" if species=="Crab" else "Raw Meat"),"count":2 if species=="Grouper" else 1}
+	return {"item":"Fish" if species in ["Fish","Ray","Grouper","Eel","Angler"] else ("Raw Crab" if species=="Crab" else "Raw Meat"),"count":2 if species=="Grouper" else 1}
 
 ## Taken off on a line or in a net: gone until it respawns. The caller hauls the
 ## returned model in and puts the item in the bag.
@@ -258,6 +288,8 @@ func take_harpoon(amount: float,actor: Node=null) -> Dictionary:
 	if health>amount:health-=amount;_alarm=6;return {}
 	return take_catch()
 
+## Passing visitors (SeaLife brings them) are not written to the save.
+var visitor:=false
 func save_state() -> Dictionary: return {"health":health,"respawn":respawn}
 func restore_state(data: Dictionary) -> void:
 	health=clampf(float(data.get("health",maximum_health())),0,maximum_health())

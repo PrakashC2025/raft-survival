@@ -984,7 +984,211 @@ def octopus():
     m.build(OUT, 512, paint, rough, bump)
 
 
-ALL = {f.__name__: f for f in (boar, crocodile, crab, turtle, gull, shark, grouper, ray, octopus)}
+# ------------------------------------------------------------------- whales
+
+def _cetacean(m, stations, spine, sides):
+    for name, parent, z in (("root", None, 0), ("hips", "root", spine[1][1]), ("head", "hips", spine[0][1] + .12), ("spine1", "hips", spine[2][1] - .1),
+                            ("spine2", "spine1", spine[3][1] - .1), ("fluke", "spine2", spine[4][1] - .06)):
+        m.bone(name, parent, (0, 0, z))
+    body_loft(m, "body", stations, spine, sides=sides, power=.95)
+
+
+def _flukes(m, z, y, span, chord, thick):
+    """A whale's tail lies flat: two swept halves with a notch between them."""
+    for side in (-1, 1):
+        t = np.array([0, .30, .62, .86, 1.0])
+        fin(m, "tail", [(side * span * a, y, z - chord * .55 + chord * (.10 * a + .95 * a ** 2)) for a in t],
+            [(side * span * a, y, z + chord * (.42 + .05 * np.sin(a * 3) + .46 * a ** 1.5)) for a in t],
+            [thick, thick * .75, thick * .5, thick * .28, thick * .05], [{"fluke": 1}] * 5, normal=(0, 1, 0), sides=10)
+
+
+def dolphin():
+    m = Model("dolphin")
+    spine = [("head", -.72), ("hips", -.25), ("spine1", .20), ("spine2", .62), ("fluke", .98)]
+    _cetacean(m, [
+        (-1.22, .010, .008, -.045), (-1.205, .032, .022, -.045), (-1.13, .043, .030, -.043), (-1.05, .054, .040, -.036),
+        (-1.00, .084, .080, -.010), (-.94, .118, .124, .012), (-.84, .150, .160, .018), (-.68, .180, .190, .014), (-.48, .205, .222, .008),
+        (-.24, .205, .222, .004), (.02, .182, .202, .002), (.28, .140, .164, .004), (.52, .092, .122, .010), (.74, .062, .100, .016),
+        (.92, .032, .066, .020), (1.02, .026, .040, .022), (1.10, .010, .012, .022)], spine, 24)
+    _flukes(m, 1.04, .022, .34, .20, .026)
+    fin(m, "fin", [(0, .20, -.14), (0, .29, -.02), (0, .37, .10), (0, .415, .21)], [(0, .19, .20), (0, .27, .17), (0, .355, .185), (0, .412, .225)],
+        [.036, .022, .012, .002], [{"hips": .4, "spine1": .6}] * 4)
+    for side in (-1, 1):
+        s = "l" if side < 0 else "r"
+        m.bone("fin_%s" % s, "hips", (side * .16, -.12, -.52))
+        fin(m, "fin", [(side * .15, -.12, -.62), (side * .25, -.19, -.52), (side * .34, -.25, -.40), (side * .40, -.285, -.28)],
+            [(side * .15, -.14, -.42), (side * .24, -.20, -.36), (side * .33, -.255, -.30), (side * .402, -.288, -.265)],
+            [.030, .020, .010, .002], [{"hips": .5, "fin_%s" % s: .5}] + [{"fin_%s" % s: 1}] * 3, normal=(side * .5, 1, 0))
+        m.ball("eye", "head", (side * .142, -.012, -.885), (.012, .016, .020))
+
+    def paint(p, n, tag):
+        if tag == "eye":
+            return flat(srgb(14, 14, 18), p)
+        x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        cape = mix(flat(srgb(58, 70, 82), p), srgb(74, 86, 98), fbm(p * 6, 1))
+        flank = mix(flat(srgb(122, 136, 146), p), srgb(140, 152, 160), fbm(p * 5, 2))
+        belly = flat(srgb(222, 222, 216), p)
+        if tag in ("fin", "tail"):
+            return mix(cape, srgb(46, 56, 66), smoothstep(.1, .35, x))
+        wave = fbm(p * 4, 5) * .05
+        c = mix(belly, flank, smoothstep(-.115, -.045, y + .03 * np.sin(z * 3.2) + wave - .02))
+        c = mix(c, cape, smoothstep(.030, .105, y + .055 * np.cos(z * 3.6 + .5) + wave * .8))
+        smile = np.exp(-((y - (-.052 + .040 * np.clip((z + .98) / .14, 0, 1) ** 1.6)) / .0055) ** 2) * smoothstep(-.80, -.86, z)
+        c = mix(c, srgb(34, 38, 44), smile * .85)
+        c = mix(c, srgb(52, 62, 74), np.exp(-(((y + .008) / .030) ** 2)) * smoothstep(-1.04, -.98, z) * smoothstep(-.84, -.90, z) * .6)
+        blow = np.exp(-((x / .016) ** 2 + ((z + .80) / .010) ** 2)) * (y > .1)
+        scars = smoothstep(.86, .95, fbm(p * V(8, 30, 7), 9))
+        return mix(mix(c, srgb(24, 26, 30), blow), srgb(168, 176, 182), scars * .35)
+
+    m.build(OUT, 512, paint, lambda p, n, tag: np.full(len(p), .05 if tag == "eye" else .24), lambda p, n, tag: fbm(p * 30, 4) * .0004)
+
+
+def whale():
+    """A humpback, drawn at one unit to seven metres."""
+    m = Model("whale")
+    spine = [("head", -.62), ("hips", -.22), ("spine1", .18), ("spine2", .54), ("fluke", .86)]
+    _cetacean(m, [
+        (-1.05, .012, .008, -.012), (-1.03, .045, .026, -.012), (-.97, .088, .058, -.014), (-.88, .122, .092, -.020), (-.76, .148, .128, -.028),
+        (-.62, .166, .158, -.034), (-.44, .178, .182, -.034), (-.22, .180, .190, -.026), (.00, .164, .178, -.014), (.22, .132, .148, -.002),
+        (.42, .092, .108, .006), (.60, .056, .072, .012), (.76, .032, .046, .016), (.88, .020, .026, .018), (.95, .008, .010, .018)], spine, 26)
+    _flukes(m, .92, .018, .33, .16, .020)
+    fin(m, "fin", [(0, .15, .13), (0, .19, .21), (0, .205, .27)], [(0, .13, .34), (0, .165, .31), (0, .203, .285)], [.026, .014, .002], [{"spine1": 1}] * 3)
+    for side in (-1, 1):
+        s = "l" if side < 0 else "r"
+        m.bone("fin_%s" % s, "hips", (side * .15, -.09, -.46))
+        t = np.linspace(0, 1, 9)
+        fin(m, "fin", [(side * (.14 + .50 * a), -.09 - .16 * a, -.53 + .30 * a ** 1.3 + (.012 if i % 2 else 0)) for i, a in enumerate(t)],
+            [(side * (.14 + .495 * a), -.095 - .16 * a, -.41 + .22 * a ** 1.2 - .03 * a) for a in t],
+            list(np.interp(t, [0, .5, 1], [.024, .015, .002])), [{"hips": .5, "fin_%s" % s: .5}] + [{"fin_%s" % s: 1}] * 8, normal=(side * .3, 1, 0))
+        m.ball("eye", "head", (side * .143, -.055, -.72), (.008, .010, .012), seg=6)
+    rng = np.random.default_rng(4)
+    knobs = [(side * rng.uniform(.01, .085), z) for z in np.linspace(-1.0, -.72, 9) for side in (-1, 1)]
+
+    def paint(p, n, tag):
+        if tag == "eye":
+            return flat(srgb(10, 10, 12), p)
+        x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        dark = mix(flat(srgb(30, 36, 42), p), srgb(50, 58, 66), fbm(p * 9, 1))
+        pale = mix(flat(srgb(206, 208, 204), p), srgb(150, 156, 158), fbm(p * 12, 3))
+        patch = smoothstep(.46, .58, fbm(p * 7, 6))
+        if tag == "fin":
+            return mix(mix(dark, pale, patch * .7), pale, smoothstep(.2, -.5, n[:, 1]))
+        if tag == "tail":
+            return mix(dark, pale, smoothstep(.1, -.4, n[:, 1]) * smoothstep(.30, .16, x + (fbm(p * 14, 2) - .5) * .2))
+        c = mix(dark, pale, smoothstep(-.10, -.17, y + (fbm(p * 8, 8) - .5) * .09) * smoothstep(.35, .05, z))
+        pleat = smoothstep(.2, .9, np.sin(np.arctan2(p[:, 0], -y) * 26)) * smoothstep(-.05, -.09, y) * smoothstep(.12, -.05, z)
+        c = mix(c, srgb(26, 28, 32), pleat * .65)
+        mouth = np.exp(-((y - (-.030 - .05 * np.clip((z + .95) / .25, 0, 1) ** 2)) / .0045) ** 2) * smoothstep(-.70, -.75, z)
+        c = mix(c, srgb(14, 14, 16), mouth)
+        f1, _, ident = worley(p * 30, 5)
+        barnacle = (f1 < .22) * (ident > .72) * smoothstep(-.45, -.75, z)
+        return mix(c, srgb(188, 184, 170), barnacle * .8)
+
+    def bump(p, n, tag):
+        if tag == "eye":
+            return np.zeros(len(p))
+        x, y, z = p[:, 0], p[:, 1], p[:, 2]
+        out = fbm(p * 45, 4) * .0009
+        if tag == "body":
+            out += -smoothstep(.2, .9, np.sin(np.arctan2(x, -y) * 26)) * smoothstep(-.05, -.09, y) * smoothstep(.12, -.05, z) * .005
+            for kx, kz in knobs:
+                out += np.exp(-(((x - kx) / .009) ** 2 + ((z - kz) / .009) ** 2)) * (y > -.02) * .006
+        return out
+
+    m.build(OUT, 1024, paint, lambda p, n, tag: np.full(len(p), .05 if tag == "eye" else .36), bump)
+
+
+# ------------------------------------------------------------------- eel, angler
+
+def eel():
+    m = Model("eel")
+    zs = [-.45, -.18, .12, .42, .72, 1.02]
+    names = ["head", "spine1", "spine2", "spine3", "spine4", "fluke"]
+    m.bone("root", None, (0, 0, 0)); m.bone("hips", "root", (0, 0, -.40))
+    parent = "hips"
+    for name, z in zip(names, zs):
+        m.bone(name, parent, (0, 0, z - .12 if name != "head" else -.52)); parent = "hips" if name == "head" else name
+    m.bone("jaw", "head", (0, -.035, -.60))
+    spine = list(zip(names, zs))
+    body_loft(m, "body", [(-.92, .012, .010, .010), (-.90, .030, .022, .010), (-.82, .044, .038, .014), (-.70, .058, .064, .022), (-.56, .066, .088, .020), (-.40, .068, .092, .010),
+                          (-.18, .064, .086, .004), (.10, .058, .080, .0), (.40, .050, .070, .0), (.70, .038, .056, .0), (.98, .022, .040, .0), (1.20, .008, .020, .0), (1.26, .002, .006, .0)], spine, sides=16)
+    m.blob("jaw", [Cone("jaw", (0, -.034, -.60), (0, -.020, -.885), .044, .016, (1.1, .6, 1))], voxel=.007, k=.01, tris=220)
+    z = np.linspace(-.50, 1.22, 16)
+    top = np.interp(z, [-.56, -.18, .40, .98, 1.22], [.100, .088, .070, .040, .016])
+    fin(m, "fin", [(0, t - .012, a) for t, a in zip(top, z)], [(0, t + .038, a + .03) for t, a in zip(top, z)], [.007] * 16, [chain_weights(a, spine) for a in z], sides=6)
+    fin(m, "fin", [(0, -t * .85 + .010, a) for t, a in zip(top[7:], z[7:])], [(0, -t * .85 - .026, a + .03) for t, a in zip(top[7:], z[7:])], [.007] * 9, [chain_weights(a, spine) for a in z[7:]], sides=6)
+    for side in (-1, 1):
+        m.ball("eye", "head", (side * .040, .040, -.80), (.010, .013, .013), seg=8)
+        for k in range(6):
+            x = side * np.interp(k, [0, 5], [.036, .008]); a = -.76 - k * .026
+            m.cone("tooth", "head", (x, .002, a), (x, -.022, a + .004), .0045, 3)
+            m.cone("tooth", "jaw", (x * .8, -.016, a + .01), (x * .8, .008, a + .008), .0040, 3)
+
+    def paint(p, n, tag):
+        if tag == "eye": return flat(srgb(210, 206, 180), p)
+        if tag == "tooth": return flat(srgb(228, 224, 206), p)
+        c = mix(flat(srgb(92, 74, 30), p), srgb(136, 112, 48), fbm(p * 8, 1))
+        f1, f2, _ = worley(p * V(17, 17, 13), 3)
+        c = mix(c, srgb(30, 24, 14), smoothstep(.16, .04, f2 - f1) * .9)
+        c = mix(c, srgb(208, 188, 120), (worley(p * 60, 7)[0] < .20) * .7)
+        return mix(c, srgb(170, 86, 80), smoothstep(.6, .9, n[:, 1])) if tag == "jaw" else c
+
+    m.build(OUT, 512, paint, lambda p, n, tag: np.full(len(p), .06 if tag == "eye" else .28), lambda p, n, tag: fbm(p * 60, 2) * .0008)
+
+
+def angler():
+    """What the poisoned deep made of an anglerfish: two lures, too many eyes."""
+    m = Model("angler")
+    B = m.bone
+    B("root", None, (0, 0, 0)); B("hips", "root", (0, 0, -.05)); B("head", "hips", (0, .02, -.12)); B("jaw", "head", (0, -.10, -.14))
+    B("spine1", "hips", (0, 0, .12)); B("spine2", "spine1", (0, 0, .30)); B("fluke", "spine2", (0, 0, .46))
+    B("lure_a", "head", (0, .24, -.16)); B("lure_b", "lure_a", (0, .42, -.40))
+    spine = [("head", -.22), ("hips", -.02), ("spine1", .18), ("spine2", .36), ("fluke", .50)]
+    body_loft(m, "body", [(-.47, .105, .030, .040), (-.44, .165, .085, .050), (-.36, .205, .150, .055), (-.24, .235, .215, .040), (-.10, .230, .250, .015), (.05, .195, .220, .004),
+                          (.18, .140, .165, .002), (.30, .085, .110, .002), (.40, .046, .070, .002), (.48, .022, .048, .002), (.51, .006, .030, .002)], spine, sides=26, power=.95)
+    m.blob("jaw", [Cone("jaw", (0, -.13, -.13), (0, -.085, -.50), .17, .075, (1.25, .55, 1)), Ball("jaw", (0, -.055, -.53), (.05, .05, .05))], voxel=.012, k=.03, tris=520)
+    rng = np.random.default_rng(3)
+    for k in range(15):
+        a = (k / 14 - .5) * 2.7
+        x, z = np.sin(a) * .175, -.33 - np.cos(a) * .20
+        L = rng.uniform(.055, .135)
+        m.cone("tooth", "jaw", (x, -.065, z), (x * .96, -.065 + L, z + .015), .0095, 5)
+        L = rng.uniform(.05, .11)
+        m.cone("tooth", "head", (x * .94, .035, z + .035), (x * .92, .035 - L, z + .02), .0085, 5)
+    for side in (-1, 1):
+        for at, r in (((.165, .135, -.335), .030), ((.196, .085, -.300), .017), ((.130, .185, -.315), .014)):
+            m.ball("eye", "head", (side * at[0], at[1], at[2]), (r, r, r))
+        s = "l" if side < 0 else "r"
+        B("fin_%s" % s, "hips", (side * .20, -.08, .02))
+        fin(m, "fin", [(side * .19, -.03, -.03), (side * .29, -.02, .04), (side * .36, -.04, .12)], [(side * .18, -.14, .03), (side * .28, -.19, .12), (side * .35, -.18, .19)], [.014, .007, .002], [{"fin_%s" % s: 1}] * 3, normal=(side, .2, .5), sides=8)
+        pts = [(side * .02, .22, -.16), (side * .05, .36, -.24), (side * .08, .43, -.40), (side * .10, .37, -.55), (side * .11, .27, -.63)]
+        for i, (a, b) in enumerate(zip(pts, pts[1:])):
+            m.cone("stalk", "lure_a" if i < 2 else "lure_b", a, b, .012 - i * .0018, 6)
+        m.ball("glow", "lure_b", (side * .11, .255, -.64), (.030, .040, .030))
+    z = np.linspace(.02, .36, 7)
+    fin(m, "fin", [(0, np.interp(a, [0, .36], [.21, .08]) - .02, a) for a in z], [(0, np.interp(a, [0, .36], [.21, .08]) + (.09 if i % 2 else .05), a + .05) for i, a in enumerate(z)], [.009] * 7, [chain_weights(a, spine) for a in z], sides=6)
+    angles = np.linspace(-1.0, 1.0, 9)
+    fin(m, "tail", [(0, np.sin(a) * .045, .46) for a in angles], [(0, np.sin(a) * .20, .50 + np.cos(a) * .17 + (.03 if i % 2 else 0)) for i, a in enumerate(angles)], [.012] * 9, [{"fluke": 1}] * 9, sides=8)
+
+    def paint(p, n, tag):
+        if tag == "eye": return flat(srgb(150, 235, 215), p)
+        if tag == "glow": return flat(srgb(170, 255, 225), p)
+        if tag == "tooth": return flat(srgb(206, 200, 176), p)
+        c = mix(flat(srgb(40, 30, 34), p), srgb(74, 52, 50), fbm(p * 9, 1))
+        c = mix(c, srgb(104, 62, 60), smoothstep(.55, .75, fbm(p * 21, 4)) * .6)
+        f1, _, ident = worley(p * 17, 6)
+        c = mix(c, srgb(70, 220, 190), (f1 < .15) * (ident > .55) * .9)
+        return mix(c, srgb(132, 58, 62), smoothstep(.5, .9, n[:, 1])) if tag == "jaw" else c
+
+    def bump(p, n, tag):
+        if tag in ("eye", "glow", "tooth"): return np.zeros(len(p))
+        f1, f2, _ = worley(p * 26, 8)
+        return fbm(p * 30, 2) * .004 + smoothstep(.0, .25, f2 - f1) * .002
+
+    m.build(OUT, 512, paint, lambda p, n, tag: np.full(len(p), .08 if tag in ("eye", "glow") else .42), bump)
+
+
+ALL = {f.__name__: f for f in (boar, crocodile, crab, turtle, gull, shark, grouper, ray, octopus, dolphin, whale, eel, angler)}
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

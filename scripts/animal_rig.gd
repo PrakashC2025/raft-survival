@@ -5,7 +5,7 @@ extends RefCounted
 ## -Z forward, +X right; a positive X turn lifts a head, pitches a jaw shut.
 
 const DIR:="res://models/animals/"
-const FILES:={"Boar":"boar","Crocodile":"crocodile","Crab":"crab","Turtle":"turtle","Bird":"gull","Shark":"shark","Grouper":"grouper","Ray":"ray","Octopus":"octopus"}
+const FILES:={"Boar":"boar","Crocodile":"crocodile","Crab":"crab","Turtle":"turtle","Bird":"gull","Shark":"shark","Grouper":"grouper","Ray":"ray","Octopus":"octopus","Dolphin":"dolphin","Whale":"whale","Eel":"eel","Angler":"angler"}
 const LEGS:={"Boar":4,"Crocodile":4,"Turtle":4,"Crab":8}
 ## Footfall as fractions of a cycle, legs front-left, front-right, hind-left,
 ## hind-right. A walk lifts one foot at a time; a boar gallops and a crocodile

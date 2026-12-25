@@ -169,6 +169,11 @@ var _fist_node: Node3D = null
 var _footstep_audio: AudioStreamPlayer3D = null
 var _interaction_audio: AudioStreamPlayer3D = null
 var _motion_audio: AudioStreamPlayer3D = null
+var _entry_audio: AudioStreamPlayer3D = null
+var _ears_audio: AudioStreamPlayer = null
+var _ears_under:=false
+var _ears_rest:=0.0
+var _fall_into_water:=0.0
 var _damage_audio: AudioStreamPlayer = null
 var _swim_audio_clock := 0.0
 var _tread_audio_clock := 0.0
@@ -458,6 +463,10 @@ func _setup_audio() -> void:
 	_motion_audio.unit_size=10.0
 	_motion_audio.max_distance=40.0
 	add_child(_motion_audio)
+	# The splash going in and the rush round the ears have voices of their own,
+	# so the first swimming stroke no longer cuts them short.
+	_entry_audio=AudioStreamPlayer3D.new();_entry_audio.name="WaterEntryAudio";_entry_audio.unit_size=10.0;_entry_audio.max_distance=60.0;add_child(_entry_audio)
+	_ears_audio=AudioStreamPlayer.new();_ears_audio.name="UnderwaterEarsAudio";add_child(_ears_audio)
 	_damage_audio=AudioStreamPlayer.new();_damage_audio.name="InjuryAudio";_damage_audio.max_polyphony=2;add_child(_damage_audio)
 	Stats.stat_delta.connect(_on_stat_audio)
 
@@ -1157,6 +1166,7 @@ func _physics_process(delta: float) -> void:
 	var direction := _get_movement_direction(input_dir)
 	var sprinting := Input.is_action_pressed("sprint")
 	var swimming_before:=is_swimming
+	_fall_into_water=velocity.y
 	var grounded_before:=is_on_floor()
 	_update_swimming_state(water_y,has_ocean)
 	if is_swimming:
@@ -1200,14 +1210,24 @@ func _play_motion_audio(action: String, level_db: float, at: Vector3=Vector3.INF
 
 func _update_movement_audio(delta: float, swimming_before: bool, grounded_before: bool) -> void:
 	if is_swimming and not swimming_before:
-		_swim_audio_clock=0.12
-		_play_motion_audio("entry",-10.0,global_position)
+		_swim_audio_clock=0.8
+		# A step off the beach only ruffles the water; a jump opens it.
+		var fall:=clampf(absf(_fall_into_water),0.0,14.0)
+		if _entry_audio!=null:
+			_entry_audio.stream=CONTACT_AUDIO.pick_action("entry" if fall>1.6 else "tread");_entry_audio.global_position=global_position
+			_entry_audio.volume_db=lerpf(-13.0,-2.0,fall/14.0);_entry_audio.pitch_scale=randf_range(.96,1.04)*lerpf(1.08,.92,fall/14.0);_entry_audio.play()
 	elif swimming_before and not is_swimming:
-		_swim_audio_clock=0.0
+		_swim_audio_clock=0.0;_ears_under=false
 	if is_swimming:
 		var swim_speed:=Vector2(velocity.x,velocity.z).length()
 		var moving:=swim_speed>.48 or absf(velocity.y)>.85
 		var under:=_head_under_water()
+		_ears_rest=maxf(0.0,_ears_rest-delta)
+		if under!=_ears_under:
+			_ears_under=under
+			if _ears_rest<=0.0:
+				_ears_rest=1.2;_ears_audio.stream=CONTACT_AUDIO.pick_action("plunge" if under else "surface")
+				_ears_audio.volume_db=-9.0 if under else -14.0;_ears_audio.play()
 		# Owner (2026-12-22): strokes sound on the frame each visible hand
 		# reaches forward and enters the water, in first and third person.
 		var stroke:=_stroke_reached()

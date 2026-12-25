@@ -14,6 +14,8 @@ const TABLE:={
 	"Ray":{"health":30.0,"power":1},
 	"Octopus":{"health":30.0,"power":1},
 	"Shark":{"health":70.0,"power":2},
+	"Eel":{"health":40.0,"power":1},
+	"Angler":{"health":80.0,"power":2},
 }
 const CROC_BOAT_LEASH:=35.0
 ## A power hit at least this strong is a "strong" one; weaker ones add up as usual.

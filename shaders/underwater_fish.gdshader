@@ -7,6 +7,8 @@ uniform vec4 body_colour : source_color = vec4(1.0);
 uniform float daylight = 1.0;
 // True for a single fish node: its world position picks its own swim rhythm.
 uniform bool single_fish = false;
+// A school sends each fish's tail phase and effort with its instance.
+uniform bool schooling = false;
 // A lone fish passes its own tail beat, which follows its speed.
 instance uniform float beat_phase = -1.0;
 varying vec3 sea_point;
@@ -19,10 +21,12 @@ void vertex(){
 	float tail = smoothstep(-.14, .30, VERTEX.z);
 	float speed = 6.5 + fract(fish_seed * .37) * 2.5;
 	float beat = beat_phase < 0.0 ? TIME * speed + fish_seed * .73 : beat_phase * 1.6;
+	float effort = 1.0;
+	if (schooling) { beat = INSTANCE_CUSTOM.x; effort = clamp(INSTANCE_CUSTOM.y,.12,1.4); }
 	float wave = sin(beat - VERTEX.z * 13.0);
-	VERTEX.x += wave * (.004 + tail * tail * .042);
+	VERTEX.x += wave * (.004 + tail * tail * .046) * effort;
 	// The head swings a little the other way, as a real fish's does.
-	VERTEX.x -= sin(beat) * .006 * (1.0 - tail);
+	VERTEX.x -= sin(beat) * .006 * (1.0 - tail) * effort;
 	sea_point=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
 	back = (MODEL_NORMAL_MATRIX*NORMAL).y;
 }

@@ -150,20 +150,7 @@ def main():
     alarm = np.sign(np.sin(2 * np.pi * 440 * t(n))) * .3 + sweep(n, 330, 590) * .7
     save("alarm", band(alarm * (np.sin(2 * np.pi * 3 * t(n)) > -.2), 200, 2600), .5, .08)
 
-    # Water: the slap of the surface, the cavity closing, then falling drops.
-    for i in range(2):
-        r = np.random.default_rng(100 + i)
-        n = 1.5
-        slap = band(noise(r, n), 250, 5200) * decay(n, .07, .004)
-        cavity = sweep(n, 150 - 20 * i, 55, .5) * np.exp(-((t(n) - .17) / .09) ** 2)
-        wash = band(noise(r, n), 350, 3400) * np.exp(-((t(n) - .34) / .26) ** 2) * (.7 + .3 * band(noise(r, n), 2, 14) / .3)
-        drops = np.zeros_like(slap)
-        for _ in range(26):
-            at, tau = r.uniform(.35, 1.3), r.uniform(.006, .02)
-            k = t(n) - at
-            f = r.uniform(900, 2600)
-            drops += np.where(k > 0, np.sin(2 * np.pi * (f + 5200 * np.maximum(k, 0)) * k) * np.exp(-np.maximum(k, 0) / tau), 0) * r.uniform(.05, .2)
-        save(f"dive{i+1}", slap + cavity * .9 + np.clip(wash, -2, 2) * .32 + drops, .85)
+    # A body going into the sea is generate_recorded_water_audio.py.
     for i in range(3):
         r = np.random.default_rng(110 + i)
         n = .55
