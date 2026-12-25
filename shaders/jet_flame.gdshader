@@ -35,8 +35,8 @@ void fragment() {
 	// Shock diamonds stand in the jet once it is faster than sound.
 	float beads = smoothstep(0.55, 1.0, sin(down * 26.0) * 0.5 + 0.5) * smoothstep(0.62, 1.0, push) * (1.0 - down);
 	ALBEDO = vec3(1.0, 0.15, 0.012) * smoothstep(0.03, 0.40, heat)
-		+ vec3(0.25, 0.26, 0.02) * smoothstep(0.30, 0.85, heat)
-		+ vec3(0.45, 0.62, 0.55) * core * core * mix(0.75, 1.1, push)
+		+ vec3(0.15, 0.17, 0.01) * smoothstep(0.30, 0.85, heat)
+		+ vec3(0.35, 0.50, 0.38) * core * core * core * mix(0.75, 1.1, push)
 		+ vec3(0.06, 0.22, 0.9) * root * 0.55
 		+ vec3(1.0, 0.8, 0.5) * beads * face * 0.45;
 }

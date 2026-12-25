@@ -27,5 +27,5 @@ void fragment() {
 	rim *= 0.35 + 0.65 * smoothstep(0.35, 0.75, n);
 	// The first instant is pale-blue plasma, the rest is fire.
 	vec3 thread = mix(mix(tint, vec3(1.0, 0.75, 0.4), 0.6), vec3(0.55, 0.82, 1.0), early);
-	ALBEDO = (tint * (rim * 0.65) + thread * arc * (0.45 + 0.6 * early) + vec3(1.0, 0.92, 0.78) * pow(face, 2.5) * early * 1.1) * fade;
+	ALBEDO = (tint * (rim * 0.65) + thread * arc * (0.28 + 0.6 * early) + vec3(1.0, 0.92, 0.78) * pow(face, 2.5) * early * 1.1) * fade;
 }
