@@ -117,10 +117,10 @@ func _run() -> void:
 		if resolution==Vector2i(960,540):await shot("small-crafting")
 	root.size=Vector2i(1280,720);await frames();hud.call("_close_crafting")
 	check(hud.call("_mission_recipe")=="Fishing Rod","Mission identifies the next real recipe")
-	hud.call("_compute_layout");tap(hud._mission_rect.get_center());await frames()
-	check(hud._craft_open and hud._craft_menu.selected=="Fishing Rod","One mission tap opens its recipe without crafting")
+	hud.mission_open_until=INF;hud.call("_compute_layout");tap(hud._mission_rect.get_center());await frames()
+	check(hud._craft_open and hud._craft_menu.selected=="Fishing Rod","A tap on the open mission card opens its recipe without crafting")
 	hud.call("_close_crafting");progress.events["craft:Fishing Rod"]=1;progress.events["craft:Spear"]=1
-	tap(hud._mission_rect.get_center());await frames()
+	hud.mission_open_until=INF;hud.call("_compute_layout");tap(hud._mission_rect.get_center());await frames()
 	check(hud._craft_menu.selected=="Bonfire" and hud._craft_menu.cards.has("Bonfire"),"Camp-building mission opens the supported structure recipe")
 	var before: Dictionary=inv.items.duplicate()
 	tap(hud._craft_menu._build.get_global_rect().get_center());await frames()

@@ -13,10 +13,10 @@ const CHAPTERS := [
 	["HARNESS THE WIND", "Build a Wind Generator; generate power.", {"build:WindGenerator": 1, "power": 1}],
 	["POWERED CAMP", "Build an Electric Purifier; collect two powered waters.", {"build:ElectricPurifier": 1, "electric_purify": 2}],
 	["SEND A SIGNAL", "Build a Rescue Radio; power and transmit an SOS.", {"build:RescueRadio": 1, "signal": 1}],
-	["OCEAN SURVIVOR", "The radio crackles: ships are searching, but it may take weeks. Stock up for the wait.", {"catch_fish": 3, "salvage_cache": 1}],
+	["OCEAN SURVIVOR", "Someone answered your radio. Get food and supplies before the machines come.", {"catch_fish": 3, "salvage_cache": 1}],
 	["EYES IN THE SKY", "Your SOS woke the machines. Bring down their scout with an arrow or a spear.", {"robot:Skimmer": 1}],
 	["FIRST SHOT", "Turn its parts into a Salvage Pistol and shoot down the next scouts.", {"craft:Salvage Pistol": 1, "robot:Skimmer": 3}],
-	["THE DROWNED ISLANDS", "A faint voice mentions survivors on the islands. Sail out and explore them.", {"explore_island": 2}],
+	["THE DROWNED ISLANDS", "Nova can scan again. Sail to the islands and look for people.", {"explore_island": 2}],
 	["REEF HUNTER", "Food runs short. Dive the reef and hunt with your spear.", {"hunt:Fish": 2}],
 	["SHIPWRIGHT", "The far islands need a real boat. Build a rowboat at the workshop.", {"build_boat": 1}],
 	["VOICES ON THE RADIO", "A survivor called Mira is calling from Reef Isle. Sail there and find her camp.", {"story:mira_camp": 1}],
@@ -30,7 +30,8 @@ const CHAPTERS := [
 	["IRON AND SALT", "Craft a Scrap Rifle and destroy the Stalkers guarding Driftwood Cay.", {"craft:Scrap Rifle": 1, "robot:Stalker": 2}],
 	["HORNS OF THE CAY", "Drifthorn charges at anything that moves on Driftwood Cay. Make it hit a wall, then bring it down.", {"titan:Drifthorn": 1}],
 	["THE SUIT", "Build a Suit Core from power cells, then the Exo Suit.", {"craft:Exo Suit": 1}],
-	["THE BURNING MOUNTAIN", "Three more machines hold the storm over the far islands. Start with the furnace: Volcano Isle.", {"titan:Cindermaw": 1}],
+	["THE IRON TIDE", "AEON is sending an army. Build your own robots and win the war.", {"story:robot_war": 1}],
+	["THE BURNING MOUNTAIN", "Three more machines sit on the gates of the far islands. Start with the furnace on Volcano Isle.", {"titan:Cindermaw": 1}],
 	["THE WHITE LION", "A white war machine with a steel mane guards Winter Isle. Climb it and break its locks.", {"titan:Frostmane": 1}],
 	["THE ROOT KING", "A giant harvester is cutting down Spring Isle. Watch its saw, and stop it.", {"titan:Rootking": 1}],
 	["THE BURIED TEMPLE", "Nova sees old stone under the sand of Temple Isle, where AEON has no map. Cut the roots off the gate with an axe, your sword or plasma, then light the four lamps.", {"story:temple_light": 1}],
@@ -360,6 +361,8 @@ func save_state() -> Dictionary:
 		"oxygen": oxygen, "air_tank_seconds": air_tank_seconds, "stamina": stamina, "wetness": wetness, "torch_fuel": torch_fuel, "torch_end_time": torch_end_time, "legacy_torch": legacy_torch}
 
 func restore_state(data: Dictionary) -> void:
+	# Chapters are found by name, so one added in the middle (THE IRON TIDE) never
+	# sends a save back: a story already past it simply goes on.
 	level = clampi(int(data.get("level", 1)), 1, CHAPTERS.size())
 	# Older saves only have a number, counted in the older, shorter chapter list.
 	var chapter := str(data.get("chapter", OLD_ORDER[mini(level,OLD_ORDER.size())-1]))

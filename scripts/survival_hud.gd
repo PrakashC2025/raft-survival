@@ -77,6 +77,9 @@ var _bag_drop_rect := Rect2()
 var _bag_delete_rect := Rect2()
 var _delete_asked := -1           # slot whose DELETE was tapped once
 var _mission_rect := Rect2()
+const MISSION_PANEL := preload("res://scripts/mission_panel.gd")
+var mission_open_until := 0.0   # the mission card shows how, until this second
+var _mission_step := ""
 var _held_card_rect := Rect2()
 var _focus_label := ""
 var _trip_card_rect := Rect2()
@@ -291,7 +294,7 @@ func toggle_map() -> void:
 	GameSettings.release_gameplay_input()
 	_craft_open = false
 	_bag_open = false
-	_selected_island = null
+	_selected_island = MISSION_PANEL.place(self)   # the mission is chosen: one tap sets the course
 	_cancel_drag()
 	visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -515,7 +518,7 @@ func claims_touch(pos: Vector2) -> bool:
 	if _trip_skip_rect.has_point(pos):return true
 	var side:=_side_card()
 	if side!=null and side.card.has_point(pos):return true
-	if not _trip_card_rect.has_area() and _mission_recipe()!="" and _mission_rect.has_point(pos):return true
+	if not _trip_card_rect.has_area() and _mission_rect.has_point(pos):return true
 	for r in _hotbar_rects:
 		if r.has_point(pos):
 			return true
@@ -594,7 +597,7 @@ func _compute_layout() -> void:
 	var x0: float = (_vp.x - total) * 0.5
 	var y0: float = _vp.y - m - _slot
 	_held_card_rect=Rect2(x0,y0-70,total,60) if not building else Rect2()
-	_mission_rect=Rect2(Vector2(m,top_safe),Vector2(minf(320,_vp.x*.30),96)) if not building and not _editing() else Rect2()
+	_mission_rect=Rect2(Vector2(m,top_safe),Vector2(clampf(_vp.x*.30,220,360),MISSION_PANEL.height(self,clampf(_vp.x*.30,220,360)))) if not building and not _editing() else Rect2()
 	_trip_card_rect=Rect2();_trip_skip_rect=Rect2()
 	var vessel:=_get_raft()
 	var traveller:=_get_player() as CharacterBody3D
@@ -834,7 +837,7 @@ func _build_cache_key() -> String:
 		return key
 	var progress := p.get_node_or_null("SurvivalProgression")
 	if progress != null:
-		key += str(progress.level) + str(progress.call("objective")) + str(int(progress.wetness))
+		key += str(progress.level) + str(progress.call("objective")) + str(int(progress.wetness)) + MISSION_PANEL.key(self)
 	key += "|bm" + str(p.get("build_mode") == true)
 	key += "|ed" + str(_editing())
 	key += "|sel" + str(int(p.get("selected_piece_index")))
@@ -843,7 +846,7 @@ func _build_cache_key() -> String:
 	var vessel:=_get_raft()
 	if vessel!=null and vessel.has_method("has_active_course"):
 		key+="|trip"+str(vessel.call("has_active_course"))+str(int(vessel.call("get_course_distance")))+str(_trip_skipping())
-	if _map_open:key+="|heading"+str(snappedf(p.global_rotation.y,.01))+"|position"+str(p.global_position.snapped(Vector3.ONE))
+	if _map_open:key+="|goal"+str(MISSION_PANEL.place(self))+"|heading"+str(snappedf(p.global_rotation.y,.01))+"|position"+str(p.global_position.snapped(Vector3.ONE))
 	var salvage:=p.get_node_or_null("OceanSalvage")
 	var sea:=p.get_node_or_null("SeaTasks")
 	if sea!=null:key+="|sea"+sea.line()
@@ -1296,8 +1299,8 @@ func _handle_bar_input(event: InputEvent) -> void:
 			if side!=null and side.tap(touch.position):_consume_input();return
 			if _vitals_rect.has_point(touch.position):open_vitals();_consume_input();return
 			if _more_rect.has_point(touch.position):open_build_menu();_consume_input();return
-			if not _trip_card_rect.has_area() and _mission_rect.has_point(touch.position) and not _mission_recipe().is_empty():
-				_open_mission_recipe();_consume_input();return
+			if not _trip_card_rect.has_area() and _mission_rect.has_point(touch.position):
+				MISSION_PANEL.tap(self);_consume_input();return
 			if _rope_slot_rect.has_point(touch.position) and not _in_build_mode():
 				var player := _get_player()
 				if player != null: player.call("equip_rope_gun")
@@ -1698,7 +1701,7 @@ func _draw_map_overlay() -> void:
 			draw_rect(Rect2(roof+Vector2(-r*.62,0),Vector2(r*1.24,r*.85)),Color(1.0,.90,.70))
 			draw_rect(Rect2(roof+Vector2(-r*.18,r*.25),Vector2(r*.36,r*.60)),Color(.32,.18,.10))
 			label_text += "  · HOME"
-		if island.has_meta("story_target"):
+		if island == MISSION_PANEL.place(self):
 			# The current story chapter's island carries a gold mission ring.
 			draw_arc(pos, r + 7.0, 0.0, TAU, 32, Color(1.0, 0.80, 0.25, 0.95), 2.6, true)
 			_draw_text("!", pos + Vector2(-3.5, -r - 9.0), 15, Color(1.0, 0.84, 0.30))
@@ -1723,6 +1726,7 @@ func _draw_map_overlay() -> void:
 		if absf(label_y-pos.y)>38:draw_line(pos+Vector2(0,r),Vector2(clampf(pos.x,label_x,label_x+label_w),label_y-label_fs),Color(.4,.63,.65,.5),1,true)
 		_draw_text(label_text, Vector2(label_x, label_y), label_fs, Color(0.93, 0.96, 0.86, 0.95))
 
+	MISSION_PANEL.mark_raft(self)
 	# Current raft marker stays at chart center as the world origin.
 	draw_circle(_map_center, 12.0, Color(0.26, 0.86, 0.95, 0.2))
 	draw_arc(_map_center, 10.0, 0.0, TAU, 28, Color(0.45, 0.92, 1.0, 0.96), 2.0, true)
@@ -1806,28 +1810,9 @@ func _draw_mission() -> void:
 		draw_circle(card.position+Vector2(15,15),4,UI_SURFACE.CYAN)
 		_draw_text(sea.line(),card.position+Vector2(27,20),13,Color(.84,.94,.94))
 		_draw_text(sea.reward_line(),card.position+Vector2(27,37),11,UI_SURFACE.EMERALD)
-	_draw_rounded(rect, 9, Color(0.03,0.10,0.115,0.80))
-	_draw_text("%s" % progress.CHAPTERS[progress.level-1][0], rect.position+Vector2(12,20),14,Color(0.86,0.77,0.57))
-	var font := ThemeDB.fallback_font
-	var objective := str(progress.call("objective"))
-	var fs := 13
-	while font.get_string_size(objective,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x > width-24 and fs > 9:
-		fs -= 1
-	_draw_text(objective,rect.position+Vector2(12,43),fs,Color(0.82,0.90,0.85))
-	var needs: Dictionary=progress.CHAPTERS[progress.level-1][2]
-	var done:=0
-	var total:=0
-	for event in needs:
-		total+=int(needs[event]);done+=mini(int(needs[event]),int(progress.events.get(event,0)))
-	var track:=Rect2(rect.position+Vector2(12,53),Vector2(width-24,4))
-	_draw_rounded(track,2,Color(1,1,1,.12))
-	if total>0 and done>0:_draw_rounded(Rect2(track.position,Vector2(track.size.x*float(done)/float(total),4)),2,UI_SURFACE.EMERALD)
-	var follow:="TAP TO SEE RECIPE" if not _mission_recipe().is_empty() else "KEEP EXPLORING" if total==0 else "USE YOUR CAMP TO CONTINUE"
-	var salvage:=player.get_node_or_null("OceanSalvage")
-	if total==0 and salvage!=null:follow=salvage.journal_caption()
-	_draw_text("%d/%d  ·  %s"%[done,total,follow] if total>0 else follow,rect.position+Vector2(12,80),11,Color(.65,.83,.84))
+	MISSION_PANEL.draw(self,rect,rect.size.y-(22 if show_wet else 0))
 	if show_wet:
-		_draw_text("WET %d%% · Shelter to dry off"%roundi(progress.wetness),rect.position+Vector2(12,106),12,Color(.60,.81,.91))
+		_draw_text("WET %d%% · Shelter to dry off"%roundi(progress.wetness),rect.end-Vector2(rect.size.x-12,9),12,Color(.60,.81,.91))
 
 func _draw_pause_overlay() -> void:
 	draw_rect(Rect2(Vector2.ZERO, _vp), Color(0.0, 0.0, 0.0, 0.55))
