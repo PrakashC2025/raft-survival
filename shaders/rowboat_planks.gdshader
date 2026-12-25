@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back;
+#include "res://shaders/surface_kit.gdshaderinc"
 // Painted, caulked clinker timber for the rowboat. One material for every part.
 // COLOR.r = surface (0 bare plank, .25 painted hull, .5 painted rail, .75 oiled oak, 1 rope)
 // COLOR.g = plank seed, COLOR.b = shade (bilge and corners)
@@ -9,8 +10,9 @@ uniform sampler2D grain_normal : hint_normal, filter_linear_mipmap, repeat_enabl
 uniform sampler2D grain_rough : hint_default_white, filter_linear_mipmap, repeat_enable;
 
 varying vec3 boat_pos;
+varying vec3 boat_world;
 
-void vertex() { boat_pos = VERTEX; }
+void vertex() { boat_pos = VERTEX; boat_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 
 vec3 strip(float band, vec2 metres, float seed) {
 	float across = abs(mod(metres.y * 3.0 + seed * 2.0, 2.0) - 1.0);
@@ -73,6 +75,13 @@ void fragment() {
 	// Black caulk in the joints and a rubbed highlight just inside each edge.
 	albedo = mix(albedo, vec3(0.012, 0.010, 0.008), seam * 0.88);
 	albedo *= 1.0 + 0.22 * planked * smoothstep(0.085, 0.11, edge) * (1.0 - smoothstep(0.12, 0.19, edge));
+	// Spray keeps the planking wet: dark timber under a clear, dripping coat.
+	float wet = clamp(max(sea_film(boat_world, 0.62) * (kind == 4 ? 0.4 : 1.0), rain_wet * 0.85), 0.0, 1.0);
+	float drops = smoothstep(0.72, 0.80, noise(UV * vec2(38.0, 30.0) + seed * 9.0)) * (1.0 - wet) * smoothstep(1.3, 0.4, boat_world.y);
+	albedo *= mix(vec3(1.0), vec3(0.56, 0.58, 0.60), max(wet, drops * 0.6));
+	rough = mix(rough, 0.26, max(wet, drops));
+	CLEARCOAT = max(kind == 3 || kind == 2 ? 0.45 : (kind == 1 ? 0.25 : 0.0), max(wet, drops)) * step(0.25, visual_tier);
+	CLEARCOAT_ROUGHNESS = mix(0.22, 0.05, max(wet, drops));
 	ALBEDO = albedo * COLOR.b;
 	vec3 n = texture(grain_normal, UV * vec2(1.3, 1.3) + seed).rgb;
 	// Grooved seams: the plank face rolls off into the joint.
@@ -80,6 +89,6 @@ void fragment() {
 	n.g = clamp(n.g + roll * 0.3, 0.0, 1.0);
 	NORMAL_MAP = n;
 	NORMAL_MAP_DEPTH = 1.6;
-	ROUGHNESS = clamp(rough * (0.55 + 0.5 * texture(grain_rough, UV * 1.3 + seed).r), 0.2, 1.0);
-	SPECULAR = 0.35;
+	ROUGHNESS = clamp(rough * (0.55 + 0.5 * texture(grain_rough, UV * 1.3 + seed).r), 0.12, 1.0);
+	SPECULAR = mix(0.35, 0.5, wet);
 }

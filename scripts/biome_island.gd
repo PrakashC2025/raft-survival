@@ -73,7 +73,7 @@ func _prepare() -> void:
 		material.set_shader_parameter("turf_albedo",preload("res://textures/foliage/turf.jpg"))
 		material.set_shader_parameter("turf_normal",preload("res://textures/foliage/turf_normal.jpg"))
 		material.set_shader_parameter("sand_albedo",preload("res://textures/island/sand_diff.jpg"))
-		material.set_shader_parameter("sand_normal",preload("res://textures/island/sand_nor_gl.jpg"))
+		material.set_shader_parameter("sand_height",preload("res://textures/island/sand_height.png"));material.set_shader_parameter("sand_normal",preload("res://textures/island/sand_nor_gl.jpg"))
 	material.set_shader_parameter("rock_albedo",preload("res://textures/island/rock_diff.jpg"))
 	material.set_shader_parameter("rock_normal",preload("res://textures/island/rock_nor_gl.jpg"))
 	material.set_shader_parameter("rock_arm",preload("res://textures/island/rock_arm.jpg"))
@@ -141,7 +141,7 @@ func is_lava(point: Vector3) -> bool:
 	return p.distance_to(lava_path(t))<.65 and point.y<height_at(p)+2.4
 
 func _resources() -> void:
-	var rock := preload("res://scripts/island_landscape.gd")._rock_mesh()
+	var rock := preload("res://scripts/sculpted_rocks.gd").boulder(1 if biome=="winter" else 2)
 	var mat:Material=preload("res://scripts/island_mountain.gd").rock_material()
 	if biome=="volcano":
 		mat=get_node("BiomeTerrain").material_override.duplicate()

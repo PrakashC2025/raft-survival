@@ -43,6 +43,11 @@ uniform vec4 island_shores[8];
 // island and of the raft. A phone cannot draw the scene twice for real mirrors.
 uniform vec4 mirror_isle = vec4(0.0);
 uniform vec4 mirror_raft = vec4(0.0);
+uniform vec4 mirror_boat = vec4(0.0);
+// High quality: the real mirrored picture of raft, boat and island (sea_mirror.gd).
+uniform sampler2D mirror_image : source_color, hint_default_transparent, filter_linear, repeat_disable;
+uniform mat4 mirror_view;
+uniform float mirror_on = 0.0;
 uniform sampler2D shore_height_0 : filter_linear, repeat_disable;
 uniform sampler2D shore_height_1 : filter_linear, repeat_disable;
 uniform sampler2D shore_height_2 : filter_linear, repeat_disable;
@@ -512,11 +517,28 @@ void fragment() {
 	float share;
 	// Long waves bend the picture, ripples only fray its edge.
 	vec3 calm = reflect(-tocam, normalize(vec3(wnormal.x * 0.30 - ripple_slope.x * 0.16, 1.0, wnormal.z * 0.30 - ripple_slope.y * 0.16)));
-	float seen = mirrored(mirror_isle, world_pos.xz, calm, share);
+	float drawn = 1.0 - mirror_on;   // silhouettes give way to the real picture
+	float seen = mirrored(mirror_isle, world_pos.xz, calm, share) * drawn;
 	vec3 isle_tone = mix(vec3(0.20, 0.15, 0.10), vec3(0.030, 0.060, 0.022), smoothstep(0.12, 0.35, share));
 	reflection = mix(reflection, isle_tone * mix(1.0, 0.12, night_factor), seen * 0.85);
-	seen = mirrored(mirror_raft, world_pos.xz, calm, share);
+	seen = mirrored(mirror_raft, world_pos.xz, calm, share) * drawn;
 	reflection = mix(reflection, vec3(0.085, 0.060, 0.038) * mix(1.0, 0.15, night_factor), seen * 0.80);
+	seen = mirrored(mirror_boat, world_pos.xz, calm, share) * drawn;
+	reflection = mix(reflection, mix(vec3(0.030, 0.085, 0.090), vec3(0.26, 0.21, 0.13), smoothstep(0.45, 0.60, share)) * mix(1.0, 0.15, night_factor), seen * 0.80);
+	if (mirror_on > 0.01) {
+		// A point on the still plane is its own mirror image, so the picture stays
+		// put even when it is a frame old. Slopes shift it: sideways a little,
+		// up and down a lot, which draws the long broken streaks of real water.
+		vec4 spot = mirror_view * vec4(world_pos.x, 0.0, world_pos.z, 1.0);
+		vec2 uv = vec2(spot.x, -spot.y) / max(spot.w, 0.01) * 0.5 + 0.5;
+		vec2 slope = vec2(wnormal.x, wnormal.z) * 0.55 - ripple_slope * 0.75;
+		vec2 side = normalize(vec2(-tocam.z, tocam.x) + vec2(0.0001));
+		float soft = 1.0 / (1.0 + dist * 0.018);
+		vec2 bend = vec2(dot(slope, side) * 0.16, dot(slope, normalize(tocam.xz + vec2(0.0001))) * 0.42) * soft;
+		vec4 image = texture(mirror_image, uv + bend) * 0.5 + texture(mirror_image, uv + bend * 1.7 + vec2(0.0, 0.006)) * 0.5;
+		vec2 rim = smoothstep(vec2(0.0), vec2(0.06), uv) * smoothstep(vec2(0.0), vec2(0.06), 1.0 - uv);
+		reflection = mix(reflection, image.rgb / max(image.a, 0.05) * 0.85, clamp(image.a, 0.0, 1.0) * rim.x * rim.y * mirror_on * 0.92);
+	}
 	base = mix(base, reflection, (0.05 + fres * 0.80) * mix(1.0,0.35,night_factor));
 	// Dark troughs retain depth beneath brighter moving reflective facets.
 	base *= mix(0.82,1.03,smoothstep(-0.7,0.6,crest));
@@ -571,6 +593,9 @@ void fragment() {
 	float moon_distance = 1.0-smoothstep(80.0,420.0,dist);
 	float moon_spark = (pow(moon_alignment,32.0)*0.20+pow(moon_alignment,110.0)*0.65)
 		* mix(0.22,chop,0.78)*moon_distance*moon_factor*sparkle_strength*0.32;
+	// The sun's own image: hard sparks on facets that face it exactly.
+	float spark = pow(sdot, 900.0) * detail_lod * step(0.45, ripple.x) * (1.0 - night_factor) * smoothstep(-0.02, 0.10, sun_n.y);
+	glitter += spark * 5.0 * (1.0 - smoothstep(20.0, 90.0, dist));
 	vec3 light_add = glitter * sun_glint_color + moon_spark * moon_glint_color;
 
 	// Soft broad sheen on wave faces facing each light (kept small).
@@ -603,6 +628,16 @@ void fragment() {
 	float sss = back_lit * smoothstep(0.15, 0.95, crest) * (1.0 - horizon_k * 0.6)
 		* smoothstep(-0.05, 0.25, sun_n.y) * (1.0 - night_factor) * (1.0 - storm_amount * 0.6);
 	light_add += vec3(0.02, 0.16, 0.14) * sss * 0.55;
+	// Sunlight that has crossed the thin top of a wave: the path through the
+	// water (short at the crest, long lower down) eats red first, so the lip
+	// glows pale green, then turquoise, then the wave's own dark body.
+	float lean = max(dot(normalize(n.xz + vec2(0.0001)), sss_dir.xz), 0.0) * smoothstep(0.02, 0.16, length(n.xz));
+	float path = mix(3.2, 0.35, smoothstep(-0.1, 0.95, crest));
+	vec3 through = exp(-path * vec3(1.55, 0.34, 0.46));
+	float open_sun = smoothstep(-0.02, 0.22, sun_n.y) * (1.0 - night_factor) * (1.0 - storm_amount * 0.8);
+	float facing_sun = 0.18 + 0.82 * pow(max(dot(-tocam, sss_dir), 0.0), 2.5);
+	float lip = smoothstep(0.05, 0.75, crest) * smoothstep(0.96, 0.45, ndv) * (0.25 + 0.75 * lean + 0.35 * smoothstep(0.55, 0.85, ripple.x));
+	light_add += through * sun_glint_color * vec3(0.55, 0.95, 0.80) * lip * facing_sun * open_sun * 0.34 * (1.0 - smoothstep(60.0, 220.0, dist));
 	// Daylight seen through the thin upper part of every steep wave face: a
 	// faint teal body colour, strongest at grazing views of rising crests.
 	float thin_face = smoothstep(0.25, 0.95, crest) * pow(1.0 - ndv, 1.5) * (1.0 - horizon_k * 0.7);

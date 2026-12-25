@@ -76,15 +76,15 @@ void fragment() {
 		rough=0.45+broad*0.25;relief=scratches*0.3;
 	}
 	// Damp lower surfaces and salt bleaching break up uniform toy-like colors.
-	float damp=1.0-smoothstep(-0.08,0.18,world_height);
+	float damp=1.0-smoothstep(-0.02,0.42,world_height+(broad-0.5)*0.25);
 	float salt=smoothstep(0.48,0.74,noise(p*vec3(32.0,48.0,32.0)))*
 		(1.0-smoothstep(0.015,0.075,abs(p.y-0.06)));
 	color=mix(color,vec3(0.24,0.23,0.19),salt*0.055);
-	ALBEDO=color*(1.0-damp*0.13);
+	ALBEDO=color*(1.0-damp*0.45);
 	// Soft moon/sky bounce keeps the grain and colour readable on every face.
 	// Below bloom brightness; no added lights, outlines or per-object passes.
 	EMISSION=ALBEDO*vec3(0.68,0.78,0.94)*night_readability*0.45;
-	ROUGHNESS=clamp(rough-damp*0.12,0.2,0.98);METALLIC=metal;SPECULAR=0.35;
+	ROUGHNESS=clamp(mix(rough,0.14,damp*0.85),0.08,0.98);METALLIC=metal;SPECULAR=mix(0.35,0.5,damp);
 	if (!photographed) {
 		NORMAL_MAP=normalize(vec3(-dFdx(relief)*0.2,-dFdy(relief)*0.2,1.0))*0.5+0.5;
 		NORMAL_MAP_DEPTH=0.2;

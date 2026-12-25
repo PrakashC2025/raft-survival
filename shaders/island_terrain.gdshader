@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/surface_kit.gdshaderinc"
 
 // ============================================================
 // ISLAND TERRAIN — realistic grass + sand material
@@ -33,6 +34,7 @@ uniform float water_line = 0.0;       // current water Y, pushed every frame by 
 uniform sampler2D sand_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sand_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sand_arm : filter_linear_mipmap, repeat_enable;
+uniform sampler2D sand_height : filter_linear_mipmap, repeat_enable;
 uniform sampler2D scan_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool use_scan_texture = false;
 // Inland ground under the grass reads as turf and soil, not bare sand.
@@ -73,6 +75,13 @@ void fragment() {
 
 	// Painted albedo (vertex paint) with organic color variation and fine grain.
 	vec2 sand_uv = v_world.xz * 0.22;
+	float walk = relief_share(distance(CAMERA_POSITION_WORLD, v_world), 9.0) * smoothstep(0.6, 0.85, v_wnormal.y);
+	float hollow = 1.0;
+	if (walk > 0.01) {
+		vec3 to_eye = normalize(CAMERA_POSITION_WORLD - v_world);
+		sand_uv = parallax_walk(sand_height, sand_uv, vec3(to_eye.x, to_eye.z, abs(to_eye.y)), 0.045 * 0.22 * walk, log2(max(distance(CAMERA_POSITION_WORLD, v_world) * 0.25, 1.0)));
+		hollow = mix(1.0, 0.62 + 0.45 * texture(sand_height, sand_uv).r, walk);
+	}
 	vec3 sand_tex = texture(sand_albedo, sand_uv).rgb;
 	vec3 sand_properties = texture(sand_arm, sand_uv).rgb;
 	vec3 col = base_color * v_paint * paint_boost * sand_tex * 1.28;
@@ -113,19 +122,23 @@ void fragment() {
 	// Wet look near the water line: smooth darkening + glossier surface.
 	float band = 1.0 - smoothstep(0.0, wetness_fade, v_world.y - water_line);
 	float depth_k = clamp((water_line - v_world.y) / max(wetness_depth, 0.01), 0.0, 1.0);
+	float lap = sin(TIME * 0.55 + v_world.x * 0.13 + v_world.z * 0.11) * 0.05 + (n1 - 0.5) * 0.16;
+	band = max(band, 1.0 - smoothstep(0.02, 0.34, v_world.y - water_line + lap));   // the last swash
 	float wet = clamp(band + depth_k, 0.0, 1.0) * (1.0 - rock_k * 0.4);
+	wet = max(wet, rain_wet * 0.55 * (1.0 - turf * 0.6));
+	float mirror = smoothstep(0.55, 0.95, wet) * (1.0 - rock_k);
 	col *= 1.0 - wet * 0.55;
 	// Submerged ground gets a faint algae/biofilm tint so shallows read as
 	// real underwater ground instead of painted mud.
 	col = mix(col, col * vec3(0.55, 0.95, 0.65), clamp(depth_k * 0.8, 0.0, 0.5));
 
-	ALBEDO = col;
-	ROUGHNESS = mix(0.95, 0.45, wet);
+	ALBEDO = col * hollow;
+	ROUGHNESS = mix(mix(0.95, 0.40, wet), 0.10, mirror);
 	// Subtle sparkle only on dry fine-grain peaks (sand shimmer).
-	SPECULAR = 0.22 + wet * 0.12;
+	SPECULAR = mix(0.22, 0.5, wet);
 	AO = mix(0.75, 1.0, sand_properties.r);
 	vec3 detail = texture(sand_normal, sand_uv).xyz * 2.0 - 1.0;
 	vec3 wn = normalize(v_wnormal);
-	vec3 mapped = normalize(wn + vec3(detail.x, 0.0, detail.y) * 0.28 * (1.0 - rock_k));
+	vec3 mapped = normalize(wn + vec3(detail.x, 0.0, detail.y) * 0.28 * (1.0 - rock_k) * (1.0 - mirror * 0.75));
 	NORMAL = normalize((VIEW_MATRIX * vec4(mapped, 0.0)).xyz);
 }

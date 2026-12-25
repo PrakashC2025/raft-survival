@@ -84,6 +84,8 @@ var _env: Environment = null
 # Debug HUD
 var _label: Label = null
 var _show_debug := false
+var _wet := 0.0
+var _wet_sent := -1.0
 var _last_night := 0.0
 var _last_twilight := 0.0
 var _last_moon := 0.0
@@ -163,6 +165,7 @@ func _ready() -> void:
 		_mat.set_shader_parameter("wave_speed", wave_speed)
 		_push_factors(0.0, 0.0, 0.0)
 	_create_far_water()
+	var mirror := preload("res://scripts/sea_mirror.gd").new();mirror.sea = self;add_child(mirror)
 	# Prepare the dive pipeline while the world is loading, before entering water.
 	_ensure_underwater();_under_layer.show()
 
@@ -249,7 +252,12 @@ func _push_factors(night: float, twilight: float, moon_factor: float) -> void:
 	_mat.set_shader_parameter("moon_factor", moon_factor)
 	var rain := get_tree().get_first_node_in_group("rain_system")
 	_push_mirrors()
-	_mat.set_shader_parameter("storm_amount",float(rain.call("sky_storm_strength")) if rain!=null else 0.0)
+	var storm := float(rain.call("sky_storm_strength")) if rain!=null else 0.0
+	_mat.set_shader_parameter("storm_amount",storm)
+	# Rocks, boats and timber stay wet for a while after the rain.
+	var falling := storm>.6
+	_wet = move_toward(_wet,1.0 if falling else 0.0,get_process_delta_time()*(.12 if falling else .012))
+	if absf(_wet-_wet_sent)>.01: _wet_sent = _wet;RenderingServer.global_shader_parameter_set("rain_wet",_wet)
 	if _sun_light != null and is_instance_valid(_sun_light):
 		_mat.set_shader_parameter("sun_dir", _sun_light.global_transform.origin.normalized())
 		_mat.set_shader_parameter("sun_glint_color", _sun_light.light_color)
@@ -276,6 +284,9 @@ func _push_mirrors() -> void:
 	if is_instance_valid(_raft_ref):
 		raft = Vector4(_raft_ref.global_position.x,_raft_ref.global_position.z,_raft_reach,.7)
 	_mat.set_shader_parameter("mirror_raft",raft)
+	var hull := Vector4.ZERO
+	if is_instance_valid(_boat_ref) and _boat_ref.is_inside_tree(): hull = Vector4(_boat_ref.global_position.x,_boat_ref.global_position.z,1.5,.62)
+	_mat.set_shader_parameter("mirror_boat",hull)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not dev_time_keys or _sky3d == null:

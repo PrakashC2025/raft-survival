@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/surface_kit.gdshaderinc"
 
 // Photographic, mipmapped salvaged wood for joined rounded timbers and frames.
 // Authored longitudinal UVs follow individual logs; legacy box pieces retain
@@ -144,11 +145,12 @@ void fragment() {
 		float side = 1.0-smoothstep(0.3,0.7,abs(v_world_normal.y));
 		float streaks = smoothstep(0.55,0.85,vnoise(vec2(v_world.x*4.0+v_world.z*4.0, v_world.y*0.35+piece_seed*5.0)));
 		ALBEDO *= 1.0-side*streaks*0.16;
-		float wet = 1.0-smoothstep(0.25,1.05,v_world.y);
+		float wet = clamp(max(sea_film(v_world-vec3(0.0,0.12,0.0),0.80),rain_wet*up*0.45),0.0,1.0);
 		float algae = smoothstep(0.45,0.75,vnoise(v_world.xz*2.3+v_world.y*1.7))*(1.0-smoothstep(0.0,0.55,v_world.y));
-		ALBEDO = mix(ALBEDO, ALBEDO*vec3(0.62,0.62,0.58), wet*0.55);
+		ALBEDO = mix(ALBEDO, ALBEDO*vec3(0.52,0.53,0.53), wet*0.80);
 		ALBEDO = mix(ALBEDO, vec3(0.10,0.15,0.07), algae*0.35);
-		ROUGHNESS = mix(ROUGHNESS, 0.45, wet*0.5);
+		ROUGHNESS = mix(ROUGHNESS, 0.16+0.22*grain, wet*0.9);
+		SPECULAR = mix(SPECULAR, 0.5, wet);
 	}
 	// Real rounded geometry supplies relief; retain its interpolated normals.
 	// Screen derivative normal maps shimmer on the long grazing deck surfaces.

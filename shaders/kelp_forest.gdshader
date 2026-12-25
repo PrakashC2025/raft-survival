@@ -54,5 +54,10 @@ void fragment() {
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.25;
 	// Light from the surface glows through thin blades.
-	BACKLIGHT = col * vec3(0.6, 0.75, 0.3) * daylight;
+	BACKLIGHT = col * vec3(1.0, 1.15, 0.35) * daylight;
+	float thin = stipe > max(blade, bladder) ? 0.10 : (0.45 + 0.55 * smoothstep(0.02, 0.20, off));
+	float against = pow(clamp(dot(-VIEW, mat3(VIEW_MATRIX) * vec3(0.18, 0.96, 0.15)) * 0.5 + 0.60, 0.0, 1.0), 4.0);
+	EMISSION = col * col * vec3(3.6, 4.4, 0.9) * thin * against * (0.25 + 0.75 * y) * daylight * 0.8;
+	ROUGHNESS = 0.55;
+	SPECULAR = 0.38;
 }

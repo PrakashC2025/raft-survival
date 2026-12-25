@@ -51,11 +51,12 @@ func _prepare() -> void:
 	_ground_material.set_shader_parameter("surface_texture",preload("res://textures/underwater/coast_diff.jpg"))
 	_ground_material.set_shader_parameter("surface_normal",preload("res://textures/underwater/coast_nor_gl.jpg"))
 	_ground_material.set_shader_parameter("surface_arm",preload("res://textures/underwater/coast_arm.jpg"))
+	_ground_material.set_shader_parameter("surface_height",preload("res://textures/underwater/coast_height.png"))
 	_ground_material.set_shader_parameter("surface_scale",1.0/12.0)
 	_ruin_material=_ground_material.duplicate() as ShaderMaterial;_ruin_material.set_shader_parameter("masonry",true)
 	_ruin_material.set_shader_parameter("surface_scale",0.32)
 	_ruin_material.set_shader_parameter("surface_texture",preload("res://textures/island/rock_diff.jpg"));_ruin_material.set_shader_parameter("surface_normal",preload("res://textures/island/rock_nor_gl.jpg"))
-	_ruin_material.set_shader_parameter("surface_arm",preload("res://textures/island/rock_arm.jpg"))
+	_ruin_material.set_shader_parameter("surface_height",preload("res://textures/island/rock_height.png"));_ruin_material.set_shader_parameter("surface_arm",preload("res://textures/island/rock_arm.jpg"))
 	var floor_visual:=ART.part(self,mesh,Vector3.ZERO,_ground_material.duplicate(),"OceanSandFloor");floor_visual.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	await get_tree().process_frame
 	if not is_inside_tree():return
@@ -128,7 +129,7 @@ func _site(site: Dictionary) -> void:
 			masonry.visibility_range_end=180;masonry.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_ruin_builder=null
 			for rubble in 5:
-				var rock:=ART.part(shell,preload("res://scripts/island_landscape.gd")._rock_mesh(),Vector3(sin(rubble*2.4)*4,.3,cos(rubble*2.4)*4),_ruin_material,"BrokenMasonry")
+				var rock:=ART.part(shell,preload("res://scripts/sculpted_rocks.gd").boulder(rubble+building),Vector3(sin(rubble*2.4)*4,.3,cos(rubble*2.4)*4),_ruin_material,"BrokenMasonry")
 				rock.scale=Vector3(.75,.4,.8);rock.rotation=Vector3(.2,rubble*.8,.3);rock.visibility_range_end=180
 			await get_tree().process_frame
 			if not is_inside_tree():return
@@ -245,7 +246,7 @@ static func craggy_rock_mesh() -> ArrayMesh:
 ## Colonies and fans standing on the big rocks of the passages.
 func _clothe_reef(reef: Node3D) -> void:
 	var rng := RandomNumberGenerator.new();rng.seed=77031
-	var rocks := reef.get_children().filter(func(part):return part is MeshInstance3D and part.mesh==craggy_rock_mesh())
+	var rocks := reef.get_children().filter(func(part):return part is MeshInstance3D and str(part.name).begins_with("ErodedReefRock"))
 	var material: ShaderMaterial=stream.reef_material(0.0)
 	_rock_life.append(material)
 	for kind in stream.COLONIES:
@@ -265,7 +266,7 @@ func _clothe_reef(reef: Node3D) -> void:
 
 ## Radius of the craggy rock along a direction (nearest of its own vertices).
 static func _craggy_reach(ray: Vector3) -> float:
-	if _craggy_points.is_empty():_craggy_points=craggy_rock_mesh().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	if _craggy_points.is_empty():_craggy_points=preload("res://scripts/sculpted_rocks.gd").crag(0).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var best := -2.0;var reach := 1.0
 	for index in range(0,_craggy_points.size(),3):
 		var dot := _craggy_points[index].normalized().dot(ray)
@@ -275,10 +276,10 @@ static var _craggy_points: PackedVector3Array
 var _rock_life: Array[ShaderMaterial]=[]
 
 func _reef_rock(parent: Node3D, point: Vector2, size: Vector3, lift: float, yaw: float) -> void:
-	var rock := ART.part(parent,craggy_rock_mesh(),Vector3(point.x,surface_height(point)+lift,point.y),_ruin_material,"ErodedReefRock")
+	var rock := ART.part(parent,preload("res://scripts/sculpted_rocks.gd").crag(0),Vector3(point.x,surface_height(point)+lift,point.y),_ruin_material,"ErodedReefRock")
 	rock.scale=size;rock.rotation.y=yaw;rock.visibility_range_end=160;rock.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var body := StaticBody3D.new();body.transform=rock.transform;parent.add_child(body)
-	var shape := CollisionShape3D.new();shape.shape=rock.mesh.create_convex_shape(true,false);body.add_child(shape)
+	var shape := CollisionShape3D.new();shape.shape=craggy_rock_mesh().create_convex_shape(true,false);body.add_child(shape)
 
 func _update_light(delta: float) -> void:
 	_lighting_tick+=delta

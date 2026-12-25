@@ -3,6 +3,19 @@
 #define NIGHT_GLOW
 global uniform float night_glow;
 #endif
+#ifndef SEA_LOOK
+#define SEA_LOOK
+global uniform float visual_tier;   // 0 Battery Saver, 0.5 Balanced and Auto phone, 1 High
+global uniform float rain_wet;      // 0 dry, 1 heavy rain (ocean.gd)
+#endif
+
+// The film of seawater on things near the sea: 1 soaked, 0 dry. Water runs off
+// unevenly and every swell wets the edge again. `reach` is metres above the sea.
+float sea_film(vec3 at, float reach) {
+	float runs = sin(at.x * 2.3 + sin(at.z * 1.7) * 1.6) * sin(at.z * 2.9 - at.x * 0.7) * 0.6 + sin(at.x * 7.1 + at.z * 5.3 + at.y * 2.0) * 0.25;
+	float lap = sin(TIME * 0.75 + at.x * 0.21 + at.z * 0.17) * 0.09;
+	return 1.0 - smoothstep(0.02, reach, at.y + runs * reach * 0.30 - lap);
+}
 
 // Normal from a height value: relief without a second texture. `deep` is metres
 // of relief. It fades out before the bumps get smaller than a pixel.
@@ -14,6 +27,26 @@ vec3 relief(vec3 at_view, vec3 n, float height, float deep) {
 	float near = 1.0 - smoothstep(7.0, 24.0, -at_view.z);
 	return normalize(max(abs(det), 1e-9) * n - slope * deep * near);
 }
+
+// Parallax occlusion: walks the view ray through a height map until it goes under
+// the surface, then meets it exactly between the last two steps. `v` is the view
+// direction in the plane's own space (z = out of it), `deep` is in uv units.
+// Near only and High only; the caller keeps the plain normal map everywhere else.
+vec2 parallax_walk(sampler2D height_map, vec2 uv, vec3 v, float deep, float lod) {
+	const float STEPS = 7.0;
+	vec2 stride = v.xy / max(v.z, 0.22) * deep / STEPS;
+	float level = 1.0, under = 0.0, before = 0.0;
+	for (float i = 0.0; i < STEPS; i += 1.0) {
+		before = level - under;
+		under = textureLod(height_map, uv, lod).r;
+		if (under >= level) { break; }
+		uv -= stride;level -= 1.0 / STEPS;
+	}
+	float past = max(under - level, 0.0);
+	return uv + stride * past / max(past + max(before, 0.0), 0.001);
+}
+// 0..1: how much relief to walk at this distance.
+float relief_share(float range, float end) { return visual_tier < 0.9 ? 0.0 : 1.0 - smoothstep(end * 0.45, end, range); }
 
 // Fresnel rim: edges that see the open sky catch it. `sky_side` is the world
 // height of the normal, so undersides stay dark.

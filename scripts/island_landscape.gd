@@ -46,7 +46,7 @@ func _prepare() -> void:
 		collider.position = local_position
 		shore_rocks.add_rock(collider,scale_value)
 	var rock: Material = preload("res://scripts/island_character.gd").coral_material() if island.name == "ReefIsle" else ROCK_VISUAL.rock_material()
-	_add_batch("ShoreBoulders", _rock_mesh(), rock, stones, false)
+	_add_batch("ShoreBoulders", preload("res://scripts/sculpted_rocks.gd").boulder(int(island.get("pickup_seed"))), rock, stones, false)
 	shore_rocks.batch = get_node_or_null("ShoreBoulders")
 	await get_tree().physics_frame
 	if not is_inside_tree(): return

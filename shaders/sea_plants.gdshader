@@ -37,5 +37,11 @@ void fragment(){
  if (NORMAL.y<0.0) { NORMAL.y = -NORMAL.y; }
  ALBEDO = mix(leaf,haze,fade*.86);
  EMISSION = leaf*(.07*sun+caustic*.40)*(1.0-fade)+haze*fade*.10;
- ROUGHNESS=.62; SPECULAR=.3; BACKLIGHT=leaf*.45*daylight;
+ // Light from the surface shines through a thin blade held against it: the
+ // green deepens, the veins stay dark. Strongest looking up toward the sun.
+ vec3 to_eye = normalize(CAMERA_POSITION_WORLD-sea_point);
+ float against = pow(clamp(dot(-to_eye,normalize(vec3(.22,.95,.18)))*.5+.62,0.0,1.0),4.0);
+ vec3 juice = leaf*leaf*vec3(2.1,3.4,.9)+leaf*vec3(.10,.42,.06);
+ EMISSION += juice*(1.0-veins*6.0*step(0.0,veins))*against*sun*(.30+.70*up)*(1.0-fade)*.55;
+ ROUGHNESS=.46; SPECULAR=.42; BACKLIGHT=juice*.75*daylight;
 }
