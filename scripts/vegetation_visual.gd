@@ -158,6 +158,10 @@ static func _dress_crown(part: MeshInstance3D, surface: int) -> void:
 	if part.has_meta("crown"): return
 	part.set_meta("crown",true)
 	part.add_to_group("palm_crown")
+	# The distance is taken from the middle of the box: one box for all, or a
+	# crown could drop out for a step where near and far meet.
+	var twin := part.get_parent().get_node_or_null("leafs_far") as MeshInstance3D
+	if twin!=null: part.custom_aabb = twin.mesh.get_aabb()
 	if is_far:
 		var shade := part.duplicate() as MeshInstance3D;shade.name = "leafs_shade"
 		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY

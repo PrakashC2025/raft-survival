@@ -71,7 +71,7 @@ void fragment() {
 		float own = fract(card_color.r * 7.3);
 		float hue = clamp(leafs.g * 0.62 + own * 0.30 + (leafs.r - 0.5) * 0.35, 0.0, 1.0);
 		vec3 leaf = mix(leaf_color, leaf_young_color, hue) * card_color.rgb;
-		float light = 0.22 + leafs.r * 1.15;
+		float light = 0.32 + leafs.r * 1.10;
 		// Now and then a tired yellow leaf cluster, as on any real tree.
 		leaf = mix(leaf, vec3(0.42, 0.36, 0.09), step(0.965, own) * 0.55 * smoothstep(0.15, 0.4, leafs.g));
 		leaf = mix(leaf, flush_color, flush * 0.62) * light;
@@ -90,7 +90,7 @@ void fragment() {
 		vec3 n = NORMAL * (FRONT_FACING ? 1.0 : -1.0);
 		n = normalize(n + (leafs.r - 0.55) * up * 0.8);
 		NORMAL = normalize(mix(normalize(mix(n, vec3(0.0, 0.0, 1.0), 0.14)), up, 0.34));
-		AO = mix(0.45, 1.0, clamp(leafs.r * 1.35, 0.0, 1.0)) * mix(0.55, 1.0, clamp(card_color.g * 1.5 - 0.5, 0.0, 1.0));
+		AO = mix(0.62, 1.0, clamp(leafs.r * 1.35, 0.0, 1.0)) * mix(0.70, 1.0, clamp(card_color.g * 1.5 - 0.5, 0.0, 1.0));
 		AO_LIGHT_AFFECT = 0.25;
 		ROUGHNESS = mix(0.66, 0.44, gloss) + leafs.b * 0.3;
 		SPECULAR = mix(0.12, 0.30, gloss) * (1.0 - leafs.b);

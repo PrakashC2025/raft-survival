@@ -200,7 +200,7 @@ def bake(path):
             if gap > 0: gap -= 1; continue
             if rng.random() < rag * .10: gap = int(rng.integers(2, 7)); continue
             L, ang, wid = leaflet(s, side, rng, rag)
-            wid *= 1.15
+            wid *= .80
             ax, ay = s * .66, 0.0
             dx, dy = math.cos(ang), side * math.sin(ang)
             ex, ey = ax + dx * L, ay + dy * L
@@ -211,7 +211,7 @@ def bake(path):
             curl = rng.normal(0, .05)
             al = (X * dx + Y * dy) / L
             ac = (-X * dy + Y * dx) / wid - curl * L / wid * al * al
-            half = np.interp(al, [0, .10, .42, 1], [.30, .62, 1, .03])
+            half = np.interp(al, [0, .10, .42, 1], [.55, .75, .92, .03])
             cov = (al >= 0) & (al <= 1) & (np.abs(ac) <= half)
             tone = rng.uniform(.80, 1.0); dry = rng.uniform(.4, 1) if rng.random() < .03 + rag * .3 else 0
             light = tone * (np.where(ac < 0, .98, .72) - .30 * np.exp(-(ac * 5) ** 2)) * (.80 + .2 * al)

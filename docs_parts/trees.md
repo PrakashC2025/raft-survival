@@ -5,5 +5,5 @@
 - **Heights** are measured to `CROWN_BOX`, where the first model ended, so tree sizes, fruit places, trunk colliders and saves are the same as before. Cutting a trunk uses the far cards only (`wood_split.parts_of`).
 - **`palm_leaf.gdshader`**: `grown` reads COLOR (brightness, dryness, open sky, looseness) and UV2 (place along the frond, wind phase); `card` is the far picture. Fronds bend with `world_wind`, leaflets shiver, the sun shines through the blade but not the stalk.
 - **Broadleaf trees.** `tools/modelling/build_leaf_sprays.py` models twigs of curved 3D leaves with a depth buffer and photographs them into `textures/foliage/spray_*.png` and `frond.png` (fern). `tree_species_visual._spray()` puts them on bent, mirrored cards (4 triangles, shared corners); inner and lower leaves are darker. Trunks, limbs and fruit places use the same random order as before.
-- **Banana** leaves and stem use the photographed leaf in `coastal_tree_atlas.png`; **shore trees** carry 13 sprays a branch instead of 6 flat ribbons.
+- **Banana** leaves and stem use the photographed leaf in `coastal_tree_atlas.png`; **shore trees** carry bent sprays along each branch and a dome at the top instead of 54 flat ribbons.
 - All artwork is original; no outside assets were added.

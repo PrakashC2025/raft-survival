@@ -59,7 +59,12 @@ static func _build(kind: int) -> Array:
 				var t := 0.26+float(spray)*0.062
 				var turn := float(spray)*2.4+float(branch)
 				var away := Vector3(cos(turn),0.35+0.5*sin(turn*1.7),sin(turn))*(0.10+0.30*sin(t*PI*.9))
-				_spray(leaves,start.lerp(end,t)+away*.5,(end-start).normalized()*.55+away.normalized()*.9,0.62+0.14*sin(turn*3.1),Vector3(0.06,stem_height-.55,0))
+				_spray(leaves,start.lerp(end,t)+away*.5,(end-start).normalized()*.55+away.normalized()*.9,0.78+0.16*sin(turn*3.1),Vector3(0.06,stem_height-.55,0))
+		# The leader ends inside a dome of leaves, not in the open.
+		for spray in range(26):
+			var turn := float(spray)*2.4;var high := 1.0-float(spray)/26.0;var ring := sqrt(1.0-high*high)
+			var away := Vector3(cos(turn)*ring,high*.75,sin(turn)*ring)
+			_spray(leaves,Vector3(0.08,stem_height-.18,0)+away*(.35+.25*sin(turn*1.3)),away+Vector3.UP*.15,0.82,Vector3(0.06,stem_height-.55,0))
 	bark.generate_normals()
 	if kind==0: leaves.generate_normals()
 	bark.index()

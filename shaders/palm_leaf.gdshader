@@ -68,10 +68,11 @@ void fragment() {
 		float stalk = step(1.5, UV.y);
 		float tip = UV.x;
 		if (card) {
-			vec4 pic = texture(card_texture, UV);
-			// Smaller mips thin the leaflets out; give that cover back.
-			float lod = max(0.0, textureQueryLod(card_texture, UV).x);
-			if (pic.a * (1.0 + lod * 0.38) < 0.42) {
+			vec4 pic = texture(card_texture, UV, -0.6);
+			// Smaller mips thin the leaflets out; give some cover back,
+			// but keep the fringe open or a far frond turns into a paddle.
+			float lod = max(0.0, textureQueryLod(card_texture, UV).x - 0.6);
+			if (pic.a * (1.0 + lod * 0.10) < 0.52) {
 				discard;
 			}
 			fold = 0.45 + pic.r * 0.62;
@@ -85,14 +86,14 @@ void fragment() {
 		}
 		// Deep green blade, yellower at the tip and on young fronds.
 		vec3 green = mix(vec3(0.050, 0.120, 0.018), vec3(0.130, 0.205, 0.030), clamp((bright - 0.72) * 1.1 + tip * 0.22, 0.0, 1.0));
-		vec3 straw = mix(vec3(0.300, 0.235, 0.050), vec3(0.200, 0.115, 0.045), smoothstep(0.45, 0.95, dry));
+		vec3 straw = mix(vec3(0.190, 0.165, 0.050), vec3(0.150, 0.098, 0.052), smoothstep(0.45, 0.95, dry));
 		vec3 blade = mix(green, straw, smoothstep(0.08, 0.62, dry)) * bright * fold;
 		vec3 rachis = mix(vec3(0.200, 0.215, 0.055), vec3(0.200, 0.125, 0.060), smoothstep(0.15, 0.8, dry)) * (0.55 + 0.45 * bright);
 		vec3 col = mix(blade, rachis, stalk);
 		// Deep in the crown little sky reaches the leaves.
-		float shade = mix(0.34, 1.0, open);
+		float shade = mix(0.46, 1.0, open);
 		ALBEDO = col * shade;
-		AO = mix(0.40, 1.0, open);
+		AO = mix(0.60, 1.0, open);
 		AO_LIGHT_AFFECT = 0.30;
 		vec3 n = normalize(NORMAL) * (FRONT_FACING ? 1.0 : -1.0);
 		NORMAL = normalize(mix(n, sky_up, 0.22));
@@ -100,7 +101,7 @@ void fragment() {
 		ROUGHNESS = mix(FRONT_FACING ? 0.42 : 0.72, 0.88, dry);
 		SPECULAR = mix(0.42, 0.10, dry);
 		// Sun through the thin blade: clear yellow green, never through a stalk.
-		BACKLIGHT = mix(green * vec3(2.6, 2.9, 1.2), straw * 0.8, dry) * bright * shade * (1.0 - stalk);
+		BACKLIGHT = mix(green * vec3(2.2, 2.4, 0.9), straw * 0.7, dry) * bright * shade * (1.0 - stalk);
 	} else {
 		float radius = length(leaf_place.xz);
 		float veins = sin(radius * 165.0 + leaf_place.y * 22.0);
