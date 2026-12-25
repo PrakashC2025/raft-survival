@@ -32,7 +32,7 @@ func run() -> void:
 	var walking:int=player._footfall_count-before
 	var expected_contacts:=floori(player.global_position.distance_to(start)*2.0/player.SURVIVOR_WALK_STRIDE_M)
 	check(walking>=2 and absi(walking-expected_contacts)<=1,"Actual walking produces contacts at measured stride distance")
-	check(player._footstep_surface=="wood" and CONTACT.BANK.wood.has(player._footstep_audio.stream),"Wood deck uses recorded timber contacts")
+	check(player._footstep_surface=="wood" and CONTACT.BANK.step_wood.has(player._footstep_audio.stream),"Wood deck uses recorded timber contacts")
 	check(player._survivor_animation.ends_with("Walk") and not player._body_visual.visible,"First-person walking advances the same hidden body gait")
 	await frames(25);before=player._footfall_count;await frames(40)
 	check(player._footfall_count==before and not player._gait_active,"Stopping stays silent and resets the contact clock")

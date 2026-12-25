@@ -583,13 +583,13 @@ func _handle_hooked(delta: float) -> void:
 		_request_return()
 		return
 	if Input.is_action_just_pressed("rope_throw") or Input.is_action_just_pressed("rope_pull"):
-		_play_rope_sound(CONTACT_AUDIO.pick_action("reel"),_hand_pos(),-15.0)
+		_play_rope_sound(CONTACT_AUDIO.pick("rope_reel"),_hand_pos(),-15.0)
 		_state = State.REELING
 		_state_timer = 0.0
 		return
 	# Settle at the actual contact, then tension the line; no forward scooping.
 	if _state_timer >= hook_pause_time:
-		_play_rope_sound(CONTACT_AUDIO.pick_action("reel"),_hand_pos(),-15.0)
+		_play_rope_sound(CONTACT_AUDIO.pick("rope_reel"),_hand_pos(),-15.0)
 		_state = State.REELING
 		_state_timer = 0.0
 
@@ -720,7 +720,7 @@ func _throw_hook() -> void:
 	_hook.visible = true
 	_hook.global_position = hand
 	_rope_mesh.visible = true
-	_play_rope_sound(CONTACT_AUDIO.pick_action("swing"),hand,-15.0)
+	_play_rope_sound(CONTACT_AUDIO.pick("rope_fire"),hand,-5.0)
 	_state = State.THROWING
 
 
@@ -785,7 +785,7 @@ func _hook_debris(debris: RigidBody3D) -> void:
 	_hooked_debris.append(debris)
 	_catch_offset = debris.global_position - _hook_world_pos
 	_seen_catches[debris.get_instance_id()] = true
-	_play_rope_sound(CONTACT_AUDIO.pick("metal"),_hook_world_pos,-13.0)
+	_play_rope_sound(CONTACT_AUDIO.pick("rope_bite"),_hook_world_pos,-7.0)
 
 
 func _enter_hooked() -> void:
@@ -853,7 +853,7 @@ func _collect_one(d: RigidBody3D) -> void:
 func _start_return() -> void:
 	_flight_target = null
 	_release_debris()
-	_play_rope_sound(CONTACT_AUDIO.pick_action("reel"),_hand_pos(),-15.0)
+	_play_rope_sound(CONTACT_AUDIO.pick("rope_reel"),_hand_pos(),-15.0)
 	_state = State.RETURNING
 	_state_timer = 0.0
 

@@ -753,9 +753,11 @@ func _ground_surface() -> String:
 func _play_footfall(sprinting: bool) -> void:
 	if _footstep_audio==null:return
 	_footstep_surface=_ground_surface()
-	_footstep_audio.stream=CONTACT_AUDIO.pick(_footstep_surface)
-	_footstep_audio.volume_db=(-10.0 if sprinting else -14.0)+randf_range(-1.0,0.0)
-	_footstep_audio.pitch_scale=randf_range(.98,1.02)
+	_footstep_audio.stream=CONTACT_AUDIO.pick("step_"+_footstep_surface)
+	# A run comes down harder and shorter than a walk, and no two steps match.
+	_footstep_audio.volume_db=(-5.0 if sprinting else -10.0)+randf_range(-1.8,0.0)
+	_footstep_audio.pitch_scale=randf_range(1.03,1.13) if sprinting else randf_range(.94,1.05)
+	if _footstep_surface!="water" and get_node("ExoSuit").active():_footstep_audio.stream=CONTACT_AUDIO.pick("step_suit")
 	_footstep_audio.play()
 	_footfall_count+=1
 	if _footstep_surface=="sand":

@@ -149,13 +149,15 @@ func _physics_process(delta: float) -> void:
 	_pose_parts(item)
 
 func _play(bank: String, level: float) -> void:
-	for voice in _voices:
-		if not voice.playing or voice==_voices[-1]:
-			voice.stream = CONTACT.pick(bank)
-			voice.volume_db = level
-			voice.pitch_scale = randf_range(.96,1.04)
-			voice.play()
-			return
+	# A free voice, or the one nearest its end: echoes ring on over quick fire.
+	var voice: Node = _voices[0]
+	for one in _voices:
+		if not one.playing: voice = one;break
+		if one.get_playback_position()>voice.get_playback_position(): voice = one
+	voice.stream = CONTACT.pick(bank)
+	voice.volume_db = level
+	voice.pitch_scale = randf_range(.96,1.04)
+	voice.play()
 
 # -------------------------------------------------------------------- shot
 func aim_ray(spread: float = 0.0) -> Dictionary:
