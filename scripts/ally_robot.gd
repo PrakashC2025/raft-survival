@@ -150,7 +150,7 @@ func _choose() -> void:
 	target = army.focus(global_position,float(spec().range)+14.0)
 	_step = army.shots.threat(global_position)*(9.0 if kind!="Shell" else 0.0)
 	var lead: Vector3 = army.leader();var turn: Basis = army.leader_basis()
-	var wing := Vector3((1.4+.9*floorf(slot/2.0))*(1.0 if slot%2==0 else -1.0),1.1+.35*(slot%3),1.0+.5*floorf(slot/2.0))
+	var wing := Vector3((2.6+1.3*floorf(slot/2.0))*(1.0 if slot%2==0 else -1.0),.9+.4*(slot%3),-2.2-1.1*floorf(slot/2.0))
 	var post: Vector3 = army.hold_point+wing if army.order=="hold" else lead+turn*wing
 	if target==null: _goal = post;return
 	var foe: Vector3 = target.chest();var gap := global_position.distance_to(foe);var away: Vector3 = (lead-foe)*Vector3(1,0,1);away = away.normalized() if away.length()>.5 else Vector3.BACK

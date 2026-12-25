@@ -68,12 +68,13 @@ func _refresh() -> void:
 	var column := size.x-16.0*_scale-u*3.0-gap*2.0
 	_place(_main,Vector2(column,152.0*_scale+u+gap),Vector2.ONE*u)
 	_place(_home,Vector2(column-u-gap,152.0*_scale+u+gap),Vector2.ONE*u)
+	var suit: bool = Inventory.has("Exo Suit",1)
 	var count: int = 2+army.robots.size();var show_row: bool = open and _main.visible
 	var wide := 66.0*_scale;var row: float = count*wide+(count-1)*8.0*_scale
 	var left := clampf(size.x*.5-row*.5,size.x*.24,maxf(size.x*.24,column-u-gap*2.0-row));var top := 150.0*_scale
 	for index in _units.size():
-		_units[index].visible = show_row and index<count and (index!=1 or Inventory.has("Exo Suit",1))
-		_place(_units[index],Vector2(left+index*(wide+8.0*_scale),top),Vector2(wide,wide+16.0*_scale))
+		_units[index].visible = show_row and index<count and (index!=1 or suit)
+		_place(_units[index],Vector2(left+(index-int(index>1 and not suit))*(wide+8.0*_scale),top),Vector2(wide,wide+16.0*_scale))
 	for index in 3:
 		_orders[index].visible = show_row and not army.robots.is_empty()
 		_place(_orders[index],Vector2(left+index*(108.0*_scale+8.0*_scale),top+wide+26.0*_scale),Vector2(108.0,46.0)*_scale)
