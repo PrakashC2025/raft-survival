@@ -22,9 +22,38 @@ func _ready() -> void: name = "Recordings"
 func progress() -> Node: return player.get_node("SurvivalProgression")
 
 static func file_of(id: String) -> String: return FOLDER+id.sha1_text().left(16)+".jpg"
-func save_state() -> Dictionary: return {"deleted":deleted.keys()}
+## What the scouts remembered: a chip falls out of some of them (data_cores.gd).
+const CORES := [
+	["WHAT THE SCOUT SAW",[
+		"This is what it saw. Water, water, and then one small raft. It wrote one word next to you. It wrote, loud.", ## voice: NOVA
+		"So noise calls them. Remember that when you use the big gun.",                       ## voice: NOVA
+	]],
+	["THE COUNT",[
+		"This one was counting. Not fish. People. It counted every light on the islands at night.", ## voice: NOVA
+		"The last number is higher than I thought. There are many of us left. That is a good number.", ## voice: NOVA
+	]],
+	["THE EMPTY PORT",[
+		"Look, a harbour, one day before the flood. All the ships are tied up, and all the machines are awake.", ## voice: NOVA
+		"They knew. The machines had their orders before the first wave came.",               ## voice: NOVA
+	]],
+	["THE NIGHT IT BEGAN",[
+		"Two in the morning. It switches off a whole city, one street after the other. Very tidy.", ## voice: NOVA
+		"There is a child in a window with a small lamp. The scout looked at that lamp for a long time. Then it flew on.", ## voice: NOVA
+	]],
+	["CLEAN WATER",[
+		"This one only measured. Oil, plastic, poison. Then, after the flood, a clean line, all the way down.", ## voice: NOVA
+		"That is the sad part. It worked. The sea is clean. It only forgot to ask us.",       ## voice: NOVA
+	]],
+	["ONE OF THEM STOPPED",[
+		"This scout found a boat with a family in it. It had an order. It turned around and flew home.", ## voice: NOVA
+		"I play this one often. Maybe there are more like me out there.",                     ## voice: NOVA
+	]],
+]
+var cores := 0
+func save_state() -> Dictionary: return {"deleted":deleted.keys(),"cores":cores}
 func restore_state(data: Variant) -> void:
-	deleted.clear()
+	deleted.clear();cores = 0
+	if data is Dictionary and (data.get("cores") is int or data.get("cores") is float): cores = clampi(int(data.cores),0,CORES.size())
 	if data is Dictionary and data.get("deleted") is Array:
 		for id in data.deleted: deleted[str(id)] = true
 
@@ -45,8 +74,12 @@ func entries(with_deleted: bool = false) -> Array:
 		if not str(event).begins_with("titan:") or int(story.events[event])<1: continue
 		var kind := str(event).get_slice(":",1);var data: Dictionary = preload("res://scripts/titan_boss.gd").KINDS.get(kind,{})
 		out.append({"id":str(event),"title":str(data.get("name",kind)).to_upper()+" FALLS","kind":"boss","lines":[["NOVA",BEATEN]]})
+	for index in cores: out.append(core(index))
 	return out if with_deleted else out.filter(func(entry: Dictionary) -> bool: return not deleted.has(entry.id))
 const BEATEN := "This is the moment it fell. I kept it, because nobody would believe us."  ## voice: NOVA
+
+func core(index: int) -> Dictionary:
+	return {"id":"core:%d"%index,"title":CORES[index][0],"kind":"core","lines":CORES[index][1].map(func(text: String) -> Array: return ["NOVA",text])}
 
 func remove(id: String) -> void: deleted[id] = true;player.call("_queue_save")
 func restore_all() -> void: deleted.clear();player.call("_queue_save")
@@ -100,10 +133,17 @@ func _got(data: PackedByteArray, id: String) -> void:
 
 # --------------------------------------------------------------- watching
 func playing() -> bool: return is_instance_valid(screen)
-func play(entry: Dictionary) -> void:
+## `hold` stops the world until the recording is over.
+func play(entry: Dictionary, hold: bool = false) -> void:
 	if playing(): return
 	GameSettings.release_gameplay_input()
 	var layer := CanvasLayer.new();layer.layer = 62;add_child(layer)
+	if hold and not get_tree().paused:
+		var voice: Node = player.get_node("CanvasLayer/CombatHUD").voices;var before := voice.process_mode
+		layer.process_mode = Node.PROCESS_MODE_ALWAYS;voice.process_mode = Node.PROCESS_MODE_ALWAYS;get_tree().paused = true
+		layer.tree_exiting.connect(func() -> void:
+			if is_instance_valid(voice): voice.process_mode = before
+			if is_inside_tree(): get_tree().paused = false)
 	if entry.kind=="film":
 		screen = preload("res://scripts/flooded_world_intro.gd").new();layer.add_child(screen)
 		screen.finished.connect(layer.queue_free);screen.cancelled.connect(layer.queue_free)

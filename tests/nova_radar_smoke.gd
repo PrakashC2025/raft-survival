@@ -48,4 +48,22 @@ func run() -> void:
 	music.mood = music.wanted();music._held = 0.0;music._next = 1.0
 	for frame in 240: await process_frame
 	check(music._player.playing and music._player.volume_db<=-20.0,"It plays, and quietly (%.0f dB)"%music._player.volume_db)
+	var cores: Control = player.get_node("CanvasLayer/DataCores");var tapes: Node = player.get_node("Recordings")
+	cores.scout_down(player.global_position+Vector3(3,4,0));check(is_instance_valid(cores.chip),"The first scout drops its memory")
+	for frame in 400:
+		await process_frame
+		if tapes.cores>0: break
+	check(tapes.cores==1 and tapes.entries().any(func(e: Dictionary) -> bool: return e.id=="core:0"),"It comes to the hand and is kept with the recordings")
+	for frame in 3: await process_frame
+	check(cores.card.has_area(),"NOVA projects its picture")
+	cores.open();check(paused and tapes.playing(),"A tap plays it on the whole screen and the world waits")
+	for frame in 30: await process_frame
+	check(tapes.screen._clock>.2,"The recording runs while the world waits")
+	tapes.screen._close();for frame in 4: await process_frame
+	check(not paused and not tapes.playing(),"Afterwards the world goes on")
+	var kept: Dictionary = tapes.save_state();tapes.cores = 0;tapes.restore_state(kept);check(tapes.cores==1,"It is saved")
+	tapes.restore_state({"deleted":[]});check(tapes.cores==0,"An older save is fine");tapes.restore_state(kept)
+	var mute := 0
+	for part in tapes.CORES: for line in part[1]: mute += int(hud.voices.find("NOVA",line).is_empty())
+	check(mute==0 and not hud.voices.find("NOVA",cores.FOUND).is_empty() and not hud.voices.find("NOVA",cores.READY).is_empty(),"All of it is spoken (%d without)"%mute)
 	print("NOVA RADAR: %d checks, %d failures"%[checks,failures]);quit(1 if failures else 0)

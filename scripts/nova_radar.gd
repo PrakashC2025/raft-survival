@@ -41,7 +41,7 @@ func scan() -> void:
 	for node in get_tree().get_nodes_in_group("shark"): add.call(node,RED,1.0,false)
 	for node in get_tree().get_nodes_in_group("huntable_animal"): add.call(node,GREEN,.8,false)
 	for node in get_tree().get_nodes_in_group("own_robot"): add.call(node,BLUE,1.0,false)
-	for group in ["story_glint","message_bottle","underwater_loot"]:
+	for group in ["data_core","story_glint","message_bottle","underwater_loot"]:
 		for node in get_tree().get_nodes_in_group(group):
 			if absf((node as Node3D).global_position.y-here.y)<14.0 if node is Node3D else false: add.call(node,YELLOW,1.0,true)
 

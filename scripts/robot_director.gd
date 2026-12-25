@@ -619,6 +619,7 @@ func robot_down(robot: Node3D) -> void:
 	elif robots().is_empty(): slow(.45,.35)
 	if is_instance_valid(_nova) and robots().is_empty(): _nova.celebrate(3.0 if robot.species=="Warden" else 1.2)
 	player.get_node("SurvivalProgression").call("record","robot:"+robot.species)
+	if robot.species=="Skimmer": player.get_node("CanvasLayer/DataCores").scout_down(robot.chest())
 	player.call("_queue_save")
 
 # -------------------------------------------------------------------- NOVA

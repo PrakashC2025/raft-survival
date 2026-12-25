@@ -6,6 +6,7 @@ Last updated: **2026-12-23**. This is the current project handover for the owner
 
 ### Radar and music
 - `nova_radar.gd`: dial right of NOVA's button from THE DROWNED ISLANDS on, 90 m, up = view. Red attacks, green animals, yellow unknown (story things, bottles, sunken loot), blue own robots. She speaks of a new yellow point at most every 150 s, never in a fight or a talk. Dark while NOVA is away.
+- `data_cores.gd`: the 1st, then the 2nd, 3rd, 4th… next scout shot down drops a glowing chip (group `data_core`, yellow on the radar) that comes to the hand; NOVA projects a picture beside her, a tap plays it full screen while the world is paused. The six memories are `CORES` in `recordings.gd`, saved as `cores`.
 - `quiet_music.gd` + `audio/music` (original, made by `tools/generate_music.py`): day, night, under water, fight; -28…-25 dB with long pauses, lower while somebody speaks. Test: `nova_radar_smoke`.
 - Swimming: tools and guns are held in front of the lying shoulders (`held_arm_pose.gd`).
 
