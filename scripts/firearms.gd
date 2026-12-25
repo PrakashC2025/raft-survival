@@ -167,6 +167,15 @@ func aim_ray(spread: float = 0.0) -> Dictionary:
 	var forward := camera.project_ray_normal(screen)
 	var best := .055 if bool(player.call("_mobile_ui_active")) else .022
 	var assisted := forward
+	# Far animals and birds are a few pixels wide on a phone: a little help too.
+	var gentle := best*.55
+	for beast in prey():
+		var off: Vector3 = beast[1]-from
+		if off.length()<3.0 or off.length()>220.0: continue
+		var miss := forward.angle_to(off)-atan(float(beast[2])/off.length())
+		if miss<gentle and miss>0.0:
+			gentle = miss
+			assisted = forward.slerp(off.normalized(),clampf(miss/maxf(forward.angle_to(off),.001)+.35,0,1))
 	for robot in get_tree().get_nodes_in_group("robot"):
 		if robot.dying: continue
 		var to: Vector3 = robot.chest()-from
@@ -180,6 +189,26 @@ func aim_ray(spread: float = 0.0) -> Dictionary:
 	if spread>0.0:
 		forward = (forward+camera.global_basis.x*randfn(0,spread)+camera.global_basis.y*randfn(0,spread)).normalized()
 	return {"from":from,"direction":forward}
+
+## Living targets on land and in the air: [node, middle, half width].
+func prey() -> Array:
+	var found := []
+	for beast in get_tree().get_nodes_in_group("huntable_animal"):
+		if beast is CollisionObject3D and beast.collision_layer!=0 and beast.is_visible_in_tree(): found.append([beast,beast.global_position+Vector3.UP*.38,.35])
+	for bird in get_tree().get_nodes_in_group("huntable_bird"):
+		if bird is CollisionObject3D and bird.collision_layer!=0 and bird.is_visible_in_tree(): found.append([bird,bird.global_position,.38])
+	return found
+
+## Areas that only mark a place (pickups, zones) never stop a shot.
+static func solid(collider: Object) -> bool:
+	if not collider is Area3D: return true
+	var node := collider as Node
+	while node!=null:
+		if node.is_in_group("huntable_bird") or node.has_method("take_hit") or node.has_method("take_power") or node.has_method("take_damage") \
+			or node.has_method("take_projectile_damage") or node.has_method("shake_tree") or node.has_method("take_blast"): return true
+		if node.is_in_group("island") or node.is_in_group("raft"): return false
+		node = node.get_parent()
+	return false
 
 func muzzle() -> Node3D:
 	var holder: Node = player.get("_hand_item")
@@ -196,6 +225,10 @@ func trace(ray: Dictionary, reach: float) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(from,from+direction*reach,3,[player.get_rid()])
 	query.collide_with_areas = true
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(query)
+	for unused in 6:
+		if hit.is_empty() or solid(hit.collider): break
+		query.exclude = query.exclude+[hit.rid]
+		hit = player.get_world_3d().direct_space_state.intersect_ray(query)
 	var end: Vector3 = hit.position if not hit.is_empty() else from+direction*reach
 	# The reticle can see past a corner the barrel is behind. Test the bullet's
 	# own path too, from the survivor's chest, so nothing is shot through walls.
@@ -289,6 +322,11 @@ func _strike(hit: Dictionary, damage: float, effects: Node, travel: Vector3, dat
 			if not data.has("mass"): effects.scorch(at,hit.normal,hit.collider,clampf(damage/16.0,.5,1.4))
 			if trunk.has_method("crown_point"): effects.surfaces.leaves(trunk.call("crown_point"),clampi(roundi(damage*.35),1,8),Color(.22,.38,.14),1.1)
 		return
+	var stone := breakable(hit.collider)
+	if stone!=null and is_instance_valid(effects):
+		if data.has("mass"): effects.sparks(at,hit.normal,4,Color(1,.8,.5))
+		stone.call("take_blast",damage*(.30 if data.has("mass") else 1.6),at,player.global_position,effects)
+		return
 	if is_instance_valid(effects) and effects.surfaces!=null and _is_sand(hit):
 		if not data.has("mass"):
 			return   # plasma_blast.gd has dug the crater; a bullet only leaves a mark
@@ -297,10 +335,17 @@ func _strike(hit: Dictionary, damage: float, effects: Node, travel: Vector3, dat
 	if is_instance_valid(effects): effects.sparks(at,hit.normal,10 if metal else 5,Color.WHITE if metal else Color(.8,.7,.55))
 	if is_instance_valid(effects) and not metal: effects.scorch(at,hit.normal,hit.collider)
 
-## Open island ground that faces up: beach, soil and dunes, not trees or rocks.
+static func breakable(collider: Object) -> Node:
+	var node := collider as Node
+	while node!=null and not node.has_method("take_blast"): node = node.get_parent()
+	return node
+
+## Open island ground that faces up: beach, soil and dunes. Never the sky, a
+## bird, a stone or anything that merely belongs to an island.
 func _is_sand(hit: Dictionary) -> bool:
-	if (hit.normal as Vector3).y<.55: return false
+	if hit.is_empty() or (hit.normal as Vector3).y<.72 or not hit.collider is StaticBody3D: return false
 	var node := hit.collider as Node
+	if node.has_method("take_blast") or node.name=="MountainCollision" or str(node.get_meta("surface",""))=="stone": return false
 	while node!=null:
 		if node.is_in_group("wild_plant") or node.is_in_group("biome_resource") or node.name.begins_with("Palm") \
 			or node.is_in_group("homestead") or node.is_in_group("build_surface") or node.is_in_group("plant") or node.is_in_group("huntable_animal"): return false

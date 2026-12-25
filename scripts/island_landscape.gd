@@ -20,7 +20,7 @@ func _prepare() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(island.get("pickup_seed"))
 	var stones: Array[Transform3D] = []
-	var shore_rocks := StaticBody3D.new()
+	var shore_rocks: StaticBody3D = preload("res://scripts/shore_rocks.gd").new()
 	shore_rocks.name = "ShoreRockCollision"
 	shore_rocks.add_to_group("island_ground")
 	add_child(shore_rocks)
@@ -44,9 +44,10 @@ func _prepare() -> void:
 		shape.height = 1.40 * scale_value
 		collider.shape = shape
 		collider.position = local_position
-		shore_rocks.add_child(collider)
+		shore_rocks.add_rock(collider,scale_value)
 	var rock: Material = preload("res://scripts/island_character.gd").coral_material() if island.name == "ReefIsle" else ROCK_VISUAL.rock_material()
 	_add_batch("ShoreBoulders", _rock_mesh(), rock, stones, false)
+	shore_rocks.batch = get_node_or_null("ShoreBoulders")
 	await get_tree().physics_frame
 	if not is_inside_tree(): return
 	var wild := WILD_PLANTS.new()

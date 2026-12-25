@@ -396,7 +396,7 @@ func sparks(at: Vector3, normal: Vector3, count: int = 8, color: Color = Color.W
 	node.restart()
 	entry.left = .35;entry.time = .35
 
-func explosion(at: Vector3, size: float = 1.0) -> void:
+func explosion(at: Vector3, size: float = 1.0, smoke := true) -> void:
 	var entry := _take_burst()
 	var node := entry.node as CPUParticles3D
 	node.global_position = at
@@ -411,7 +411,7 @@ func explosion(at: Vector3, size: float = 1.0) -> void:
 	entry.left = .8;entry.time = .8
 	var blast := _blasts[_next_blast]
 	_next_blast = (_next_blast+1)%_blasts.size()
-	for part in ["fire","smoke"]:
+	for part in ["fire","smoke"] if smoke else ["fire"]:
 		var cloud := blast[part] as CPUParticles3D
 		cloud.global_position = at
 		cloud.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
@@ -431,6 +431,15 @@ func plasma() -> Node3D:
 		_plasma.effects = self
 		add_child(_plasma)
 	return _plasma
+
+## Pieces of broken stone (rubble.gd).
+var _rubble: Node3D
+func rubble() -> Node3D:
+	if _rubble==null:
+		_rubble = preload("res://scripts/rubble.gd").new()
+		_rubble.effects = self
+		add_child(_rubble)
+	return _rubble
 
 func ring(at: Vector3, from: float, to: float, seconds: float, color: Color) -> void:
 	var pick: Dictionary = _rings[0]

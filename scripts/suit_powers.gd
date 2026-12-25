@@ -5,14 +5,17 @@ extends Node
 const CONTACT := preload("res://scripts/contact_audio.gd")
 const ORDER := ["Palm Blast","Wrist Guns","Missiles","Chest Beam","Shockwave"]
 const POWERS := {
-	"Palm Blast":{"damage":65.0,"cost":5.0,"wait":.40,"range":60.0,"splash":1.6,"note":"65 damage from each palm"},
-	"Wrist Guns":{"damage":20.0,"cost":.8,"wait":.095,"range":75.0,"note":"20 a round, both hands"},
-	"Missiles":{"damage":75.0,"cost":24.0,"wait":2.8,"range":90.0,"splash":2.6,"note":"4 homing, 75 each"},
-	"Chest Beam":{"damage":32.0,"cost":34.0,"wait":4.0,"range":48.0,"note":"320 over one second"},
+	"Palm Blast":{"damage":65.0,"cost":5.0,"wait":.40,"range":220.0,"splash":1.6,"note":"65 damage from each palm"},
+	"Wrist Guns":{"damage":20.0,"cost":.8,"wait":.095,"range":180.0,"note":"20 a round, both hands"},
+	"Missiles":{"damage":75.0,"cost":24.0,"wait":2.8,"range":220.0,"splash":2.6,"note":"4 homing, 75 each"},
+	"Chest Beam":{"damage":32.0,"cost":34.0,"wait":4.0,"range":140.0,"note":"320 over one second"},
 	"Shockwave":{"damage":80.0,"cost":35.0,"wait":1.2,"range":9.0,"note":"80 to all within 9 m"},
 }
 const COLOR := Color(.35,.80,1.0)
 const BEAM_TIME := 1.0
+const BOLT_SPEED := 240.0             # a far shot is seen to travel
+const AT_ONCE := 25.0                # nearer than this it lands in the same instant
+const WET_REACH := 16.0              # the sea soaks plasma up
 var player: CharacterBody3D
 var suit: Node
 var chosen := "Palm Blast"
@@ -29,6 +32,7 @@ var _beam_core: MeshInstance3D
 var _key := false
 var _missiles: Array[Dictionary] = []
 var _salvo: Array = []
+var bolts: Array[Dictionary] = []
 
 func _ready() -> void:
 	player = get_parent() as CharacterBody3D
@@ -39,7 +43,8 @@ func _ready() -> void:
 ## Everything the powers draw, made while the game loads (first_look.gd).
 func prepare() -> void:
 	if _effects()==null: return
-	_effects().plasma()
+	_effects().plasma();_effects().rubble()
+	while bolts.size()<4: bolts.append(_new_bolt())
 	_show_beam(Vector3.ZERO,Vector3.UP);_beam.visible = false
 	while _missiles.size()<4:
 		_missiles.append(_new_missile())
@@ -57,12 +62,22 @@ func choose(power: String) -> void:
 	player.call("_queue_save")
 
 func can_fire() -> bool:
-	return suit.active() and not suit._blocked() and not player.is_swimming and wait<=0.0 and beam_left<=0.0 and suit.energy>=float(POWERS[chosen].cost) \
-		and not player.build_mode and not is_instance_valid(player.get_node("HuntingCargo").held)
+	return suit.active() and not suit._blocked() and hindrance().is_empty() and wait<=0.0 and beam_left<=0.0 and suit.energy>=float(POWERS[chosen].cost) \
+		and suit.energy>0.0
+
+## Why the weapon cannot fire now, in words the survivor can act on.
+func hindrance() -> String:
+	if player.build_mode: return "PUT THE BUILD PLAN AWAY TO FIRE"
+	if is_instance_valid(player.get_node("HuntingCargo").held): return "HANDS FULL · PUT DOWN WHAT YOU CARRY"
+	if chosen=="Missiles" and _under(): return "MISSILES ONLY START ABOVE THE WATER"
+	return ""
+
+func _under() -> bool: return player.is_swimming and suit._depth()>.9
 
 func press() -> void:
 	if not suit.active(): return
 	trigger = true
+	if not hindrance().is_empty(): player.call("_hud_toast",hindrance(),1.8);trigger = false;return
 	if chosen=="Shockwave": suit.blast();trigger = false
 	elif suit.energy<float(POWERS[chosen].cost) and wait<=0.0: player.call("_hud_toast","SUIT POWER LOW · IT REFILLS BY ITSELF",1.4)
 func release() -> void: trigger = false
@@ -89,6 +104,7 @@ func _physics_process(delta: float) -> void:
 		_arm[side] = maxf(0.0,float(_arm[side])-delta)
 		_kick[side] = lerpf(float(_kick[side]),0.0,1.0-exp(-9.0*delta))
 	_fly_missiles(delta)
+	_fly_bolts(delta)
 	_launch(delta)
 	if beam_left>0.0: _run_beam(delta)
 	if trigger and can_fire(): fire()
@@ -138,7 +154,7 @@ func _shoulder(side: float) -> Vector3:
 ## Where the reticle's shot really ends, seen from `from`.
 func _trace(reach: float, spread: float = 0.0) -> Dictionary:
 	var guns := player.get_node("Firearms")
-	var shot: Dictionary = guns.trace(guns.aim_ray(spread),reach)
+	var shot: Dictionary = guns.trace(guns.aim_ray(spread),reach if not _under() else minf(reach,WET_REACH))
 	var effects := _effects()
 	if effects!=null and effects.surfaces!=null:
 		var wet: Dictionary = effects.surfaces.water_entry(shot.chest,shot.end)
@@ -149,11 +165,13 @@ func _trace(reach: float, spread: float = 0.0) -> Dictionary:
 ## One rule for everything a power can touch.
 func strike(target: Node, amount: float, at: Vector3, normal: Vector3) -> bool:
 	var node := target
-	while node!=null and not (node.has_method("take_hit") or node.has_method("take_power") or node.has_method("shake_tree") or node.is_in_group("breakable_cover") or node.is_in_group("huntable_bird")): node = node.get_parent()
+	while node!=null and not (node.has_method("take_hit") or node.has_method("take_power") or node.has_method("shake_tree") or node.has_method("take_blast") or node.is_in_group("breakable_cover") or node.is_in_group("huntable_bird")): node = node.get_parent()
 	if node==null: return false
 	if node.has_method("take_hit"): node.call("take_hit",amount,at,player)
 	elif node.has_method("take_power"): node.call("take_power",amount,player.global_position)
 	elif node.is_in_group("huntable_bird"): node.get_meta("flock").call("hit_bird",int(node.get_meta("bird_index")))
+	elif node.has_method("take_blast") and str(node.get("required_tool"))!="Axe":
+		if node.call("take_blast",amount*(.45 if chosen=="Wrist Guns" else 1.0),at,player.global_position,_effects()): player.call("play_world_sfx",CONTACT.pick("stone"),0.0,at)
 	elif node.has_method("shake_tree"):
 		node.call("shake_tree",amount,player.global_position,at,"bullet" if chosen=="Wrist Guns" else "plasma")
 		var effects := _effects()
@@ -197,19 +215,79 @@ func _palm(data: Dictionary) -> void:
 	var end: Vector3 = shot.end
 	var effects := _effects()
 	if effects!=null:
-		effects.tracer(from,end,Color(.25,.70,1.0,.85),.20,.17)
-		effects.tracer(from,end,Color(.85,.97,1.0,.95),.075,.13)
-		effects.flare_light(from,COLOR,3.4,.13)
-		effects.ring(from,.05,.42,.16,Color(.5,.88,1,.8))
-		effects.sparks(end,shot.hit.get("normal",Vector3.UP),12,Color(.6,.88,1))
-		_plasma(shot,1.0)
-		if suit!=null and player.get_node("RobotDirector")!=null and from.distance_to(end)<18.0: player.get_node("RobotDirector").shake(.18)
+		effects.flare_light(from,COLOR,4.6,.16)
+		effects.sparks(from+(end-from).normalized()*.15,(end-from).normalized(),8,Color(.6,.88,1))
+		player.get_node("RobotDirector").shake(.26)
 	player.call("play_world_sfx",CONTACT.pick("blast"),-4.0)
-	if shot.get("wet",false) or not shot.hit.is_empty(): player.call("play_world_sfx",CONTACT.pick("explosion"),-7.0,end)
-	if not shot.hit.is_empty():
+	_tremble(28)
+	if from.distance_to(end)<AT_ONCE or effects==null:
+		if effects!=null:
+			effects.tracer(from,end,Color(.25,.70,1.0,.85),.26,.17)
+			effects.tracer(from,end,Color(.85,.97,1.0,.95),.09,.13)
+		_land(shot,data)
+	else:
+		effects.tracer(from,end,Color(.45,.82,1.0,.6),.07,.16)
+		_loose_bolt(from,shot,data)
+	if suit.flying: player.velocity -= (end-from).normalized()*.8
+
+## What a palm shot does where it ends. In open sky it simply fades out.
+func _land(shot: Dictionary, data: Dictionary) -> void:
+	var end: Vector3 = shot.end
+	var effects := _effects()
+	if effects!=null:
+		if shot.get("wet",false) or not shot.hit.is_empty(): effects.sparks(end,shot.hit.get("normal",Vector3.UP),14,Color(.6,.88,1))
+		_plasma(shot,1.15)
+		var near := player.global_position.distance_to(end)
+		if near<30.0 and not (shot.hit.is_empty() and not shot.get("wet",false)): player.get_node("RobotDirector").shake(.34*(1.0-near/40.0))
+	if shot.get("wet",false) or not shot.hit.is_empty(): player.call("play_world_sfx",CONTACT.pick("explosion"),-5.0,end)
+	if not shot.hit.is_empty() and is_instance_valid(shot.hit.collider):
 		strike(shot.hit.collider,float(data.damage),end,shot.hit.normal)
 		_burst(end,float(data.splash),float(data.damage)*.4,shot.hit.collider)
-	if suit.flying: player.velocity -= (end-from).normalized()*.8
+
+## A very slight buzz in the hands that hold the phone.
+func _tremble(milliseconds: int) -> void:
+	if OS.has_feature("mobile"): Input.vibrate_handheld(milliseconds,.25)
+
+# ------------------------------------------------------- plasma on its way
+func _new_bolt() -> Dictionary:
+	var kit := preload("res://scripts/combat_effects.gd")
+	var node := MeshInstance3D.new();node.mesh = kit._spindle(.11,1.15);node.material_override = kit.glow(Color(.18,.60,1.0,.8))
+	var heart := MeshInstance3D.new();heart.mesh = kit._spindle(.045,.85);heart.material_override = kit.glow(Color(.90,.97,1.0),false);node.add_child(heart)
+	var halo := MeshInstance3D.new();var quad := QuadMesh.new();quad.size = Vector2.ONE*1.5;halo.mesh = quad;halo.material_override = suit._halo();node.add_child(halo)
+	for part in [node,heart,halo]: part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.top_level = true;node.visible = false;add_child(node)
+	return {"node":node,"live":false}
+
+func _loose_bolt(from: Vector3, shot: Dictionary, data: Dictionary) -> void:
+	var pick := {}
+	for entry in bolts:
+		if not entry.live: pick = entry;break
+	if pick.is_empty(): pick = _new_bolt();bolts.append(pick)
+	pick.live = true;pick.shot = shot;pick.data = data;pick.at = from
+	pick.target = shot.hit.collider if not shot.hit.is_empty() and (shot.hit.collider is CharacterBody3D or shot.hit.collider is Area3D) else null
+	pick.offset = shot.end-(pick.target as Node3D).global_position if pick.target!=null else Vector3.ZERO
+	pick.moving = pick.target!=null
+	pick.gone = 0.0
+	_show_bolt(pick,(shot.end-from).normalized())
+
+func _show_bolt(entry: Dictionary, way: Vector3) -> void:
+	var node := entry.node as Node3D
+	node.global_transform = Transform3D(Basis.looking_at(way,Vector3.UP if absf(way.y)<.98 else Vector3.RIGHT)*Basis.from_scale(Vector3(2.4,2.4,clampf(entry.gone*.8,4.0,14.0))),entry.at-way*clampf(entry.gone*.4,0.0,7.0))
+	node.visible = true
+
+func _fly_bolts(delta: float) -> void:
+	for entry in bolts:
+		if not entry.live: continue
+		if entry.moving and is_instance_valid(entry.target): entry.shot.end = entry.target.global_position+entry.offset
+		var to: Vector3 = entry.shot.end-entry.at
+		var step := BOLT_SPEED*delta
+		if to.length()>step:
+			entry.at += to.normalized()*step;entry.gone += step
+			_show_bolt(entry,to.normalized())
+			continue
+		entry.live = false;entry.node.visible = false
+		if entry.moving and not is_instance_valid(entry.target): entry.shot.hit = {}
+		_land(entry.shot,entry.data)
 
 func _wrist(data: Dictionary) -> void:
 	var side := _next_side()
@@ -227,7 +305,7 @@ func _wrist(data: Dictionary) -> void:
 		var metal := strike(shot.hit.collider,float(data.damage)*lerpf(1.0,.55,smoothstep(30.0,float(data.range),far)),shot.end,shot.hit.normal)
 		if effects!=null:
 			effects.sparks(shot.end,shot.hit.normal,7 if metal else 4,Color.WHITE)
-			if not metal and not _dig(shot.hit,.34): effects.scorch(shot.end,shot.hit.normal,shot.hit.collider)
+			if not metal and not _dig(shot.hit,.34) and not shot.hit.collider.has_method("take_blast"): effects.scorch(shot.end,shot.hit.normal,shot.hit.collider)
 
 func _run_beam(delta: float) -> void:
 	beam_left -= delta
@@ -239,7 +317,7 @@ func _run_beam(delta: float) -> void:
 	var shot := _trace(float(data.range))
 	var from := _chest()
 	_show_beam(from,shot.end)
-	if beam_left<=delta*1.5: _plasma(shot,1.5)
+	if beam_left<=delta*1.5: _plasma(shot,1.9);_tremble(60)
 	_beam_step -= delta
 	if _beam_step>0.0: return
 	_beam_step += .1
@@ -248,7 +326,7 @@ func _run_beam(delta: float) -> void:
 		effects.flare_light(shot.end,COLOR,4.2,.14)
 		effects.sparks(shot.end,shot.hit.get("normal",Vector3.UP),9,Color(.75,.93,1))
 		if shot.get("wet",false): effects.surfaces.splash(shot.end,Vector3.DOWN*9.0,.3,false)
-		if not shot.hit.is_empty() and not _dig(shot.hit,.75): effects.scorch(shot.end,shot.hit.normal,shot.hit.collider,1.6)
+		if not shot.hit.is_empty() and not _dig(shot.hit,.75) and not shot.hit.collider.has_method("take_blast"): effects.scorch(shot.end,shot.hit.normal,shot.hit.collider,1.6)
 	var director := player.get_node_or_null("RobotDirector")
 	if director!=null: director.shake(.24)
 	if not shot.hit.is_empty(): strike(shot.hit.collider,float(data.damage),shot.end,shot.hit.normal)
@@ -268,7 +346,7 @@ func _show_beam(from: Vector3, to: Vector3) -> void:
 	if not _beam.visible: return
 	var up := (to-from)/length
 	var side := up.cross(Vector3.UP if absf(up.y)<.97 else Vector3.RIGHT).normalized()
-	var wide := .085*(1.0+.16*sin(beam_left*70.0))*smoothstep(0.0,.10,beam_left)*smoothstep(0.0,.08,BEAM_TIME-beam_left)
+	var wide := .085*(1.0+.16*sin(beam_left*31.0))*smoothstep(0.0,.10,beam_left)*smoothstep(0.0,.08,BEAM_TIME-beam_left)
 	_beam.global_transform = Transform3D(Basis(side*maxf(wide,.002),up*length,side.cross(up)*maxf(wide,.002)),(from+to)*.5)
 
 # ----------------------------------------------------------------- missiles
@@ -279,8 +357,15 @@ func _targets() -> Array:
 		if robot.dying: continue
 		var to: Vector3 = robot.chest()-camera.global_position
 		if to.length()<float(POWERS.Missiles.range) and (-camera.global_basis.z).angle_to(to)<.62: found.append([to.length(),robot])
+	if found.is_empty():
+		for beast in player.get_node("Firearms").prey():
+			var off: Vector3 = beast[1]-camera.global_position
+			if off.length()<float(POWERS.Missiles.range) and (-camera.global_basis.z).angle_to(off)<.16: found.append([off.length(),beast[0]])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0]<b[0])
 	return found.map(func(entry: Array) -> Node: return entry[1])
+
+static func _gone(target: Node3D) -> bool: return target.dying if target.has_method("take_hit") else (target as CollisionObject3D).collision_layer==0
+static func _middle(target: Node3D) -> Vector3: return target.chest() if target.has_method("chest") else target.global_position+Vector3.UP*(.38 if target is CharacterBody3D else 0.0)
 
 func _launch(delta: float) -> void:
 	if _salvo.is_empty(): return
@@ -330,7 +415,7 @@ func _fly_missiles(delta: float) -> void:
 		var from := node.global_position
 		entry.left -= delta
 		var goal: Vector3 = entry.goal
-		if is_instance_valid(entry.target) and not entry.target.dying: goal = entry.target.chest()
+		if is_instance_valid(entry.target) and not _gone(entry.target): goal = _middle(entry.target)
 		var way: Vector3 = entry.velocity.normalized()
 		var to := (goal-from).normalized()
 		var angle := way.angle_to(to)
@@ -356,7 +441,7 @@ func _fly_missiles(delta: float) -> void:
 			effects.explosion(at,.75)
 		player.call("play_world_sfx",CONTACT.pick("explosion"),-3.0,at)
 		var struck: Node = hit.get("collider") as Node if not hit.is_empty() else null
-		if struck==null and is_instance_valid(entry.target) and not entry.target.dying and entry.target.chest().distance_to(at)<1.5: struck = entry.target
+		if struck==null and is_instance_valid(entry.target) and not _gone(entry.target) and _middle(entry.target).distance_to(at)<1.5: struck = entry.target
 		var data: Dictionary = POWERS.Missiles
 		if struck!=null: strike(struck,float(data.damage),at,hit.get("normal",Vector3.UP))
 		_burst(at,float(data.splash),float(data.damage)*.45,struck)

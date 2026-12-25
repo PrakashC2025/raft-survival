@@ -32,15 +32,64 @@ func _ready() -> void:
 		cloud.initial_velocity_min = 1.5;cloud.initial_velocity_max = 5.0
 		cloud.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 		_steam.append(cloud)
-	set_physics_process(false)
+	var ball := SphereMesh.new();ball.radius = 1.0;ball.height = 2.0;ball.radial_segments = 24;ball.rings = 12
+	var sheet := QuadMesh.new();sheet.size = Vector2.ONE*2.0;sheet.orientation = PlaneMesh.FACE_Y
+	for index in NOVAS:
+		_novas.append({"ball":_part(ball,_paint("res://shaders/plasma_burst.gdshader")),"wave":_part(sheet,_paint("res://shaders/plasma_wave.gdshader")),"age":1.0,"time":1.0,"size":1.0})
+	set_physics_process(false);set_process(false)
+
+const NOVAS := 4
+var _novas: Array[Dictionary] = []
+static var _paints := {}
+static func _paint(path: String) -> ShaderMaterial:
+	if not _paints.has(path):
+		var paint := ShaderMaterial.new();paint.shader = load(path);_paints[path] = paint
+	return _paints[path]
+
+func _part(mesh: Mesh, paint: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new();node.mesh = mesh;node.material_override = paint;node.visible = false
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node);return node
+
+## The blast itself: a ball of light and a shock wave along the surface.
+func nova(at: Vector3, normal: Vector3, size: float) -> void:
+	var pick := _novas[0]
+	for entry in _novas:
+		if entry.age/entry.time>pick.age/pick.time: pick = entry
+	pick.age = 0.0;pick.size = size;pick.time = .34+.12*size
+	pick.ball.global_position = at+normal*.15*size
+	var side := normal.cross(Vector3.FORWARD if absf(normal.z)<.9 else Vector3.RIGHT).normalized()
+	pick.turn = Basis(side,normal,side.cross(normal))
+	pick.wave.global_position = at+normal*.10
+	pick.ball.set_instance_shader_parameter("seed",randf()*50.0)
+	_grow(pick)
+	pick.ball.visible = true;pick.wave.visible = normal.y>.86      # on a wall or a boulder it would hang in the air
+	set_process(true)
+
+func _grow(entry: Dictionary) -> void:
+	var life: float = clampf(entry.age/entry.time,0,1)
+	var wide: float = entry.size*(.35+1.35*(1.0-pow(1.0-life,3.0)))
+	entry.ball.scale = Vector3.ONE*wide
+	entry.wave.global_basis = (entry.turn as Basis).scaled(Vector3.ONE*4.2*entry.size)
+	entry.ball.set_instance_shader_parameter("life",life);entry.wave.set_instance_shader_parameter("life",life)
+
+func _process(delta: float) -> void:
+	var any := false
+	for entry in _novas:
+		if not entry.ball.visible: continue
+		entry.age += delta
+		if entry.age>=entry.time: entry.ball.visible = false;entry.wave.visible = false;continue
+		any = true;_grow(entry)
+	if not any: set_process(false)
 
 static func surface(hit: Dictionary, guns: Node) -> String:
 	if hit.is_empty(): return "air"
 	if guns._is_sand(hit): return "ground"
+	if guns.breakable(hit.collider)!=null and str(hit.collider.get("required_tool"))!="Axe": return "stone"
 	var node := hit.collider as Node
 	while node!=null:
 		if node.has_method("take_hit"): return "metal"
-		if node.has_method("take_power"): return "flesh"
+		if node.has_method("take_power") or node.is_in_group("huntable_bird"): return "flesh"
 		if node.get("required_tool")=="Pickaxe": return "stone"
 		if node.has_method("shake_tree"): return "wood"
 		if "rock" in str(node.name).to_lower() or "stone" in str(node.name).to_lower(): return "stone"
@@ -51,9 +100,9 @@ static func surface(hit: Dictionary, guns: Node) -> String:
 
 ## `size` 1 is a palm blast; the Arc Cannon and the shockwave are about 2.
 func burst(kind: String, hit: Dictionary, at: Vector3, size: float) -> void:
-	effects.flare_light(at+Vector3.UP*.4,BLUE,11.0*size,.45)
-	effects.ring(at,.2,5.0*size,.32,Color(.5,.85,1,.8))
 	var normal: Vector3 = hit.get("normal",Vector3.UP)
+	effects.flare_light(at+normal*.5,BLUE,15.0*size,.55)
+	nova(at,normal,size*(1.25 if kind!="flesh" else .8))
 	match kind:
 		"water":
 			effects.surfaces.splash(at,Vector3.DOWN*(12.0+5.0*size),.42*size,true,5.0*size)
@@ -78,13 +127,16 @@ func burst(kind: String, hit: Dictionary, at: Vector3, size: float) -> void:
 		"stone":
 			effects.sparks(at,normal,24,Color(1,.72,.35))
 			effects.dust(at,1.3*size)
-			effects.explosion(at+normal*.15,.95*size)
-			effects.scorch(at,normal,hit.collider,2.4*size)
-			effects.surfaces.sand(at,normal,900.0*size,Color(.42,.42,.44),false)
+			effects.explosion(at+normal*.15,.95*size,false)
+			if hit.has("collider") and not hit.collider.has_method("take_blast"): effects.scorch(at,normal,hit.collider,2.4*size)
+			effects.surfaces.sand(at,normal,1300.0*size,Color(.42,.42,.44),false)
+			effects.rubble().chip(at,normal,5+int(4.0*size),3.6*size)
 		"flesh": effects.explosion(at,.4*size)
-		"metal": effects.sparks(at,normal,22,Color(.75,.93,1))
+		"metal":
+			effects.sparks(at,normal,26,Color(.75,.93,1))
+			effects.explosion(at+normal*.2,.55*size)
 		"built":
-			effects.explosion(at+normal*.1,.4*size)
+			effects.explosion(at+normal*.1,.6*size)
 			effects.scorch(at,normal,hit.collider,1.8*size)
 
 func _ground(at: Vector3) -> Vector3:

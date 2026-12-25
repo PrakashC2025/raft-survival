@@ -125,8 +125,10 @@ func _process(delta: float) -> void:
 	_shake = maxf(0.0,_shake-delta*1.7)
 	if is_instance_valid(player) and player.camera!=null:
 		var strength := _shake*_shake
-		player.camera.h_offset = randf_range(-.05,.05)*strength
-		player.camera.v_offset = randf_range(-.05,.05)*strength
+		# A damped tremble; a new random spot every frame read as flicker.
+		var beat := Time.get_ticks_msec()*.001*TAU
+		player.camera.h_offset = (sin(beat*8.3)+.5*sin(beat*13.1+1.7))*.036*strength
+		player.camera.v_offset = (sin(beat*9.7+.9)+.5*sin(beat*12.3))*.036*strength
 	_fly_nova(delta)
 	_fly_health(delta)
 	_tick += delta

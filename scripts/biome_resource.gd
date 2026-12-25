@@ -131,6 +131,20 @@ func shake_tree(damage: float, from: Vector3, at: Vector3=Vector3.INF, kind: Str
 	topple(global_position-from)
 	return true
 
+## Plasma, missiles and bullets on a stone deposit. A tree takes shake_tree.
+func take_blast(amount: float, at: Vector3, from: Vector3, effects: Node) -> bool:
+	if required_tool=="Axe" or health<=0: return false
+	_wounds += amount
+	if _wounds<34.0*health:
+		if is_instance_valid(effects): effects.rubble().chip(at,(at-global_position-Vector3.UP*.5).normalized(),clampi(int(amount/9.0),1,8),2.0+amount*.03)
+		return false
+	_wounds = 0.0;health = 0;collision_layer = 0;hide()
+	if is_instance_valid(effects): effects.rubble().shatter(global_position+Vector3.UP*.5,.85,from,2.6+minf(amount,130.0)*.022,20)
+	var actor := get_tree().get_first_node_in_group("player")
+	preload("res://scripts/island_wild_plants.gd").give_or_drop(actor,rewards,global_position)
+	actor.call("_queue_save")
+	return true
+
 func tree_growth_state() -> Dictionary:return {"wait":regrow_wait,"growth":growth}
 
 func advance_tree(seconds: float) -> void:
