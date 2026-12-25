@@ -170,6 +170,7 @@ func _ready() -> void:
 	var wakes := preload("res://scripts/sea_wakes.gd").new();wakes.sea = self;add_child(wakes)
 	var mist := preload("res://scripts/sea_mist.gd").new();mist.sea = self;add_child(mist)
 	var rays := preload("res://scripts/god_rays.gd").new();rays.sea = self;add_child(rays)
+	add_child(preload("res://scripts/speed_blur.gd").new())
 	# Prepare the dive pipeline while the world is loading, before entering water.
 	_ensure_underwater();_under_layer.show()
 

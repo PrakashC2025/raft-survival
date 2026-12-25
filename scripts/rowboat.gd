@@ -59,7 +59,7 @@ func _make_spray() -> CPUParticles3D:
 	spray.initial_velocity_min=.5;spray.initial_velocity_max=1.5;spray.scale_amount_min=.5;spray.scale_amount_max=1.4
 	var drop:=StandardMaterial3D.new();drop.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;drop.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	drop.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES;drop.albedo_texture=DROP;drop.albedo_color=Color(.85,.93,.98,.75)
-	var quad:=QuadMesh.new();quad.size=Vector2.ONE*.045;quad.material=drop;spray.mesh=quad
+	var quad:=QuadMesh.new();quad.size=Vector2.ONE*.045;quad.material=preload("res://scripts/surface_impacts.gd").streak_material();spray.particle_flag_align_y=true;spray.mesh=quad
 	spray.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;spray.visibility_range_end=60
 	return spray
 
