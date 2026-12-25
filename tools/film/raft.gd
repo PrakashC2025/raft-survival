@@ -26,7 +26,8 @@ func shots() -> void:
 	var bag := root.get_node("Inventory");bag.unlimited = true;bag.unlock_all = true
 	for tool in ["Building Hammer","Hammer","Spear","Wooden Spear"]: bag.add(tool,1)
 	player.cam_mode = 1;player.call("_apply_camera_mode");await rest(30)
-	home = player.global_position
+	home = player.global_position;var first := player.rotation.y
+	for n in current_scene.find_children("*Nova*","Node3D",true,false): n.hide()
 	var moves := player.get_node("SurvivorMoves")
 	if wants(["e_raft","f_nova"]):
 		sky.set("current_time",6.45);moves.toggle_sit();await rest(50)
@@ -34,16 +35,14 @@ func shots() -> void:
 		await film("e_raft",4.4,func(t: float,_s: float):
 			var p := player.global_position;var a: float = -1.1+.5*t;var far := lerpf(13.0,5.2,glide(t))
 			aim(p+Vector3(sin(a)*far,lerpf(4.6,1.5,glide(t)),cos(a)*far),p+Vector3(0,-.35,0),46))
-		var nova: Node3D = load("res://scripts/robot_visual.gd").skimmer();nova.scale = Vector3.ONE*.30;current_scene.add_child(nova)
-		for part in nova.find_children("*","MeshInstance3D",true,false): part.set_instance_shader_parameter("tint",Color(.05,.62,1.0,1.0))
+		var nova: Node3D = load("res://scripts/nova_visual.gd").new();current_scene.add_child(nova)
 		h = player.global_position;var front := -player.global_basis.z;var right := player.global_basis.x
 		await film("f_nova",5.4,func(t: float,s: float):
 			h = player.global_position
-			var stop := h+front*1.25-right*.30+Vector3.UP*(.02+sin(s*1.9)*.05)
+			var stop := h+front*1.05-right*.10+Vector3.UP*(.22+sin(s*1.9)*.04)
 			nova.global_position = (stop+front*14+Vector3.UP*7+right*5).lerp(stop,glide(clampf(s/2.0,0,1)))
-			nova.look_at(h+Vector3.UP*-.1,Vector3.UP)
-			nova.get_node("RotorL").rotation.y += 2.0;nova.get_node("RotorR").rotation.y -= 2.0
-			aim(h+front*(1.5-.2*t)+right*(2.5-.35*t)+Vector3.UP*.30,h+front*.55+Vector3.UP*-.12,44))
+			nova.look_at(h+Vector3.UP*.18+right*.45*smoothstep(2.0,2.8,s)*(1.0-smoothstep(4.2,4.9,s)),Vector3.UP);nova.rotation.z = .12*sin(s*1.3);nova.mood("awake",smoothstep(.8,1.8,s));nova.mood("talk",(.35+.35*sin(s*17.0)*sin(s*7.3)) if s>2.3 and s<4.5 else 0.0);nova.mood("happy",smoothstep(4.3,4.8,s));nova.mood("blink",exp(-pow((s-3.4)/.06,2.0)));for f in nova.fans: f.rotation.y += 1.7
+			aim(h+front*(.75-.15*t)+right*(2.05-.45*glide(t))+Vector3.UP*(.34),h+front*.50+Vector3.UP*.03,44))
 		nova.queue_free()
 		if moves.get("sitting")==true: moves.toggle_sit()
 	if wants(["g_build"]):
@@ -62,7 +61,7 @@ func shots() -> void:
 		for p in parts:
 			var n: Node3D = load("res://scenes/%s.tscn"%p[0]).instantiate();house.add_child(n);n.position = p[1];n.rotation.y = p[2];made.append(n)
 		hold(at+Vector3(.4,.95,-1.0),.35);moves.take_tool("Hammer");await rest(60)
-		await film("g_build",1.25,func(t: float,_s: float):
+		await film("g_build",1.5,func(t: float,_s: float):
 			for i in made.size(): made[i].visible = t*1.15>float(i)/made.size()
 			aim(at+Vector3(3.4-.7*t,1.7,2.0),at+Vector3(-.1,1.25,-3.4),58))
 		house.queue_free()
@@ -117,7 +116,24 @@ func shots() -> void:
 		var suit := player.get_node("ExoSuit");hold(home+Vector3(40,9,60),0);player.set("active_item","");if not suit.worn: suit.toggle()
 		suit.flying = true
 		for i in 60: suit._air = 1.0;suit.flying = true;hold(home+Vector3(40,9,60),0);await physics_frame
-		await film("k_hero",5.2,func(t: float,s: float):
+		await film("k_hero",3.4,func(t: float,s: float):
 			suit._air = 1.0;suit.flying = true;hold(home+Vector3(40,9+1.2*glide(t)+sin(s*2)*.08,60),0)
 			var p := player.global_position;var a := PI+.75-.75*glide(t);var far := lerpf(6.5,2.9,glide(t))
 			aim(p+Vector3(sin(a)*far,.25+.35*t,cos(a)*far),p+Vector3(0,.15,0),46))
+	if wants(["l_home"]):
+		# The film closes where the game opens: the survivor's own eyes at dawn.
+		sky.set("current_time",6.25)
+		var suit := player.get_node("ExoSuit");if suit.worn: suit.toggle()
+		player.set("active_item","");hold(home,first);await rest(60)
+		player.cam_mode = 0;player.call("_apply_camera_mode");await rest(20)
+		var eyes: Camera3D = player.camera;var pal: Node3D = load("res://scripts/nova_visual.gd").new();current_scene.add_child(pal)
+		await film("l_home",5.6,func(t: float,s: float):
+			var g := glide(clampf(t*1.12,0,1));var e := eyes.global_transform;var ahead := -e.basis.z
+			player.visible = false
+			var from := e.origin+Vector3.UP*(2.6*(1.0-g))-ahead*(3.4*(1.0-g))
+			cam.global_transform = e;cam.fov = lerpf(50.0,eyes.fov,g);cam.global_position = from
+			cam.rotate_object_local(Vector3.RIGHT,-.34*(1.0-g))
+			var stay := e.origin+ahead*1.55+e.basis.x*(.62-.12*sin(s*.7))+Vector3.UP*(.02+sin(s*1.9)*.04)
+			pal.global_position = stay;pal.look_at(e.origin.lerp(e.origin+ahead*40.0,smoothstep(.55,.8,t)),Vector3.UP)
+			for f in pal.fans: f.rotation.y += 1.7)
+		pal.queue_free()
