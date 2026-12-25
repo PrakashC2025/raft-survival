@@ -274,7 +274,10 @@ float mirrored(vec4 thing, vec2 from, vec3 ray, out float share) {
 	float lift = max(ray.y, 0.0) / max(length(ray.xz), 0.05) * ahead;
 	float top = thing.w * (1.0 - aside * aside) * (0.75 + 0.25 * sin(aside * 17.0 + thing.x));
 	share = clamp(lift / max(thing.w, 0.1), 0.0, 1.0);
-	return (1.0 - smoothstep(top * 0.6, top * 1.15 + 0.05, lift)) * (1.0 - smoothstep(0.80, 1.0, aside));
+	// Only water in front of the thing mirrors it: beside and behind it there is
+	// no body between the point and the sky.
+	float gap = (ahead - thing.z * sqrt(max(1.0 - aside * aside, 0.0))) / thing.z;
+	return smoothstep(-0.05, 0.25, gap) * (1.0 - smoothstep(top * 0.6, top * 1.15 + 0.05, lift)) * (1.0 - smoothstep(0.80, 1.0, aside));
 }
 
 void vertex() {
