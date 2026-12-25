@@ -16,6 +16,7 @@ var _ready_clips := {}         # key -> AudioStream, the last few
 var _duck := 0.0
 static var _index: Dictionary = {}
 
+var hush := 0.0                # deeper while NOVA listens (nova_mic.gd)
 func _init() -> void: name = "Voices"
 func _ready() -> void:
 	_player = AudioStreamPlayer.new();_player.name = "Speech";add_child(_player)
@@ -81,7 +82,7 @@ func _process(delta: float) -> void:
 		if _ready_clips.has(_want): _player.stream = _ready_clips[_want];_want = "";_player.play()
 		elif _wait>2.0: _want = "";_env = ""
 	if _player.playing and not on(): stop()
-	var goal := DUCK if _player.playing else 0.0
+	var goal := minf(hush,DUCK if _player.playing else 0.0)
 	if _duck==goal: return
 	_duck = move_toward(_duck,goal,delta*(26.0 if goal<_duck else 12.0))
 	_level()

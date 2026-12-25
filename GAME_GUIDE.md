@@ -4,6 +4,14 @@ Last updated: **2026-12-23**. This is the current project handover for the owner
 
 ## After 1.3.8 (not yet in an APK)
 
+### Talking to NOVA (microphone)
+- The microphone button left of the health bars (key V on a computer) starts a conversation in English: `nova_mic.gd` (button, state, words, notes), `nova_ears.gd` (microphone → words on a low-priority thread), `nova_talk.gd` (what she understands and answers). She listens again after every answer until the player is silent for 6.5 s, taps again, opens a menu or leaves the app.
+- Everything is offline. `addons/nova_ears` is a small GDExtension in C (`tools/nova_ears`, `build.sh`, no NDK) over sherpa-onnx; the model in `audio/ears` (43 MB) is copied to `user://ears/` at the first tap, loaded only then and dropped after 100 s without talk. No sound is saved or sent.
+- The APK therefore asks for RECORD_AUDIO at the first tap, `audio/driver/enable_input` is on and the export presets include `audio/ears/*`.
+- Answers: every topic has `ask` patterns and voiced `say` lines; story topics with `from` replace the earlier version once that chapter is reached, so she never spoils it. "What should I do now" gives the chapter step, side, distance and the light arrow. New lines need `tools/generate_voices.py`.
+- After 5½ quiet minutes she says something by herself.
+- Test: `nova_talk_smoke` (with `NOVA_EARS_LIB`, `NOVA_EARS_WAVS` and `LD_LIBRARY_PATH` also the ears; wav names are `NN-topic.wav`).
+
 - **Hitches**: everything a fight draws for the first time (cuts, rock pits, blood mark) and every mesh read back from the GPU (lawns, tree meshes through `scripts/mesh_reader.gd`) is prepared behind the loading picture by `first_look.gd _prepare()`. Sea-bed collision is built from the arrays already in memory. Distant animals think every 1/2/4/6 frames.
 - **Air tank**: `survival_progression.gd _update_back_tank()` hangs it on the chest bone after the skeleton update, further out and with wider straps over the suit (`TANK_BACK_OFFSET`, `TANK_SUIT_DEPTH`).
 - **Dive check** (`dive_kit.gd`, `dive_card.gd`): counts what is packed. TAKE moves an owned item and lights up its quick slot; MAKE opens CRAFT at the missing thing and lights the button to touch (`touch_guide.gd`, reusable). When it is made, it goes into a quick slot and the list returns.

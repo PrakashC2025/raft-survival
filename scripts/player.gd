@@ -331,6 +331,7 @@ func _ready() -> void:
 	var director:=preload("res://scripts/robot_director.gd").new();director.name="RobotDirector";add_child(director)
 	var tapes:=preload("res://scripts/recordings.gd").new();tapes.name="Recordings";tapes.player=self;add_child(tapes);tapes.restore_state(Inventory.loaded_meta.get("recordings",{}))
 	$CanvasLayer.add_child(preload("res://scripts/nova_panel.gd").new())
+	$CanvasLayer.add_child(preload("res://scripts/nova_mic.gd").new())
 	add_child(preload("res://scripts/robot_workshop.gd").new())
 	var robot_army:=preload("res://scripts/robot_army.gd").new();robot_army.name="RobotArmy";add_child(robot_army)
 	var army_bar:=preload("res://scripts/army_bar.gd").new();army_bar.player=self;$CanvasLayer.add_child(army_bar);$CanvasLayer.move_child(army_bar,0)

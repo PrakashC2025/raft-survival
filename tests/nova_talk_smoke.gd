@@ -1,0 +1,97 @@
+extends SceneTree
+## Talking to NOVA: what she understands, that she answers with voiced lines,
+## the way to things, the microphone button and, where the library is there,
+## the ears themselves (NOVA_EARS_LIB=…/libsherpa-onnx-c-api.so).
+var checks := 0
+var failures := 0
+func _initialize() -> void: run.call_deferred()
+func check(ok: bool, what: String) -> void:
+	checks += 1
+	if ok: print("PASS: "+what)
+	else: failures += 1;push_error("FAIL: "+what)
+
+const SAID := {
+	"okay":"okay","it's okay":"okay","i will do":"will_do","good":"good","good job nova":"praise","thank you so much":"thanks",
+	"hello nova":"hello","how are you nova":"how_are_you","i am so lonely":"lonely","tell me a joke":"joke","who are you":"who_nova",
+	"what should i do now":"next","where should we go next":"next","nova what do we do now please":"next","where are we now":"where_we",
+	"why are we here":"why_here","what happened to the world":"why_here","who is mira":"mira","who is eon":"aeon","where is reef aisle":"isle_reef",
+	"where is my raft":"isle_home","how do i fly the suit":"suit","i am hungry":"food","i am thirsty":"water","where can i find metal":"metal",
+	"how do i make a spear":"craft","is it safe here":"danger","what time is it":"time","what is this":"this","i'm scared":"scared",
+	"what did you say":"again","will we survive":"ending","what is the capital of france":"","i love you nova":"love","be quiet":"bye",
+	"how do i kill the big robots":"beat_robots","am i hurt":"state","will it rain today":"weather","good night nova":"tired","are you there nova":"hello",
+	"o o k":"okay","'s good":"good","ular good":"good","not good":"","how is my health":"state","where is the volcano":"isle_volcano","can i eat this":"this","yes":"yes","no":"no","i am fine":"fine_me","tell me the story":"why_here",
+}
+
+func run() -> void:
+	if not OS.get_user_data_dir().contains("MobileTests"): quit(2);return
+	root.size = Vector2i(1280,720);root.get_node("Inventory").new_game_reset(true);root.get_node("Stats").enabled = false
+	change_scene_to_file("res://scenes/main.tscn");await scene_changed
+	var player: Node = get_first_node_in_group("player")
+	for frame in 3000:
+		await process_frame
+		if player.restoration_complete: break
+	player.get_node("Cinematics").allow = false
+	var mic: Control = player.get_node("CanvasLayer/NovaMic");var talk: RefCounted = mic.talk;var progress: Node = player.get_node("SurvivalProgression")
+	var voices: Node = player.get_node("CanvasLayer/CombatHUD").voices
+	for words in SAID:
+		var found: String = talk.find(words,progress)
+		check(found==SAID[words],"\"%s\" is understood as %s (%s)"%[words,SAID[words],found])
+	var mute := 0;var total := 0
+	for id in talk.TOPICS:
+		for line in talk.TOPICS[id].say: total += 1;mute += int(voices.find("NOVA",line).is_empty())
+	for bank in [talk.LOST,talk.AT_SEA,talk.FAR,talk.HOURS,talk.SKY,talk.MUSINGS,talk.NOW.values(),talk.HERE.values(),talk.WAY.values(),talk.BODY.values(),talk.ALARM.values(),[talk.DEAF,talk.WAKING,talk.NO_MIC,talk.FIGHTING,talk.ARROW,talk.BELOW,talk.CALM,talk.LISTED,talk.RECIPE]]:
+		for line in bank: total += 1;mute += int(voices.find("NOVA",line).is_empty())
+	check(mute==0,"Each of her %d lines has a voice (%d without)"%[total,mute])
+	for chapter in progress.CHAPTERS: check(talk.NOW.has(chapter[0]),"She can say the step of "+str(chapter[0]))
+	var empty := 0
+	for id in talk.TOPICS:
+		var told: Dictionary = talk.reply(str(talk.TOPICS[id].ask[0]).trim_prefix("="),player)
+		if told.lines.is_empty() or str(told.lines[0]).is_empty(): empty += 1;print("EMPTY ",id)
+	check(empty==0,"Every topic gives an answer")
+	talk.reply("tell me a joke",player);var one: Array = talk.said.duplicate()
+	check(talk.reply("say that again",player).lines==one,"She can say it again")
+	check(talk.reply("another joke",player).lines!=one,"The next joke is another one")
+	var recipe: Dictionary = talk.reply("how do i make a spear",player)
+	check("Spear" in recipe.note and "/" in recipe.note,"A recipe is written down (%s)"%recipe.note)
+	var level: int = progress.level;progress.level = 19
+	check(talk.find("who is aeon",progress)=="aeon_truth" and talk.find("why are we here",progress)=="why_here_truth","After the truth she tells the truth")
+	progress.level = level;check(talk.find("who is aeon",progress)=="aeon","Before it she gives nothing away")
+	var forward: Vector3 = -(player.camera as Camera3D).global_basis.z;forward.y = 0;forward = forward.normalized()
+	check(talk._way(player,player.global_position+forward*40.0)[0]==talk.WAY.ahead and talk._way(player,player.global_position+forward.rotated(Vector3.UP,PI*.5)*400.0)==[talk.WAY.left,talk.FAR[3]],"She says on which side and how far a thing is")
+	player.get_node("CanvasLayer/MobileControls").force_show = true
+	for frame in 20: await process_frame
+	var overlay: Node = player.get_node("CanvasLayer/SurvivalHUD")
+	check(mic.button.has_area() and not mic.button.intersects(overlay._pause_btn_rect) and Rect2(Vector2.ZERO,mic.size).encloses(mic.button),"The microphone sits free in the corner (%s)"%mic.button)
+	check(overlay.claims_touch(mic.button.get_center()),"Its touch does not turn the view")
+	mic.on = true;mic.answer("what should i do now")
+	check(player.get_node("CanvasLayer/CombatHUD").talking() and mic.note.length()>0,"A heard question is answered aloud");mic.end()
+	if OS.has_environment("NOVA_EARS_LIB"): await ears(mic,talk,progress)
+	print("NOVA TALK: %d checks, %d failures"%[checks,failures]);quit(1 if failures else 0)
+
+func ears(mic: Control, talk: RefCounted, progress: Node) -> void:
+	var hearing: Node = mic.ears;hearing.prepare()
+	for frame in 3600:
+		await process_frame
+		if hearing.loaded: break
+		OS.delay_msec(4)
+	check(hearing.loaded,"The ears open")
+	var folder := OS.get_environment("NOVA_EARS_WAVS");if folder.is_empty(): return
+	var right := 0;var all := 0
+	for file in DirAccess.get_files_at(folder):
+		if not file.ends_with(".wav"): continue
+		var wav := AudioStreamWAV.load_from_file(folder.path_join(file));var pcm := wav.data;var samples := PackedFloat32Array()
+		var step := wav.mix_rate/16000.0
+		for index in int(pcm.size()/2/step): samples.append(pcm.decode_s16(int(index*step)*2)/32768.0)
+		samples.resize(samples.size()+12000)
+		var got := [""];var done := [false];hearing.heard.connect(func(text: String) -> void: got[0] = text;done[0] = true,CONNECT_ONE_SHOT)
+		var began := Time.get_ticks_msec();hearing.listen(false)
+		if all%2==0: hearing.feed(samples,true)
+		else:                                   # the way the microphone gives it: stereo at the mixer's rate, in pieces
+			var rate := AudioServer.get_mix_rate()/16000.0;var frames := PackedVector2Array()
+			for index in int(samples.size()*rate)-2: frames.append(Vector2.ONE*lerpf(samples[int(index/rate)],samples[mini(int(index/rate)+1,samples.size()-1)],fmod(index/rate,1.0)))
+			for from in range(0,frames.size(),1800): hearing.feed(frames.slice(from,from+1800))
+			hearing.feed(PackedFloat32Array(),true)
+		while not done[0] and Time.get_ticks_msec()-began<8000: await process_frame;OS.delay_msec(5)
+		var want := file.get_basename().get_slice("-",1);var found: String = talk.find(got[0],progress);all += 1;right += int(found==want)
+		print("HEARD %s -> \"%s\" -> %s%s"%[file,got[0],found,"" if found==want else "   <<<"])
+	check(right>=all*.8,"Spoken sentences are understood (%d of %d)"%[right,all])

@@ -1,0 +1,17 @@
+[configuration]
+
+entry_symbol = "nova_ears_init"
+compatibility_minimum = "4.4"
+reloadable = false
+
+[libraries]
+
+linux.x86_64 = "libnova_ears.linux.so"
+android.arm64 = "libnova_ears.android.so"
+
+[dependencies]
+
+android.arm64 = {
+	"libsherpa-onnx-c-api.so" : "",
+	"libonnxruntime.so" : ""
+}

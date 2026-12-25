@@ -28,7 +28,7 @@ CAST = {
     "STATIC": (12, 0.94, 0.97, "static"),
 }
 SPARE = [2, 9, 11, 13, 15, 17, 18, 20, 22, 23, 24, 25]     # anyone the story adds later
-SAY_AS = {"AEON": "Eon", "NOVA": "Nova", "KAVAL": "Kaval", "Guardian 01": "Guardian zero one", "·": ","}
+SAY_AS = {"Drifthorn": "Drift horn", "medkit": "med kit", "AEON": "Eon", "NOVA": "Nova", "KAVAL": "Kaval", "Guardian 01": "Guardian zero one", "·": ","}
 SAD = ("mother", "cannot return", "lonely", "forty days", "stopped believing", "gone", "stay with me", "drowned", "small again")
 CALM = ("rest", "heart is slower", "stars", "lamp", "healing", "shining", "listen", "just... look", "do not worry")
 ALARM = ("don't stand still", "careful", "inbound", "defend", "leave", "keep them off", "danger", "stay clear", "do not swim")
