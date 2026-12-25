@@ -15,6 +15,8 @@ func _ready() -> void:
 func _showing() -> bool:
 	if _missions==null or str(_missions.card_title).is_empty() or _missions.underground(): return false
 	if player.build_mode or is_instance_valid(player.get("_editing")) or _missions.blocked(): return false
+	var army := player.get_node_or_null("RobotArmy")
+	if army!=null and army.war!=null and army.war.running: return false   # the battle speaks from the same corner
 	return get_tree().get_nodes_in_group("titan").is_empty()
 
 func _process(_delta: float) -> void:

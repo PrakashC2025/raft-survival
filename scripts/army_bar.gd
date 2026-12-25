@@ -69,7 +69,8 @@ func _refresh() -> void:
 	_place(_main,Vector2(column,152.0*_scale+u+gap),Vector2.ONE*u)
 	_place(_home,Vector2(column-u-gap,152.0*_scale+u+gap),Vector2.ONE*u)
 	var suit: bool = Inventory.has("Exo Suit",1)
-	var count: int = 2+army.robots.size();var show_row: bool = open and _main.visible
+	var count: int = 2+army.robots.size();# A chapter title or a warning uses the same place: the row waits for it.
+	var show_row: bool = open and _main.visible and army.hud()._card_left<=0.0 and army.hud()._banner_left<=0.0
 	var wide := 66.0*_scale;var row: float = count*wide+(count-1)*8.0*_scale
 	var left := clampf(size.x*.5-row*.5,size.x*.24,maxf(size.x*.24,column-u-gap*2.0-row));var top := 150.0*_scale
 	for index in _units.size():
