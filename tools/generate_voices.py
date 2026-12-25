@@ -41,6 +41,16 @@ STR = r'"((?:[^"\\]|\\.)*)"'
 def plain(raw): return ast.literal_eval('"' + raw + '"')
 
 
+EXTRA = []                  # --with DIR: other working trees whose scripts replace the files of this one
+def script_files():
+    files = {}
+    for root in [ROOT] + EXTRA:
+        for path in glob.glob(os.path.join(root, "scripts", "*.gd")):
+            files[os.path.basename(path)] = path
+    # The story first, so that a stopped run has the lines that matter most.
+    return [files[n] for n in sorted(files, key=lambda n: ({"story_radio.gd": 0, "nova_advice.gd": 1, "nova_robot.gd": 2}.get(n, 9), n))]
+
+
 def lines():
     """Every [who, text] the game can say; a text that goes on at run time is kept up to the join."""
     found, partial = {}, []
@@ -50,7 +60,7 @@ def lines():
         if "%s" in text or "%d" in text: partial.append((who, text)); return
         if rest.lstrip().startswith("+"): partial.append((who, text))
         found[(who, text)] = True
-    for path in sorted(glob.glob(os.path.join(ROOT, "scripts", "*.gd"))):
+    for path in script_files():
         code = open(path, encoding="utf-8").read()
         name = os.path.basename(path)
         for m in re.finditer(r'\[\s*(?:\d+\s*,\s*)?"([A-Z][A-Z ]*)"\s*,\s*' + STR + r'\s*\]', code):
@@ -215,8 +225,8 @@ def make(job):
 
 
 def main():
-    a = argparse.ArgumentParser(); a.add_argument("--model"); a.add_argument("--jobs", type=int, default=2); a.add_argument("--list", action="store_true")
-    a = a.parse_args(); found, partial = lines()
+    a = argparse.ArgumentParser(); a.add_argument("--model"); a.add_argument("--jobs", type=int, default=2); a.add_argument("--list", action="store_true"); a.add_argument("--with", dest="extra", action="append", default=[])
+    a = a.parse_args(); EXTRA.extend(a.extra); found, partial = lines()
     print(len(found), "lines;", len(partial), "are finished at run time (only the fixed start is spoken):")
     for who, text in partial: print("   ", who, "|", text)
     if a.list:
@@ -229,6 +239,7 @@ def main():
         if key not in want: del index[key]
     for file in os.listdir(OUT):
         if re.fullmatch(r"[0-9a-f]{12}\.ogg(\.import)?|.*\.tmp", file) and file[:12] not in want: os.remove(os.path.join(OUT, file))
+    # A clip made by a run that was stopped before it wrote the list is made again.
     todo = [(w, t, a.model, OUT) for k, (w, t) in want.items() if k not in index or not os.path.exists(os.path.join(OUT, k + ".ogg"))]
     extra_words(a.model, [t for _, t in found])
     print(len(todo), "to make", flush=True); peak = 0; total = 0
@@ -236,7 +247,7 @@ def main():
         for i, got in enumerate(pool.map(make, todo)):
             if got is None: print("no words:", todo[i][1]); continue
             index[got[0]] = [got[1], got[2]]; peak = max(peak, got[3]); total += got[1]
-            if i % 20 == 19: json.dump(index, open(path, "w"), separators=(",", ":"), sort_keys=True); print(i + 1, "done", flush=True)
+            if i % 6 == 5: json.dump(index, open(path, "w"), separators=(",", ":"), sort_keys=True); print(i + 1, "done", flush=True)
     json.dump(index, open(path, "w"), separators=(",", ":"), sort_keys=True)
     size = sum(os.path.getsize(os.path.join(OUT, k + ".ogg")) for k in index)
     print(f"{len(index)} clips, {sum(v[0] for v in index.values()):.0f} s, {size / 1e6:.2f} MB; new: {total:.0f} s, highest peak {peak:.2f}")

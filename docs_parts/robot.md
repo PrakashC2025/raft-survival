@@ -6,7 +6,7 @@
 
 **Bag** Item `Nova`. "Carry in bag" needs room and says so if there is none. USE it, or the panel's "Let NOVA out". If the item is dropped, stored or duplicated NOVA comes out by itself; there is always exactly one. While carried the lens shows the paper notes.
 
-**Ask NOVA** `scripts/nova_panel.gd` + `nova_advice.gd`: round button on the left edge, a short tap on NOVA, or N. The world goes on, controls rest. Uses `StoryMissions.guide()` -> `{title, step, how, missing, where}` when it exists, otherwise the chapter text and `SurvivalProgression.objective()`.
+**Ask NOVA** `scripts/nova_panel.gd` + `nova_advice.gd`: round button on the left edge, a short tap on NOVA, or N. The world goes on, controls rest. Uses `StoryMissions.guide()` -> `{title, step, how, missing, place}` when it exists, otherwise the chapter text and `SurvivalProgression.objective()`.
 
 **Recordings** `scripts/recordings.gd`, `recording_player.gd`: opening film, one per chapter reached (from progress, so old saves have them), one per great machine beaten. A 320x180 picture of the moment is read back asynchronously and packed on a worker into `user://recordings/`; without one the arrival still is used. Pictures are shared by all saves on the phone.
 

@@ -64,7 +64,7 @@ static func food(player: Node) -> Dictionary:
 	return _answer("YES · SAFE",("%s is good to %s. %s"%[item,"drink" if drink else "eat",parts])+("" if bonus.is_empty() else "\n"+bonus),"good",SAFE[1 if drink else 0])
 
 ## The story part answers through StoryMissions.guide() where it exists:
-## {title, step, how, missing, where}. Before that, the chapter's own words.
+## {title, step, how, missing, place}. Before that, the chapter's own words.
 static func guide(player: Node) -> Dictionary:
 	var story := player.get_node_or_null("StoryMissions")
 	if story!=null and story.has_method("guide"):
@@ -92,7 +92,8 @@ static func next_step(player: Node) -> Dictionary:
 	for key in ["step","how"]:
 		var words := _words(told.get(key))
 		if not words.is_empty() and not rows.has(words): rows.append(words)
-	if not _words(told.get("where")).is_empty(): rows.append("Where: "+_words(told.where))
+	var place := _words(told.get("place")) if not told.get("where") is String else str(told.where)
+	if not place.is_empty(): rows.append("Where: "+place+". The mark in the picture shows the way.")
 	if not _words(told.get("missing")).is_empty(): rows.append("Still missing: "+_words(told.missing))
 	return _answer(_words(told.get("title")),"\n".join(rows),"warn" if not urgent.is_empty() else "info",str(NEEDY[urgent[0]]) if not urgent.is_empty() else NEXT)
 
