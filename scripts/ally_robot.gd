@@ -99,7 +99,7 @@ func rebuild(share: float, at: Vector3) -> void:
 func can_power() -> bool: return power_left<=0.0 and alive()
 func shoot(at: Vector3) -> void:
 	if _wait>0.0 or not alive() or dome>0.0 and kind!="Shell": return
-	_wait = float(spec().wait)*(1.0 if driven else 1.25)
+	_wait = float(spec().wait)*(1.0 if driven else 1.9)
 	var spots: Array = spec().muzzles
 	_side = (_side+1)%spots.size()
 	var from := global_transform*(spots[_side] as Vector3)

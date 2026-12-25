@@ -73,14 +73,16 @@ func lacks() -> PackedStringArray:
 	if Stats.health<45.0: out.append("HEAL FIRST")
 	return out
 
+static func _sentence(text: String) -> String: return text.left(1).to_upper()+text.substr(1).to_lower()
+
 func guide() -> Dictionary:
 	var short := lacks();var step := "";var how := ""
-	if running: step = "Beat wave %d of %d: %s"%[wave+1,KINDS.WAVES.size(),str(KINDS.WAVES[wave].title).capitalize()];how = str(KINDS.WAVES[wave].tip).capitalize()
-	elif not short.is_empty(): step = str(short[0]).capitalize();how = "Open CRAFT and make a robot from Robot Scrap, Metal and a Power Cell. It joins you by itself."
+	if running: step = "Beat wave %d of %d: %s"%[wave+1,KINDS.WAVES.size(),str(KINDS.WAVES[wave].title).capitalize()];how = _sentence(str(KINDS.WAVES[wave].tip))
+	elif not short.is_empty(): step = _sentence(str(short[0]));how = "Open CRAFT and make a robot from Robot Scrap, Metal and a Power Cell. It joins you by itself."
 	elif not near(): step = "Sail or fly to "+ISLE;how = "The machine fleet gathers over the water there. Your robots come with you."
 	else: step = "Get ready: the fleet is coming";how = "SQUAD gives orders and lets you fly a robot or send your suit out alone."
 	var at := spot()
-	return {"title":CHAPTER,"step":step,"how":how,"missing":"" if short.is_empty() else str(short[0]).capitalize(),"where":at if at.is_finite() else null,"place":ISLE,"node":island(),"near":float(island().get_meta("arrival_radius",20.0))+20.0 if island()!=null else 20.0,"progress":wave,"total":KINDS.WAVES.size()}
+	return {"title":CHAPTER,"step":step,"how":how,"missing":"" if short.is_empty() else _sentence(str(short[0])),"where":at if at.is_finite() else null,"place":ISLE,"node":island(),"near":float(island().get_meta("arrival_radius",20.0))+20.0 if island()!=null else 20.0,"progress":wave,"total":KINDS.WAVES.size()}
 
 # ------------------------------------------------------------------- battle
 func start(at: Vector3, test: bool = false) -> bool:
@@ -154,7 +156,7 @@ func may_attack(robot: Node3D) -> bool:
 	for other in alive():
 		if other==robot or other.species=="Hive": continue
 		if other.state in ["charge","hold","dive","burst"]: busy += 1;lances += int(other.species=="Lancer")
-	return busy<2+int(wave>0)+int(wave>2) and not (robot.species=="Lancer" and lances>0)
+	return busy<2+int(wave>0)+int(wave>1)+int(wave>2) and not (robot.species=="Lancer" and lances>0)
 
 ## [ally or null, shoot at the body he left]
 func pick_target(robot: Node3D) -> Array:
@@ -179,7 +181,7 @@ func _process(delta: float) -> void:
 	if army.director().titan()!=null: return
 	var short := lacks()
 	if not short.is_empty():
-		if _told<=0.0: _told = 20.0;army.hud().say("NOVA","Their fleet is close. Not yet. "+", ".join(short).to_lower().capitalize()+".")
+		if _told<=0.0: _told = 20.0;army.hud().say("NOVA","Their fleet is close. Not yet. "+_sentence(", ".join(short))+".")
 		return
 	_wait -= step
 	if _wait<=0.0:
