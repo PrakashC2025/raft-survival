@@ -20,6 +20,12 @@ uniform sampler2D evening_panorama: source_color, filter_linear_mipmap, repeat_e
 uniform float evening_blend: hint_range(0.0, 1.0) = 0.0;
 uniform float evening_rotation = 0.0;
 uniform vec2 panorama_cloud_position = vec2(0.0);
+// Slow turn of each photograph (day, morning, evening, night) in revolutions.
+// The whole sheet turns, horizon included, so nothing stretches over a session.
+uniform vec4 pano_drift = vec4(0.0);
+// x: clock 0..1 that loops without a jump, y: how alive the clouds are (0 = one
+// sample, 1 = two), z: wind direction.
+uniform vec3 cloud_motion = vec3(0.0, 0.0, 1.0);
 
 group_uniforms calm_night;
 uniform bool calm_night_enabled = false;
@@ -414,7 +420,62 @@ vec3 shooting_stars(vec3 direction, float sky_time) {
 	return light;
 }
 
-vec3 render_sky(vec3 world_pos, vec3 clouds_pos, vec3 sun_pos, vec3 moon_pos, float p_time) {
+// Where to look in the photograph so its clouds drift, billow and re-form.
+// uv.xy and uv.zw are two moments of the same flow, half a cycle apart; each is
+// swapped while it is invisible. blend.x mixes them, blend.y is light moving over
+// the clouds, blend.z the mip. Everything is bounded: the picture never tears.
+void cloud_flow(vec3 dir, float drift, float life, bool coarse, out vec4 uv, out vec3 blend) {
+	float up = clamp(dir.y, 0.0, 1.0);
+	vec2 p = dir.xz / (up + 0.25); // the flat cloud ceiling, seen in perspective
+	float t = cloud_motion.x * TAU;
+	// Whole numbers of turns per loop of the clock keep the loop seamless.
+	vec4 a = sin(vec4(dot(p, vec2(5.1, 3.3)), dot(p, vec2(-3.7, 6.1)), dot(p, vec2(8.3, -5.9)), dot(p, vec2(6.7, 9.1)))
+		+ t * vec4(23.0, -19.0, 37.0, 31.0));
+	vec4 b = sin(vec4(dot(p, vec2(19.0, 11.0)), dot(p, vec2(-13.0, 23.0)), dot(p, vec2(27.0, -17.0)), dot(p, vec2(15.0, 29.0)))
+		+ a.yzwx * 1.3 + t * vec4(47.0, -41.0, 59.0, 53.0));
+	float open_sky = smoothstep(0.02, 0.30, up);
+	float zenith = 1.0 - smoothstep(0.90, 0.995, up);
+	vec2 billow = (a.xy + a.zw * 0.6 + b.xy * 0.45 + b.zw * 0.3) * vec2(0.00055, 0.00075) * open_sky;
+	// High thin cloud outruns the sheet, the far low banks lag behind it, and
+	// the tops of the cumulus rise.
+	vec2 flow = vec2(mix(-0.0010, 0.0032, smoothstep(0.05, 0.60, up)) * cloud_motion.z,
+		0.0026 * smoothstep(0.06, 0.28, up) * (0.7 + 0.3 * a.w)) * smoothstep(0.0, 0.06, up);
+	float f = fract(cloud_motion.x * 60.0 + a.x * 0.22 + b.y * 0.10);
+	vec2 moments = vec2(f, fract(f + 0.5)) - 0.5;
+	vec2 base = vec2(0.5 + atan(dir.z, dir.x) * INV_TAU + drift, acos(clamp(dir.y, -1.0, 1.0)) * INV_PI);
+	billow.y *= zenith;
+	flow.y *= zenith;
+	base += billow;
+	uv = vec4(base + flow * moments.x * life, base + flow * moments.y * life);
+	blend.x = smoothstep(0.2, 0.8, abs(moments.x) * 2.0);
+	blend.y = (a.y * 0.6 + a.w * 0.4) * open_sky;
+	// The photographs are magnified on screen except round the zenith.
+	blend.z = coarse ? 3.0 : max(0.0, log2(0.42 / max(sqrt(max(1.0 - dir.y * dir.y, 0.0)), 0.01)));
+}
+
+// One look at a panorama, its left and right edges softened into each other.
+vec4 pano_look(sampler2D photo, vec2 uv, float lod) {
+	uv.x = fract(uv.x);
+	vec4 seen = textureLod(photo, uv, lod);
+	float edge = min(uv.x, 1.0 - uv.x);
+	if (edge < 0.018) {
+		seen = mix(seen, textureLod(photo, vec2(1.0 - uv.x, uv.y), lod), 0.5 * (1.0 - smoothstep(0.0, 0.018, edge)));
+	}
+	return seen;
+}
+
+vec4 living_photo(sampler2D photo, vec4 uv, vec3 blend, float life) {
+	vec4 seen = pano_look(photo, uv.xy, blend.z);
+	if (life > 0.001) {
+		seen = mix(seen, pano_look(photo, uv.zw, blend.z), blend.x);
+	}
+	// Sun and shade pass softly over grey and white cloud, hardly over blue sky.
+	float cloud = min(seen.r, min(seen.g, seen.b)) / max(max(seen.r, max(seen.g, seen.b)), 0.001);
+	seen.rgb *= 1.0 + blend.y * 0.055 * smoothstep(0.15, 0.75, cloud);
+	return seen;
+}
+
+vec3 render_sky(vec3 world_pos, vec3 clouds_pos, vec3 sun_pos, vec3 moon_pos, float p_time, float life, bool coarse) {
 	vec3 col = vec3(0.0);
 
 	vec4 angle_mult;
@@ -440,22 +501,19 @@ vec3 render_sky(vec3 world_pos, vec3 clouds_pos, vec3 sun_pos, vec3 moon_pos, fl
 	float night_lift = 1.0 - smoothstep(-0.30, -0.02, sun_pos.y);
 	col.rgb += vec3(0.016, 0.024, 0.055) * night_lift;
 
-	if (daylight_panorama_blend > 0.001) {
-		// Advect the upper cloud field while pinning the horizon/colour gradient.
-		float cloud_drift = panorama_cloud_position.x * .012 * smoothstep(.045,.20,world_pos.y);
-		vec2 day_uv = vec2(fract(0.5 + atan(world_pos.z, world_pos.x) * INV_TAU + evening_rotation + cloud_drift), acos(clamp(world_pos.y, -1.0, 1.0)) * INV_PI);
-		vec3 day_photo = texture(afternoon_panorama, day_uv).rgb;
-		if (morning_panorama_blend > 0.001) {
-			day_photo = mix(day_photo, texture(morning_panorama, day_uv).rgb, morning_panorama_blend);
-		}
-		float edge = min(day_uv.x, 1.0 - day_uv.x);
-		if (edge < 0.018) {
-			vec2 other_uv = vec2(1.0 - day_uv.x, day_uv.y);
-			vec3 other_edge = texture(afternoon_panorama, other_uv).rgb;
-			if (morning_panorama_blend > 0.001) {
-				other_edge = mix(other_edge, texture(morning_panorama, other_uv).rgb, morning_panorama_blend);
-			}
-			day_photo = mix(day_photo, other_edge, 0.5 * (1.0 - smoothstep(0.0, 0.018, edge)));
+	if (daylight_panorama_blend > 0.001 && evening_blend < 0.999) {
+		vec4 flow_uv;
+		vec3 flow_blend;
+		cloud_flow(world_pos, pano_drift.x, life, coarse, flow_uv, flow_blend);
+		vec4 morning_uv = flow_uv + vec4(pano_drift.y - pano_drift.x, 0.0, pano_drift.y - pano_drift.x, 0.0);
+		vec3 day_photo;
+		if (morning_panorama_blend < 0.001) {
+			day_photo = living_photo(afternoon_panorama, flow_uv, flow_blend, life).rgb;
+		} else if (morning_panorama_blend > 0.999) {
+			day_photo = living_photo(morning_panorama, morning_uv, flow_blend, life).rgb;
+		} else {
+			day_photo = mix(living_photo(afternoon_panorama, flow_uv, flow_blend, life).rgb,
+				living_photo(morning_panorama, morning_uv, flow_blend, life).rgb, morning_panorama_blend);
 		}
 		col = mix(col, day_photo, daylight_panorama_blend * smoothstep(-0.1, 0.015, world_pos.y));
 	}
@@ -578,17 +636,15 @@ vec3 render_sky(vec3 world_pos, vec3 clouds_pos, vec3 sun_pos, vec3 moon_pos, fl
 	}
 	if (calm_night > 0.001 && world_pos.y > 0.0) {
 		// Soft moonlit clouds drift independently over the simple navy sky.
-		vec2 cloud_uv = vec2(fract(night_uv.x + panorama_cloud_position.x * 0.030), night_uv.y);
-		vec4 cloud_layer = texture(night_clouds, cloud_uv);
-		float edge = min(cloud_uv.x, 1.0 - cloud_uv.x);
-		if (edge < 0.018) {
-			cloud_layer = mix(cloud_layer, texture(night_clouds, vec2(1.0 - cloud_uv.x, cloud_uv.y)),
-				0.5 * (1.0 - smoothstep(0.0, 0.018, edge)));
-		}
+		vec4 flow_uv;
+		vec3 flow_blend;
+		cloud_flow(world_pos, 0.18 + pano_drift.w, life, coarse, flow_uv, flow_blend);
+		vec4 cloud_layer = living_photo(night_clouds, flow_uv, flow_blend, life);
 		vec3 cloud_light = cloud_layer.rgb * mix(0.28, 0.65, pow(max(dot(world_pos, moon_pos), 0.0), 4.0));
 		// Thin the photograph into a few feathered patches, keeping most sky
-		// clear. The coverage mask travels with the same cloud wind offset.
-		float cloud_noise = texture(cirrus_texture, fract(cloud_uv * vec2(4.0, 2.0))).r;
+		// clear. The mask slides slowly past the clouds, so patches form and thin.
+		vec2 mask_uv = (night_uv + vec2(pano_drift.w, 0.0)) * vec2(4.0, 2.0) + vec2(cloud_motion.x * cloud_motion.z, 0.0);
+		float cloud_noise = textureLod(cirrus_texture, fract(mask_uv), 0.0).r;
 		float cloud_threshold = mix(0.78, 0.28, night_cloud_coverage);
 		float sparse_clouds = smoothstep(cloud_threshold, cloud_threshold + 0.20, cloud_noise);
 		float opacity = cloud_layer.a * sparse_clouds * calm_night * horizonBlendCumulus * (1.0 - halo * 0.85);
@@ -703,21 +759,14 @@ void sky() {
 	vec3 moon_pos = normalize(transpose(moon_matrix) * vec3(0.0, 0.0, 1.0));
 
 	if (sky_visible) {
-		col = render_sky(world_pos, clouds_pos, sun_pos, moon_pos, current_time);
+		// Light probes need one blurred look; Battery Saver sets the uniform to 0.
+		float life = AT_CUBEMAP_PASS ? 0.0 : cloud_motion.y;
+		col = render_sky(world_pos, clouds_pos, sun_pos, moon_pos, current_time, life, AT_CUBEMAP_PASS);
 		if (evening_blend > 0.001) {
-			vec2 evening_uv = vec2(0.5 + atan(world_pos.z, world_pos.x) * INV_TAU + evening_rotation,
-				acos(clamp(world_pos.y, -1.0, 1.0)) * INV_PI);
-			// SkyDome's unwrapped cloud offset avoids a visible jump when its
-			// wrapped cirrus UVs or shader TIME restart.
-			evening_uv.x += panorama_cloud_position.x * .012 * smoothstep(.045,.20,world_pos.y);
-			evening_uv.x = fract(evening_uv.x);
-			vec3 golden_sky = texture(evening_panorama, evening_uv).rgb;
-			float seam_distance = min(evening_uv.x, 1.0 - evening_uv.x);
-			if (seam_distance < 0.018) {
-				// Soften the generated panorama's edge into one continuous sky.
-				vec3 opposite_edge = texture(evening_panorama, vec2(1.0 - evening_uv.x, evening_uv.y)).rgb;
-				golden_sky = mix(golden_sky, opposite_edge, 0.5 * (1.0 - smoothstep(0.0, 0.018, seam_distance)));
-			}
+			vec4 flow_uv;
+			vec3 flow_blend;
+			cloud_flow(world_pos, evening_rotation + pano_drift.z, life, AT_CUBEMAP_PASS, flow_uv, flow_blend);
+			vec3 golden_sky = living_photo(evening_panorama, flow_uv, flow_blend, life).rgb;
 			// Fade around the lower hemisphere so terrain/ocean reflections keep
 			// the existing atmospheric ground rather than a hard orange seam.
 			float sky_mask = smoothstep(-0.10, 0.015, world_pos.y);

@@ -602,8 +602,8 @@ func _push_sky_reflection() -> void:
 	_mat.set_shader_parameter("pano_day_blend", _shader_float(sky_mat, "daylight_panorama_blend"))
 	_mat.set_shader_parameter("pano_morning_blend", _shader_float(sky_mat, "morning_panorama_blend"))
 	_mat.set_shader_parameter("pano_evening_blend", _shader_float(sky_mat, "evening_blend"))
-	var cloud: Variant = sky_mat.get_shader_parameter("panorama_cloud_position")
-	_mat.set_shader_parameter("pano_cloud_x", (cloud as Vector2).x if cloud is Vector2 else 0.0)
+	var drift: Variant = sky_mat.get_shader_parameter("pano_drift")
+	_mat.set_shader_parameter("pano_drift", drift if drift is Vector4 else Vector4.ZERO)
 
 static func _shader_float(material: ShaderMaterial, parameter: String) -> float:
 	var value: Variant = material.get_shader_parameter(parameter)
