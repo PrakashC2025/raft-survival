@@ -1025,14 +1025,14 @@ def dolphin():
         if tag == "eye":
             return flat(srgb(14, 14, 18), p)
         x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
-        cape = mix(flat(srgb(58, 70, 82), p), srgb(74, 86, 98), fbm(p * 6, 1))
-        flank = mix(flat(srgb(122, 136, 146), p), srgb(140, 152, 160), fbm(p * 5, 2))
-        belly = flat(srgb(222, 222, 216), p)
+        cape = mix(flat(srgb(86, 100, 114), p), srgb(102, 116, 128), fbm(p * 6, 1))
+        flank = mix(flat(srgb(166, 178, 186), p), srgb(182, 192, 198), fbm(p * 5, 2))
+        belly = flat(srgb(240, 240, 234), p)
         if tag in ("fin", "tail"):
-            return mix(cape, srgb(46, 56, 66), smoothstep(.1, .35, x))
+            return mix(cape, srgb(78, 90, 102), smoothstep(.1, .35, x))
         wave = fbm(p * 4, 5) * .05
-        c = mix(belly, flank, smoothstep(-.115, -.045, y + .03 * np.sin(z * 3.2) + wave - .02))
-        c = mix(c, cape, smoothstep(.030, .105, y + .055 * np.cos(z * 3.6 + .5) + wave * .8))
+        c = mix(belly, flank, smoothstep(-.085, -.010, y + .03 * np.sin(z * 3.2) + wave - .02))
+        c = mix(c, cape, smoothstep(.060, .135, y + .055 * np.cos(z * 3.6 + .5) + wave * .8))
         smile = np.exp(-((y - (-.052 + .040 * np.clip((z + .98) / .14, 0, 1) ** 1.6)) / .0055) ** 2) * smoothstep(-.80, -.86, z)
         c = mix(c, srgb(34, 38, 44), smile * .85)
         c = mix(c, srgb(52, 62, 74), np.exp(-(((y + .008) / .030) ** 2)) * smoothstep(-1.04, -.98, z) * smoothstep(-.84, -.90, z) * .6)
@@ -1040,7 +1040,7 @@ def dolphin():
         scars = smoothstep(.86, .95, fbm(p * V(8, 30, 7), 9))
         return mix(mix(c, srgb(24, 26, 30), blow), srgb(168, 176, 182), scars * .35)
 
-    m.build(OUT, 512, paint, lambda p, n, tag: np.full(len(p), .05 if tag == "eye" else .24), lambda p, n, tag: fbm(p * 30, 4) * .0004)
+    m.build(OUT, 512, paint, lambda p, n, tag: np.full(len(p), .05 if tag == "eye" else .38), lambda p, n, tag: fbm(p * 30, 4) * .0004)
 
 
 def whale():

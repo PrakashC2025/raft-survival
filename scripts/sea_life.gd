@@ -55,6 +55,7 @@ var _snow: GPUParticles3D
 var _snow_paint: ShaderMaterial
 var _bubbles: GPUParticles3D
 var _silt: GPUParticles3D
+var _silt_paint: StandardMaterial3D
 var _ice: MeshInstance3D
 var _ice_paint: ShaderMaterial
 var _voice: AudioStreamPlayer3D
@@ -185,13 +186,13 @@ func _swim_dolphin(one: Dictionary, delta: float, far: bool) -> void:
 	if one.air:
 		velocity.y -= G*delta;at += velocity*delta;one.turn += one.spin*delta/maxf(.4,one.time)
 		if at.y<level-.1 and velocity.y<0.0:
-			one.air = false;one.turn = 0.0;_break_surface(at,velocity,.40,true)
+			one.air = false;one.turn = 0.0;_break_surface(at,velocity,.75,true)
 	else:
 		if one.get("rise",false):
 			var up := sqrt(2.0*G*float(one.high));var run := Vector3(velocity.x,0,velocity.z).normalized()*5.6
 			velocity = velocity.lerp(run+Vector3.UP*up,1.0-exp(-delta*4.5))
 			if at.y>level-.05:
-				velocity.y = up;one.air = true;one.rise = false;one["time"] = 2.0*up/G;_break_surface(at,velocity,.24,false)
+				velocity.y = up;one.air = true;one.rise = false;one["time"] = 2.0*up/G;_break_surface(at,velocity,.46,false)
 			elif at.y<_floor(at)+.8: velocity.y = absf(velocity.y)
 		else:
 			var side := _pod_way.cross(Vector3.UP);var slot: Vector3 = one.slot
@@ -224,7 +225,7 @@ func _swim_dolphin(one: Dictionary, delta: float, far: bool) -> void:
 
 func _break_surface(at: Vector3, velocity: Vector3, radius: float, loud: bool) -> void:
 	var effects := _effects()
-	if effects!=null and effects.surfaces!=null: effects.surfaces.splash(at,velocity*(1.1 if loud else .7),radius,false,2.2)
+	if effects!=null and effects.surfaces!=null: effects.surfaces.splash(at,velocity*(1.2 if loud else .9),radius,false,2.6)
 	_say_voice(_splashes,preload("res://scripts/contact_audio.gd").pick_action("entry" if loud else "fish_splash"),at,-3.0 if loud else -9.0,1.12)
 
 # -------------------------------------------------------------------- events
@@ -236,7 +237,7 @@ func _choose(depth: float) -> String:
 	if night>.55: can.append_array(["glow","glow"])
 	if night>.55 and bed>-16.0 and _reef_near(here): can.append_array(["spawning","spawning"])
 	if bed<-5.0 and depth>2.0: can.append_array(["seep","tremor"])
-	if _winter(here) and bed<-3.0: can.append_array(["brine","brine"])
+	if _winter(here) and bed<-3.0 and bed>-14.0 and depth<9.0: can.append_array(["brine","brine"])
 	var fresh := can.filter(func(kind: String) -> bool: return not _past.has(kind))
 	if fresh.is_empty(): fresh = can
 	return "" if fresh.is_empty() else fresh.pick_random()
@@ -261,7 +262,7 @@ func start(kind: String, where: Vector3 = Vector3.INF) -> bool:
 	if not EVENTS.has(kind) or event!="": return false
 	event = kind;_age = 0.0;_left = EVENTS[kind].seconds
 	_past.append(kind);if _past.size()>4: _past.pop_front()
-	_at = where if where.is_finite() else _ahead(15.0,0.0)
+	_at = where if where.is_finite() else _ahead(float({"bait_ball":9.0,"brine":6.0,"seep":9.0}.get(kind,15.0)),0.0)
 	match kind:
 		"bait_ball": _start_ball()
 		"whale": _start_whale()
@@ -271,7 +272,8 @@ func start(kind: String, where: Vector3 = Vector3.INF) -> bool:
 			_at.y = _floor(_at)+.05;_make_bubbles();_bubbles.global_position = _at;_bubbles.emitting = true
 			_say_voice(_voice,VOICES.gas,_at,-1.0)
 		"tremor":
-			_make_silt();_silt.global_position = Vector3(player.global_position.x,_floor(player.global_position)+.4,player.global_position.z)
+			_make_silt();var lit := lerpf(1.0,.22,_night());_silt_paint.albedo_color = Color(1.35*lit,1.18*lit,.88*lit)
+			_silt.global_position = Vector3(player.global_position.x,_floor(player.global_position)+.4,player.global_position.z)
 			_silt.emitting = true;_shaking = 6.0;_say_voice(_voice,VOICES.quake,player.global_position,3.0)
 			for school in get_tree().get_nodes_in_group("underwater_shoal"):
 				if (school as Node3D).global_position.distance_to(player.global_position)<60.0: school.alarm()
@@ -311,7 +313,7 @@ func _run_event(delta: float) -> void:
 				var force := smoothstep(0.0,2.0,_shaking)*.035
 				camera.h_offset = sin(_time*31.0)*force;camera.v_offset = sin(_time*37.0+1.0)*force
 			if _age>8.0: _silt.emitting = false
-		"brine": _ice_paint.set_shader_parameter("grown",smoothstep(0.0,34.0,_age)*smoothstep(0.0,5.0,_left))
+		"brine": _ice_paint.set_shader_parameter("grown",(.22+.78*smoothstep(0.0,26.0,_age))*smoothstep(0.0,5.0,_left))
 	if _left<=0.0: finish()
 
 func _make_whale() -> void:
@@ -425,15 +427,15 @@ func _make_silt() -> void:
 	var fade := Gradient.new();fade.set_color(0,Color(1,1,1,0));fade.set_color(1,Color(1,1,1,0));fade.add_point(.18,Color(1,1,1,.55));fade.add_point(.6,Color(1,1,1,.35))
 	var ramp := GradientTexture1D.new();ramp.gradient = fade;process.color_ramp = ramp;_silt.process_material = process
 	var quad := QuadMesh.new();quad.size = Vector2.ONE*4.2
-	var paint := StandardMaterial3D.new();paint.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX;paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	paint.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES;paint.vertex_color_use_as_albedo = true;paint.albedo_color = Color(.62,.55,.42);paint.albedo_texture = preload("res://textures/fx/smoke.png")
+	var paint := StandardMaterial3D.new();paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED;paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES;paint.vertex_color_use_as_albedo = true;paint.albedo_color = Color(1.35,1.18,.88);_silt_paint = paint;paint.albedo_texture = preload("res://textures/fx/smoke.png")
 	paint.particles_anim_h_frames = 2;paint.particles_anim_v_frames = 2;paint.proximity_fade_enabled = true;paint.proximity_fade_distance = 1.2
 	paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA;paint.distance_fade_min_distance = .8;paint.distance_fade_max_distance = 3.0
 	quad.material = paint;_silt.draw_pass_1 = quad;add_child(_silt)
 
 func _make_ice() -> void:
 	if _ice==null:
-		var tube := CylinderMesh.new();tube.top_radius = .42;tube.bottom_radius = .10;tube.height = 1.0;tube.radial_segments = 14;tube.rings = 24;tube.cap_top = false
+		var tube := CylinderMesh.new();tube.top_radius = .55;tube.bottom_radius = .17;tube.height = 1.0;tube.radial_segments = 14;tube.rings = 24;tube.cap_top = false
 		_ice_paint = ShaderMaterial.new();_ice_paint.shader = preload("res://shaders/brine_ice.gdshader")
 		_ice = MeshInstance3D.new();_ice.name = "BrineIcicle";_ice.mesh = tube;_ice.material_override = _ice_paint;_ice.visible = false;add_child(_ice)
 
@@ -441,7 +443,7 @@ func _start_ice() -> void:
 	_make_ice()
 	var top := _surface(_at)-.3;var bed := _floor(_at);var tall := maxf(1.5,top-bed)
 	_ice.global_position = Vector3(_at.x,top-tall*.5,_at.z);_ice.scale = Vector3(1,tall,1);_ice.custom_aabb = AABB(Vector3(-2,-.6,-2),Vector3(4,1.2,4));_ice.visible = true
-	_ice_paint.set_shader_parameter("grown",0.0)
+	_ice_paint.set_shader_parameter("grown",.22)
 
 # ------------------------------------------------------- jellyfish, residents
 const JELLIES := 12
