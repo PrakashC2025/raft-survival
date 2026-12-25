@@ -42,7 +42,7 @@ static func on() -> bool: return GameSettings.voices and GameSettings.volume>0.0
 
 func prepare(key: String) -> void:
 	if key.is_empty() or not on() or _ready_clips.has(key) or _asked.has(key): return
-	if ResourceLoader.load_threaded_request(FOLDER+key+".ogg","AudioStream")==OK: _asked[key] = true
+	if ResourceLoader.exists(FOLDER+key+".ogg") and ResourceLoader.load_threaded_request(FOLDER+key+".ogg","AudioStream")==OK: _asked[key] = true
 
 ## Starts now, or in the moment the loader is done. Never waits for it.
 func speak(speaker: String, key: String) -> void:
