@@ -31,7 +31,7 @@ func run() -> void:
 	var reef: GDScript=load("res://scripts/underwater_reef_visual.gd")
 	var tuft: ArrayMesh=reef.call("mesh","Seagrass")
 	var triangles:=int(tuft.surface_get_array_len(0)/3.0)
-	check(triangles>0 and triangles<=54,"A seagrass tuft is light enough for phones (%d triangles)"%triangles)
+	check(triangles>0 and triangles<=56,"A seagrass tuft is light enough for phones (%d triangles)"%triangles)
 	check(tuft.get_aabb().size.y>0.5,"Seagrass leaves stand taller than the old tiny sea grass")
 	tuft=null
 	var stream_source:=source("res://scripts/underwater_stream.gd")

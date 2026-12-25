@@ -893,7 +893,7 @@ func _button_icon_kind(b: Button) -> String:
 	if b == _btn_use:
 		if _use_caption in ["OPEN","CLOSE"]:return "door"
 		if _use_caption in ["EAT","DRINK","COLLECT WATER","FILTER WATER","WATER"]:return "meal" if _use_caption=="EAT" else "water"
-		if _use_caption in ["PLANT","HARVEST","CLEAR","COLLECT"]:return "hand"
+		if _use_caption in ["PLANT","HARVEST","CLEAR"] or _use_caption.begins_with("COLLECT"):return "hand"
 		if _use_caption in ["COOK","COOKING","COOK / COLLECT"]:return "cook"
 		if _use_caption.begins_with("LIGHT"):return "light"
 	if b == _btn_build:

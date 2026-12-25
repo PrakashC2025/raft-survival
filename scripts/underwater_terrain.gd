@@ -57,7 +57,9 @@ static func mesh_at_incremental(tile: Vector2i, tree: SceneTree) -> ArrayMesh:
 	for z in STEPS+1:
 		_append_row(arrays,Vector2(tile)*TILE,z)
 		if z%4==3:await tree.process_frame
-	return _commit_mesh(arrays)
+	var result:=_commit_mesh(arrays)
+	result.set_meta("solid",_solid(arrays))
+	return result
 
 static func _empty_arrays() -> Array:
 	var arrays:=[];arrays.resize(Mesh.ARRAY_MAX)
@@ -83,3 +85,12 @@ static func _append_row(arrays: Array, origin: Vector2, z: int) -> void:
 static func _commit_mesh(arrays: Array) -> ArrayMesh:
 	var result:=ArrayMesh.new();result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	return result
+
+## The same triangles for the physics, taken from the numbers at hand: reading
+## them back from the finished mesh stops a phone while the boat moves on.
+static func _solid(arrays: Array) -> ConcavePolygonShape3D:
+	var points: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX];var order: PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+	var faces:=PackedVector3Array();faces.resize(order.size())
+	for index in order.size():faces[index]=points[order[index]]
+	var shape:=ConcavePolygonShape3D.new();shape.set_faces(faces)
+	return shape

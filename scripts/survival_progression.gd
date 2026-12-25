@@ -58,13 +58,15 @@ var _refill_start := Vector3.ZERO
 var _back_tank: Node3D
 var _tank_rig: Skeleton3D
 var _tank_chest := -1
+var _tank_dressed := -1
 var _tank_spine := 0
 var _tank_neck := 0
 ## Worn cylinder: a little smaller than the crafted item so it spans the back
 ## from the hips to just under the head; pushed out half the torso depth
 ## plus the cylinder radius.
 const TANK_WORN_SCALE := .92
-const TANK_BACK_OFFSET := .175
+const TANK_BACK_OFFSET := .200
+const TANK_SUIT_DEPTH := .035
 var oxygen := 100.0
 var stamina := 100.0
 var wetness := 0.0
@@ -128,6 +130,7 @@ func _ready() -> void:
 		var chest := rig.find_bone("Chest")
 		if chest>=0:
 			_tank_rig=rig;_tank_chest=chest
+			rig.skeleton_updated.connect(_update_back_tank)
 			_tank_spine=maxi(rig.find_bone("Spine"),0);_tank_neck=maxi(rig.find_bone("Neck"),chest)
 			break
 
@@ -135,20 +138,25 @@ func _update_back_tank() -> void:
 	if not is_instance_valid(_back_tank): return
 	_back_tank.visible=diving_tank and player.cam_mode>=1
 	if not _back_tank.visible or not is_instance_valid(_tank_rig) or _tank_chest<0: return
-	# Sit the cylinder on the survivor's back, not inside the chest: the torso
-	# direction comes from the spine and neck bones (so it leans and swims with
-	# the body), the back direction from the body's facing, and the cylinder is
-	# pushed out by half the torso depth plus its own radius.
-	var chest := _tank_rig.global_transform * _tank_rig.get_bone_global_pose(_tank_chest)
-	var spine_pos := (_tank_rig.global_transform * _tank_rig.get_bone_global_pose(_tank_spine)).origin
-	var neck_pos := (_tank_rig.global_transform * _tank_rig.get_bone_global_pose(_tank_neck)).origin
-	var up := (neck_pos - spine_pos).normalized()
-	if not up.is_finite() or up.length_squared() < .5: up = Vector3.UP
-	var back := (player.get_node("Body") as Node3D).global_basis.z.normalized()
-	back = (back - up * back.dot(up)).normalized()
-	if not back.is_finite() or back.length_squared() < .5: back = Vector3.BACK
-	var side := up.cross(back).normalized()
-	_back_tank.global_transform = Transform3D(Basis(side, up, back).scaled(Vector3.ONE * TANK_WORN_SCALE), chest.origin + back * TANK_BACK_OFFSET - up * .05)
+	# The cylinder hangs on the chest bone itself, after every pose has been put
+	# on, so it stays on the back while flying, swimming or bending over.
+	var rest := _tank_rig.get_bone_global_rest(_tank_chest).basis.orthonormalized()
+	var pose := _tank_rig.get_bone_global_pose(_tank_chest)
+	var turned := (_tank_rig.global_basis.orthonormalized()*pose.basis.orthonormalized()*rest.inverse()).orthonormalized()
+	# The model looks along +z, the survivor along -z.
+	var at := Basis(-turned.x,turned.y,-turned.z).orthonormalized()
+	var suit := player.get_node_or_null("ExoSuit")
+	var dressed: bool = suit!=null and suit.active()
+	var depth := TANK_BACK_OFFSET+(TANK_SUIT_DEPTH if dressed else 0.0)
+	# The straps reach round the chest, wider and deeper over the suit.
+	if _tank_dressed!=int(dressed):
+		_tank_dressed = int(dressed)
+		var reach := Vector3(1.18,1.0,1.26) if dressed else Vector3(1.0,1.0,1.08)
+		for part in _back_tank.get_children():
+			if not (str(part.name).begins_with("ShoulderStrap") or str(part.name) in ["WaistBelt","BeltBuckle"]): continue
+			if not part.has_meta("fit"): part.set_meta("fit",part.transform)
+			part.transform = Transform3D(Basis.from_scale(reach),Vector3.ZERO)*(part.get_meta("fit") as Transform3D)
+	_back_tank.global_transform = Transform3D(at.scaled(Vector3.ONE*TANK_WORN_SCALE),_tank_rig.global_transform*pose.origin+at.z*depth-at.y*.05)
 
 func _recover_existing_camp() -> void:
 	await get_tree().physics_frame

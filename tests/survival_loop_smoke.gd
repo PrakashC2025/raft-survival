@@ -263,7 +263,7 @@ func _run() -> void:
 	controls.call("_sync_mode")
 	var aim_button := controls.get("_btn_aim") as Button
 	var shoot_button := controls.get("_btn_use") as Button
-	check(aim_button.visible and shoot_button.visible and controls.call("_button_caption", shoot_button) == "SHOOT", "Equipping Bow exposes distinct AIM and SHOOT controls")
+	check(aim_button.visible and shoot_button.visible and controls.call("_button_caption", shoot_button) == "SHOOT", "Equipping Bow exposes distinct AIM and SHOOT controls (%s)"%controls.call("_button_caption", shoot_button))
 	var bow_camera := player.get_node("CamPivot/SpringArm3D/Camera3D") as Camera3D
 	var normal_fov := bow_camera.fov
 	bow_touch(controls, aim_button, true)

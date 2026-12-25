@@ -44,7 +44,7 @@ static func measure(body: Node3D, look: Node3D, high: float, thick: float) -> Ar
 		var turn := into*part.global_transform
 		for surface in part.mesh.get_surface_count():
 			if not is_wood(part,surface): continue
-			var points: PackedVector3Array = part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+			var points: PackedVector3Array = load("res://scripts/mesh_reader.gd").arrays(part.mesh,surface)[Mesh.ARRAY_VERTEX]
 			for index in range(0,points.size(),maxi(1,points.size()/1500)):
 				var at := turn*points[index]
 				var slot := int((at.z+high*.5)/step)
@@ -72,7 +72,7 @@ static func gather(body: Node3D, look: Node3D) -> Array:
 	for part in parts_of(look):
 		var turn := into*part.global_transform
 		for surface in part.mesh.get_surface_count():
-			jobs.append({"turn":turn,"arrays":part.mesh.surface_get_arrays(surface),"wood":is_wood(part,surface),"paint":part.get_active_material(surface),
+			jobs.append({"turn":turn,"arrays":load("res://scripts/mesh_reader.gd").arrays(part.mesh,surface),"wood":is_wood(part,surface),"paint":part.get_active_material(surface),
 				"far":part.visibility_range_end,"shadow":part.cast_shadow,"name":str(part.name)})
 	return jobs
 

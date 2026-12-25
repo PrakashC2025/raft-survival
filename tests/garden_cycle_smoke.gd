@@ -83,7 +83,7 @@ func run() -> void:
 		check(bed.has_plant() and inv.total(dry)==1,crop+" plants through the actual player interaction and spends one seed")
 		if not bed.has_plant():continue
 		var plant: Node3D=bed._plant;plant.set_process(false);var young: float=plant._grow
-		plant._process(20);check(plant._grow>young and plant._container.get_child_count()>0,crop+" visibly grows from a small textured sapling")
+		plant._skip=0;plant._process(20);check(plant._grow>young and plant._container.get_child_count()>0,crop+" visibly grows from a small textured sapling")
 		plant.restore_state({"id":crop,"stage":3});check(plant.save_state().stage==3,crop+" restores a mature crop")
 		var seeds_before: int=inv.total(dry);var fruit_before: int=inv.total(crop)
 		if crop=="Papaya":plant._update_fruits(140);plant._pick_fruit(plant._fruits[0])

@@ -32,7 +32,7 @@ func _run() -> void:
 		var cue: Array = intro.CUES[i]
 		intro.call("_update_caption", float(cue[0]) + 0.1)
 		check(intro.get("_caption").text == cue[2] and intro.get("_caption_panel").visible,"Scene subtitle "+str(i)+" displays completely")
-	intro.call("_update_caption",5.7)
+	intro.call("_update_caption",30.0)
 	check(not intro.get("_caption_panel").visible,"Captions clear between spoken lines")
 	var before: float = film.stream_position
 	intro.call("_process",100.0)

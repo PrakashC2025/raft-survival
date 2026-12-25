@@ -10,7 +10,7 @@ const REACH := 2.6
 const CUTS := [
 	{"time":.50,"at":.44,"damage":46.0,"push":2.2,"from":[Vector3(.42,.50,-.02),Vector3(1.15,-1.15,0)],"to":[Vector3(-.22,-.02,-.46),Vector3(-.42,1.20,0)],"twist":.55},
 	{"time":.46,"at":.44,"damage":50.0,"push":2.0,"from":[Vector3(-.30,.26,-.24),Vector3(.30,1.75,0)],"to":[Vector3(.44,.10,-.36),Vector3(-.10,-1.45,0)],"twist":-.60},
-	{"time":.66,"at":.52,"damage":92.0,"push":4.2,"from":[Vector3(.08,.66,.04),Vector3(2.25,0,0)],"to":[Vector3(.03,-.12,-.55),Vector3(-.70,0,0)],"twist":0.0},
+	{"time":.66,"at":.52,"damage":92.0,"push":4.2,"from":[Vector3(.08,.66,.04),Vector3(2.25,0,0)],"to":[Vector3(.03,-.76,-.58),Vector3(-1.38,0,0)],"twist":0.0,"bend":-.42},
 ]
 const ROLL_CUT := {"time":.52,"at":.40,"damage":85.0,"push":6.0,"from":[Vector3(.42,.16,.06),Vector3(.05,-2.0,0)],"to":[Vector3(-.34,.10,-.38),Vector3(-.05,2.0,0)],"twist":.8}
 const REST_HAND := Vector3(.24,.00,-.36)
@@ -64,6 +64,7 @@ func _begin(move: Dictionary) -> void:
 	cut = move
 	clock = 0.0
 	swings += 1
+	_leave_marks();_clear = true
 	_landed = false;_next = false
 	if not _ribbon.is_empty(): _ribbon.append([])      # the last cut goes on fading while this one crosses it
 	var ahead := _facing()
@@ -81,12 +82,13 @@ func _physics_process(delta: float) -> void:
 		_idle += delta
 		if _idle>8.0: edge = minf(1.0,edge+delta*.01)   # honed while it hangs at the side
 		return
-	if not held(): cut = {};return
+	if not held(): _leave_marks();cut = {};return
 	_idle = 0.0
 	if _stuck>0.0: _stuck -= delta;return
 	clock += delta
 	var t := clock/float(cut.time)
 	if not _landed and t>=float(cut.at): _landed = true;_land()
+	if not _touch.is_empty() and t>=float(cut.at)+.16 or t>=.84: _leave_marks()
 	if t<1.0: return
 	cut = {}
 	if _next or Input.is_action_pressed("interact"): swing()
@@ -146,35 +148,51 @@ func _land() -> void:
 	for garden in get_tree().get_nodes_in_group("island_wild_plants"):
 		if player.global_position.y<garden.global_position.y+6.0 and garden.mow(player.global_position+ahead*1.4,1.15) and effects!=null and effects.surfaces!=null:
 			effects.surfaces.leaves(player.global_position+ahead*1.4+Vector3.DOWN*.5,8,Color(.30,.48,.16),.8)
-	if effects!=null and effects.surfaces!=null: _mark_path(chest,effects,struck.is_empty())
+	_clear = struck.is_empty()
 	if director!=null and not struck.is_empty():
 		director.shake(.42 if strong and float(cut.damage)>80.0 else .22)
 		director.hit_stop(.085 if float(cut.damage)>80.0 else .045)
 	if director!=null and director.has_method("noise"): director.noise()
 
-## Follows the edge through the air: where it meets ground it leaves a furrow
-## and throws grains, on timber and stone a scratch, and water is flung up as
-## hard as the blow was.
-func _mark_path(chest: Vector3, effects: Node, clear: bool) -> void:
-	var ahead := _facing();var space := player.get_world_3d().direct_space_state
+## The drawn blade itself is followed through the swing. Only where its steel
+## really goes into the ground does it leave a furrow, on timber and stone a
+## scratch; water is flung up where it dips in.
+var _touch: Array = []               # surface hits of this cut, in order
+var _wet := PackedVector3Array()
+var _was: Array = []                 # guard and tip one frame ago
+var _clear := true
+func _follow_edge(guard: Vector3, tip: Vector3) -> void:
+	if int(player.cam_mode)==0:
+		# The blade of the first-person view is drawn small and near: take the
+		# spot it is seen to cover, as far as the real blade reaches.
+		var eye: Vector3 = player.camera.global_position
+		guard = eye.lerp(tip,.5);tip = eye+(tip-eye).normalized()*FIRST_PERSON_REACH
+	var old: Array = _was if not _was.is_empty() else [guard,tip]
+	_was = [guard,tip]
+	var space := player.get_world_3d().direct_space_state
+	var director := player.get_node_or_null("RobotDirector")
+	if director==null or director.effects==null or director.effects.surfaces==null: return
+	var sea: float = director.effects.surfaces.height(tip)
+	for step in 4:
+		var s := (step+1)*.25;var from: Vector3 = (old[0] as Vector3).lerp(guard,s);var to: Vector3 = (old[1] as Vector3).lerp(tip,s)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from,to,1,[player.get_rid()]))
+		if is_finite(sea) and to.y<sea and from.y>sea:
+			var at := from.lerp(to,(from.y-sea)/(from.y-to.y))
+			if hit.is_empty() or from.distance_to(at)<from.distance_to(hit.position): _wet.append(at);continue
+		if hit.is_empty(): continue
+		if _touch.is_empty() or (_touch[-1].position as Vector3).distance_to(hit.position)>.025: _touch.append(hit)
+
+const FIRST_PERSON_REACH := 2.35
+
+func _leave_marks() -> void:
+	var touched := _touch;var wet := _wet;_touch = [];_wet = PackedVector3Array();_was = []
+	var director := player.get_node_or_null("RobotDirector")
+	if touched.is_empty() and wet.is_empty() or director==null or director.effects==null or director.effects.surfaces==null: return
+	var effects: Node = director.effects;var ahead := _facing();var clear := _clear
 	var guns := player.get_node("Firearms")
-	var over: bool = float(cut.damage)>80.0 and cut!=ROLL_CUT
-	var pitch := asin(clampf(-(player.camera as Camera3D).global_basis.z.y,-1.0,1.0))
-	var sea: float = effects.surfaces.height(chest)
-	var way := 1.0 if float(cut.twist)>=0.0 else -1.0
-	var runs := [];var wet := PackedVector3Array();var last := {}
-	for step in 11:
-		var s := step/10.0
-		var ray := ahead.rotated(Vector3.UP,lerpf(-1.0,1.0,s)*way)
-		var down := clampf(pitch*1.15+lerpf(.16,-.30,s),-1.25,.7)
-		if over: ray = ahead;down = lerpf(-.62,-1.22,s)+minf(0.0,pitch*.2)
-		ray = (ray*cos(down)+Vector3.UP*sin(down)).normalized()
-		var reach := REACH+.25
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(chest,chest+ray*reach,1,[player.get_rid()]))
-		if is_finite(sea) and ray.y<-.05 and chest.y>sea:
-			var far := (chest.y-sea)/-ray.y
-			if far<reach+.8 and (hit.is_empty() or far<chest.distance_to(hit.position)): wet.append(chest+ray*far);last = {};continue
-		if hit.is_empty(): last = {};continue
+	var runs := [];var last := {}
+	for hit: Dictionary in touched:
+		if not is_instance_valid(hit.collider): continue
 		if last.is_empty() or last.collider!=hit.collider or (last.position as Vector3).distance_to(hit.position)>.75: runs.append([])
 		runs[-1].append(hit);last = hit
 	var hard := float(cut.damage)*edge
@@ -183,7 +201,9 @@ func _mark_path(chest: Vector3, effects: Node, clear: bool) -> void:
 		for index in range(0,wet.size(),maxi(1,wet.size()/3)):
 			effects.surfaces.splash(wet[index],Vector3.DOWN*(hard*.105)+ahead*2.0,.05+hard*.0014,index==0)
 	for run: Array in runs:
-		if run.size()<2: continue
+		if run.size()<2:      # one short bite of the point
+			var bite: Dictionary = (run[0] as Dictionary).duplicate();var along := ahead-(bite.normal as Vector3)*ahead.dot(bite.normal)
+			bite.position = (bite.position as Vector3)-along.normalized()*.22;run.append(bite)
 		var points := PackedVector3Array();var normals := PackedVector3Array()
 		for hit: Dictionary in run: points.append(hit.position);normals.append(hit.normal)
 		var middle: Dictionary = run[run.size()/2]
@@ -260,7 +280,7 @@ static func _sleeve(suited: bool) -> StandardMaterial3D:
 func pose() -> Dictionary:
 	var hand := REST_HAND.lerp(GUARD_HAND,_guard)
 	var turn := REST_TURN.lerp(GUARD_TURN,_guard)
-	var twist := 0.0
+	var twist := 0.0;var bend := 0.0
 	if striking():
 		var t := clock/float(cut.time)
 		var lift := smoothstep(0.0,.24,t)
@@ -269,8 +289,12 @@ func pose() -> Dictionary:
 		hand = hand.lerp(cut.from[0],lift).lerp(cut.to[0],blow).lerp(REST_HAND,back)
 		turn = turn.lerp(cut.from[1],lift).lerp(cut.to[1],blow).lerp(REST_TURN,back)
 		twist = float(cut.twist)*(-lift+2.0*blow)*(1.0-back)*.6
+		# Looking down brings the whole swing down, until the edge meets the ground.
+		var down := clampf(-asin(clampf(-(player.camera as Camera3D).global_basis.z.y,-1.0,1.0))-.15,0.0,.9)*blow*(1.0-back)
+		hand.y -= down*.45;turn.x -= down*.95
+		bend = (float(cut.get("bend",0.0))+down*.35)*blow*(1.0-back)
 	var blade := Basis.from_euler(turn)
-	var one := {"right":hand,"left":hand+blade*Vector3(0,0,.115),"weight":1.0,"torso":Vector3(0,twist,0),"view_pos":Vector3.ZERO,"view_rot":turn}
+	var one := {"right":hand,"left":hand+blade*Vector3(0,0,.115),"weight":1.0,"torso":Vector3(-bend,twist,0),"view_pos":Vector3.ZERO,"view_rot":turn}
 	one.view_pos = (hand-REST_HAND)*Vector3(.75,.75,.55)+Vector3(-.06,-.02,-.06)
 	return one
 
@@ -289,6 +313,7 @@ func _process(delta: float) -> void:
 		var tip := holder.find_child("Tip",true,false) as Node3D if is_instance_valid(holder) else null
 		if tip!=null:
 			_ribbon.append([tip.global_position,tip.global_position.lerp((tip.get_parent() as Node3D).global_position,.30),0.0])
+			if t<=float(cut.at)+.16: _follow_edge((tip.get_parent() as Node3D).global_position,tip.global_position)
 			if _ribbon.size()>48: _ribbon.pop_front()
 	var run: Array = []
 	for index in _ribbon.size()+1:

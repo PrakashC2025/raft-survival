@@ -269,10 +269,14 @@ func scoop(at: Vector3, normal: Vector3, step: float) -> Dictionary:
 	sand(at,normal,500.0,pits.SAND if at.y<1.7 else pits.EARTH,false)
 	return hole
 
+## All pits are made while the game loads, not at the first blast.
+func prepare_pits() -> void:
+	if pits!=null: return
+	pits = preload("res://scripts/blast_craters.gd").new()
+	add_child(pits)
+
 func pit(at: Vector3, normal: Vector3, size: float) -> void:
-	if pits==null:
-		pits = preload("res://scripts/blast_craters.gd").new()
-		add_child(pits)
+	prepare_pits()
 	pits.dig(at,normal,size)
 	sand(at,normal,4200.0*size*size,pits.SAND if at.y<1.7 else pits.EARTH,false)
 

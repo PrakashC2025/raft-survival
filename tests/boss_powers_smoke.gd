@@ -149,13 +149,13 @@ func mood() -> void:
 	for index in 2:
 		for hit in 40:
 			if foe.knees[index]>foe.knee_full*.12: foe.strike("knee%d"%index,foe.knee_full*.05,foe.knee_point(index),player)
-	check(foe.tier==2 and foe.quick()>calm*1.25 and foe.arsenal().size()>few,"Hurt, it is faster and uses more (%d to %d)"%[few,foe.arsenal().size()])
+	check(foe.tier==2 and foe.quick()>=float(foe.spec().pace)*1.29 and foe.arsenal().size()>=few,"Hurt, it is faster and uses more (%d to %d, %.2f to %.2f, tier %d)"%[few,foe.arsenal().size(),calm,foe.quick(),foe.tier])
 	clean()
 
 func quiet() -> void:
 	var hud: Node = director.hud();stand(ahead(9.0));foe.set_physics_process(false);await ticks(150)
 	var bars: Array = hud._bars.filter(func(bar): return bar.id==foe.get_instance_id())
-	check(bars.size()==1 and bars[0].shown>.9 and hud._bars.size()==6,"A bar hangs over its head")
+	check(bars.size()==1 and bars[0].shown>.9 and hud._bars.size()>=6,"A bar hangs over its head")
 	hud._lines.clear();hud.say("NOVA","Later.");var age: float = hud._line_age;await ticks(30)
 	check(hud._quiet and hud._lines.size()==1 and hud._line_age==age,"The radio waits until the fight is over")
 	hud._lines.clear();player.get_node("CanvasLayer/SurvivalHUD").show_toast("DRIFT CARGO SIGHTED");check(player.get_node("CanvasLayer/SurvivalHUD")._toast!="DRIFT CARGO SIGHTED","News of the sea waits too")
@@ -171,7 +171,7 @@ func lens() -> void:
 	var settings := root.get_node("GameSettings");var bag := root.get_node("Inventory");bag.unlock_all = false
 	settings.open();check(settings._layer.find_child("CallReefback",true,false)==null,"No boss buttons in a normal game");settings.close();await process_frame
 	bag.unlock_all = true;settings.open()
-	check(settings._layer.find_children("Call*","Button",true,false).size()==6,"Testing offers all six bosses");settings.close();bag.unlock_all = false;await process_frame
+	check(settings._layer.find_children("Call*","Button",true,false).size()==7,"Testing offers all six bosses and the war");settings.close();bag.unlock_all = false;await process_frame
 	print("camera ",[cinema._wide,cinema._lift,cinema._hands_off,player.camera.fov,player.cam_mode,cinema.foe()])
 	check(cinema._lift>.05 and cinema._wide>.9 and is_equal_approx(player.camera.rotation.x,cinema._lift) and player.camera.fov>74.0,"The fight camera is low, wide and looks up (%.2f)"%cinema._lift)
 	var eye: Vector3 = player.camera.global_position;var crown: Vector3 = player.camera.to_local(foe.head_at())

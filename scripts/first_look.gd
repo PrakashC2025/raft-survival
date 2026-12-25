@@ -84,6 +84,8 @@ func _prepare() -> void:
 	player.call("_make_swim_splash");player.call("_make_sand_puffs")
 	player.get_node("SuitPowers").prepare()
 	player.get_node("RobotArmy").prepare()
+	preload("res://scripts/mesh_reader.gd").prepare(get_tree())
+	for lawn in get_tree().get_nodes_in_group("near_grass"): lawn.prepare()
 	var life := get_tree().get_first_node_in_group("sea_life")
 	if life!=null: life.prepare()
 	if Inventory.has("Exo Suit",1): player.get_node("ExoSuit")._build()

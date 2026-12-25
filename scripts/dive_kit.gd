@@ -6,9 +6,12 @@ const FOOD := preload("res://scripts/food_rules.gd")
 const WATER_ARMS := ["Harpoon Gun","Spear","Axe"]
 const DECK_ARMS := ["Scrap Rifle","Arc Cannon","Salvage Pistol","Harpoon Gun","Spear","Bow","Axe"]
 const LIGHTS := ["Solar Torch","ElectricLamp"]
-const CARD_SECONDS := 9.0
+const CARD_SECONDS := 25.0        # while something is still missing
+const READY_SECONDS := 3.0
 var player: CharacterBody3D
 var card: Control
+var guide: Control            # touch_guide.gd
+var making := ""              # what the diver was sent to craft
 var _tick := 0.0
 var _left := 0.0
 var _pending := false
@@ -28,6 +31,7 @@ func _ready() -> void:
 	card.name = "DiveCard"
 	card.kit = self
 	layer.add_child(card)
+	guide = preload("res://scripts/touch_guide.gd").on(self)
 
 # ----------------------------------------------------------------- attacks
 func _armed(item: String) -> bool:
@@ -71,6 +75,7 @@ func warn(attacker: Node3D) -> void:
 
 # --------------------------------------------------------------- checklist
 func _process(delta: float) -> void:
+	if not making.is_empty(): _follow_making();return
 	if card.visible:
 		_left -= delta
 		if _left<=0.0 or _keep_quiet(): close()
@@ -106,7 +111,9 @@ func update(step: float) -> void:
 		card.visible = true
 		refresh()
 	elif card.visible:
+		var before := done()
 		refresh()
+		if done() and not before: _left = READY_SECONDS
 
 func _at_water() -> bool:
 	var ocean: Node = player.get("ocean")
@@ -152,7 +159,7 @@ func refresh() -> void:
 			weapon = item
 			break
 	if weapon.is_empty():
-		rows.append(["NO SEA WEAPON","Craft a Harpoon Gun and bolts","none",[]])
+		rows.append(["NO SEA WEAPON","Harpoon Gun: make bolts for it" if Inventory.has("Harpoon Gun",1) else "Make a Harpoon Gun","none",["Harpoon" if Inventory.has("Harpoon Gun",1) else "Harpoon Gun"]])
 	else:
 		rows.append([weapon.to_upper(),"Fires under water" if weapon=="Harpoon Gun" else ("Hauls in fish" if weapon=="Net Gun" else "Works under water"),
 			"ok" if _ready_slot(weapon) else "take",[weapon]])
@@ -163,17 +170,48 @@ func refresh() -> void:
 		if Inventory.has(item,1):
 			light = item
 			break
-	rows.append(["LIGHT",("Solar Torch" if light=="Solar Torch" else "Salvaged LED") if not light.is_empty() else "None in the bag",
-		"none" if light.is_empty() else ("ok" if _ready_slot(light) else "take"),[light]])
+	rows.append(["LIGHT",("Solar Torch" if light=="Solar Torch" else "Salvaged LED") if not light.is_empty() else "None in the bag · make one",
+		"none" if light.is_empty() else ("ok" if _ready_slot(light) else "take"),[light if not light.is_empty() else "Solar Torch"]])
 	var rations: Array = []
 	for drink in [false,true]:
 		var item := _ration(drink)
 		if not item.is_empty(): rations.append(item)
 	var packed := not rations.is_empty() and rations.all(func(item: String) -> bool: return _ready_slot(item))
-	rows.append(["FOOD · WATER",", ".join(rations) if not rations.is_empty() else "None in the bag",
+	rows.append(["FOOD · WATER",", ".join(rations) if not rations.is_empty() else "None in the bag · cook on land",
 		"none" if rations.is_empty() else ("ok" if packed else "take"),rations])
 	card.rows = rows
 	card.layout()
+
+func done() -> bool: return not card.rows.is_empty() and card.rows.all(func(row: Array) -> bool: return row[2]=="ok")
+
+func _hud() -> Node: return player.get_node_or_null("CanvasLayer/SurvivalHUD")
+
+## Something is missing: opens CRAFT at that very thing and lights up the button
+## to touch. When it is made it goes into a quick slot and the list comes back.
+func make(item: String) -> void:
+	var hud := _hud()
+	if hud==null: return
+	close()
+	if not hud._craft_open: hud.toggle_crafting()
+	var menu: Control = hud._craft_menu
+	if not is_instance_valid(menu): return
+	menu.call("select_item",item);making = item
+	guide.point(func() -> Rect2: return menu._build.get_global_rect() if is_instance_valid(menu) and menu.is_visible_in_tree() and menu._build.is_visible_in_tree() else Rect2(),
+		"TOUCH HERE · "+item.to_upper(),40.0)
+
+func _follow_making() -> void:
+	var hud := _hud();var item := making
+	if hud!=null and hud._craft_open and not Inventory.has(item,1): return
+	making = "";guide.stop()
+	if Inventory.has(item,1):
+		if hud!=null and hud._craft_open: hud.toggle_crafting()
+		if item!="Harpoon": take([item])
+	_left = CARD_SECONDS;card.visible = true;refresh()
+
+func _show_slot(item: String) -> void:
+	var slot := _slot_of(item);var hud := _hud()
+	if hud==null or slot<0 or slot>=Inventory.HOTBAR_COUNT: return
+	guide.point(func() -> Rect2: return hud._hotbar_rects[slot] if is_instance_valid(hud) and slot<hud._hotbar_rects.size() else Rect2(),item.to_upper()+" IS HERE",2.6)
 
 ## Moves items into quick slots; a weapon also goes into the hand.
 func take(items: Array) -> void:
@@ -183,8 +221,10 @@ func take(items: Array) -> void:
 			player.get_node("SurvivalServices").call("equip_owned",item)
 		elif not _ready_slot(item):
 			Inventory.swap_slots(_slot_of(item),_spare_slot(items))
-	_left = maxf(_left,5.0)
+	_left = maxf(_left,8.0)
 	refresh()
+	if done(): _left = READY_SECONDS
+	if not items.is_empty(): _show_slot(items[0])
 
 func _spare_slot(keep: Array) -> int:
 	for index in Inventory.HOTBAR_COUNT:

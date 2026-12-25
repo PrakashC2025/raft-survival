@@ -54,7 +54,7 @@ func run() -> void:
 		var skin: StandardMaterial3D=part.material_override
 		check(skin.albedo_texture.get_width()<=1024 and skin.normal_texture!=null,species+" has colour and normal textures of at most 1024 px")
 		var rig: RefCounted=rigs.new(model,species)
-		check(rig.skeleton.get_bone_count()>=9,species+" has a jointed skeleton")
+		check(rig.skeleton.get_bone_count()>=(5 if species in ["Dolphin","Whale"] else 9),species+" has a jointed skeleton")
 		for index in rig.legs.size():
 			var home: Vector3=rig.legs[index].sole
 			# A turtle's hind flippers are short and step half as far.
@@ -69,6 +69,8 @@ func run() -> void:
 			check_finite(at,species)
 			lowest=minf(lowest,at.y);highest=maxf(highest,at.y)
 		model.free()
+		# Some leave meat instead of a body (whales, dolphins, deep fish).
+		if not load("res://scripts/animal_carcass.gd").LIE.has(species):continue
 		var body: Node3D=load("res://scripts/animal_carcass.gd").make_visual(species);root.add_child(body)
 		var inner:=body.get_child(0) as Node3D
 		var skeleton: Skeleton3D=inner.find_children("*","Skeleton3D",true,false)[0]

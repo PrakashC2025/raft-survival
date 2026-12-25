@@ -435,7 +435,7 @@ func _leap(t: float, delta: float, pose: Dictionary) -> float:
 
 ## Horns or shield first: a short straight run, then an upward blow.
 func _rush(act: String, t: float, delta: float, pose: Dictionary) -> float:
-	var ready: float = (.90 if act=="gore" else .95)/titan.quick()
+	var ready: float = maxf(.70,(.90 if act=="gore" else .95)/titan.quick())
 	var shield := act=="bash"
 	if t<ready:
 		_look(_body(),2.6,delta);_way = -titan.global_basis.z

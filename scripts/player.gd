@@ -3102,6 +3102,8 @@ func unlit_fire() -> Node3D:
 	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE:
 		if aim_collider.is_in_group("campfire"):return aim_collider as Node3D if _fire_is_out(aim_collider) else null
 		if not _is_sand_surface_hit():return null
+	# A weapon in the hand keeps its own button; aim at the fire itself to light it.
+	if active_item in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Harpoon Gun","Net Gun"]:return null
 	var look:=-(camera as Camera3D).global_basis.z
 	for fire in get_tree().get_nodes_in_group("campfire"):
 		if not fire is Node3D or not _fire_is_out(fire) or global_position.distance_to(fire.global_position)>2.9:continue

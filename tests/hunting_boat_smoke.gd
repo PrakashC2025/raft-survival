@@ -73,6 +73,8 @@ func dive_probe() -> void:
 	service.open_storage(bag);var fish_before: int=inv.total("Fish")
 	check(service.transfer(true,0,false,29) and inv.total("Fish")==fish_before+2,"Hunted fish can be collected from their floating loot for transport home")
 	service.close_menu();action.stop()
+	for body in current_scene.get_children():      # the first catch still floats there
+		if str(body.name).begins_with("HuntedGrouper"):body.free()
 	var surface_fish:=creatures.filter(func(c):return c.species=="Grouper")[1] as CharacterBody3D
 	surface_fish.global_position=Vector3(0,-4,-25);surface_fish.velocity=Vector3.ZERO;surface_fish.health=40
 	player.global_position=Vector3(0,.8,-12);player.is_swimming=false;equip("Spear");equipment.cooldown=0

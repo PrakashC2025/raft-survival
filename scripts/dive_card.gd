@@ -26,13 +26,14 @@ func layout() -> void:
 func _draw() -> void:
 	var unit := card.size.x / 390.0
 	var font := ThemeDB.fallback_font
+	var ticked := rows.filter(func(row: Array) -> bool: return row[2] == "ok").size()
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(.025, .10, .15, .90)
 	box.border_color = Color(.38, .78, .78, .7)
 	box.set_border_width_all(1)
 	box.set_corner_radius_all(int(12 * unit))
 	draw_style_box(box, card)
-	draw_string(font, card.position + Vector2(16, 27) * unit, "DIVE CHECK", HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * unit), Color(1, .9, .62))
+	draw_string(font, card.position + Vector2(16, 27) * unit, "DIVE CHECK · ALL READY" if ticked == rows.size() else "DIVE CHECK · %d OF %d" % [ticked, rows.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * unit), Color(1, .9, .62))
 	draw_string(font, card.position + Vector2(0, 26) * unit, "TAP TO CLOSE", HORIZONTAL_ALIGNMENT_RIGHT, card.size.x - 14 * unit, int(12 * unit), Color(.6, .78, .82))
 	for index in rows.size():
 		var at := card.position + Vector2(16 * unit, 40 * unit + index * 54 * unit)
@@ -50,6 +51,12 @@ func _draw() -> void:
 				box.set_corner_radius_all(int(8 * unit))
 				draw_style_box(box, button)
 				draw_string(font, button.position + Vector2(0, button.size.y * .5 + 6 * unit), "TAKE", HORIZONTAL_ALIGNMENT_CENTER, button.size.x, int(17 * unit), Color.WHITE)
+			"none" when not (rows[index][3] as Array).is_empty():
+				box.bg_color = Color(.05, .34, .62)
+				box.border_color = Color(.5, .86, 1)
+				box.set_corner_radius_all(int(8 * unit))
+				draw_style_box(box, button)
+				draw_string(font, button.position + Vector2(0, button.size.y * .5 + 6 * unit), "MAKE", HORIZONTAL_ALIGNMENT_CENTER, button.size.x, int(17 * unit), Color.WHITE)
 			_:
 				draw_string(font, button.position + Vector2(0, button.size.y * .5 + 5 * unit), "—", HORIZONTAL_ALIGNMENT_CENTER, button.size.x, int(20 * unit), Color(.6, .65, .68))
 
@@ -78,5 +85,8 @@ func press(at: Vector2) -> void:
 	for index in buttons.size():
 		if buttons[index].has_point(at) and rows[index][2] == "take":
 			kit.call("take", rows[index][3])
+			return
+		if buttons[index].has_point(at) and rows[index][2] == "none" and not (rows[index][3] as Array).is_empty():
+			kit.call("make", rows[index][3][0])
 			return
 	kit.call("close")

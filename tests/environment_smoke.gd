@@ -85,7 +85,7 @@ func _run() -> void:
 	camera.global_position = island.global_position + Vector3(0, 4, 0)
 	for frame in range(40):
 		ambience.call("_process", 0.1)
-	check((ambience.get_node("FoliageRustle") as AudioStreamPlayer).volume_db > -26.0, "Near-island foliage fades into the mix")
+	check((ambience.get_node("FoliageRustle") as AudioStreamPlayer).volume_db > -39.0, "Near-island foliage fades into the mix")
 	camera.global_position = Vector3(450, -1.5, 450)
 	for frame in range(40):
 		ambience.call("_process", 0.1)

@@ -30,6 +30,10 @@ func _ready() -> void:
 	player = get_parent() as Node3D
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	material_override = ShaderMaterial.new();material_override.shader = preload("res://shaders/near_grass.gdshader")
+	# One clump exists from the start, so first_look.gd can show the lawn to the
+	# phone while the game loads and not on the first step ashore.
+	multimesh = MultiMesh.new();multimesh.transform_format = MultiMesh.TRANSFORM_3D;multimesh.use_custom_data = true
+	multimesh.mesh = clump();multimesh.instance_count = 1
 	hide()
 
 ## Ten curved blades in one tuft, about 18 cm high.
@@ -126,11 +130,8 @@ func _look_around() -> void:
 	var near: Node3D = null;var skin: MeshInstance3D = null
 	for land in get_tree().get_nodes_in_group("island"):
 		if not land is Node3D or Vector2(land.global_position.x-player.global_position.x,land.global_position.z-player.global_position.z).length()>70.0: continue
-		for label in LAWNS:
-			var ground := land.get_node_or_null(NodePath(label)) as MeshInstance3D
-			if ground==null or not ground.material_override is ShaderMaterial: continue
-			var file: String = (ground.material_override as ShaderMaterial).shader.resource_path
-			if "home_ground" in file or "jungle_ground" in file: near = land;skin = ground
+		var ground := _lawn(land)
+		if ground!=null: near = land;skin = ground
 	var level := GameSettings.profile_index()
 	var performance := get_tree().get_first_node_in_group("mobile_performance")
 	if performance!=null and performance.get("_foliage_reduced")==true: level = 1
@@ -138,15 +139,34 @@ func _look_around() -> void:
 	if near!=island or level!=_level: _settle_on(near,skin,level)
 	_borrow(skin)
 
+## Reading a mesh back makes the phone wait for its graphics chip, so every
+## lawn is read while the game loads (first_look.gd).
+func prepare() -> void:
+	for land in get_tree().get_nodes_in_group("island"):
+		var skin := _lawn(land)
+		if skin!=null: _read(str(land.get_path()),skin)
+
+static func _read(key: String, skin: MeshInstance3D) -> void:
+	if _cache.has(key): return
+	var points: PackedVector3Array = skin.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var heights := PackedFloat32Array();heights.resize(points.size())
+	for index in points.size(): heights[index] = points[index].y
+	_cache[key] = [heights,roundi(sqrt(points.size()))-1,absf(points[0].x)]
+
+func _lawn(land: Node) -> MeshInstance3D:
+	var skin: MeshInstance3D = null
+	for label in LAWNS:
+		var ground := land.get_node_or_null(NodePath(label)) as MeshInstance3D
+		if ground==null or ground.mesh==null or not ground.material_override is ShaderMaterial: continue
+		var file: String = (ground.material_override as ShaderMaterial).shader.resource_path
+		if "home_ground" in file or "jungle_ground" in file: skin = ground
+	return skin
+
 func _settle_on(land: Node3D, skin: MeshInstance3D, level: int) -> void:
 	island = land;_level = level
 	reach = LEVELS[level][0];step = LEVELS[level][1];side = ceili(reach/step)*2
 	var key := str(land.get_path())
-	if not _cache.has(key):
-		var points: PackedVector3Array = skin.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-		var heights := PackedFloat32Array();heights.resize(points.size())
-		for index in points.size(): heights[index] = points[index].y
-		_cache[key] = [heights,roundi(sqrt(points.size()))-1,absf(points[0].x)]
+	_read(key,skin)
 	_heights = _cache[key][0];_grid = _cache[key][1];_radius = _cache[key][2]
 	global_transform = Transform3D(Basis.IDENTITY,land.global_position)
 	var batch := MultiMesh.new();batch.transform_format = MultiMesh.TRANSFORM_3D;batch.use_custom_data = true;batch.mesh = clump();batch.instance_count = side*side

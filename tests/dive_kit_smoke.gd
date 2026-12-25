@@ -88,6 +88,19 @@ func _run() -> void:
 	player.set("is_swimming", true)
 	kit.call("update", 0.25)
 	check(not card.visible, "It shows once per dive")
+	# Something missing: MAKE leads to that thing in CRAFT and lights its button.
+	var sea_hud := player.get_node("CanvasLayer/SurvivalHUD")
+	bag.call("remove", "Solar Torch", 1)
+	kit.call("refresh")
+	var light: Array = card.get("rows").filter(func(row: Array) -> bool: return row[0] == "LIGHT")[0]
+	check(light[2] == "none" and light[3] == ["Solar Torch"] and not kit.call("done"), "A missing light offers MAKE and the list is not done")
+	kit.call("make", "Solar Torch")
+	await process_frame
+	check(sea_hud._craft_open and sea_hud._craft_menu.selected == "Solar Torch" and kit.guide.visible, "MAKE opens CRAFT at the torch and marks the button to touch")
+	bag.call("add", "Solar Torch", 1)
+	kit.call("_process", 0.02)
+	check(not sea_hud._craft_open and card.visible and kit.call("_ready_slot", "Solar Torch"), "Once made it is in a quick slot and the list is back")
+	kit.call("close")
 	# Attacks.
 	var shark := Node3D.new()
 	current_scene.add_child(shark)

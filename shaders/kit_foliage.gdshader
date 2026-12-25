@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/leaf_lod.gdshaderinc"
 // Leaf cards of the island low-poly plant kit (broadleaf trees, shrubs, grass, clover).
 // Replaces the kit's imported alpha-scissor StandardMaterial3D, which rendered as black
 // silhouettes in the game's sky-lit Mobile scene, and adds wind: whole crowns lean in
@@ -33,7 +34,7 @@ void vertex() {
 void fragment() {
 	vec4 tex = texture(albedo_texture, UV);
 	// Smaller mips thin the leaves; give the cover back so nothing sparkles.
-	float lod = max(0.0, textureQueryLod(albedo_texture, UV).x);
+	float lod = max(0.0, LEAF_LOD(albedo_texture, UV));
 	if (tex.a * (1.0 + lod * 0.22) < alpha_cut) {
 		discard;
 	}

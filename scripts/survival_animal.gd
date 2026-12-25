@@ -143,7 +143,7 @@ func _physics_process(delta: float) -> void:
 	# Up to 41 animals share a frame: those further off take turns, with longer
 	# steps. Only the near ones move in every frame.
 	_turns+=1;_owed+=delta
-	var every:=1 if distance<256.0 or _knock!=Vector3.ZERO or state=="charge" else (2 if distance<1225.0 else 4)
+	var every:=1 if distance<196.0 or _knock!=Vector3.ZERO or state=="charge" else (2 if distance<784.0 else (4 if distance<1764.0 else 6))
 	if (_turns+get_instance_id())%every!=0:return
 	var owed:=minf(_owed,.2);_owed=0.0
 	delta=owed
@@ -337,11 +337,19 @@ func _cast(from: Vector3,to: Vector3) -> Dictionary:
 	_ray.from=from;_ray.to=to
 	return get_world_3d().direct_space_state.intersect_ray(_ray)
 
+var _stood:=9.0
+var _stood_at:=Vector3.INF
+var _stood_hit:={}
 ## Sits the body on the ground under it, tilted to the slope.
 func _plant(delta: float,distance: float) -> void:
 	var offset:=0.0;var normal:=Vector3.UP
 	if not _swimming:
-		var hit:=_cast(global_position+Vector3.UP*.7,global_position+Vector3.DOWN*1.3)
+		# The ground under a resting animal is looked up once a second.
+		_stood+=delta
+		if _stood>1.0 or _stood_at.distance_squared_to(global_position)>.0009:
+			_stood=0.0;_stood_at=global_position
+			_stood_hit=_cast(global_position+Vector3.UP*.7,global_position+Vector3.DOWN*1.3)
+		var hit:=_stood_hit
 		if not hit.is_empty():
 			offset=clampf(Vector3(hit.position).y-global_position.y,-.8,.3);normal=hit.normal
 			if normal.y<.75:normal=Vector3.UP.slerp(normal.normalized(),.6)

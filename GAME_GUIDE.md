@@ -2,6 +2,16 @@
 
 Last updated: **2026-12-23**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
 
+## After 1.3.8 (not yet in an APK)
+
+- **Hitches**: everything a fight draws for the first time (cuts, rock pits, blood mark) and every mesh read back from the GPU (lawns, tree meshes through `scripts/mesh_reader.gd`) is prepared behind the loading picture by `first_look.gd _prepare()`. Sea-bed collision is built from the arrays already in memory. Distant animals think every 1/2/4/6 frames.
+- **Air tank**: `survival_progression.gd _update_back_tank()` hangs it on the chest bone after the skeleton update, further out and with wider straps over the suit (`TANK_BACK_OFFSET`, `TANK_SUIT_DEPTH`).
+- **Dive check** (`dive_kit.gd`, `dive_card.gd`): counts what is packed. TAKE moves an owned item and lights up its quick slot; MAKE opens CRAFT at the missing thing and lights the button to touch (`touch_guide.gd`, reusable). When it is made, it goes into a quick slot and the list returns.
+- **Sword marks** (`power_sword.gd _follow_edge`, `_leave_marks`): the drawn blade is followed; only where it really meets ground, timber, stone or water does it leave something. The overhead cut now reaches the ground; looking down lowers every cut.
+- **USE near a cold fire** no longer takes the button of a held weapon; aim at the fire itself.
+- **Leaves without Vulkan**: `shaders/leaf_lod.gdshaderinc` replaces `textureQueryLod()`, which does not compile in the Compatibility renderer (leaves were white there).
+- **Phone-policy tests** (mobile_clear_air, night_sky, meals_night_supplies, stairs_sky) need the user argument `--mobile-effects`; weather_render needs a display.
+
 ## Version 1.3.8
 
 - **Loading:** `wake_transition.gd` keeps the 3D picture off (`disable_3d`) until `first_look.gd` has shown copies of the models on their own layer, one to a few per frame depending on how long the last frame took; then the world is drawn one direction after the other. The status line shows a percentage. Every way out of the screen turns the 3D picture on again.

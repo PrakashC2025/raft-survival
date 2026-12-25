@@ -128,10 +128,12 @@ func _build_next() -> void:
 	if not is_instance_valid(chunk) or chunk.is_queued_for_deletion():_busy=false;return
 	var floor_visual := MeshInstance3D.new();floor_visual.name="SandDetail";floor_visual.mesh=mesh
 	floor_visual.material_override=world._ground_material;floor_visual.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;chunk.add_child(floor_visual)
+	if not is_inside_tree(): _busy=false;return
 	await get_tree().process_frame
 	if not is_instance_valid(chunk) or chunk.is_queued_for_deletion():_busy=false;return
-	var collision := CollisionShape3D.new();collision.shape=mesh.create_trimesh_shape();collision.position=chunk.position;ground.add_child(collision)
+	var collision := CollisionShape3D.new();collision.shape=mesh.get_meta("solid");mesh.remove_meta("solid");collision.position=chunk.position;ground.add_child(collision)
 	chunk.set_meta("collision",collision);chunk.set_meta("complete",false);chunks[tile]=chunk
+	if not is_inside_tree(): _busy=false;return
 	await get_tree().process_frame
 	if not is_instance_valid(chunk) or chunk.is_queued_for_deletion():_busy=false;return
 	var rng := RandomNumberGenerator.new();rng.seed=tile.x*73856093^tile.y*19349663^68127
@@ -203,6 +205,7 @@ func _build_next() -> void:
 				var body := CollisionShape3D.new();var ball := SphereShape3D.new();ball.radius=size.x*1.02;body.shape=ball;body.position=at+Vector3.UP*size.y*.22;solid.add_child(body)
 			placed+=1
 			if BUDGET.exhausted(1,&"reef_stream",24,1500):
+				if not is_inside_tree(): _busy=false;return
 				await get_tree().process_frame
 				if not is_instance_valid(chunk) or chunk.is_queued_for_deletion():_busy=false;return
 		batch.visible_instance_count=placed
@@ -212,6 +215,7 @@ func _build_next() -> void:
 		draw.visibility_range_end=110 if kind in ["Rock","Kelp"] or head else 60 if kind in COLONIES else 42 if kind in ["SeaLettuce","SeaFern","Anemone","Urchin","Shell","Grass"] else (55 if GameSettings.quality==1 else 85)
 		chunk.add_child(draw)
 		if BUDGET.exhausted(16,&"reef_stream",32,2000):
+			if not is_inside_tree(): _busy=false;return
 			await get_tree().process_frame
 			if not is_instance_valid(chunk) or chunk.is_queued_for_deletion():_busy=false;return
 	_make_loot(chunk,tile,rng)

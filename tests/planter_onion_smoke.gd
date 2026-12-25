@@ -128,7 +128,7 @@ func _run() -> void:
 			view_camera.global_position=onion.global_position+Vector3(0.4,0.6,0.8);view_camera.look_at(onion.global_position+Vector3.UP*0.08)
 			await shot("sprout-countdown")
 		for stage in 3:
-			onion.call("_process",85.0)
+			onion._skip=0;onion.call("_process",85.0)
 			check(onion._stage==stage+1 and onion._container.find_child("OnionPlantModel",true,false)!=null,"Onion advances through supplied growth stage %d"%[stage+1])
 		var saved:Array=player.call("_serialize_ground_crops")
 		check(saved.size()==6,"All six direct crops serialize for a saved game")

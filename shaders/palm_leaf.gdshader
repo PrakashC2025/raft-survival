@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/leaf_lod.gdshaderinc"
 // Coconut crowns grown by tools/modelling/build_palm_crowns.py, the banana and
 // shore tree leaves of coastal_tree_visual.gd, and the seedling fronds.
 // grown: COLOR r brightness, g dryness, b open sky, a looseness;
@@ -71,7 +72,7 @@ void fragment() {
 			vec4 pic = texture(card_texture, UV, -0.6);
 			// Smaller mips thin the leaflets out; ease the cut a little,
 			// but keep the fringe open or a far frond turns into a paddle.
-			float lod = max(0.0, textureQueryLod(card_texture, UV).x - 0.6);
+			float lod = max(0.0, LEAF_LOD(card_texture, UV) - 0.6);
 			if (pic.a < 0.60 - min(lod, 4.0) * 0.015) {
 				discard;
 			}

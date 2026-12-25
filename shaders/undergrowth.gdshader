@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/leaf_lod.gdshaderinc"
 // Forest-floor plants drawn in blocks: grass blades (plain) or textured fronds.
 // COLOR.r is how far along the blade a point is; it bends with the shared wind
 // and leans away from the survivor's feet.
@@ -43,7 +44,7 @@ void fragment() {
 	vec3 leaf;
 	if (frond) {
 		vec4 t = texture(spray, UV);
-		if (t.a * (1.0 + max(0.0, textureQueryLod(spray, UV).x) * 0.35) < 0.45) { discard; }
+		if (t.a * (1.0 + max(0.0, LEAF_LOD(spray, UV)) * 0.35) < 0.45) { discard; }
 		leaf = mix(low_color, tip_color, up_blade * 0.45 + t.g * 0.4) * (0.35 + t.r * 1.0);
 		leaf = mix(leaf, vec3(0.12, 0.09, 0.04), t.b * 0.7);
 	} else {

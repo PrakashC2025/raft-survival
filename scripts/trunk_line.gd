@@ -4,7 +4,7 @@ extends RefCounted
 const ROW := .5
 static func read(mesh: Mesh, surface: int, place: Transform3D) -> Dictionary:
 	var rows := {}
-	for point in mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+	for point in preload("res://scripts/mesh_reader.gd").arrays(mesh,surface)[Mesh.ARRAY_VERTEX]:
 		var at: Vector3 = place*point
 		var key := int(floorf(at.y/ROW))
 		if not rows.has(key): rows[key] = []

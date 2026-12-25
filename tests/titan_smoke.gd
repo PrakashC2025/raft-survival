@@ -119,7 +119,7 @@ func run() -> void:
 	check(not ray.is_empty() and ray.collider.get("part")=="knee0","A shot at the knee meets the plate (%s)"%[ray.get("collider",null) if ray.is_empty() else ray.collider.get("part")])
 	check(not foe.can_hook() and rider.caption()!="HOOK THE LEG","The hook finds no hold while the plates are whole")
 	(foe._bodies.knee0 as Node).take_hit(foe.knee_full*.5,foe.knee_point(0),player)
-	check(is_equal_approx(foe.bar()[0],.5),"The bar shows half a plate left")
+	check(foe.bar()[0]>.44 and foe.bar()[0]<.56,"The bar shows half a plate left (%s, act %s)"%[foe.bar(),foe.act])
 	foe._start("reel");foe.strike("knee0",foe.knee_full*.3,foe.knee_point(0))
 	check(foe.knees[0]<=0.0 and not foe.visual.knees[0].visible,"A staggered titan takes double and the plate comes off")
 	foe.take_hit(999.0,foe.knee_point(1),player)

@@ -45,7 +45,9 @@ func _ready() -> void:
 ## Everything the powers draw, made while the game loads (first_look.gd).
 func prepare() -> void:
 	if _effects()==null: return
-	_effects().plasma();_effects().rubble()
+	_effects().plasma();_effects().rubble();_effects().cuts()
+	if _effects().surfaces!=null: _effects().surfaces.prepare_pits()
+	preload("res://scripts/blood_mark.gd").prepare(_effects())
 	while bolts.size()<4: bolts.append(_new_bolt())
 	_show_beam(Vector3.ZERO,Vector3.UP);_beam.visible = false
 	while _missiles.size()<4:

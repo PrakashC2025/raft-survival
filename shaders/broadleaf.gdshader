@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/leaf_lod.gdshaderinc"
 // Leaf clusters for the planted tree species (mango, kapok, bamboo).
 // Each card holds a small twig of leaves drawn in the shader, so a canopy of a
 // few hundred cards reads as thousands of individual leaves without textures.
@@ -63,7 +64,7 @@ void fragment() {
 		vec4 leafs = texture(spray, UV);
 		// Smaller mips thin the leaves out; give the lost cover back with
 		// distance, so a far crown neither melts away nor sparkles.
-		float lod = max(0.0, textureQueryLod(spray, UV).x);
+		float lod = max(0.0, LEAF_LOD(spray, UV));
 		if (leafs.a * (1.0 + lod * 0.32) < 0.5) {
 			discard;
 		}

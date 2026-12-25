@@ -2,8 +2,9 @@ extends MeshInstance3D
 ## A little blood as the sign of a kill: a dark patch that soaks into the ground
 ## beside the body, or a thin red cloud in the water that spreads and thins out.
 const MOST := 10
+static var _paint: ShaderMaterial
 static var _made: Array = []
-static var _shader: Shader
+const SHADER := preload("res://shaders/blood_mark.gdshader")
 var _wet := false
 var _age := 0.0
 var _size := .5
@@ -24,28 +25,17 @@ static func under(where: Vector3, world: Node3D, large: float) -> void:
 	var x := side.cross(up).normalized()
 	mark.global_transform = Transform3D(Basis(x,up,x.cross(up)),Vector3(where.x,level+.04,where.z) if wet else hit.position+hit.normal*.025)
 
+## One hidden mark, so the first kill of the game builds nothing (first_look.gd).
+static func prepare(holder: Node) -> void:
+	if holder.has_node("BloodMark"): return
+	var mark: MeshInstance3D = load("res://scripts/blood_mark.gd").new()
+	mark.name = "BloodMark";mark.visible = false;holder.add_child(mark);mark.set_process(false)
+
 func _ready() -> void:
-	if _shader==null:
-		_shader = Shader.new()
-		_shader.code = """shader_type spatial;
-render_mode cull_disabled,depth_draw_never,shadows_disabled;
-instance uniform float seed = 0.0;
-instance uniform float strength = 0.0;
-instance uniform float wet = 0.0;
-void fragment() {
-	vec2 p = UV*2.0-1.0;
-	float a = atan(p.y,p.x);
-	float r = length(p);
-	float edge = .62+.13*sin(a*3.0+seed)+.08*sin(a*7.0-seed*2.3)+.05*sin(a*13.0+seed*4.1);
-	float body = 1.0-smoothstep(edge-mix(.10,.60,wet),edge,r);
-	ALBEDO = mix(vec3(.16,.008,.006),vec3(.30,.02,.018),wet);
-	ROUGHNESS = .55;
-	SPECULAR = .3;
-	ALPHA = body*strength*mix(.86,.42,wet);
-}"""
 	var plane := PlaneMesh.new();plane.size = Vector2.ONE*2.0
 	mesh = plane;cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;visibility_range_end = 45.0
-	var paint := ShaderMaterial.new();paint.shader = _shader;paint.render_priority = 1;material_override = paint
+	if _paint==null: _paint = ShaderMaterial.new();_paint.shader = SHADER;_paint.render_priority = 1
+	material_override = _paint
 	set_instance_shader_parameter("seed",randf()*TAU);set_instance_shader_parameter("wet",1.0 if _wet else 0.0)
 	scale = Vector3.ONE*.05
 
