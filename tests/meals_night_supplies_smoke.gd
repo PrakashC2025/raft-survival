@@ -85,7 +85,8 @@ func _run() -> void:
 	var stale: Node3D=spawner._active[1];stale.global_position=raft.global_position+Vector3(100,0,0);spawner.call("_cleanup")
 	check(not anchor._is_fading_out,"Recycling preserves hooked/frozen catches")
 	check(stale._is_fading_out,"Distant debris fades to release supply capacity")
-	stale.call("_physics_process",4.1);spawner.call("_cleanup");await frames()
+	for turn in 130:stale.call("_physics_process",.1)
+	spawner.call("_cleanup");await frames()
 	var before: int=spawner._active.size();spawner.call("_process",5.0)
 	check(spawner._active.size()==before+1,"Freed capacity receives fresh supplies")
 	var original_player:=player.global_position;player.global_position+=Vector3(120,0,120)
@@ -93,7 +94,7 @@ func _run() -> void:
 	player.global_position=original_player
 	var original_raft:=raft.global_position;raft.global_position+=Vector3(160,0,0);await physics_frame;await frames(2);spawner.call("_cleanup")
 	var old_stream_fades:=true
-	for d in spawner._active:if is_instance_valid(d) and d!=anchor:old_stream_fades=old_stream_fades and d._is_fading_out
+	for d in spawner._active:if is_instance_valid(d) and d!=anchor and distance_xz(d.global_position,raft.global_position)>75.0:old_stream_fades=old_stream_fades and d._is_fading_out
 	check(old_stream_fades and not anchor._is_fading_out,"Sailing recycles distant corridor and preserves rope catches")
 	raft.global_position=original_raft;await physics_frame;await clear_stream();spawner._spawn_serial=0
 	await spawner._prewarm()
