@@ -144,7 +144,6 @@ func _pay() -> void:
 ## Nova speaks up when the survivor needs something, rarely enough to stay kind.
 func _look_after(step: float) -> void:
 	for key in _care.keys(): _care[key] = maxf(0.0,float(_care[key])-step)
-	if not bool(_progress().call("reached","THE DROWNED ISLANDS")): return
 	var overlay := player.get_node("CanvasLayer/CombatHUD")
 	if overlay.talking() or player.get_node("RobotDirector").fighting(): return
 	var sky := get_tree().current_scene.get_node_or_null("Sky3D")

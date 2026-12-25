@@ -63,7 +63,7 @@ func run() -> void:
 	player.cam_mode = 0;player.call("_apply_camera_mode")
 	player.global_position += Vector3.UP*14.0   # clear air: nothing between gun and target
 	# ---- story data and migration
-	check(progress.CHAPTERS.size()==31 and progress.CHAPTERS[5][0]=="OCEAN SURVIVOR" and progress.CHAPTERS[6][0]=="EYES IN THE SKY","The machine chapters follow the first SOS")
+	check(progress.CHAPTERS.size()==32 and progress.CHAPTERS[5][0]=="OCEAN SURVIVOR" and progress.CHAPTERS[6][0]=="EYES IN THE SKY","The machine chapters follow the first SOS")
 	var state: Dictionary = progress.save_state()
 	progress.restore_state({"level":7,"events":{}})
 	check(progress.CHAPTERS[progress.level-1][0]=="THE DROWNED ISLANDS","An old save on chapter 7 stays on THE DROWNED ISLANDS")

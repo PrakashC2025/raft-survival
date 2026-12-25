@@ -19,6 +19,9 @@ var _clamped := false
 var _alpha := 0.0
 var _dist_m := 0
 var _hud: Control
+var _name := ""
+var _way := Vector2.UP
+var _story: Node
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -35,7 +38,9 @@ func _process(_delta: float) -> void:
 		_player = get_tree().get_first_node_in_group(player_group) as Node3D
 	if _player != null:
 		_beacon = _find_target_beacon()
-	if _beacon == null or _player == null:
+	var plan := _mission()
+	var goal: Variant = plan.get("where")
+	if _player == null or (goal == null and _beacon == null):
 		if _alpha > 0.0:
 			_alpha = 0.0
 			queue_redraw()
@@ -45,7 +50,8 @@ func _process(_delta: float) -> void:
 	if cam == null:
 		return
 
-	var target: Vector3 = _beacon.global_position
+	var target: Vector3 = goal if goal != null else _beacon.global_position
+	_name = str(plan.get("place","")) if goal != null else ""
 	var to_target: Vector3 = target - cam.global_position
 	var vp := get_viewport_rect().size
 	if not to_target.is_finite() or vp.x < 32.0 or vp.y < 32.0:
@@ -56,9 +62,15 @@ func _process(_delta: float) -> void:
 	# Fade out once you've arrived
 	_alpha = clampf((dist - fade_distance) / 12.0, 0.0, 1.0)
 	_dist_m = int(_player.global_position.distance_to(target) + 0.5)
+	if goal != null:
+		# At the place itself the mark steps aside; the thing to use stays in view.
+		var flat := Vector2(target.x-_player.global_position.x,target.z-_player.global_position.z).length()
+		_alpha = clampf((flat-float(plan.get("near",4.0)))/3.0,0.0,1.0)
 
 	var margin := clampf(edge_margin, 18.0, minf(vp.x, vp.y) * 0.5 - 1.0)
-	var safe_rect := Rect2(Vector2.ONE * margin, vp - Vector2.ONE * margin * 2.0)
+	# Clear of the cards at the top, the sticks and the bar below.
+	var ui := clampf(vp.y/720.0,.8,1.5)
+	var safe_rect := Rect2(Vector2(margin,118*ui),vp-Vector2(margin*2.0+40*ui,(118+150)*ui)) if vp.x>600.0 else Rect2(Vector2.ONE * margin, vp - Vector2.ONE * margin * 2.0)
 	var in_front: bool = to_target.dot(-cam.global_transform.basis.z) > 0.01
 	var projected := cam.unproject_position(target) if in_front else Vector2.ZERO
 	var on_screen := in_front and projected.is_finite() and safe_rect.has_point(projected)
@@ -76,7 +88,8 @@ func _process(_delta: float) -> void:
 		var c := vp * 0.5
 		var half := c - Vector2.ONE * margin
 		var t: float = minf(half.x / maxf(absf(dir.x), 0.000001), half.y / maxf(absf(dir.y), 0.000001))
-		_screen_pos = c + dir * t
+		_screen_pos = (c + dir * t).clamp(safe_rect.position,safe_rect.end)
+		_way = dir
 		_clamped = true
 
 	queue_redraw()
@@ -122,6 +135,9 @@ func _draw() -> void:
 		])
 		draw_colored_polygon(pts, Color(col.r, col.g, col.b, col.a * 0.25))
 		draw_polyline(pts + PackedVector2Array([pts[0]]), col, 3.0, true)
+		# The arrow says which way to turn.
+		var across := Vector2(-_way.y,_way.x)
+		draw_colored_polygon(PackedVector2Array([_way*(r+17.0),_way*(r+6.0)+across*8.0,_way*(r+6.0)-across*8.0]),col)
 	else:
 		# On-screen: small filled diamond floating above the island
 		draw_arc(Vector2.ZERO, r + 6.0 + 4.0 * pulse, 0.0, TAU, 32, edge_col, 2.0, true)
@@ -133,12 +149,19 @@ func _draw() -> void:
 		draw_colored_polygon(pts, col)
 
 	var font := ThemeDB.fallback_font
-	var text := "%d m" % _dist_m
+	var text := "%d m" % _dist_m if _name.is_empty() else "%s · %d m" % [_name,_dist_m]
 	var fs := 15
 	var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var tpos := Vector2(-tw * 0.5, r + 6.0 + fs)
-	draw_string(font, tpos + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.7 * _alpha))
+	tpos.x = clampf(tpos.x,8.0-_screen_pos.x,get_viewport_rect().size.x-tw-8.0-_screen_pos.x)
+	draw_string_outline(font, tpos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0, .02, .03, 0.75 * _alpha))
 	draw_string(font, tpos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+## The current story step: where it is and what the place is called.
+func _mission() -> Dictionary:
+	if not is_instance_valid(_player): return {}
+	if not is_instance_valid(_story): _story = _player.get_node_or_null("StoryMissions")
+	return _story.guide() if _story!=null and _player.get("restoration_complete")==true else {}
 
 ## A side mission shows its own marker; two diamonds would only confuse.
 func _job_marker() -> bool:

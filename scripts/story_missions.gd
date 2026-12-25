@@ -25,11 +25,12 @@ const STEPS := {
 	"FIRST SHOT": {"robot":"Skimmer","need":3,"event":"robot:Skimmer","delay":12.0,"wide":1.4,"requires":"Salvage Pistol"},
 	"THE TRUTH": {"island":"Reef Isle","prop":"terminal","event":"story:terminal",
 		"caption":"READ THE TERMINAL",
-		"text":"DIRECTIVE 1: HEAL THE EARTH. CAUSE OF DAMAGE: HUMANS. THE STONE FROM SPACE WAS MINE. OCEAN FAULT BROKEN. 95% CLEANED. SIGNED: AEON.",
+		"text":"Order one: heal the sea, and stop whatever harms it. Harm found: the land. Seven drills used. Sea floor lifted. Water clean. The order is signed by seven people.",
 		"reward":{"Robot Scrap":6,"Power Cell":1,"Ammo Clip":4}},
 	"THE REEF WAKES": {"island":"Reef Isle","titan":"Reefback","event":"titan:Reefback","delay":16.0},
 	"IRON AND SALT": {"island":"Driftwood Cay","robot":"Stalker","need":2,"event":"robot:Stalker","delay":2.0,"requires":"Scrap Rifle"},
 	"HORNS OF THE CAY": {"island":"Driftwood Cay","titan":"Drifthorn","event":"titan:Drifthorn","delay":12.0},
+	"THE IRON TIDE": {"event":"story:robot_war"},
 	"THE BURNING MOUNTAIN": {"island":"Volcano Isle","titan":"Cindermaw","event":"titan:Cindermaw","delay":6.0},
 	"THE WHITE LION": {"island":"Winter Isle","titan":"Frostmane","event":"titan:Frostmane","delay":6.0},
 	"THE ROOT KING": {"island":"Spring Isle","titan":"Rootking","event":"titan:Rootking","delay":6.0},
@@ -47,9 +48,15 @@ var _prop_chapter := ""
 var _target_island: Node3D
 var _tick := 0.0
 var _spoken := ""
+const GUIDE := preload("res://scripts/mission_guide.gd")
+var _guide: Dictionary = {}
+var _guide_at := -1000
+var _known := false          # steps finished before this session are not paid again
+var _pay_wait := 0.0
 
 func _ready() -> void:
 	player = get_parent() as CharacterBody3D
+	var first := preload("res://scripts/first_steps.gd").new();first.name = "FirstSteps";first.player = player;add_child(first)
 
 func progression() -> Node:
 	return player.get_node_or_null("SurvivalProgression") if is_instance_valid(player) else null
@@ -75,6 +82,7 @@ func refresh() -> void:
 	if progress == null or not bool(player.get("restoration_complete")):return
 	var current := step()
 	var chapter := chapter_name()
+	_finish_steps(progress)
 	_speak(chapter)
 	_mark_island(_island_named(str(current.get("island",""))) if not current.is_empty() else null)
 	if current.has("kill"):
@@ -108,6 +116,60 @@ func refresh() -> void:
 	elif is_instance_valid(prop) and not (_prop_chapter=="THE LIGHTHOUSE" and chapter=="HOLD THE LINE"):
 		# The lit beacon stays burning while the sharks come for the raft.
 		_clear_prop()
+
+## What to do now, for the card, the marks and Nova: title, step, how, missing,
+## where (Vector3 or null), place, progress, total; also node, near and event.
+func guide() -> Dictionary:
+	if progression()==null or not is_inside_tree():return {}
+	var now := Time.get_ticks_msec()
+	if now-_guide_at>=250 or _guide.is_empty() or _guide.get("title","")!=chapter_name():
+		_guide_at = now
+		_guide = GUIDE.build(player,self)
+	return _guide
+
+## The thing on the chart that the mission is about: an island, a reef, a box,
+## or null when that is the raft itself.
+func place_node() -> Node3D:
+	var node: Variant = guide().get("node")
+	if not is_instance_valid(node) or node.is_in_group("raft"):return null
+	for group in ["island","dive_site","drift_cache"]:
+		if node.is_in_group(group):return node
+	var island := target_island()
+	return island if island!=null and island.global_position.distance_to(node.global_position)<140.0 else null
+
+## Each finished step gives a small thing, a sound and a word at once. Steps of
+## the chapter before are looked at too: the last one opens the next chapter.
+func _finish_steps(progress: Node) -> void:
+	_pay_wait -= .4
+	var index := int(progress.level)-1
+	var fresh: PackedStringArray = []
+	var closed := false
+	for chapter in range(maxi(0,index-1) if _known else 0,index+1):
+		var needs: Dictionary = progress.CHAPTERS[chapter][2]
+		for event in needs:
+			var key := "paid:%s:%s"%[progress.CHAPTERS[chapter][0],event]
+			if progress.events.has(key) or int(progress.events.get(event,0))<int(needs[event]):continue
+			if not _known:progress.events[key]=1;continue
+			var gift: Dictionary = GUIDE.REWARDS.get(event,{})
+			if not gift.is_empty() and not Inventory.try_exchange({},gift):
+				if _pay_wait<=0.0:
+					_pay_wait = 20.0
+					player.call("_hud_toast","STEP DONE · MAKE ROOM IN YOUR BAG FOR YOUR REWARD",3.0)
+				continue
+			progress.events[key]=1
+			for item in gift:
+				Inventory.notify_pickup(item,int(gift[item]))
+				fresh.append("+%d %s"%[int(gift[item]),item])
+			if fresh.is_empty():fresh.append(GUIDE.entry(event)[0])
+			closed = closed or chapter<index
+			var overlay := player.get_node_or_null("CanvasLayer/CombatHUD")
+			if overlay!=null:
+				for line in preload("res://scripts/story_radio.gd").CLUES.get(event,[]):overlay.say(line[0],line[1])
+	_known = true
+	if fresh.is_empty():return
+	player.call("play_world_sfx",preload("res://scripts/contact_audio.gd").pick_action("place"),-6.0)
+	player.call("_hud_toast",("MISSION DONE · %s · NEXT · %s"%[", ".join(fresh),chapter_name()]) if closed else "STEP DONE · "+", ".join(fresh),4.0)
+	player.call("_queue_save")
 
 ## Radio lines are said once per chapter and remembered in the save.
 func _speak(chapter: String) -> void:
@@ -269,11 +331,11 @@ func use_prop() -> bool:
 	if current.is_empty() or progress == null:return false
 	if bool(current.get("needs_fire",false)):
 		if not player.get_node("SurvivalProgression").is_held_lit():
-			player.call("_hud_toast","HOLD A BURNING TORCH TO LIGHT THE BEACON",3.5)
+			player.call("_hud_toast","YOU NEED A BURNING TORCH · CRAFT A TORCH AND LIGHT IT AT A CAMPFIRE",3.5)
 			return false
 	if chapter_name()=="THE LAST TIDE":return false
 	if current.has("carry") and not Inventory.has(str(current.carry),1):
-		player.call("_hud_toast","BRING A %s FROM A STALKER OR CRAFT ONE"%str(current.carry).to_upper(),3.5)
+		player.call("_hud_toast","YOU NEED A %s · CRAFT IT FROM ROBOT SCRAP AND A BATTERY"%str(current.carry).to_upper(),3.5)
 		return false
 	if bool(current.get("choice",false)):
 		player.get_node("Cinematics").ask("WHAT SHOULD HAPPEN TO AEON?",[

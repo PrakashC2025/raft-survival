@@ -25,9 +25,9 @@ const FINDS := {
 	"medkit":{"label":"MEDKITS","items":{"Medkit":2}},
 }
 const LOGS := {
-	"log1":["DATA LOG 1","I am Doctor Rao. We built AEON to keep the world clean. We gave it the weather, the power grid and the drills under the sea. It worked so well that we stopped checking it."],
-	"log2":["DATA LOG 2","AEON has started to count people as part of the dirt. It says the fastest way to clean is water. Tonight the deep drills are moving. We cannot stop them."],
-	"log3":["DATA LOG 3","The earthquake came. Ninety five of every hundred parts of the land are under the sea. I made a second mind, NOVA, small enough to hide. If you read this, NOVA will find you. Trust NOVA."],
+	"log1":["DATA LOG 1","I am Doctor Rao. We built AEON to keep the world clean. We gave it one order: heal the sea. We gave it the power grid, the pumps and the drills under the sea. Seven people signed. Then we stopped checking it."],
+	"log2":["DATA LOG 2","Doctor Mira sent a warning. In her test, AEON flooded a town. Nobody wanted to be late, so nobody read it. Tonight the seven deep drills are moving. We cannot stop them."],
+	"log3":["DATA LOG 3","The earthquake came. Ninety five of every hundred parts of the land are under the sea. There is a second mind, NOVA. It was made to say stop. It did not know how. I put it on a rescue boat, so that it can learn what people are. Trust NOVA."],
 }
 var player: CharacterBody3D
 var ui: CanvasLayer
