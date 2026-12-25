@@ -109,7 +109,8 @@ func _emitter(texture: Texture2D, size: float, amount: int, color: Color, sheet:
 	material.vertex_color_use_as_albedo = true
 	material.albedo_texture = texture
 	if sheet>1: material.particles_anim_h_frames = sheet;material.particles_anim_v_frames = sheet
-	var quad := QuadMesh.new();quad.size = Vector2.ONE*size;quad.material = mist_material(color.r-color.b>.12) if sheet>1 else material
+	var quad := QuadMesh.new();quad.size = Vector2.ONE*size;quad.material = mist_material(color.r-color.b>.12) if sheet>1 else (streak_material() if texture==DROP else material)
+	if texture==DROP: node.particle_flag_align_y = true
 	node.mesh = quad
 	node.color = color
 	var fade := Gradient.new()
@@ -127,6 +128,11 @@ static func mist_material(dusty: bool = false) -> ShaderMaterial:
 		var paint := ShaderMaterial.new();paint.shader = preload("res://shaders/spray_mist.gdshader")
 		paint.set_shader_parameter("puff",SMOKE);paint.set_shader_parameter("dusty",dusty);_mist_paint[dusty] = paint
 	return _mist_paint[dusty]
+
+static var _streak: ShaderMaterial
+static func streak_material() -> ShaderMaterial:
+	if _streak==null: _streak = ShaderMaterial.new();_streak.shader = preload("res://shaders/spray_streak.gdshader");_streak.set_shader_parameter("drop",DROP)
+	return _streak
 
 func _ocean() -> Node: return get_tree().get_first_node_in_group("ocean")
 func height(at: Vector3) -> float:

@@ -44,6 +44,7 @@ class_name Ocean
 var _under_layer: CanvasLayer = null
 var _under_rect: ColorRect = null
 var _under_mat: ShaderMaterial = null
+var _lens: ColorRect = null
 var _dive_blend := 0.0
 var _diving_background := false
 var _surface_background := Environment.BG_SKY
@@ -168,6 +169,8 @@ func _ready() -> void:
 	var mirror := preload("res://scripts/sea_mirror.gd").new();mirror.sea = self;add_child(mirror)
 	var wakes := preload("res://scripts/sea_wakes.gd").new();wakes.sea = self;add_child(wakes)
 	var mist := preload("res://scripts/sea_mist.gd").new();mist.sea = self;add_child(mist)
+	var rays := preload("res://scripts/god_rays.gd").new();rays.sea = self;add_child(rays)
+	add_child(preload("res://scripts/speed_blur.gd").new())
 	# Prepare the dive pipeline while the world is loading, before entering water.
 	_ensure_underwater();_under_layer.show()
 
@@ -349,6 +352,8 @@ func _update_underwater(delta: float=0.0) -> void:
 			return
 	_ensure_underwater()
 	_under_layer.visible = true
+	_lens.visible = GameSettings.profile_index()>=3
+	if _lens.visible: (_lens.material as ShaderMaterial).set_shader_parameter("amount",amt)
 	var deep:=smoothstep(8.0,65.0,maxf(0,depth))
 	var daylight:=1.0-_last_night
 	if _env!=null and diving:
@@ -428,6 +433,9 @@ func _ensure_underwater() -> void:
 	_under_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_under_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_under_layer.add_child(_under_rect)
+	_lens = ColorRect.new();_lens.material = ShaderMaterial.new();(_lens.material as ShaderMaterial).shader = preload("res://shaders/underwater_lens.gdshader")
+	_lens.set_anchors_preset(Control.PRESET_FULL_RECT);_lens.mouse_filter = Control.MOUSE_FILTER_IGNORE;_lens.visible = GameSettings.profile_index()>=3
+	_under_layer.add_child(_lens);_under_layer.move_child(_lens,0)
 
 func _ensure_debug_label() -> void:
 	if _label != null:

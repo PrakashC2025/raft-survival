@@ -75,4 +75,8 @@ void fragment() {
 	SPECULAR = mix(0.25, 0.5, wet);
 	CLEARCOAT = wet * (0.55 + 0.45 * pool) * step(0.25, visual_tier);
 	CLEARCOAT_ROUGHNESS = mix(0.16, 0.04, pool);
+	if (world_pos.y < -0.05 && world_pos.y > -20.0) {
+		CLEARCOAT = 0.0;
+		EMISSION = ALBEDO * caustic_light(world_pos, TIME * 0.45) * smoothstep(-0.05, -0.35, world_pos.y) * (0.25 + 0.75 * smoothstep(-0.1, 0.7, wn.y)) * exp(world_pos.y * 0.05) * (1.0 - night_glow) * 2.2;
+	}
 }

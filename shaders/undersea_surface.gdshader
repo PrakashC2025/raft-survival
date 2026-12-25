@@ -20,19 +20,6 @@ vec3 read_normal(vec2 uv) {
  vec2 rg=texture(surface_normal,uv).rg*2.0-1.0;
  return vec3(rg,sqrt(max(0.0,1.0-dot(rg,rg))));
 }
-float caustic_net(vec2 uv, float t) {
- vec2 p = mod(uv*6.28318, 6.28318)-250.0;
- vec2 i = p;
- float c = 1.0;
- for (int n=0; n<3; n++) {
-  float tt = t*(1.0-(3.5/float(n+1)));
-  i = p+vec2(cos(tt-i.x)+sin(tt+i.y), sin(tt-i.y)+cos(tt+i.x));
-  c += 1.0/length(vec2(p.x/(sin(i.x+tt)/.005), p.y/(cos(i.y+tt)/.005)));
- }
- c /= 4.0;
- c = 1.17-pow(c,1.4);
- return clamp(pow(abs(c),8.0),0.0,1.4);
-}
 void vertex() {
  sea_point = (MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
  float sink = 8.5*smoothstep(rim.z,rim.w,distance(sea_point.xz,rim.xy));
@@ -108,11 +95,11 @@ void fragment() {
  float attenuation = exp(-depth*.029)*daylight;
  // Sunlight focused by surface waves: a bright moving net that tiles every
  // eight metres, fades with depth and is softer on sloped rock faces.
- float web = caustic_net(sea_point.xz*.125, sea_clock*.45);
+ vec3 web = caustic_light(sea_point, sea_clock*.45);
  float shallow = 1.0-smoothstep(4.0,38.0,depth)*.65;
- float facing = masonry ? smoothstep(.15,.85,sea_normal.y) : 1.0;
+ float facing = masonry ? .25+.75*smoothstep(-.1,.75,sea_normal.y) : 1.0;
  // Grass blades shade the sand, so caustics fade inside meadows.
- float caustic = web*attenuation*shallow*facing*(masonry?1.0:2.0)*(1.0-meadow*.65);
+ vec3 caustic = web*attenuation*shallow*facing*(masonry?1.7:2.4)*(1.0-meadow*.65);
  vec3 haze = mix(vec3(.055,.24,.27),vec3(.012,.055,.095),smoothstep(8.0,65.0,depth));
  float distance_fade = 1.0-exp(-distance(CAMERA_POSITION_WORLD,sea_point)*mix(.018,.034,smoothstep(15.0,65.0,depth)));
  vec3 depth_tint = mix(vec3(.98,1.0,.88),vec3(.12,.32,.43),smoothstep(8.0,65.0,depth));

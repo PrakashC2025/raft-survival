@@ -134,6 +134,12 @@ void fragment() {
 
 	ALBEDO = col * hollow;
 	ROUGHNESS = mix(mix(0.95, 0.40, wet), 0.10, mirror);
+	// Sun net on the sand of the shallows, sharpest a hand's breadth down.
+	float below = water_line - v_world.y;
+	if (below > 0.02 && below < 9.0) {
+		float day = (1.0 - night_glow) * (1.0 - rain_wet * 0.7);
+		EMISSION = (col * 1.5 + 0.05) * caustic_light(v_world, TIME * 0.45) * smoothstep(0.02, 0.30, below) * exp(-below * 0.16) * smoothstep(0.1, 0.7, v_wnormal.y) * day * 0.8;
+	}
 	// Subtle sparkle only on dry fine-grain peaks (sand shimmer).
 	SPECULAR = mix(0.22, 0.5, wet);
 	AO = mix(0.75, 1.0, sand_properties.r);
