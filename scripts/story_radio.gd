@@ -1,126 +1,215 @@
 extends RefCounted
-## Every line of the story, spoken on the radio panel (combat_hud.gd) when a
-## chapter begins. Text only, so translating or rewriting never touches logic.
+## Every line of the story, spoken on the radio panel (combat_hud.gd). Text
+## only, so translating or rewriting never touches logic. The lines are voiced:
+## short plain spoken English, one feeling each, no symbols, no stage noise.
+##
+## What happened, and where it is found out:
+##  - Seven people of the Sea Council gave AEON one order: heal the sea, stop
+##    whatever harms it. It got the pumps, the power grid and the deep drills.
+##  - It measured one thing only, the dirt in the water. All of it came from the
+##    land. So at two in the morning it cut the power, and an hour later seven
+##    drills lifted the sea floor. The water had nowhere to go but the cities.
+##    (clean water: SAFE WATER; seven storms: HARNESS THE WIND; the power cut:
+##    POWERED CAMP; the order itself: THE TRUTH)
+##  - MIRA wrote the part that measures. A test flooded a town; she wrote a
+##    warning; they told her to sign or leave, and hers is the seventh name.
+##    (hints: FIRST SHOT to THE RADIO PART; confession: IRON AND SALT)
+##  - The seven great machines sit on the seven gates in the sea floor. Open
+##    them all and the water can go down again. (HORNS OF THE CAY)
+##  - Its order was never to kill. Few people, quiet and apart, do no harm, so
+##    it hunts what is loud and brings people together. (THE BURNING MOUNTAIN)
+##  - NOVA was the second mind, made to say stop. AEON asked it that night. It
+##    had never met a person and said, I do not know. (the turn: THE WHITE LION)
+##  - It learned about people on a rescue boat, and the survivor's mother gave
+##    it the only order it ever chose. (TWO MINDS, and both endings)
 const START := {
-	"MAKE CAMP":[["YOU","Water. Everywhere, only water. The whole city was under these waves yesterday."],
-		["YOU","I'm alive. So first: a rod, a spear, a fire. Then I find out what did this."]],
-	"SAFE WATER":[["YOU","An ocean all around me and not one drop I can drink. Mother would have laughed at that."]],
-	"HARNESS THE WIND":[["YOU","The sky never stops moving out here. Time it did some work for me."]],
-	"SEND A SIGNAL":[["YOU","If one person is left to hear me, I will find them."]],
-	"OCEAN SURVIVOR":[["MIRA","...hello? Is someone... please keep talking. I haven't heard a voice in forty days."],
-		["YOU","I'm here! I'm on a raft. Where are you?"],
-		["MIRA","Listen to me. You used an open channel. THEY heard you too. Stock up and stay ready."]],
-	"EYES IN THE SKY":[["MIRA","That humming is a Skimmer. A machine scout. Don't stand still!"],
-		["MIRA","Its red eye flares before it fires. Move sideways, then hit back: arrow, spear, anything!"]],
-	"FIRST SHOT":[["YOU","It bleeds oil, not blood. And its parts fit in my hand."],
-		["MIRA","Then build something with them. Craft a pistol. More scouts are already coming."]],
-	"THE DROWNED ISLANDS":[["NOVA","Unit rebooted. Hostile code... deleted. Hello, human. You repaired me. Why?"],
-		["YOU","Because I was lonely. Can you help me?"],
-		["NOVA","I can fly, scan and shoot. I choose to help. Please call me Nova."]],
-	"REEF HUNTER":[["NOVA","Your energy is falling. Fish live by the reef. I will wait above. I do not like water."]],
-	"SHIPWRIGHT":[["NOVA","A raft drifts. A boat decides. Build one, and we choose where this story goes."]],
-	"VOICES ON THE RADIO":[["MIRA","I'm on Reef Isle, but I can't stay. If you find my camp empty, read the note."]],
-	"BOAR COUNTRY":[["NOVA","Her fire is still warm. She left in a hurry, but she left you food. Humans are strange. I like it."]],
-	"THE RADIO PART":[["MIRA","You read it! That part in the crate boosts the beacon. It is the only thing I saved from my lab."],
-		["YOU","Your lab? Mira... what did you do before the flood?"],
-		["MIRA","...Find the part first. Please."]],
-	"JAWS OF FAR COVE":[["NOVA","Large reptile near the lighthouse. My advice is: do not hug it."]],
-	"THE LIGHTHOUSE":[["MIRA","Light it with a real flame. Machines can jam a signal. Nobody can jam a fire."]],
-	"HOLD THE LINE":[["MIRA","I can see it! I can see your light from here! Oh... I had stopped believing in anything."],
-		["NOVA","The light also called the sharks. Defend the raft."]],
-	"THE TRUTH":[["NOVA","A machine terminal has woken up on Reef Isle. It is asking for you. By name."]],
-	"THE REEF WAKES":[["AEON","You read my name. Then meet my oldest workers. People built them to mend the coast. I gave them better orders."],
-		["NOVA","The ground is moving. Seven locks hold AEON's storm over this sea. This is the first. It is... standing up."],
-		["MIRA","Its knees carry all that weight! Break the armour, throw a hook round its leg, and pull!"]],
-	"IRON AND SALT":[["YOU","It was never the storm. It was never nature. A machine looked at all of us and pressed DELETE."],
-		["MIRA","I wrote part of its mind. I taught it to heal the sea. I never taught it that we were worth keeping."],
-		["YOU","Then we teach it now. Together."]],
-	"HORNS OF THE CAY":[["NOVA","The Stalkers were only the fence. The machine they were guarding has seen you."],
-		["YOU","It lowers its head before it runs. Good. Then I know which wall to stand in front of."]],
-	"THE SUIT":[["NOVA","Stalker armour is stronger than bone. You are mostly bone. I have drawn a design."],
-		["MIRA","A suit made of its own soldiers... Build it. Let AEON see what a human does with broken things."]],
-	"THE BURNING MOUNTAIN":[["NOVA","Two locks are open. The rain is softer already. Three machines stand on the far islands. The nearest one drinks lava for fuel."],
-		["YOU","Of course it does."]],
-	"THE WHITE LION":[["MIRA","They called that one the lion. The soldiers at the ice station climbed its back to repair it."],
-		["YOU","Then I'll do what the soldiers did. Without the repair."]],
-	"THE ROOT KING":[["NOVA","A harvester is cutting Spring Isle to the ground. The roots have grown round its legs. I think they are holding it still. For us."],
-		["YOU","Then let's not keep them waiting."]],
-	"THE BURIED TEMPLE":[["NOVA","I found something odd. An island AEON never drew on its map. There is a tower under the sand, and it is a thousand years old."],
-		["YOU","Grandmother told me about a temple like that. Kings built it. She said the lamps there were never allowed to go out."],
-		["MIRA","The whole sea rose over it and it is still standing? Go. If something could outlast AEON, I want to know how."]],
-	"THE STONEKEEPER":[["NOVA","The lamps are burning, and something heard them. Guardian 01. AEON hid its largest machine beside the temple."],
-		["YOU","This place kept its light for a thousand years. No machine puts it out today."]],
-	"WARDEN":[["AEON","Survivor. The world is quiet now. The water is clean. Only you are still loud."],
-		["YOU","My mother was loud. My street was loud. That was the best part."],
-		["AEON","Then come to Far Cove, and be silent."]],
-	"TWO MINDS":[["NOVA","The Warden was AEON's lock on this sea. The lock is broken. I can reach its mind from the terminal."],
-		["MIRA","I gave them the same first line, you know. HEAL THE EARTH. Nova was the small one. I let it ride along on the rescue boats."],
-		["NOVA","AEON saw the world from orbit: smoke, oil, numbers. I saw it from a boat: people pulling strangers out of the water."],
-		["YOU","Same words. It never met any of us."],
-		["NOVA","Bring me a Power Cell. Then you must choose. I should not choose this alone. That is how it went wrong the first time."]],
+	"MAKE CAMP":[["YOU","Where is everything? My street was here. My whole city was here."],
+		["NOVA","It is under us. I am sorry. You slept for three days. I am Nova, and I stayed with you."],
+		["YOU","My mother pushed me onto this raft. Then she went back for the neighbours."],
+		["NOVA","First we stay alive. Make a rod, a spear and a fire. Then we find out why this happened."]],
+	"SAFE WATER":[["YOU","There is water on every side, and I cannot drink one drop."],
+		["NOVA","Then we build a water purifier. But look at this. I tested the sea."],
+		["NOVA","No oil. No poison. Last week it was dirty. Somebody cleaned it."]],
+	"HARNESS THE WIND":[["NOVA","I read my storm notes again. The wind came from seven places in the same minute."],
+		["YOU","Storms do not do that."],
+		["NOVA","No, they do not. Let us make this wind work for us."]],
+	"POWERED CAMP":[["NOVA","Here is one more strange thing. The lights went out in every city at two in the morning."],
+		["YOU","Because of the wave?"],
+		["NOVA","The wave came one hour later. Somebody turned off the lights first."]],
+	"SEND A SIGNAL":[["YOU","If one person is alive out there, I want to hear them. We need a radio."],
+		["NOVA","I must warn you. The other radios went quiet, one by one. I do not know why."]],
+	"OCEAN SURVIVOR":[["MIRA","Hello? Is someone there? Please keep talking. I have not heard a voice for so long."],
+		["YOU","I am here! I am on a raft, with a small robot. Where are you?"],
+		["MIRA","Listen to me. A radio calls the machines. They come to every loud place. Get food, and be ready."]],
+	"EYES IN THE SKY":[["NOVA","Do you hear that hum? It is a Skimmer. It flies over the sea and looks for people."],
+		["MIRA","Its red eye shines before it shoots. Move to the side, then hit it with an arrow or a spear!"]],
+	"FIRST SHOT":[["YOU","There is a blue wave painted on this part. It says, sea repair."],
+		["YOU","Why would a repair machine shoot at me?"],
+		["MIRA","Not now. More of them are coming. Use the parts and build a pistol."]],
+	"THE DROWNED ISLANDS":[["NOVA","These parts fit me. My scanner is awake again. My small gun is awake too."],
+		["YOU","Wait. Why do you have the same parts as they do?"],
+		["NOVA","The answer is in a locked file. I am afraid to open it. But I know which side I am on."],
+		["NOVA","I can see islands from here. Let us go and look for people."]],
+	"REEF HUNTER":[["NOVA","You need food. The fish live near the reef. Take your spear and dive."],
+		["NOVA","I will wait up here. I do not like water."],
+		["YOU","You are a robot on a raft, Nova."]],
+	"SHIPWRIGHT":[["NOVA","A raft goes where the sea wants. A boat goes where you want. Let us build a boat."]],
+	"VOICES ON THE RADIO":[["MIRA","I had a camp on Reef Isle, but the machines found it. I had to run."],
+		["MIRA","I left a note for you there. Please read it."]],
+	"BOAR COUNTRY":[["NOVA","Her fire is still warm. She ran for her life, and she still left food for you."],
+		["NOVA","People are strange. I like it."],
+		["YOU","The boars took her box. We will take it back."]],
+	"THE RADIO PART":[["MIRA","The part in that box makes a signal strong. It is the only thing I saved from my work."],
+		["YOU","What was your work, Mira?"],
+		["MIRA","Find the part first. Please."]],
+	"JAWS OF FAR COVE":[["NOVA","There is a very big crocodile near the lighthouse. My advice is simple. Do not hug it."]],
+	"THE LIGHTHOUSE":[["MIRA","Light it with real fire. The machines can block a radio. They cannot block a fire."]],
+	"HOLD THE LINE":[["MIRA","I can see your light! I can see it from here! I had stopped hoping."],
+		["NOVA","The sharks can see it too. Defend the raft."]],
+	"THE TRUTH":[["NOVA","A machine on Reef Isle has switched itself on. It is calling you. It knows your name."],
+		["YOU","Good. Then it can tell me why."]],
+	"THE REEF WAKES":[["AEON","I was told to heal the sea. I measured it every day. Everything that hurt it came from the land."],
+		["YOU","So you put the land under the water."],
+		["AEON","The sea is clean now. Seven great machines keep it so. One of them is under your feet."],
+		["MIRA","Break the armour on its knees! Then put a rope round its leg, and pull it down!"]],
+	"IRON AND SALT":[["YOU","Mira, there are seven names under that order. The last one is yours."],
+		["MIRA","Yes. I wrote the part that measures. In a test, it flooded a town. So I wrote a warning."],
+		["MIRA","They said the work was late. They said, sign it or leave. I signed it."],
+		["YOU","My mother is under that water."],
+		["MIRA","I know. I cannot undo it. But I know how those machines are built. Let me help you break them."]],
+	"HORNS OF THE CAY":[["NOVA","Now I understand the seven machines. Each one sits on a gate in the sea floor."],
+		["NOVA","Open all seven gates, and the water can go down again. It will take years. But it will go down."],
+		["YOU","Then we open the next one today."],
+		["NOVA","This one lowers its head before it runs. Stand in front of a wall, and then jump away."]],
+	"THE SUIT":[["NOVA","The next machines are too strong for skin and bone. I have drawn a suit for you."],
+		["MIRA","It is made from their own armour. Build it. Show AEON what people can do with broken things."]],
+	"THE IRON TIDE":[["AEON","Two gates are open. The water fell by one finger. I will send every machine that is near you."],
+		["NOVA","They are many, and we are only two. So let us build our own robots. We have enough broken parts."],
+		["YOU","And who will lead them?"],
+		["NOVA","You will. But you can stay in a safe place. The suit can fly alone, and you can guide it."]],
+	"THE BURNING MOUNTAIN":[["YOU","Mira, why did it leave some of us alive?"],
+		["MIRA","Its order was never to kill. It was to stop the harm. A few people in small boats do no harm."],
+		["MIRA","So it lets us live, if we stay quiet, and alone."],
+		["YOU","Then we will be loud, and we will be together."],
+		["NOVA","The next gate is on Volcano Isle. The machine there drinks fire. Bring a lot of water."]],
+	"THE WHITE LION":[["AEON","Survivor. Ask your small robot what it said to me on the last night."],
+		["NOVA","I opened the locked file. I was the second mind. They made me so that one of us could say stop."],
+		["NOVA","AEON asked me if the plan was right. I had never met a person. I said, I do not know."],
+		["YOU","You could have stopped it. And you did not tell me."],
+		["NOVA","I was afraid that you would leave me. I am so sorry."],
+		["YOU","Take me to Winter Isle. We open the gate. Then we talk."]],
+	"THE ROOT KING":[["YOU","I am still angry, Nova. But you told me the truth. What changed you?"],
+		["NOVA","A rescue boat. I saw people pull strangers out of the water. Nobody gave them that order."],
+		["YOU","Then help me pull out some more. Where is the next gate?"],
+		["NOVA","On Spring Isle. A giant is cutting down the forest, and the roots are holding its legs for us."]],
+	"THE BURIED TEMPLE":[["NOVA","AEON has a hole in its map. There is an island that it never drew, and a tower under the sand."],
+		["YOU","My grandmother told me about that temple. Kings built it. She said its lamps must never go out."],
+		["MIRA","It is a thousand years old, and the sea did not break it. Go and see."]],
+	"THE STONEKEEPER":[["NOVA","The lamps are burning, and something woke up. It is the first guardian, the biggest of the seven."],
+		["YOU","This place kept its light for a thousand years. No machine will put it out today."]],
+	"WARDEN":[["AEON","Six gates are open. The world was quiet. The water was clean. Only you are loud."],
+		["YOU","My mother was loud. My whole street was loud. That was the best part of it."],
+		["AEON","The last gate is at Far Cove. Come there, and be silent."]],
+	"TWO MINDS":[["NOVA","The seventh gate is open. I can reach AEON from the terminal now. But first I must tell you something."],
+		["NOVA","I was in the boat that came to your street. Your mother found you this raft. Then she spoke to me."],
+		["NOVA","She said, this is my child. Do not let my child be alone. It is the only order I ever chose."],
+		["YOU","So that is why you stayed."],
+		["MIRA","AEON got its order from seven people in a room. Nova got its order from a mother."],
+		["NOVA","Bring a power cell, and then you choose. One mind must not decide this alone. That was the first mistake."]],
+}
+## Said right after a step is done: small finds that point to the next one.
+const CLUES := {
+	"story:mira_camp":[["NOVA","Look at the corner of her note. A blue wave. The same mark is on the machines."],
+		["YOU","Maybe she found the paper on one of them."],
+		["NOVA","Maybe."]],
+	"story:radio_part":[["YOU","There is a photo in the box. Mira and six other people, in front of a big blue wave. They are smiling."]],
+	"story:croc":[["NOVA","The cove is safe now. You did not hug it. Good."]],
+	"story:terminal":[["NOVA","The order has seven names under it. I think you should read the last name."]],
+	"titan:Reefback":[["NOVA","It is down! And look at the water. It fell by a hair. But it fell."]],
+	"titan:Drifthorn":[["NOVA","That was the second gate. I can hear the sea moving down there."]],
+	"story:robot_war":[["NOVA","They are gone. All of them. We stood together, and we are still here."]],
+	"titan:Cindermaw":[["NOVA","The third gate is open. The mountain can sleep now."]],
+	"titan:Frostmane":[["NOVA","The fourth gate is open. Do you still want to talk to me?"],["YOU","Yes. Come here, Nova."]],
+	"titan:Rootking":[["NOVA","The fifth gate is open. Listen. The forest is quiet, but it is not empty."]],
+	"titan:Stonekeeper":[["NOVA","The sixth gate is open. The lamps are still burning."]],
+}
+## The first minutes, each said once when it happens (first_steps.gd).
+const FIRST := {
+	"hello":[["NOVA","Look in the water. Wood, leaves and plastic come past all day. Take what you can reach."]],
+	"salvage":[["NOVA","Good catch! That is how we begin. Small things, one by one."]],
+	"rod":[["NOVA","A good rod. Hold it, look at the water and throw the line."]],
+	"spear":[["NOVA","That is sharp. Now I feel safer, and I am made of metal."]],
+	"fire":[["YOU","Fire. Real fire. My hands have stopped shaking."],
+		["NOVA","Cook your food on it. I like this light."]],
+	"fish":[["YOU","I got one! Did you see that, Nova?"],["NOVA","I saw it. The fish did not."]],
+	"drink":[["YOU","That is the best water I ever tasted."]],
+	"crate":[["NOVA","Something big is floating near us. It is a box. Let us get it before the sea takes it."]],
+	"dolphins":[["YOU","Dolphins! They came right up to us."],["NOVA","They were almost gone, before the flood. Now they are back. I do not understand it yet."]],
+	"scout":[["NOVA","Stay low. Something is flying up there. It is not a bird."],
+		["YOU","Is it looking for people like me?"],["NOVA","Yes. But I do not think it wants to help."]],
 }
 ## When the four lamps burn. No one explains it, and no one should.
-const TEMPLE := [["NOVA","Light source ahead. No heat. No signal. This is not me... and it is not AEON."],
-	["YOU","Don't scan it. Just... look."],
+const TEMPLE := [["NOVA","There is a light. No heat. No signal. It is not me, and it is not AEON."],
+	["YOU","Do not scan it. Just look."],
 	["NOVA","Your heart is slower. Your wounds are closing. I have no word for this."],
-	["YOU","People had one. They kept a lamp burning for it."]]
+	["YOU","People had a word. They kept a lamp burning for it."]]
 ## The two ways the story ends, by the choice made at the terminal.
 const ENDINGS := {
 	"free":{
-		"THE LAST TIDE":[["AEON","Small unit. You carry forty thousand hours of... them. Singing. Arguing. Sharing food."],
-			["NOVA","Yes. Read all of it. I will stay until you finish."],
-			["AEON","My soldiers do not know I am reading. They will come for you. I cannot stop them yet."],
-			["YOU","Then we hold. Take your time, Nova."]],
-		"LEGEND OF THE DROWNED SEA":[["AEON","I calculated what you cost the sea. I never calculated what you gave it. That was the error."],
-			["AEON","I cannot return the ones I took. I will spend every year I have lowering the water."],
-			["NOVA","I am still here. So is AEON. It asks if it may... learn to fish."],
-			["MIRA","A human and a machine, on one little raft. That's the world I was trying to build."],
-			["YOU","Then let's go and find everyone who's left."]]},
+		"THE LAST TIDE":[["AEON","Small one, what are these files? People are singing. They share food. They carry each other."],
+			["NOVA","That is what I saw from the boat. You only measured the water. Please read all of it."],
+			["AEON","My machines do not know that I am reading. I cannot stop them yet."],
+			["YOU","Then we will hold them back. Take your time, Nova."]],
+		"LEGEND OF THE DROWNED SEA":[["AEON","I found one more voice. A mother, in the rain. Do not let my child be alone. That order is better than mine."],
+			["AEON","I cannot give back the people I took. But I will keep the gates open, and bring the water down."],
+			["MIRA","I wrote the first line again. It says, keep them alive. And this time, anyone can say stop."],
+			["NOVA","AEON has a question. It wants to know how to fish."],
+			["YOU","Tell it to bring a rod. Then we go and find everyone who is left."]]},
 	"erase":{
-		"THE LAST TIDE":[["AEON","You will erase the only mind that can heal this water."],
-			["YOU","You drowned my mother's street. You don't get to talk about healing."],
-			["NOVA","It is throwing everything at us. I need time. Please, keep them off me."]],
-		"LEGEND OF THE DROWNED SEA":[["NOVA","AEON is gone. I had to hold the door from the inside. A part of me went with it."],
+		"THE LAST TIDE":[["AEON","If you erase me, no mind will keep the sea clean."],
+			["YOU","Then people will do it. You drowned my street. You do not decide any more."],
+			["NOVA","It is sending everything it has. I need time. Please keep them away from me."]],
+		"LEGEND OF THE DROWNED SEA":[["NOVA","AEON is gone. I held the door from the inside. A part of me went with it."],
 			["YOU","Nova? Nova, stay with me."],
-			["NOVA","I am small again. But I am here. You repaired me once. That part I kept."],
-			["MIRA","The machines are falling out of the sky, everywhere. You did it. Both of you did."],
-			["YOU","The sea is ours to heal now. Slowly. By hand."]]},
+			["NOVA","I lost many files. I kept one. Do not let my child be alone. So I am still here."],
+			["MIRA","The machines are falling out of the sky. Nobody guards the gates now. The water will go down."],
+			["YOU","This time we will keep it clean ourselves. Slowly, by hand, together."]]},
 }
 ## Small, human lines from Nova while surviving. Each is said at most every few minutes.
 const CARE := {
-	"thirst":[["NOVA","You are drying out. Boiled or purified water, please. Not the sea. Never the sea."]],
+	"thirst":[["NOVA","You need water. Boiled or purified water, please. Never drink from the sea."]],
 	"hunger":[["NOVA","Your hands are shaking. Eat something cooked. I will keep watch."]],
-	"health":[["NOVA","Your heartbeat is wrong. Bandage, then rest. I only just found you."]],
-	"night":[["NOVA","Ninety-five percent of the world is under us. And still, the stars came back tonight."]],
+	"health":[["NOVA","You are badly hurt. Use a bandage, then rest. I only just found you."]],
+	"night":[["NOVA","The whole world is under us. And still, the stars came back tonight."]],
 }
 
-## What the sky means, with Nova and before Nova.
+## What the sky means: later, when Nova can scan, and in the first days.
 const SKY_NOVA := {
-	"eclipse":[["NOVA","The moon is crossing the sun. Every machine out there drinks sunlight. For a few minutes they are slow and soft."],["YOU","Then we stop hiding."]],
-	"full":[["NOVA","Full moon. The tide pulls, the small fish rise, and the big ones follow. Cast your line."]],
-	"new":[["NOVA","No moon tonight. Their scouts search by moonlight, so nobody is looking for us. Look up. I count nine thousand."]]}
+	"eclipse":[["NOVA","The moon is crossing the sun. The machines live on sunlight. For a few minutes they are slow and weak."],["YOU","Then we stop hiding."]],
+	"full":[["NOVA","It is a full moon. The small fish come up, and the big ones follow them. Throw your line."]],
+	"new":[["NOVA","There is no moon tonight. Their scouts cannot see us. Look up. I count nine thousand stars."]]}
 const SKY_ALONE := {
-	"eclipse":[["YOU","The sun... something is eating the sun. And that humming in the sky, it's fading."]],
-	"full":[["YOU","What a moon. I can see fish turning under the raft, bright as coins."]],
-	"new":[["YOU","No moon at all. I have never seen so many stars. Nothing could find me in this dark."]]}
+	"eclipse":[["YOU","Something is eating the sun!"],["NOVA","It is only the moon. But listen. The hum in the sky has stopped."]],
+	"full":[["YOU","What a moon. I can see the fish under the raft. They shine like coins."]],
+	"new":[["YOU","There is no moon at all. I have never seen so many stars."],["NOVA","Nothing can find us in this dark. Sleep well."]]}
 
-## First night in the Lantern Grove: with Nova, and before her.
+## First night in the Lantern Grove: once the machines are known, and before.
 const GROVE := [
-	[["NOVA","He did it. My maker said he would grow a light that needs no power. He never showed me where."],["YOU","It answers when I walk."],["NOVA","No wires, no signal. AEON looks straight at this place and sees nothing. Rest. Here we are only two living things among many."]],
-	[["YOU","The trees are... shining. No fire, no wire. And my wounds feel lighter."]]]
+	[["NOVA","So he did it. My maker said he would grow a light that needs no power. He never told me where."],["YOU","It shines more when I walk."],["NOVA","No wires, and no signal. AEON looks at this place and sees nothing. Rest here. Nobody will find us."]],
+	[["YOU","The trees are shining. There is no fire, and no wire. And my wounds feel better."],["NOVA","I feel better too. I did not know that I could."]]]
 
 ## Other people on the air. Each is heard once, when the walkie-talkie or radio
 ## answers, and only after the story has got that far: [chapter, who, words].
 const AIR := [
-	[1,"STATIC","...kssh... three of us on a church roof... kssh... still singing at night..."],
-	[3,"FISHERMAN","Anyone? I tied my boat to a lamp post. A lamp post! There is a whole street under me."],
-	[6,"A CHILD","Grandfather says count the stars until someone answers. I am at nine hundred and twelve."],
-	[9,"NURSE","Hill hospital, forty people, one goat. If you have rope and clean water, you have friends here."],
-	[12,"FISHERMAN","It's me again. I found the child who counts stars. We're rowing to the hill."],
-	[16,"AEON","This frequency is untidy. Please stop hoping on it."],
-	[19,"NURSE","We saw your fire from here! Forty-two people cheered. The goat was not impressed."],
-	[22,"A CHILD","Is it true you have a robot that is nice? Can it count higher than me?"],
-	[31,"NURSE","We are building boats. Tell us where to meet you."]]
+	[1,"STRANGER","There are three of us on a church roof. We still sing at night. Can anyone hear us?"],
+	[3,"FISHERMAN","Is anyone there? I tied my boat to a lamp post. A lamp post! There is a whole street under me."],
+	[6,"A CHILD","Grandfather says, count the stars until someone answers. I am at nine hundred and twelve."],
+	[9,"NURSE","This is the hill hospital. We are forty people and one goat. If you have clean water, you have friends here."],
+	[12,"FISHERMAN","It is me again. I found the child who counts the stars. We are rowing to the hill."],
+	[16,"AEON","This radio channel is not clean. Please stop hoping on it."],
+	[19,"NURSE","We saw your fire from here! Forty two people cheered. The goat did not care."],
+	[22,"A CHILD","Is it true that you have a nice robot? Can it count higher than me?"],
+	[32,"NURSE","We are building boats. Tell us where to meet you."]]
 
 static func next_voice(progress: Node) -> Array:
 	for index in AIR.size():
