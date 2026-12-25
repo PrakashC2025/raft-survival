@@ -18,7 +18,7 @@ const VOICES := {
 	"gas": preload("res://audio/sea/gas_seep.wav"),"breach": preload("res://audio/sea/breach.wav")}
 const G := 9.8
 const FIRST_POD := Vector2(50,140)
-const POD_REST := Vector2(150,330)
+const POD_REST := Vector2(110,200)          # with the visit itself, a sight every 3 to 5 minutes
 const FIRST_EVENT := Vector2(25,70)          # seconds actually spent under water
 const EVENT_REST := Vector2(90,210)
 const EVENTS := {
