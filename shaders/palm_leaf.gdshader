@@ -69,10 +69,10 @@ void fragment() {
 		float tip = UV.x;
 		if (card) {
 			vec4 pic = texture(card_texture, UV, -0.6);
-			// Smaller mips thin the leaflets out; give some cover back,
+			// Smaller mips thin the leaflets out; ease the cut a little,
 			// but keep the fringe open or a far frond turns into a paddle.
 			float lod = max(0.0, textureQueryLod(card_texture, UV).x - 0.6);
-			if (pic.a * (1.0 + lod * 0.10) < 0.52) {
+			if (pic.a < 0.60 - min(lod, 4.0) * 0.015) {
 				discard;
 			}
 			fold = 0.45 + pic.r * 0.62;
