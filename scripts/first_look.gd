@@ -86,6 +86,11 @@ func _prepare() -> void:
 	if life!=null: life.prepare()
 	if Inventory.has("Exo Suit",1): player.get_node("ExoSuit")._build()
 
+## The first two passes, above and under the water, must finish even on a slow
+## phone: cutting them left the first jump into the sea to build everything it
+## saw in one go. Only the lamp passes give way to the usual limit.
+func _limit(pass_index: int) -> float: return longest*4.0 if pass_index<2 else longest
+
 func run(owner_player: Node3D) -> void:
 	player = owner_player
 	running = true
@@ -134,8 +139,8 @@ func run(owner_player: Node3D) -> void:
 				if not is_inside_tree(): return
 			step += 1
 			done = step/float(passes.size()*maxi(batches,8))
-			if (Time.get_ticks_msec()-began)/1000.0>longest: break
-		if (Time.get_ticks_msec()-began)/1000.0>longest: break
+			if (Time.get_ticks_msec()-began)/1000.0>_limit(pass_index): break
+		if (Time.get_ticks_msec()-began)/1000.0>_limit(pass_index): break
 	for thing in things: thing.free()
 	for made in _made: made.free()
 	_made.clear()
