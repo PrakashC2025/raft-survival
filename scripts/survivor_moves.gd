@@ -88,7 +88,17 @@ func put_down() -> void:
 	if not carrying(): return
 	var piece := held;held = null
 	piece.carried = false;piece.collision_layer = 3
-	piece.settle(player.global_position-player.global_basis.z*(1.0+piece.radius),player.global_basis.x)
+	var along := player.global_basis.x;var spot: Vector3 = player.global_position-player.global_basis.z*(1.0+float(piece.radius))
+	var way: Transform3D = piece.global_transform
+	piece.settle(spot,along)
+	# It is seen going down: from high up it falls, else the arms lower it.
+	var lies: Transform3D = piece.global_transform
+	if way.origin.y-lies.origin.y>2.2 or lies.origin.y<-3.0:
+		piece.global_transform = way
+		preload("res://scripts/falling_body.gd").drop(piece,player.velocity*.7,func(_support: Node3D,_floats: bool) -> void: piece.settle(piece.global_position,along))
+	else:
+		piece.global_transform = way
+		piece.create_tween().tween_property(piece,"global_transform",lies,.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	player.call("play_action","place_carcass",.8,piece.global_position)
 	player.call("play_world_sfx",CONTACT.pick_action("body_impact"),-6.0,piece.global_position)
 	player.call("_apply_camera_mode")

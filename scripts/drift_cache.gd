@@ -167,6 +167,9 @@ func _physics_process(delta: float) -> void:
 	var step := minf(_drift_tick,.5)
 	_drift_tick = 0.0
 	# Stay in the water when the current meets a beach, hull or foundation.
+	var home := get_tree().get_first_node_in_group("raft")
+	var round_it: Vector3 = home.call("way_round",global_position,.9) if home!=null and home.has_method("way_round") else Vector3.ZERO
+	if round_it!=Vector3.ZERO: global_position += round_it*step;return
 	var next := global_position+_current*step
 	if service.water_clear(next):
 		global_position.x = next.x

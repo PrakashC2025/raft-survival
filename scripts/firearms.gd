@@ -169,7 +169,7 @@ func aim_ray(spread: float = 0.0) -> Dictionary:
 	if reticle!=null: screen.y += float(reticle.get("aim_vertical_offset"))
 	var from := camera.project_ray_origin(screen)
 	var forward := camera.project_ray_normal(screen)
-	var best := .075 if bool(player.call("_mobile_ui_active")) else .022
+	var best := .05 if bool(player.call("_mobile_ui_active")) else .022
 	var assisted := forward
 	# Far animals and birds are a few pixels wide on a phone: a little help too.
 	var gentle := best*.55
@@ -188,7 +188,7 @@ func aim_ray(spread: float = 0.0) -> Dictionary:
 		if angle<best and angle>0.0:
 			best = angle
 			# Bend only as far as the edge of the machine, so aiming still matters.
-			assisted = forward.slerp(to.normalized(),clampf(angle/maxf(forward.angle_to(to),.001)+.30,0,1))
+			assisted = forward.slerp(to.normalized(),clampf(angle/maxf(forward.angle_to(to),.001)+.20,0,1))
 	forward = assisted
 	if spread>0.0:
 		forward = (forward+camera.global_basis.x*randfn(0,spread)+camera.global_basis.y*randfn(0,spread)).normalized()

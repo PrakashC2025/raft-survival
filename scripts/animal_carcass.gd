@@ -41,6 +41,24 @@ static func make_visual(kind: String) -> Node3D:
 	RIG.new(model,kind).limp(1.0)
 	return root
 
+var _set_down:=1.0
+var _from_hands:=Transform3D.IDENTITY
+## From the hands to where it lies, seen all the way.
+func lower_from(hands: Transform3D) -> void:
+	_from_hands=hands;_set_down=0.0;visual.global_transform=hands
+func leaving_hands() -> bool:return _set_down<.75
+## Let go in the air or killed there: it falls, or rises to the surface.
+func let_go(speed: Vector3) -> void:
+	floating=false
+	preload("res://scripts/falling_body.gd").drop(self,speed,func(support: Node3D,floats: bool) -> void:
+		floating=floats
+		while support!=null and not support.is_in_group("raft"):support=support.get_parent() as Node3D
+		if support!=null:reparent(support,true),visual)
+## A little blood shows the kill.
+func bleed() -> void:
+	await get_tree().create_timer(.8).timeout
+	if is_inside_tree() and not carried:preload("res://scripts/blood_mark.gd").under(global_position,self,{"Boar":.6,"Crocodile":.7,"Shark":.9,"Bird":.22,"Crab":.2,"Fish":.22}.get(species,.4))
+
 func interaction_caption() -> String:return "HUNTED "+species.to_upper()
 func interact_survival(actor: Node) -> void:actor.get_node("HuntingCargo").open(self)
 
@@ -71,7 +89,11 @@ func _pose_fall() -> void:
 func _process(delta: float) -> void:
 	if _fall<1.0:
 		_fall=minf(1.0,_fall+delta/FALL_TIME);_pose_fall()
-	if carried or not floating or not is_instance_valid(_sea):return
+	if _set_down<1.0 and not carried:
+		_set_down=minf(1.0,_set_down+delta/.6)
+		var eased:=smoothstep(0.0,1.0,_set_down)
+		visual.global_transform=_from_hands.interpolate_with(global_transform,eased)
+	if carried or get_node_or_null("Falling")!=null or not floating or not is_instance_valid(_sea):return
 	_clock+=delta;global_position.y=float(_sea.call("get_height",global_position))+.12+sin(_clock*1.5)*.025
 	visual.rotation.z=sin(_clock)*.035
 

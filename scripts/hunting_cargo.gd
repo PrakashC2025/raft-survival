@@ -16,6 +16,25 @@ var _prepare: Button
 var _tick:=0.0
 var _view: Node3D
 var _hint: Label
+var _grip:=1.0                 # 0 on the ground .. 1 up in both hands
+var _from:=Transform3D.IDENTITY
+var _lowered: StaticBody3D
+
+## Where the carried body is: before the chest, leaning with the body in flight.
+func hold_at() -> Transform3D:
+	var way:=player.global_basis.orthonormalized()
+	var suit:=player.get_node("ExoSuit")
+	if suit.lift>.01:
+		var lean:=Basis(way.x,-suit.lean*suit.lift)*Basis(way.z,-suit.bank*suit.lift)*way
+		var ready:=Transform3D(way*Basis(Vector3.UP,PI/2),player.to_global(Vector3(0,.15,-.9)))
+		return ready.interpolate_with(Transform3D(lean*Basis(Vector3.UP,PI/2),player.global_position+suit.chest_off+lean*Vector3(0,-.18,-.52)),suit.lift)
+	return Transform3D(way*Basis(Vector3.UP,PI/2),player.to_global(Vector3(0,.15,-.9)))
+## What both arms hold now, on the way up, carried or on the way down.
+func in_hands() -> bool:return is_instance_valid(held) or (is_instance_valid(_lowered) and _lowered.leaving_hands())
+func hand(side: float) -> Vector3:
+	var at: Transform3D=held.global_transform if is_instance_valid(held) else _lowered.visual.global_transform
+	return at.origin+player.global_basis.x*side*.34+player.global_basis.z*.16-Vector3.UP*.02
+func bend() -> float:return 1.0-smoothstep(.1,1.0,_grip) if is_instance_valid(held) else .8
 
 func _ready() -> void:
 	player=get_parent() as CharacterBody3D
@@ -52,7 +71,8 @@ func _can_store(body: StaticBody3D) -> bool:
 
 func take(body: StaticBody3D) -> bool:
 	if _blocked() or busy() or is_instance_valid(held) or is_instance_valid(player.boat_vehicle) or not is_instance_valid(body) or body.empty() or player.global_position.distance_to(body.global_position)>5:return false
-	held=body;held.reparent(get_tree().current_scene,true);held.carried=true;held.floating=false;held.collision_layer=0
+	preload("res://scripts/falling_body.gd").stop(body)
+	held=body;_grip=0.0;_from=body.global_transform;held.reparent(get_tree().current_scene,true);held.carried=true;held.floating=false;held.collision_layer=0
 	held.get_node("CarcassCaption").hide()
 	player.rope_system._force_cancel();player.get_node("SurvivalEquipment").cancel_draw()
 	_view=CORPSE.make_visual(held.species);player.get_node("CamPivot/SpringArm3D/Camera3D").add_child(_view);_view.position=Vector3(0,-.65,-1.15);_view.rotation.y=PI/2;_view.scale=Vector3.ONE*(.50 if held.species in ["Boar","Crocodile"] else .85)
@@ -80,6 +100,10 @@ func place() -> bool:
 	if _blocked() or busy() or not is_instance_valid(held):return false
 	var boat:=_aimed_boat()
 	if boat!=null:return load_boat(boat)
+	# Aiming at another animal: this one goes down first, then that one comes up.
+	var other:=player.aim_collider as StaticBody3D if player.aim_valid and is_instance_valid(player.aim_collider) and player.aim_collider.is_in_group("animal_carcass") else null
+	if other!=null and other!=held and player.aim_distance<=5.0:_next=other
+	var hands:=hold_at()
 	var from: Vector3=player.camera.global_position
 	var to: Vector3=from-player.camera.global_basis.z*3.4
 	var hit:=player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,to,1,[player.get_rid()]))
@@ -88,16 +112,28 @@ func place() -> bool:
 		if Vector3(hit.normal).y<.5:player._hud_toast("AIM AT FLAT GROUND OR OPEN WATER");return false
 		at=hit.position;support=hit.collider as Node3D
 	else:
-		var ground:=player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*2,at+Vector3.DOWN*8,1,[player.get_rid()]))
+		var ground:=player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*2,at+Vector3.DOWN*2.2,1,[player.get_rid()]))
 		if not ground.is_empty():at=ground.position;support=ground.collider as Node3D
 	var sea:=get_tree().get_first_node_in_group("ocean") as Node3D
 	var water_y: float=float(sea.call("get_height",at)) if sea!=null else 0.0
+	if support==null and hands.origin.y>water_y+1.2:
+		var falling:=held;_clear_hold();falling.global_position=hands.origin;falling.rotation=Vector3(0,player.rotation.y+PI/2,0)
+		falling.let_go(player.velocity*.7);player.play_world_sfx(CONTACT.pick_action("cloth"),-12,hands.origin);player._queue_save();return true
 	var floating:=support==null or at.y<water_y
 	if floating:at.y=water_y+.12
 	var body:=held;_clear_hold();body.global_position=at;body.rotation=Vector3(0,player.rotation.y+PI/2,0);body.floating=floating
 	while support!=null and not support.is_in_group("raft"):support=support.get_parent() as Node3D
 	if support!=null:body.reparent(support,true)
+	body.lower_from(hands);_lowered=body
 	player.play_action("place_carcass",.9,at);player.play_world_sfx(CONTACT.pick_action("water" if floating else "body_impact"),-7,at);player._queue_save();return true
+
+var _next: StaticBody3D
+func _take_next(delta: float) -> void:
+	if _next==null:return
+	if not is_instance_valid(_next) or is_instance_valid(held):_next=null;return
+	_wait+=delta
+	if _wait>1.0:var body:=_next;_next=null;_wait=0.0;take(body)
+var _wait:=0.0
 
 func _aimed_boat() -> CharacterBody3D:
 	var node: Node=player.aim_collider if is_instance_valid(player.aim_collider) else null
@@ -157,10 +193,13 @@ func _process(delta: float) -> void:
 		else:
 			pending.age=float(pending.age)+delta
 			if float(pending.age)>=float(pending.duration):_finish()
+	_take_next(delta)
 	if not is_instance_valid(held):return
 	player._set_viewmodel_visible(player.cam_mode==0)
 	if is_instance_valid(player._third_person_launcher):player._third_person_launcher.hide()
-	held.global_transform=Transform3D(player.global_basis*Basis(Vector3.UP,PI/2),player.to_global(Vector3(0,.15,-.9)))
+	_grip=minf(1.0,_grip+delta/.65)
+	held.global_transform=hold_at() if _grip>=1.0 else _from.interpolate_with(hold_at(),smoothstep(0.0,1.0,_grip))
+	_view.position.y=lerpf(-1.25,-.65,smoothstep(0.0,1.0,_grip))
 	held.visible=player.cam_mode!=0;_view.visible=player.cam_mode==0
 	_hint.text="CARRYING "+str(held.species).to_upper()+" · USE TO PLACE / LOAD BOAT"
 	_hint.position=Vector2(16,get_viewport().get_visible_rect().size.y*.57);_hint.show()

@@ -74,6 +74,7 @@ var _bag_use_rect := Rect2()
 var _bag_equip_rect := Rect2()
 var _bag_detail_rect := Rect2()
 var _bag_drop_rect := Rect2()
+var _bag_split_rect := Rect2()
 var _bag_delete_rect := Rect2()
 var _delete_asked := -1           # slot whose DELETE was tapped once
 var _mission_rect := Rect2()
@@ -676,12 +677,13 @@ func _compute_layout() -> void:
 			_bag_slot_rects.append(rr)
 		_bag_detail_rect=Rect2(grid_origin+Vector2(grid_width+pad,0),Vector2(pw-grid_width-pad*3,phh-170*bag_scale))
 		_bag_equip_rect=Rect2(_bag_detail_rect.position.x+14*bag_scale,_bag_detail_rect.end.y-122*bag_scale,_bag_detail_rect.size.x-28*bag_scale,50*bag_scale)
-		var half:=(_bag_equip_rect.size.x-10*bag_scale)*.5
+		var half:=(_bag_equip_rect.size.x-20*bag_scale)/3.0
 		_bag_drop_rect=Rect2(_bag_equip_rect.position+Vector2(0,58*bag_scale),Vector2(half,50*bag_scale))
-		_bag_delete_rect=Rect2(_bag_drop_rect.position+Vector2(half+10*bag_scale,0),_bag_drop_rect.size)
+		_bag_delete_rect=Rect2(_bag_drop_rect.position+Vector2((half+10*bag_scale)*2.0,0),_bag_drop_rect.size)
+		_bag_split_rect=Rect2(_bag_drop_rect.position+Vector2(half+10*bag_scale,0),_bag_drop_rect.size)
 		_bag_use_rect=Rect2(_bag_equip_rect.position-Vector2(0,58*bag_scale),_bag_equip_rect.size)
 	else:
-		_bag_drop_rect=Rect2();_bag_delete_rect=Rect2()
+		_bag_drop_rect=Rect2();_bag_delete_rect=Rect2();_bag_split_rect=Rect2()
 		_save_rect = Rect2()
 		_bag_detail_rect=Rect2();_bag_use_rect=Rect2();_bag_equip_rect=Rect2()
 
@@ -1226,6 +1228,15 @@ func _bag_hold_back(item: String) -> String:
 	if actor.get_node("SurvivalServices").busy() or actor.get_node("FireActions").busy():return "FINISH WHAT YOU ARE DOING FIRST"
 	return ""
 
+## Halves the pile, so one part can be used, stored or dropped on its own.
+func _split_selection() -> void:
+	_delete_asked=-1
+	if _inspect_slot<0 or Inventory.slot_empty(_inspect_slot):return
+	var few:=Inventory.slot_count(_inspect_slot)<2
+	var made:=-1 if few else Inventory.split(_inspect_slot)
+	if made<0:_get_player().call("_hud_toast","ONLY ONE HERE · NOTHING TO SPLIT" if few else "NO EMPTY SLOT · MAKE ROOM FIRST");return
+	_get_player().call("_hud_toast","SPLIT · %d AND %d"%[Inventory.slot_count(_inspect_slot),Inventory.slot_count(made)]);_get_player().call("_queue_save");queue_redraw()
+
 ## Puts the whole pile on the ground in front of the survivor; USE takes it back.
 func _drop_selection() -> void:
 	_delete_asked=-1
@@ -1365,6 +1376,7 @@ func _handle_bag_input(event: InputEvent) -> void:
 				return
 			if _bag_use_rect.has_point(touch.position):_activate_bag_primary();_consume_input();return
 			if _bag_drop_rect.has_point(touch.position):_drop_selection();_consume_input();return
+			if _bag_split_rect.has_point(touch.position):_split_selection();_consume_input();return
 			if _bag_delete_rect.has_point(touch.position):_delete_selection();_consume_input();return
 			_delete_asked=-1
 			if _bag_equip_rect.has_point(touch.position):_use_bag_selection(false);_consume_input();return
@@ -1403,6 +1415,9 @@ func _handle_bag_input(event: InputEvent) -> void:
 				var dest := _idx_at(release_pos)
 				if dest >= 0 and dest != _drag_from:
 					Inventory.drop_into(_drag_from, dest)
+				elif dest < 0 and not _panel_rect.has_point(release_pos):
+					# Pulled out of the bag: it falls on the ground.
+					_inspect_slot = _drag_from;_drop_selection()
 					# selection lives on the hotbar row: keep it coherent
 					_refresh_selection_after_move()
 				_cancel_drag()
@@ -2286,7 +2301,8 @@ func _draw_bag_details() -> void:
 	_draw_pause_button(_bag_use_rect,_bag_primary_caption(item),true)
 	_draw_pause_button(_bag_equip_rect,"HOLD ITEM · SLOT %d"%(hold_slot+1),true)
 	_draw_pause_button(_bag_drop_rect,"DROP",false)
-	_draw_pause_button(_bag_delete_rect,"SURE? TAP AGAIN" if _delete_asked==_inspect_slot else "DELETE",false)
+	_draw_pause_button(_bag_split_rect,"SPLIT",Inventory.slot_count(_inspect_slot)>1)
+	_draw_pause_button(_bag_delete_rect,"SURE?" if _delete_asked==_inspect_slot else "DELETE",false)
 
 func _draw_paragraph(value: String, rect: Rect2, font_size: int, color: Color, max_lines: int=3) -> void:
 	var font:=ThemeDB.fallback_font

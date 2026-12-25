@@ -104,6 +104,8 @@ func run() -> void:
 	progress.record("titan:Drifthorn");story.call("refresh")
 	check(chapter()=="THE SUIT","Its fall leads to the suit")
 	progress.record("craft:Exo Suit");story.call("refresh")
+	check(chapter()=="THE IRON TIDE","The suit leads to the robot war")
+	progress.record("story:robot_war");story.call("refresh")
 	for lock in [["THE BURNING MOUNTAIN","Volcano Isle","Cindermaw"],["THE WHITE LION","Winter Isle","Frostmane"],["THE ROOT KING","Spring Isle","Rootking"]]:
 		check(chapter()==lock[0] and str(story.target_island().get_meta("map_label",""))==lock[1],"%s is fought on %s"%[lock[2],lock[1]])
 		progress.record("titan:"+lock[2]);story.call("refresh")

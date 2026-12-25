@@ -302,12 +302,16 @@ func drop_items(items: Array,at: Vector3,species: String="") -> Node3D:
 	get_tree().current_scene.add_child(bag)
 	bag.global_position=at
 	var ocean:=get_tree().get_first_node_in_group("ocean")
-	if ocean!=null:bag.global_position.y=maxf(at.y,float(ocean.call("get_height",at))+.35)
+	var level: float=float(ocean.call("get_height",at)) if ocean!=null else -1000.0
+	if species.is_empty():bag.global_position.y=maxf(at.y,level+.35)
 	bag.restore_survival_state({"contents":items})
 	if not species.is_empty():
 		var water_y: float=float(ocean.call("get_height",at)) if ocean!=null else 0.0
 		var ground:=player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*.5,at+Vector3.DOWN*1.2,1))
 		bag.floating=ground.is_empty() or Vector3(ground.position).y<water_y+.02
+		# In the air it falls, under water it rises: nothing jumps to its place.
+		if at.y<level-.3 or (ground.is_empty() and at.y>level+.4):bag.let_go(Vector3.ZERO)
+		if player.restoration_complete:bag.bleed()
 	_drops.append(bag)
 	return bag
 func on_death() -> void:

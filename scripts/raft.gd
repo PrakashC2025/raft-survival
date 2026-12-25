@@ -250,6 +250,20 @@ func _swell_rotation(oc: Ocean,delta: float,next_position: Vector3) -> Vector3:
 	return Vector3(lerp_angle(rotation.x,clampf(pitch,-limit,limit),follow),rotation.y,
 			lerp_angle(rotation.z,clampf(roll,-limit,limit),follow))
 
+var _deck_half := Vector2.ONE
+## Things that drift against the raft go round it: never under it, never held at
+## its edge. Returns the speed that takes them clear, zero when they are clear.
+func way_round(at: Vector3, room: float = .55) -> Vector3:
+	if absf(at.x-global_position.x)+absf(at.z-global_position.z)>_deck_radius*2.0+4.0: return Vector3.ZERO
+	var local := global_transform.affine_inverse()*at-_deck_center
+	var over := Vector2(_deck_half.x+room-absf(local.x),_deck_half.y+room-absf(local.z))
+	if over.x<=0.0 or over.y<=0.0: return Vector3.ZERO
+	var sx := 1.0 if local.x>=0.0 else -1.0
+	var sz := 1.0 if local.z>=0.0 else -1.0
+	# Out over the near side and along it to the nearer corner.
+	var out := Vector3(sx*1.5*clampf(over.x*3.0,.2,1.0),0,sz*.7) if over.x<over.y else Vector3(sx*.7,0,sz*1.5*clampf(over.y*3.0,.2,1.0))
+	return global_basis*out
+
 func _refresh_deck_samples() -> void:
 	_deck_sample_dirty=false;_deck_sample_timer=0.0
 	_sample_wave_time=-INF
@@ -272,6 +286,7 @@ func _refresh_deck_samples() -> void:
 		low=low.min(at);high=high.max(at)
 		_deck_radius=maxf(_deck_radius,maxf(absf(at.x),absf(at.z)))
 	_deck_center=(low+high)*0.5
+	_deck_half=Vector2(high.x-low.x,high.z-low.z)*0.5
 
 func _course_position(delta: float) -> Vector3:
 	if anchored or not _course_active:

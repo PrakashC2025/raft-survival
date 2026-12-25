@@ -80,6 +80,33 @@ func _update_amount_label() -> void:
 	_amount_label.text = str(amount)
 
 
+var _lies := false
+## Dropped by hand: it lies on its flat side and stays still.
+func lie_down() -> void:
+	if _visual == null: return
+	_lies = true
+	var box := _whole_bounds(_visual)
+	var size := box.size
+	if size.y > minf(size.x, size.z) * 1.3:
+		_visual.basis = (Basis(Vector3.BACK, PI * .5) if size.x < size.z else Basis(Vector3.RIGHT, PI * .5)) * _visual.basis
+	_visual.rotate_y(randf() * TAU)
+	box = _whole_bounds(_visual)
+	_visual.position -= Vector3(box.get_center().x, box.position.y + .15, box.get_center().z)
+	_base_y = _visual.position.y
+
+func _whole_bounds(top: Node3D) -> AABB:
+	var out := AABB();var found := false
+	for part in [top]+top.find_children("*", "MeshInstance3D", true, false):
+		if not part is MeshInstance3D or part.mesh == null: continue
+		var way: Transform3D = part.transform;var above: Node = part.get_parent()
+		if part == top: way = top.transform
+		else:
+			while above != top: way = (above as Node3D).transform * way;above = above.get_parent()
+			way = top.transform * way
+		var box: AABB = way * (part as MeshInstance3D).mesh.get_aabb()
+		out = out.merge(box) if found else box;found = true
+	return out
+
 var _look := 0
 var _far := false
 func _process(delta: float) -> void:
@@ -107,6 +134,7 @@ func _process(delta: float) -> void:
 			var eye := get_viewport().get_camera_3d()
 			_far = eye != null and eye.global_position.distance_squared_to(global_position) > 900.0
 		if _far: return
+	if _lies: return
 	_visual.position.y = _base_y + sin(_bob_time * 2.2) * 0.035
 	_visual.rotation.y += delta * 0.45
 
@@ -145,9 +173,38 @@ func _make_visual() -> Node3D:
 	return model
 
 
+## The thing itself, the same model the hand holds.
+static func real_look(item: String) -> Node3D:
+	if item in preload("res://scripts/weapon_visual.gd").ITEMS: return preload("res://scripts/weapon_visual.gd").create(item)
+	if item in preload("res://scripts/survival_tool_visual.gd").ITEMS: return preload("res://scripts/survival_tool_visual.gd").create(item)
+	if item=="Bow":
+		var bow := (load("res://models/survival_bow.glb") as PackedScene).instantiate() as Node3D
+		var most := 0.0
+		for part in bow.find_children("*", "MeshInstance3D", true, false): most = maxf(most, (part.mesh.get_aabb() as AABB).get_longest_axis_size())
+		bow.scale = Vector3.ONE*(1.1/maxf(most,.01));return bow
+	if item in ["Spear","Fishing Rod"]:
+		var stick := Node3D.new();var wood := StandardMaterial3D.new();wood.albedo_color = Color(.45,.29,.15);wood.roughness = .85
+		var shaft := MeshInstance3D.new();var pole := CylinderMesh.new();pole.top_radius = .012 if item=="Fishing Rod" else .022;pole.bottom_radius = .026;pole.height = 1.5
+		shaft.mesh = pole;shaft.material_override = wood;stick.add_child(shaft)
+		if item=="Spear":
+			var tip := MeshInstance3D.new();var point := CylinderMesh.new();point.top_radius = 0.0;point.bottom_radius = .05;point.height = .24;point.radial_segments = 5
+			var steel := StandardMaterial3D.new();steel.albedo_color = Color(.68,.71,.74);steel.metallic = .7;steel.roughness = .32
+			tip.mesh = point;tip.material_override = steel;tip.position.y = .86;stick.add_child(tip)
+		return stick
+	if item in ["Solar Torch","Binoculars","Walkie Talkie"]: return preload("res://scripts/electronics_visual.gd").create(item)
+	if item in ["Torch","Burning Torch"]: return preload("res://scripts/torch_visual.gd").new()
+	for maker in [preload("res://scripts/survival_item_visual.gd"), preload("res://scripts/resource_visual.gd")]:
+		var made: Node3D = maker.create(item)
+		if made == null: continue
+		if made is MeshInstance3D or not made.find_children("*", "MeshInstance3D", true, false).is_empty(): return made
+		made.free()
+	return null
+
 func _make_generic_visual() -> Node3D:
 	if item_name in ["Rope", "Plastic", "Metal"] or item_name.ends_with(" Seed"):
 		return RESOURCE_VISUAL.create(item_name)
+	var real := real_look(item_name)
+	if real != null: return real
 	var root := Node3D.new()
 	root.name = "GenericPickupVisual"
 	var mesh_instance := MeshInstance3D.new()

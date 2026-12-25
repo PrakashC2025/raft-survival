@@ -22,7 +22,9 @@ func _process_modification() -> void:
 	var dodge := player.get_node_or_null("Dodge") if free else null
 	if dodge==null or not dodge.rolling() or player.get_node("PowerSword").striking(): _pose_hands()
 	if free: EXTRA.arms(self,rig,player)
-	if free: preload("res://scripts/talk_pose.gd").apply(self,rig,player)
+	# Full hands do not talk or steer.
+	var full: bool = free and (player.get_node("HuntingCargo").in_hands() or player.get_node("SurvivorMoves").carrying())
+	if free and not full: preload("res://scripts/talk_pose.gd").apply(self,rig,player)
 
 func _pose_hands() -> void:
 	var rig := get_skeleton()
@@ -45,9 +47,14 @@ func _pose_hands() -> void:
 					if bone>=0:_curl_finger(rig,bone,.35)
 		return
 	var cargo:=player.get_node_or_null("HuntingCargo")
-	if cargo!=null and is_instance_valid(cargo.held):
-		_solve(rig,upper,lower,wrist,player.to_global(Vector3(.38,.10,-.65)),1)
-		_solve(rig,rig.find_bone("UpperArm.L"),rig.find_bone("LowerArm.L"),rig.find_bone("Wrist.L"),player.to_global(Vector3(-.38,.10,-.65)),-1)
+	if cargo!=null and cargo.in_hands():
+		var suit:=player.get_node("ExoSuit")
+		if cargo.bend()>.02 and not suit.flying:
+			for part in ["Abdomen","Torso","Chest"]:
+				var spine:=rig.find_bone(part)
+				if spine>=0:preload("res://scripts/suit_pose.gd")._turn(rig,spine,Basis(player.global_basis.orthonormalized().x,-.30*cargo.bend()))
+		_solve(rig,upper,lower,wrist,cargo.hand(1.0),1)
+		_solve(rig,rig.find_bone("UpperArm.L"),rig.find_bone("LowerArm.L"),rig.find_bone("Wrist.L"),cargo.hand(-1.0),-1)
 		return
 	if moves!=null and moves.carrying():
 		for side in [1,-1]:

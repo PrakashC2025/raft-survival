@@ -20,6 +20,8 @@ const FLOOR := 90.0                  # endless testing supplies never go below
 var player: CharacterBody3D
 var worn := false
 var energy := CAPACITY
+var chest_off := Vector3.UP*.4        # the chest seen from the survivor, never a frame behind
+var _run_held := 0.0
 var boosting := false                # fast flight; RUN goes cruise, fast, sonic, cruise
 var sonic := false
 var _still := 0.0
@@ -62,7 +64,10 @@ func active() -> bool: return worn and Inventory.has(ITEM,1)
 
 ## Anything but a weapon is put away while the hands fly or fire.
 const WEAPONS := ["Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Bow","Spear","Harpoon Gun","Net Gun"]
-func hands_free() -> bool: return str(player.get("active_item")) not in WEAPONS
+func hands_free() -> bool:
+	# What is carried stays in both hands; then only the boots push.
+	if is_instance_valid(player.get_node("HuntingCargo").held) or player.get_node("SurvivorMoves").carrying(): return false
+	return str(player.get("active_item")) not in WEAPONS
 
 func toggle() -> void:
 	if not Inventory.has(ITEM,1): return
@@ -215,6 +220,10 @@ func leaving_water() -> bool:
 	return _leaving>0.0 and flying
 
 func _steer(delta: float) -> void:
+	# Back to slow: hold RUN for a moment, or pull the stick back.
+	_run_held = _run_held+delta if Input.is_action_pressed("sprint") else 0.0
+	if (sonic or boosting) and (_run_held>.35 or Input.get_action_strength("move_back")>.5):
+		sonic = false;boosting = false;player.call("_hud_toast","SLOW FLIGHT",1.0)
 	if Input.is_action_just_pressed("sprint"):
 		if sonic: boosting = false;sonic = false
 		elif boosting: sonic = true
@@ -224,6 +233,7 @@ func _steer(delta: float) -> void:
 			var effects: Node = player.get_node("RobotDirector").effects
 			if is_instance_valid(effects): effects.ring(player.global_position,.4,6.0 if sonic else 3.0,.4,Color(1,.62,.28,.7))
 			if sonic: player.get_node("RobotDirector").shake(.4)
+		player.call("_hud_toast","FASTEST · RUN AGAIN FOR SLOW" if sonic else ("FAST" if boosting else "SLOW FLIGHT"),1.0)
 	_still = _still+delta if Input.get_vector("move_left","move_right","move_back","move_forward").length()<.15 else 0.0
 	if _still>.6: boosting = false;sonic = false
 	var sea := get_tree().get_first_node_in_group("ocean")
@@ -361,6 +371,7 @@ func _follow() -> void:
 		palm_way[side] = (_rig.global_transform*_rig.get_bone_global_pose(wrist)).basis.z.normalized()
 		boot_at[side] = (_rig.global_transform*_rig.get_bone_global_pose(_rig.find_bone("Foot."+mark))).origin
 	chest_at = (_rig.global_transform*_rig.get_bone_global_pose(_rig.find_bone("Chest"))).origin
+	chest_off = chest_at-player.global_position
 	head_way = ((_rig.global_transform*_rig.get_bone_global_pose(_rig.find_bone("Head"))).origin-(_rig.global_transform*_rig.get_bone_global_pose(_rig.find_bone("Hips"))).origin).normalized()
 	_back.visible = lift>.05 and int(player.cam_mode)>=1
 	_run_shed(_back.visible)

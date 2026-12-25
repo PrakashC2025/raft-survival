@@ -6,7 +6,12 @@ extends Control
 const BLUE := Color(.07,.22,.72)
 const EDGE := Color(.42,.68,1.0)
 const PATIENCE := 150.0            # seconds without coming nearer
-const TURNED_AWAY := 45.0          # metres further off than the nearest so far
+const TURNED_AWAY := 60.0          # metres further off than the nearest so far
+## Said once each time the survivor walks the wrong way, never twice the same.
+const WRONG := ["You are going the wrong way. Follow my blue arrow, or go where you like.","Not that way. The place I mean is behind you.","We are getting further away. Turn around if you still want to go there."]  ## voice: NOVA
+const WRONG_AT := 18.0
+var _warned := false
+var _line := 0
 var player: CharacterBody3D
 var source := ""                   # "story", "side" or ""
 var target := Vector3.INF
@@ -27,7 +32,7 @@ func following() -> bool: return not source.is_empty() and target.is_finite()
 
 ## NOVA has just told the survivor to do something: "story" or "side".
 func follow(what: String) -> void:
-	source = what;_best = INF;_waited = 0.0;_step = "";_tick = 0.0
+	source = what;_best = INF;_waited = 0.0;_warned = false;_step = "";_tick = 0.0
 	_read()
 
 func drop() -> void: source = "";target = Vector3.INF;place = ""
@@ -58,6 +63,10 @@ func _process(delta: float) -> void:
 		var away := player.global_position.distance_to(target)
 		if away<_best-1.0: _best = away;_waited = 0.0
 		else: _waited += .25
+		if away<_best+4.0: _warned = false
+		var overlay := player.get_node_or_null("CanvasLayer/CombatHUD")
+		if away>_best+WRONG_AT and away<=_best+TURNED_AWAY and not _warned and overlay!=null and not overlay.talking():
+			_warned = true;overlay.say("NOVA",WRONG[_line%WRONG.size()]);_line += 1
 		if away<=_near or away>_best+TURNED_AWAY or _waited>PATIENCE: drop();return
 	var hud := player.get_node_or_null("CanvasLayer/SurvivalHUD")
 	var hidden: bool = GameSettings.is_open or Stats.health<=0.0 or player.get("build_mode")==true or not get_tree().get_nodes_in_group("titan").is_empty() or (hud!=null and bool(hud.call("gameplay_input_blocked")))

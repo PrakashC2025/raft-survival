@@ -245,6 +245,7 @@ func _cache_visual_geometry() -> void:
 		_visual_geometry.append(node as GeometryInstance3D)
 
 var _owed := 0.0
+var _raft: Node3D
 var _turns := 0
 func _physics_process(delta: float) -> void:
 	# Skip all buoyancy/current math while the rope system is holding this
@@ -276,6 +277,10 @@ func _physics_process(delta: float) -> void:
 		var dir: Vector3 = Vector3(current_direction.x, 0.0, current_direction.z).normalized()
 		var side: Vector3 = Vector3(-dir.z, 0.0, dir.x).normalized()
 		var target_velocity: Vector3 = dir * current_speed * _speed_variation + side * _side_drift
+		if _raft==null or not is_instance_valid(_raft): _raft = get_tree().get_first_node_in_group("raft") as Node3D
+		if _raft!=null and _raft.has_method("way_round"):
+			var round_it: Vector3 = _raft.call("way_round",global_position)
+			if round_it!=Vector3.ZERO: target_velocity = round_it
 		var k: float = 1.0 - exp(-3.0 * delta)
 		drift_velocity.x = lerpf(drift_velocity.x, target_velocity.x, k)
 		drift_velocity.z = lerpf(drift_velocity.z, target_velocity.z, k)

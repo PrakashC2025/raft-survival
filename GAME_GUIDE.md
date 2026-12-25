@@ -2,6 +2,21 @@
 
 Last updated: **2026-12-23**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
 
+## Version 1.3.8
+
+- **Loading:** `wake_transition.gd` keeps the 3D picture off (`disable_3d`) until `first_look.gd` has shown copies of the models on their own layer, one to a few per frame depending on how long the last frame took; then the world is drawn one direction after the other. The status line shows a percentage. Every way out of the screen turns the 3D picture on again.
+- **Aim (`aim_assist.gd`, touch only):** the view turns slower on a target and leans softly to it while firing or aiming; a thumb that pulls away wins. Bullets bend at most .05 rad. Palm blasts fly at 150 m/s, and the target is struck `BLOOM` seconds after the fireball is seen.
+- **Blasts (`plasma_blast.gd`, `blast_craters.gd`):** a pit wherever the ground is hit, campfires and wall torches catch fire, a near blast costs the survivor a little health, fish are stunned.
+- **Fire:** LIGHT FIRE comes before what is in the hand; with the suit on the palm lights it.
+- **Falling (`falling_body.gd`):** what is let go in the air really falls (carried speed, tumble, one bounce, dust or splash) and rises to the surface when it is under water. Used by carcasses and logs; `blood_mark.gd` marks a kill.
+- **Carrying (`hunting_cargo.gd`):** both arms hold the body on the way up, in flight and on the way down. USE on another body sets the first one down, then lifts that one. While carrying, only the boot jets burn.
+- **Flight speed:** hold RUN or pull the stick back for slow; a tap still goes slow, fast, fastest, slow.
+- **Bag:** SPLIT halves a pile; dragging out of the bag drops it. Dropped things use their own model (`food_pickup.gd real_look`) and lie flat.
+- **COLLECT:** USE takes the nearest floating thing within 3 m, above or below the raft. Drifting things go round the raft (`raft.gd way_round`).
+- **Climbing:** `trunk_line.gd` reads the trunk from the mesh, so home palms and spruces can be climbed.
+- **NOVA:** `nova_pointer.gd` hangs her dark blue arrow over what she asked for and draws NOVA'S PATH on the chart; it ends by itself when ignored, and she says so once when the survivor goes the wrong way. `main_task.gd` blinks at the top 45 s before armed machines arrive (`robot_director.gd threat()`) and during the fight.
+- **Sound:** 3D panning strength 1.0; `play_world_sfx` keeps up to ten voices, each at its own place, softer and duller behind the head. Distant birds, dolphins, foliage and footsteps are quieter.
+
 ## Owner's requirements and current delivery
 
 The sections dated 2026-12-23 were written from the source. These systems were checked with headless tests and desktop renders only, not on a phone, and no APK was exported. The one result recorded here is `tests/tree_climb_smoke.gd` (32 checks pass, headless).

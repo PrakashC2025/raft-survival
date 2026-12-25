@@ -46,7 +46,7 @@ const MAX_SWIM_DEPTH := 90.0
 # Aim
 const AIM_DISTANCE := 60.0
 const PICKUP_RANGE := 5.0
-const NEARBY_PICKUP_RANGE := 2.0
+const NEARBY_PICKUP_RANGE := 3.0
 const PICKUP_SOUND: AudioStream = preload("res://audio/contact/cloth.wav")
 const ITEM_PICKUP_SCENE: PackedScene = preload("res://scenes/food_pickup.tscn")
 # Climb out of the ocean: horizontal reach to the deck edge + how far onto
@@ -658,11 +658,30 @@ func play_action(kind: String, seconds: float=0.6, at: Vector3=Vector3.ZERO, ite
 func play_world_sfx(sound: AudioStream, level_db: float = -7.0, at: Vector3 = Vector3.INF) -> void:
 	if sound == null or _interaction_audio == null:
 		return
-	_interaction_audio.global_position=global_position if not at.is_finite() else at
-	_interaction_audio.stream = sound
-	_interaction_audio.volume_db = level_db
-	_interaction_audio.pitch_scale = randf_range(0.96, 1.04)
-	_interaction_audio.play()
+	# Every sound keeps its own place: right is right, behind is behind. One
+	# shared player used to drag a far sound along with the next footstep.
+	var voice := _interaction_audio
+	if voice.playing:
+		voice = null
+		for one in _more_audio:
+			if not one.playing: voice = one;break
+		if voice==null and _more_audio.size()<9:
+			voice = _interaction_audio.duplicate() as AudioStreamPlayer3D;voice.stream = null
+			voice.top_level = true;add_child(voice);_more_audio.append(voice)
+		if voice==null: _next_audio = (_next_audio+1)%_more_audio.size();voice = _more_audio[_next_audio]
+	var where := global_position if not at.is_finite() else at
+	voice.global_position = where
+	voice.stream = sound
+	voice.volume_db = level_db
+	voice.attenuation_filter_cutoff_hz = 5000.0
+	# Behind the head everything is a little softer and duller.
+	if camera!=null and where.distance_to(global_position)>2.0:
+		var back := clampf((where-camera.global_position).normalized().dot(camera.global_basis.z),0.0,1.0)
+		voice.volume_db -= 4.0*back;voice.attenuation_filter_cutoff_hz = lerpf(5000.0,1500.0,back)
+	voice.pitch_scale = randf_range(0.96, 1.04)
+	voice.play()
+var _more_audio: Array[AudioStreamPlayer3D] = []
+var _next_audio := 0
 
 
 func _find_island_ancestor(node: Node) -> Node3D:
@@ -1453,6 +1472,19 @@ func _try_step_up() -> void:
 		return
 	global_position.y += rise
 	velocity.y = 0.0
+const FIRES := ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Harpoon Gun","Net Gun","Exo Suit"]
+func near_debris() -> Node3D:
+	if build_mode or is_instance_valid(boat_vehicle):return null
+	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE and aim_collider.is_in_group("debris"):return aim_collider
+	# What the hand points at goes first; only free hands reach for the rest.
+	if not is_swimming and aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE and _usable_with(aim_collider,active_item):return null
+	var best: Node3D=null;var least:=NEARBY_PICKUP_RANGE
+	for piece in get_tree().get_nodes_in_group("debris"):
+		if not piece is Node3D or piece.is_queued_for_deletion() or piece.get("collected")==true:continue
+		var apart:=global_position.distance_to(piece.global_position)
+		if apart<least:least=apart;best=piece
+	return best
+
 func _handle_pickup() -> void:
 	if not Input.is_action_just_pressed("interact"):
 		return
@@ -1485,6 +1517,10 @@ func _handle_pickup() -> void:
 		return
 	if _aimed_lamp()!=null and active_item in ["Torch","Burning Torch"]:
 		_aimed_lamp().call("interact_survival",self);return
+	# Anything floating within arm's reach is simply taken, above or below the
+	# raft; farther things are for the rope gun.
+	var close_by:=near_debris()
+	if close_by!=null and (is_swimming or active_item not in FIRES):_collect_debris(close_by);return
 	# SHOOT is dedicated to the selected bow; CLIMB has its own touch button.
 	if active_item in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Harpoon Gun","Net Gun","Exo Suit","Bandage", "Diving Tank", "Torch","Burning Torch","Medkit","Can","Tumbler","Solar Torch","Binoculars","Walkie Talkie","WindGenerator","ElectricLamp","Wire"] and (active_item!="ElectricLamp" or _held_led_target()==null):
 		_handle_selected_item_use()
@@ -1764,17 +1800,19 @@ func drop_on_ground(item: String, amount: int) -> void:
 	var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * .4, ahead + Vector3.UP * .4, 1, [get_rid()])
 	var space := get_world_3d().direct_space_state
 	if not space.intersect_ray(ray).is_empty(): ahead = global_position
-	var ground := space.intersect_ray(PhysicsRayQueryParameters3D.create(ahead + Vector3.UP * .6, ahead + Vector3.DOWN * 6.0, 1, [get_rid()]))
-	_spawn_item_pickup(item, amount, (ground.position if not ground.is_empty() else ahead) + Vector3.UP * .15)
+	# It leaves the hands and falls, looking like what it is.
+	var made := _spawn_item_pickup(item, amount, ahead.lerp(global_position, .35) + Vector3.UP * .45)
+	if made != null: made.call("lie_down");made.set("falling", true);made.set("fall_exclude", [get_rid()] as Array[RID])
+	play_world_sfx(preload("res://scripts/contact_audio.gd").pick_action("cloth"), -14.0)
 
-func _spawn_item_pickup(item_name: String, amount: int, at: Vector3) -> void:
+func _spawn_item_pickup(item_name: String, amount: int, at: Vector3) -> Node3D:
 	if amount <= 0:
-		return
+		return null
 	var pickup := ITEM_PICKUP_SCENE.instantiate()
 	if pickup == null or not (pickup is Node3D):
 		if pickup != null:
 			pickup.free()
-		return
+		return null
 	pickup.set("item_name", item_name)
 	pickup.set("amount", amount)
 	var scene_root := get_tree().current_scene
@@ -1782,9 +1820,10 @@ func _spawn_item_pickup(item_name: String, amount: int, at: Vector3) -> void:
 		scene_root = get_parent()
 	if scene_root == null:
 		pickup.free()
-		return
+		return null
 	scene_root.add_child(pickup)
 	(pickup as Node3D).global_position = at
+	return pickup as Node3D
 
 
 func _get_aimed_shark() -> Node3D:
@@ -3079,6 +3118,9 @@ func interaction_caption() -> String:
 	if is_instance_valid(get_node("HuntingCargo").held):return "PLACE / LOAD"
 	if get_node("SurvivorMoves").carrying():return "PUT LOG DOWN"
 	if unlit_fire()!=null:return "LIGHT FIRE"
+	if is_swimming or active_item not in FIRES:
+		var close_by:=near_debris()
+		if close_by!=null:return "COLLECT "+str(close_by.get("item_name")).to_upper()
 	if _climber.active or not _climber.in_reach().is_empty():return _climber.caption()
 	var side_caption:=str(get_node("IslandMissions").caption())
 	if not side_caption.is_empty():return side_caption
@@ -3172,6 +3214,7 @@ func can_interact_now() -> bool:
 	if not _rider.caption().is_empty():return true
 	if is_instance_valid(get_node("HuntingCargo").held) or get_node("SurvivorMoves").carrying():return true
 	if unlit_fire()!=null:return true
+	if (is_swimming or active_item not in FIRES) and near_debris()!=null:return true
 	if _climber.active:return _climber.caption()!=""
 	if not _climber.in_reach().is_empty() or _climber.can_throw():return true
 	if not str(get_node("IslandMissions").caption()).is_empty():return true

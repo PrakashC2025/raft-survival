@@ -4,8 +4,8 @@ extends Node
 ## leans softly to the chest and stays with a moving target. A thumb that pulls
 ## away always wins. Never used with a mouse.
 const REACH := 90.0
-const CONE := .17                  # radians: how far off the reticle may be to be drawn in
-const SLOW := .10                  # inside this the view turns slower
+const CONE := .12                  # radians: how far off the reticle may be to be drawn in
+const SLOW := .08                  # inside this the view turns slower
 var player: CharacterBody3D
 var target: Node3D
 var off := INF                     # angle between the reticle and the target
@@ -65,5 +65,5 @@ func _physics_process(delta: float) -> void:
 	var sight := _sight();var to: Vector3 = (middle(target)-(sight[0] as Vector3)).normalized();var forward: Vector3 = sight[1]
 	off = forward.angle_to(to)
 	if off>CONE*1.4: return
-	var pull := 1.0-exp(-delta*7.0*(1.0-.85*_drag))
+	var pull := 1.0-exp(-delta*5.0*(1.0-.85*_drag))
 	player._look_remaining += Vector2(wrapf(atan2(-to.x,-to.z)-atan2(-forward.x,-forward.z),-PI,PI),asin(clampf(to.y,-1,1))-asin(clampf(forward.y,-1,1)))*pull

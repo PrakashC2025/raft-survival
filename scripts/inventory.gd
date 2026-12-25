@@ -299,6 +299,19 @@ func drop_into(from_idx: int, to_idx: int) -> void:
 	emit_signal("changed")
 
 
+## Half of a pile goes into the first empty slot. Returns that slot, or -1.
+func split(idx: int) -> int:
+	_ensure_slots()
+	if slot_count(idx)<2: return -1
+	for to in range(slots.size()-1,-1,-1):
+		if not slot_empty(to): continue
+		var half := slot_count(idx)/2
+		slots[to] = {"item":slot_item(idx),"count":half}
+		slots[idx]["count"] = slot_count(idx)-half
+		_recompute();emit_signal("changed")
+		return to
+	return -1
+
 ## Empties one slot for good; the caller has already asked.
 func discard(idx: int) -> void:
 	_ensure_slots()
