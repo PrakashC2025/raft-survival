@@ -133,7 +133,7 @@ func _draw() -> void:
 	draw_arc(at+Vector2(0,-r*.02),r*.38,0,PI,16,tint,2.0,true)
 	draw_line(at+Vector2(0,r*.36),at+Vector2(0,r*.58),tint,2.0,true);draw_line(at+Vector2(-r*.2,r*.58),at+Vector2(r*.2,r*.58),tint,2.0,true)
 	# Her words stand under the talking panel, on dark glass, in the middle.
-	var font := ThemeDB.fallback_font;var px := int(clampf(size.y*.026,14,28));var wide := minf(size.x*.33,620.0);var y := size.y*.145
+	var font := ThemeDB.fallback_font;var px := int(clampf(size.y*.026,14,28));var wide := minf(size.x*.33,620.0);var y := size.y*(.145 if player.get_node("CanvasLayer/MainTask")._shown<=0.0 else .275)
 	var top := "LISTENING..." if ears.listening and words.is_empty() else "\u201c"+words+"\u201d" if _words_left>0.0 and not words.is_empty() else ""
 	for entry in [[top,Color(.86,.96,1.0),1.0],[note if _note_left>0.0 else "",Color(1,.9,.62),clampf(_note_left,0,1)]]:
 		if str(entry[0]).is_empty(): continue

@@ -99,5 +99,6 @@ func _draw() -> void:
 	var middle := card.get_center();var r := card.size.y*.17
 	draw_circle(middle,r,Color(.02,.07,.10,.7*on));draw_colored_polygon(PackedVector2Array([middle+Vector2(-r*.35,-r*.5),middle+Vector2(r*.6,0),middle+Vector2(-r*.35,r*.5)]),Color(tint,on))
 	var font := ThemeDB.fallback_font;var px := int(card.size.y*.095)
-	draw_string_outline(font,card.position+Vector2(8,card.size.y-9),str(entry.title)+"  ·  TAP TO WATCH",HORIZONTAL_ALIGNMENT_CENTER,card.size.x-16,px,5,Color(0,.04,.07,.85*on))
-	draw_string(font,card.position+Vector2(8,card.size.y-9),str(entry.title)+"  ·  TAP TO WATCH",HORIZONTAL_ALIGNMENT_CENTER,card.size.x-16,px,Color(.85,.97,1.0,on))
+	for part in [[str(entry.title),card.position.y+px*1.3],["TAP TO WATCH",card.end.y-9]]:
+		draw_string_outline(font,Vector2(card.position.x+8,part[1]),part[0],HORIZONTAL_ALIGNMENT_CENTER,card.size.x-16,px,5,Color(0,.04,.07,.85*on))
+		draw_string(font,Vector2(card.position.x+8,part[1]),part[0],HORIZONTAL_ALIGNMENT_CENTER,card.size.x-16,px,Color(.85,.97,1.0,on))

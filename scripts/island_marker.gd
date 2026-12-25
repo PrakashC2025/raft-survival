@@ -89,6 +89,7 @@ func _process(_delta: float) -> void:
 		var half := c - Vector2.ONE * margin
 		var t: float = minf(half.x / maxf(absf(dir.x), 0.000001), half.y / maxf(absf(dir.y), 0.000001))
 		_screen_pos = (c + dir * t).clamp(safe_rect.position,safe_rect.end)
+		_screen_pos = preload("res://scripts/nova_radar.gd").clear(_player,_screen_pos)
 		_way = dir
 		_clamped = true
 

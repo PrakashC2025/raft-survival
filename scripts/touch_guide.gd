@@ -15,7 +15,7 @@ static func on(owner_node: Node) -> Control:
 
 func _ready() -> void:
 	name = "TouchGuide";mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_FULL_RECT);hide()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);hide()
 
 func point(where: Callable, words: String, seconds: float) -> void:
 	_where = where;_words = words;_left = seconds;_clock = 0.0;show()

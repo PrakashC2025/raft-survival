@@ -143,7 +143,7 @@ func _physics_process(delta: float) -> void:
 	# Up to 41 animals share a frame: those further off take turns, with longer
 	# steps. Only the near ones move in every frame.
 	_turns+=1;_owed+=delta
-	var every:=1 if distance<196.0 or _knock!=Vector3.ZERO or state=="charge" else (2 if distance<784.0 else (4 if distance<1764.0 else 6))
+	var every:=1 if distance<240.0 or _knock!=Vector3.ZERO or state=="charge" else (2 if distance<784.0 else (4 if distance<1764.0 else 6))
 	if (_turns+get_instance_id())%every!=0:return
 	var owed:=minf(_owed,.2);_owed=0.0
 	delta=owed

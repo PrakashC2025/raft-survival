@@ -26,7 +26,7 @@ var _shown := 0.0
 
 func _ready() -> void:
 	name = "NovaPointer";mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func following() -> bool: return not source.is_empty() and target.is_finite()
 
@@ -86,6 +86,7 @@ func _draw() -> void:
 		var way := Vector2(local.x,-local.y if local.z<0.0 else maxf(absf(local.y),absf(local.z)*.35)).normalized()
 		var middle := frame.get_center();var half := frame.size*.5
 		spot = middle+way*minf(half.x/maxf(absf(way.x),.001),half.y/maxf(absf(way.y),.001));turn = way.angle()
+		spot = preload("res://scripts/nova_radar.gd").clear(player,spot)
 	else: spot += Vector2(0,-(30.0+7.0*sin(_clock*4.0)))*unit
 	var forward := Vector2.from_angle(turn);var across := Vector2(-forward.y,forward.x)
 	var point := func(along: float, side: float) -> Vector2: return spot+(forward*along+across*side)*unit

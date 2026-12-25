@@ -65,7 +65,7 @@ func gait(species: String,slope: float) -> void:
 			# Head somewhere new, sometimes right behind it.
 			var angle:=float(i/240)*2.6+.4
 			beast._goal=beast.home+Vector3(cos(angle),0,sin(angle))*4.0;beast.state="wander";beast._left=4.0
-		await physics_frame
+		player.global_position=beast.global_position+Vector3(0,0,15);await physics_frame
 		turn=maxf(turn,absf(angle_difference(last_yaw,beast.rotation.y))/DT);last_yaw=beast.rotation.y
 		surge=maxf(surge,(beast._speed-last_speed)/DT);last_speed=beast._speed
 		var moved:=Vector2(beast.global_position.x-last_at.x,beast.global_position.z-last_at.z);last_at=beast.global_position

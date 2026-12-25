@@ -90,7 +90,7 @@ func _marker() -> void:
 	var local := camera.global_transform.affine_inverse()*at
 	var spot := camera.unproject_position(at) if local.z<-.1 else size*.5+Vector2(local.x,-local.y).normalized()*size.length()
 	var edge := Rect2(Vector2(44,110),size-Vector2(88,230))
-	var shown := spot.clamp(edge.position,edge.end)
+	var shown: Vector2 = preload("res://scripts/nova_radar.gd").clear(player,spot.clamp(edge.position,edge.end))
 	var reach := 9.0*clampf(size.y/720.0,.8,1.5)
 	var shape := PackedVector2Array([shown+Vector2(0,-reach),shown+Vector2(reach,0),shown+Vector2(0,reach),shown+Vector2(-reach,0),shown+Vector2(0,-reach)])
 	draw_polyline(shape,Color(0,0,0,.55),5.0,true)
