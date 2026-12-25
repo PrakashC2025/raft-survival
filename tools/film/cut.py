@@ -107,6 +107,6 @@ look = f"fps={FPS},scale=960:540:flags=lanczos,eq=gamma=1.22:contrast=1.03:satur
     f"fade=t=in:st={night:.3f}:d=0.7:color=white:enable='gte(t,{night:.3f})'," + draw.format("OCEAN SURVIVAL", 60, "h*0.16") + "," + draw.format("NINETY-FIVE PERCENT WATER. ONE SURVIVOR.", 19, "h*0.16+68")
 film = f"{root}/video/new_game_intro.ogv"
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{folder}/list.txt", "-i", f"{folder}/sound.wav", "-vf", look, "-t", f"{total:.4f}",
-    "-c:v", "libtheora", "-b:v", "6500k", "-g", "24", "-pix_fmt", "yuv420p", "-c:a", "libvorbis", "-q:a", "5", film], check=True)
+    "-c:v", "libtheora", "-b:v", "4600k", "-g", "24", "-pix_fmt", "yuv420p", "-c:a", "libvorbis", "-q:a", "5", film], check=True)
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{total - .12:.3f}", "-i", film, "-frames:v", "1", "-q:v", "2", "-update", "1", f"{root}/video/intro_arrival.jpg"], check=True)
 print("size", os.path.getsize(film) // 1024, "KB")
