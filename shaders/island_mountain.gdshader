@@ -6,6 +6,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_arm : filter_linear_mipmap, repeat_enable;
+uniform sampler2D rock_height : filter_linear_mipmap, repeat_enable;
 uniform float texture_scale = 0.48;
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -20,6 +21,19 @@ void fragment() {
 	vec3 weights = pow(abs(wn), vec3(4.0));
 	weights /= max(weights.x + weights.y + weights.z, 0.001);
 	vec3 p = world_pos * texture_scale;
+	// Relief walked on the face the rock mostly shows.
+	float walk = relief_share(distance(CAMERA_POSITION_WORLD, world_pos), 12.0);
+	float hollow = 1.0;
+	if (walk > 0.01) {
+		vec3 to_eye = normalize(CAMERA_POSITION_WORLD - world_pos);
+		float lod = log2(max(distance(CAMERA_POSITION_WORLD, world_pos) * 0.45, 1.0));
+		float deep = 0.055 * texture_scale * walk;
+		vec2 at;
+		if (weights.y > max(weights.x, weights.z)) { at = parallax_walk(rock_height, p.xz, vec3(to_eye.x, to_eye.z, abs(to_eye.y)), deep, lod); p.xz = at; }
+		else if (weights.x > weights.z) { at = parallax_walk(rock_height, p.zy, vec3(to_eye.z, to_eye.y, abs(to_eye.x)), deep, lod); p.zy = at; }
+		else { at = parallax_walk(rock_height, p.xy, vec3(to_eye.x, to_eye.y, abs(to_eye.z)), deep, lod); p.xy = at; }
+		hollow = mix(1.0, smoothstep(-0.15, 0.55, texture(rock_height, at).r), walk);
+	}
 	vec3 colour = texture(rock_albedo, p.zy).rgb * weights.x
 		+ texture(rock_albedo, p.xz).rgb * weights.y
 		+ texture(rock_albedo, p.xy).rgb * weights.z;
@@ -55,7 +69,7 @@ void fragment() {
 	float wet = clamp(max(sea_film(world_pos, 1.35), rain_wet * smoothstep(0.1, 0.8, wn.y) * 0.9), 0.0, 1.0);
 	float pool = wet * smoothstep(0.35, 0.9, 1.0 - COLOR.b + (1.0 - COLOR.r) * 0.6);
 	ALBEDO = mix(colour, forest, moss * 0.85) * mix(vec3(0.92), vec3(0.42, 0.44, 0.45), wet);
-	ALBEDO *= mix(0.42, 1.0, COLOR.r);
+	ALBEDO *= mix(0.42, 1.0, COLOR.r) * mix(0.45, 1.0, hollow);
 	AO = mix(0.65, 1.0, arm.r) * COLOR.r;
 	ROUGHNESS = mix(clamp(arm.g, 0.72, 0.98), 0.30, wet);
 	SPECULAR = mix(0.25, 0.5, wet);

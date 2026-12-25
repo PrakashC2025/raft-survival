@@ -1,8 +1,10 @@
 shader_type spatial;
 render_mode cull_back;
+#include "res://shaders/surface_kit.gdshaderinc"
 uniform sampler2D surface_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D surface_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D surface_arm : filter_linear_mipmap, repeat_enable;
+uniform sampler2D surface_height : filter_linear_mipmap, repeat_enable;
 uniform bool masonry = false;
 uniform float daylight = 1.0;
 uniform float sea_clock = 0.0;
@@ -44,6 +46,21 @@ void fragment() {
  vec2 xy = sea_point.xy*surface_scale;
  vec2 yz = sea_point.zy*surface_scale;
  vec2 xz = sea_point.xz*surface_scale;
+ float walk = relief_share(distance(CAMERA_POSITION_WORLD,sea_point),11.0);
+ float hollow = 1.0;
+ if(walk>.01) {
+  vec3 to_eye = normalize(CAMERA_POSITION_WORLD-sea_point);
+  float lod = log2(max(distance(CAMERA_POSITION_WORLD,sea_point)*surface_scale*.9,1.0));
+  if(!masonry || weights.y>max(weights.x,weights.z)) {
+   xz = parallax_walk(surface_height,xz,vec3(to_eye.x,to_eye.z,abs(to_eye.y)),(masonry?.05:.085)*surface_scale*walk,lod);
+   hollow = texture(surface_height,xz).r;
+  } else if(weights.x>weights.z) {
+   yz = parallax_walk(surface_height,yz,vec3(to_eye.z,to_eye.y,abs(to_eye.x)),.05*surface_scale*walk,lod);hollow = texture(surface_height,yz).r;
+  } else {
+   xy = parallax_walk(surface_height,xy,vec3(to_eye.x,to_eye.y,abs(to_eye.z)),.05*surface_scale*walk,lod);hollow = texture(surface_height,xy).r;
+  }
+  hollow = mix(1.0,smoothstep(-.15,.55,hollow),walk);
+ }
  vec3 base = texture(surface_texture,xz).rgb;
  vec3 arm = texture(surface_arm,xz).rgb;
  vec3 bump = read_normal(xz);
@@ -86,6 +103,7 @@ void fragment() {
   float felt = smoothstep(-.45,.55,film)*(1.0-meadow);
   base = mix(base, mix(vec3(.21,.20,.10),vec3(.13,.21,.09),smoothstep(-.4,.6,sin(w.x*.13+w.y*.11)))*(.55+base.g*.9), felt*.80);
  }
+ base *= mix(.45,1.0,hollow);
  float depth = max(0.0,-sea_point.y);
  float attenuation = exp(-depth*.029)*daylight;
  // Sunlight focused by surface waves: a bright moving net that tiles every

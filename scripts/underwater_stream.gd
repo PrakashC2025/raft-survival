@@ -53,6 +53,7 @@ func _ready() -> void:
 static func reef_material(stone: float) -> ShaderMaterial:
 	var made := ShaderMaterial.new();made.shader=preload("res://shaders/reef_coral.gdshader")
 	made.set_shader_parameter("stone",stone)
+	made.set_shader_parameter("stone_height",preload("res://textures/island/rock_height.png"))
 	made.set_shader_parameter("stone_normal",preload("res://textures/island/rock_nor_gl.jpg"));made.set_shader_parameter("stone_colour",preload("res://textures/island/rock_diff.jpg"))
 	return made
 

@@ -28,6 +28,26 @@ vec3 relief(vec3 at_view, vec3 n, float height, float deep) {
 	return normalize(max(abs(det), 1e-9) * n - slope * deep * near);
 }
 
+// Parallax occlusion: walks the view ray through a height map until it goes under
+// the surface, then meets it exactly between the last two steps. `v` is the view
+// direction in the plane's own space (z = out of it), `deep` is in uv units.
+// Near only and High only; the caller keeps the plain normal map everywhere else.
+vec2 parallax_walk(sampler2D height_map, vec2 uv, vec3 v, float deep, float lod) {
+	const float STEPS = 7.0;
+	vec2 stride = v.xy / max(v.z, 0.22) * deep / STEPS;
+	float level = 1.0, under = 0.0, before = 0.0;
+	for (float i = 0.0; i < STEPS; i += 1.0) {
+		before = level - under;
+		under = textureLod(height_map, uv, lod).r;
+		if (under >= level) { break; }
+		uv -= stride;level -= 1.0 / STEPS;
+	}
+	float past = max(under - level, 0.0);
+	return uv + stride * past / max(past + max(before, 0.0), 0.001);
+}
+// 0..1: how much relief to walk at this distance.
+float relief_share(float range, float end) { return visual_tier < 0.9 ? 0.0 : 1.0 - smoothstep(end * 0.45, end, range); }
+
 // Fresnel rim: edges that see the open sky catch it. `sky_side` is the world
 // height of the normal, so undersides stay dark.
 vec3 rim_light(vec3 n, vec3 v, float sky_side, float amount) {

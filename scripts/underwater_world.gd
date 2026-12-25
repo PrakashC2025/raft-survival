@@ -51,11 +51,12 @@ func _prepare() -> void:
 	_ground_material.set_shader_parameter("surface_texture",preload("res://textures/underwater/coast_diff.jpg"))
 	_ground_material.set_shader_parameter("surface_normal",preload("res://textures/underwater/coast_nor_gl.jpg"))
 	_ground_material.set_shader_parameter("surface_arm",preload("res://textures/underwater/coast_arm.jpg"))
+	_ground_material.set_shader_parameter("surface_height",preload("res://textures/underwater/coast_height.png"))
 	_ground_material.set_shader_parameter("surface_scale",1.0/12.0)
 	_ruin_material=_ground_material.duplicate() as ShaderMaterial;_ruin_material.set_shader_parameter("masonry",true)
 	_ruin_material.set_shader_parameter("surface_scale",0.32)
 	_ruin_material.set_shader_parameter("surface_texture",preload("res://textures/island/rock_diff.jpg"));_ruin_material.set_shader_parameter("surface_normal",preload("res://textures/island/rock_nor_gl.jpg"))
-	_ruin_material.set_shader_parameter("surface_arm",preload("res://textures/island/rock_arm.jpg"))
+	_ruin_material.set_shader_parameter("surface_height",preload("res://textures/island/rock_height.png"));_ruin_material.set_shader_parameter("surface_arm",preload("res://textures/island/rock_arm.jpg"))
 	var floor_visual:=ART.part(self,mesh,Vector3.ZERO,_ground_material.duplicate(),"OceanSandFloor");floor_visual.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	await get_tree().process_frame
 	if not is_inside_tree():return

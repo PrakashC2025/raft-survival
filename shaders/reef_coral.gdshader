@@ -1,9 +1,11 @@
 shader_type spatial;
 render_mode cull_back;
+#include "res://shaders/surface_kit.gdshaderinc"
 // Corals, sponges and reef heads (models/reef): colour and the dark of the
 // hollows come with the mesh, an instance colour tints each colony.
 uniform sampler2D stone_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D stone_colour : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D stone_height : filter_linear_mipmap, repeat_enable;
 uniform float stone = 0.0;      // 1 for a reef head: limestone grain between the colonies
 uniform float daylight = 1.0;
 uniform vec4 rim = vec4(0.0, 0.0, 100000.0, 100001.0);
@@ -22,6 +24,16 @@ void fragment() {
 	// The side that faces the eye most picks the plane the grain lies on.
 	vec3 a = abs(sea_normal);
 	vec2 plane = a.y>max(a.x,a.z) ? sea_point.xz : (a.x>a.z ? sea_point.zy : sea_point.xy);
+	// Pores and folds deep enough to hide behind each other, on High and near.
+	float scale = mix(3.0,1.3,stone);
+	float walk = relief_share(range,8.0);
+	float hollow = 1.0;
+	if (walk>.01) {
+		vec3 to_eye = normalize(CAMERA_POSITION_WORLD-sea_point);
+		vec3 v = a.y>max(a.x,a.z) ? vec3(to_eye.x,to_eye.z,abs(to_eye.y)) : (a.x>a.z ? vec3(to_eye.z,to_eye.y,abs(to_eye.x)) : vec3(to_eye.x,to_eye.y,abs(to_eye.z)));
+		plane = parallax_walk(stone_height,plane*scale,v,mix(.012,.045,stone)*scale*walk,log2(max(range*.7,1.0)))/scale;
+		hollow = mix(1.0,smoothstep(-.2,.6,texture(stone_height,plane*scale).r),walk);
+	}
 	vec3 grain = texture(stone_colour,plane*1.3).rgb;
 	float light = dot(grain,vec3(.3,.6,.1));
 	float saturation = max(pigment.r,max(pigment.g,pigment.b))-min(pigment.r,min(pigment.g,pigment.b));
@@ -29,8 +41,8 @@ void fragment() {
 	// Living tissue: rows of little polyps, near enough to be seen.
 	float near = 1.0-smoothstep(3.0,11.0,range);
 	float polyps = sin(plane.x*170.0+sin(plane.y*31.0)*2.0)*sin(plane.y*170.0+sin(plane.x*37.0)*2.0);
-	pigment *= 1.0+polyps*.13*near;
-	NORMAL_MAP = texture(stone_normal,plane*mix(3.0,1.3,stone)).rgb;
+	pigment *= (1.0+polyps*.13*near)*mix(.55,1.0,hollow);
+	NORMAL_MAP = texture(stone_normal,plane*scale).rgb;
 	NORMAL_MAP_DEPTH = .35+.5*stone;
 	float depth = max(0.0,-sea_point.y);
 	float sun = daylight*exp(-depth*.030);
