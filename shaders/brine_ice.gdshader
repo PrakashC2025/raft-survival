@@ -13,7 +13,9 @@ void vertex(){
 	float knob = noise(vec2(turn*2.2,along*16.0))*.7+noise(vec2(turn*5.0+3.0,along*38.0))*.4;
 	float tip = smoothstep(grown,grown-.16,along);
 	float foot = smoothstep(.90,1.0,along)*smoothstep(.9,1.0,grown);
-	VERTEX.xz *= (.55+knob*.9)*tip+foot*7.0;
+	// A crust of new ice spreads where it hangs from the roof.
+	float root = smoothstep(.14,0.0,along);
+	VERTEX.xz *= (.55+knob*.9)*tip+foot*7.0+root*root*3.5;
 	VERTEX.x += sin(along*7.0)*.10; VERTEX.z += cos(along*5.0)*.08;
 	if(along>grown) VERTEX.y = .5-grown;
 	ridge = vec3(turn,along,knob);
@@ -25,5 +27,5 @@ void fragment(){
 	float frost = noise(vec2(ridge.x*9.0,ridge.y*90.0));
 	ALBEDO = mix(vec3(.50,.74,.84),vec3(.90,.97,1.0),frost*.6+rim*.4);
 	ROUGHNESS = .22+.4*frost; SPECULAR = .7;
-	EMISSION = vec3(.10,.24,.30)*(.35+rim);
+	EMISSION = vec3(.20,.42,.52)*(.45+rim);
 }
