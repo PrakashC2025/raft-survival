@@ -122,6 +122,8 @@ func process_tick(delta: float) -> void:
 	var panorama_speed:=maxf(absf(_cloud_speed),0.01)
 	_panorama_cloud_position += Vector2(panorama_speed * (-1.0 if flow<0 else 1.0) * delta, position_delta.y)
 	sky_material.set_shader_parameter("panorama_cloud_position", _panorama_cloud_position)
+	if panorama_clouds_enabled:
+		_move_panoramas(delta, panorama_speed * 100.0 * cloud_pace, -1.0 if flow < 0 else 1.0)
 	if cumulus_visible:
 		_cumulus_position += position_delta
 		sky_material.set_shader_parameter("cumulus_position", _cumulus_position)
@@ -131,6 +133,38 @@ func process_tick(delta: float) -> void:
 		_cirrus_position2 = (_cirrus_position2 + position_delta).posmod(1.0)
 		sky_material.set_shader_parameter("cirrus_position1", _cirrus_position1)
 		sky_material.set_shader_parameter("cirrus_position2", _cirrus_position2)
+
+
+## Turns every photograph slowly on its own and feeds the shader's cloud flow.
+## The offsets are bounded or wrap by whole turns, so hours of play never stretch the sky.
+func _move_panoramas(delta: float, pace: float, side: float) -> void:
+	var shown := func(parameter: String) -> float:
+		var value: Variant = sky_material.get_shader_parameter(parameter)
+		return float(value) if value is float or value is int else 0.0
+	var evening: float = shown.call("evening_blend")
+	var day: float = shown.call("daylight_panorama_blend") * (1.0 - evening)
+	var morning: float = day * shown.call("morning_panorama_blend")
+	day -= morning
+	_pano_drift.x = wrapf(_pano_drift.x + DAY_DRIFT * pace * side * delta, 0.0, 1.0)
+	_pano_drift.w = wrapf(_pano_drift.w + NIGHT_DRIFT * pace * side * delta, 0.0, 1.0)
+	# Dawn and sunset carry the glow of the sun: they may only wander a little
+	# from it, and start again from their place while nobody can see them.
+	_pano_drift.y = _tethered(_pano_drift.y, morning, pace * side * delta)
+	_pano_drift.z = _tethered(_pano_drift.z, evening, pace * side * delta)
+	# Two looks at one photograph, or one look at each of two, never four.
+	var layers := 0
+	for weight: float in [day, morning, evening]:
+		if weight > 0.002: layers += 1
+	_cloud_life = move_toward(_cloud_life, 1.0 if cloud_detail and layers < 2 else 0.0, delta / 8.0)
+	if not cloud_detail: _cloud_life = 0.0
+	_cloud_clock = fposmod(_cloud_clock + pace * delta / CLOUD_LOOP, 1.0)
+	sky_material.set_shader_parameter("pano_drift", _pano_drift)
+	sky_material.set_shader_parameter("cloud_motion", Vector3(_cloud_clock, smoothstep(0.0, 1.0, _cloud_life), side))
+
+
+static func _tethered(drift: float, visible_share: float, step: float) -> float:
+	if visible_share < 0.001: return 0.0
+	return clampf(drift + GLOW_DRIFT * step * (1.0 - smoothstep(GLOW_REACH * 0.5, GLOW_REACH, absf(drift))), -GLOW_REACH, GLOW_REACH)
 
 
 #####################
@@ -837,6 +871,22 @@ var _cirrus_position1 := Vector2.ZERO
 var _cirrus_position2 := Vector2.ZERO
 var _cumulus_position := Vector2.ZERO
 var _panorama_cloud_position := Vector2.ZERO
+
+## Turns per second of the photographed skies in an ordinary breeze.
+const DAY_DRIFT := 0.00025
+const NIGHT_DRIFT := 0.0003
+const GLOW_DRIFT := 0.00016
+## Dawn and sunset stay within this part of a turn from their sun.
+const GLOW_REACH := 0.055
+## Seconds for the cloud clock to come round (the shader loops without a jump).
+const CLOUD_LOOP := 1200.0
+## Wind over an ordinary breeze: a gale drives the clouds faster.
+var cloud_pace := 1.0
+## False on Battery Saver: one photo sample, clouds still drift and billow.
+var cloud_detail := true
+var _pano_drift := Vector4.ZERO
+var _cloud_clock := 0.0
+var _cloud_life := 1.0
 
 ## Keep project photo clouds moving when a phone profile disables both
 ## procedural cloud layers. Other Sky3D users retain the original default.

@@ -89,7 +89,7 @@ uniform sampler2D sky_evening_pano : source_color, filter_linear_mipmap, repeat_
 uniform float pano_day_blend = 0.0;
 uniform float pano_morning_blend = 0.0;
 uniform float pano_evening_blend = 0.0;
-uniform float pano_cloud_x = 0.0;
+uniform vec4 pano_drift = vec4(0.0); // the sky photographs turn: day, morning, evening
 uniform float wave_speed = 0.52;
 uniform float wave_time = 0.0;
 uniform bool raft_displacement = false;
@@ -493,13 +493,13 @@ void fragment() {
 		vec3 rs = reflect(-tocam, n_sky);
 		vec3 rd = normalize(vec3(rs.x, abs(rs.y) + 0.035, rs.z));
 		float lon = 0.5 + atan(rd.z, rd.x) * 0.15915494;
-		vec2 sky_uv = vec2(fract(lon + pano_cloud_x * 0.012 * smoothstep(0.045, 0.20, rd.y)), acos(clamp(rd.y, -1.0, 1.0)) * 0.31830989);
+		vec2 sky_uv = vec2(lon, acos(clamp(rd.y, -1.0, 1.0)) * 0.31830989);
 		// Every pixel of rough water mirrors a wide patch of sky: a soft image,
 		// never the sharp outline of one cloud.
 		float sky_lod = 0.0;
-		vec3 photo = textureLod(sky_day_pano, sky_uv, sky_lod).rgb;
-		if (pano_morning_blend > 0.001) photo = mix(photo, textureLod(sky_morning_pano, sky_uv, sky_lod).rgb, pano_morning_blend);
-		if (pano_evening_blend > 0.001) photo = mix(photo, textureLod(sky_evening_pano, sky_uv, sky_lod).rgb, pano_evening_blend);
+		vec3 photo = textureLod(sky_day_pano, vec2(fract(sky_uv.x + pano_drift.x), sky_uv.y), sky_lod).rgb;
+		if (pano_morning_blend > 0.001) photo = mix(photo, textureLod(sky_morning_pano, vec2(fract(sky_uv.x + pano_drift.y), sky_uv.y), sky_lod).rgb, pano_morning_blend);
+		if (pano_evening_blend > 0.001) photo = mix(photo, textureLod(sky_evening_pano, vec2(fract(sky_uv.x + pano_drift.z), sky_uv.y), sky_lod).rgb, pano_evening_blend);
 		// Water reflects a little darker than the sky itself (Fresnel ~0.6-1.0 at
 		// grazing views is applied below by the reflection mix).
 				photo = mix(photo, vec3(dot(photo, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.92, 1.0, 1.04), 0.10) * vec3(0.86, 1.0, 1.10);

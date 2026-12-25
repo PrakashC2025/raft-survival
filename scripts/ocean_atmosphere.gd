@@ -139,6 +139,7 @@ static func particles(amount: int, extent: Vector3, color: Color, size: Vector2,
 
 func _quality_changed() -> void:
 	_clock.set("minutes_per_day", GameSettings.day_minutes)
+	_sky.get_node("SkyDome").set("cloud_detail", GameSettings.quality != 1)
 	get_viewport().use_occlusion_culling = false   # the world has no occluders; the empty buffer only cost time
 	var env := _sky.environment
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -211,6 +212,10 @@ func _process(delta: float) -> void:
 	var rain := get_tree().get_first_node_in_group("rain_system")
 	var storm: float = rain.call("sky_storm_strength") if rain != null else 0.0
 	material.set_shader_parameter("storm_amount",storm)
+	# Clouds run before the same wind that bends the trees and drives the rain.
+	if rain!=null:
+		var wind := (rain.call("wind_velocity") as Vector2).length() / maxf((rain.get("wind_direction") as Vector2).length() * .55,.1)
+		dome.set("cloud_pace",move_toward(float(dome.get("cloud_pace")),clampf(wind,.8,3.0),delta*.25))
 	if rain!=null:material.set_shader_parameter("storm_cloud_offset",rain.get("_cloud_offset"))
 	# Keep the panorama's horizon and colour gradient fixed in world space.
 	# The shader advects cloud detail separately; sunlight uses the live clock.
