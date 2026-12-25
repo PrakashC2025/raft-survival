@@ -4,6 +4,11 @@ Last updated: **2026-12-23**. This is the current project handover for the owner
 
 ## After 1.3.8 (not yet in an APK)
 
+### Radar and music
+- `nova_radar.gd`: dial right of NOVA's button from THE DROWNED ISLANDS on, 90 m, up = view. Red attacks, green animals, yellow unknown (story things, bottles, sunken loot), blue own robots. She speaks of a new yellow point at most every 150 s, never in a fight or a talk. Dark while NOVA is away.
+- `quiet_music.gd` + `audio/music` (original, made by `tools/generate_music.py`): day, night, under water, fight; -28…-25 dB with long pauses, lower while somebody speaks. Test: `nova_radar_smoke`.
+- Swimming: tools and guns are held in front of the lying shoulders (`held_arm_pose.gd`).
+
 ### Talking to NOVA (microphone)
 - The microphone button left of the health bars (key V on a computer) starts a conversation in English: `nova_mic.gd` (button, state, words, notes), `nova_ears.gd` (microphone → words on a low-priority thread), `nova_talk.gd` (what she understands and answers). She listens again after every answer until the player is silent for 6.5 s, taps again, opens a menu or leaves the app.
 - Everything is offline. `addons/nova_ears` is a small GDExtension in C (`tools/nova_ears`, `build.sh`, no NDK) over sherpa-onnx; the model in `audio/ears` (43 MB) is copied to `user://ears/` at the first tap, loaded only then and dropped after 100 s without talk. No sound is saved or sent.
