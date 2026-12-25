@@ -158,3 +158,11 @@ night_glow={
 "type": "float",
 "value": 0.0
 }
+visual_tier={
+"type": "float",
+"value": 0.5
+}
+rain_wet={
+"type": "float",
+"value": 0.0
+}

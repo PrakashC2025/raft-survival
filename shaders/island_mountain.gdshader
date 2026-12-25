@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/surface_kit.gdshaderinc"
 
 // Shared 1K CC0 scan, projected in world space without stretched cliff UVs.
 uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -49,10 +50,15 @@ void fragment() {
 	float moss = smoothstep(0.45, 0.82, wn.y) * smoothstep(0.05, 0.6, growth_noise + (wn.y - 0.6));
 	moss *= smoothstep(0.6, 1.8, world_pos.y); // the splash zone stays bare rock
 	vec3 forest = vec3(0.075, 0.13, 0.055) * (0.8 + 0.4 * growth_noise);
-	float wet = 1.0 - smoothstep(-0.3, 0.85, world_pos.y);
-	ALBEDO = mix(colour, forest, moss * 0.85) * mix(0.92, 0.55, wet);
+	// Soaked stone: water fills the pores (darker, richer colour) and lies over
+	// them as a smooth clear coat that mirrors sky and sun.
+	float wet = clamp(max(sea_film(world_pos, 1.35), rain_wet * smoothstep(0.1, 0.8, wn.y) * 0.9), 0.0, 1.0);
+	float pool = wet * smoothstep(0.35, 0.9, 1.0 - COLOR.b + (1.0 - COLOR.r) * 0.6);
+	ALBEDO = mix(colour, forest, moss * 0.85) * mix(vec3(0.92), vec3(0.42, 0.44, 0.45), wet);
 	ALBEDO *= mix(0.42, 1.0, COLOR.r);
 	AO = mix(0.65, 1.0, arm.r) * COLOR.r;
-	ROUGHNESS = mix(clamp(arm.g, 0.72, 0.98), 0.48, wet);
-	SPECULAR = 0.25;
+	ROUGHNESS = mix(clamp(arm.g, 0.72, 0.98), 0.30, wet);
+	SPECULAR = mix(0.25, 0.5, wet);
+	CLEARCOAT = wet * (0.55 + 0.45 * pool) * step(0.25, visual_tier);
+	CLEARCOAT_ROUGHNESS = mix(0.16, 0.04, pool);
 }

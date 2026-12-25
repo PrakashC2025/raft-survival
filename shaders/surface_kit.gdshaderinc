@@ -3,6 +3,19 @@
 #define NIGHT_GLOW
 global uniform float night_glow;
 #endif
+#ifndef SEA_LOOK
+#define SEA_LOOK
+global uniform float visual_tier;   // 0 Battery Saver, 0.5 Balanced and Auto phone, 1 High
+global uniform float rain_wet;      // 0 dry, 1 heavy rain (ocean.gd)
+#endif
+
+// The film of seawater on things near the sea: 1 soaked, 0 dry. Water runs off
+// unevenly and every swell wets the edge again. `reach` is metres above the sea.
+float sea_film(vec3 at, float reach) {
+	float runs = sin(at.x * 2.3 + sin(at.z * 1.7) * 1.6) * sin(at.z * 2.9 - at.x * 0.7) * 0.6 + sin(at.x * 7.1 + at.z * 5.3 + at.y * 2.0) * 0.25;
+	float lap = sin(TIME * 0.75 + at.x * 0.21 + at.z * 0.17) * 0.09;
+	return 1.0 - smoothstep(0.02, reach, at.y + runs * reach * 0.30 - lap);
+}
 
 // Normal from a height value: relief without a second texture. `deep` is metres
 // of relief. It fades out before the bumps get smaller than a pixel.

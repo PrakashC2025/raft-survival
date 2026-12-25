@@ -83,6 +83,8 @@ func _apply_profile() -> void:
 	if _last_quality == GameSettings.quality and _last_fps == GameSettings.target_fps:
 		return
 	_last_quality = GameSettings.quality
+	# Wet coats, parallax, mirrors and rays read this (surface_kit.gdshaderinc).
+	RenderingServer.global_shader_parameter_set("visual_tier", [0.5, 0.0, 0.5, 1.0, 1.0][GameSettings.profile_index()] if _mobile or GameSettings.quality != 0 else 1.0)
 	_last_fps = GameSettings.target_fps
 	_foliage_reduced = false
 	refresh_foliage()

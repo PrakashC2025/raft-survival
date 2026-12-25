@@ -84,6 +84,8 @@ var _env: Environment = null
 # Debug HUD
 var _label: Label = null
 var _show_debug := false
+var _wet := 0.0
+var _wet_sent := -1.0
 var _last_night := 0.0
 var _last_twilight := 0.0
 var _last_moon := 0.0
@@ -249,7 +251,12 @@ func _push_factors(night: float, twilight: float, moon_factor: float) -> void:
 	_mat.set_shader_parameter("moon_factor", moon_factor)
 	var rain := get_tree().get_first_node_in_group("rain_system")
 	_push_mirrors()
-	_mat.set_shader_parameter("storm_amount",float(rain.call("sky_storm_strength")) if rain!=null else 0.0)
+	var storm := float(rain.call("sky_storm_strength")) if rain!=null else 0.0
+	_mat.set_shader_parameter("storm_amount",storm)
+	# Rocks, boats and timber stay wet for a while after the rain.
+	var falling := storm>.6
+	_wet = move_toward(_wet,1.0 if falling else 0.0,get_process_delta_time()*(.12 if falling else .012))
+	if absf(_wet-_wet_sent)>.01: _wet_sent = _wet;RenderingServer.global_shader_parameter_set("rain_wet",_wet)
 	if _sun_light != null and is_instance_valid(_sun_light):
 		_mat.set_shader_parameter("sun_dir", _sun_light.global_transform.origin.normalized())
 		_mat.set_shader_parameter("sun_glint_color", _sun_light.light_color)
