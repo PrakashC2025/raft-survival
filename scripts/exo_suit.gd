@@ -350,7 +350,10 @@ var boot_at := {1.0:Vector3.INF,-1.0:Vector3.INF}
 var chest_at := Vector3.INF
 var head_way := Vector3.UP
 func _follow() -> void:
-	if not is_instance_valid(_back) or not worn: return
+	if not is_instance_valid(_back): return
+	if not worn:
+		if _back.visible: _back.visible = false;_run_shed(false)
+		return
 	for side in [1.0,-1.0]:
 		var mark := "R" if side>0 else "L"
 		var wrist := _rig.find_bone("Wrist."+mark)

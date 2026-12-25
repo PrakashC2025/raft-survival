@@ -23,9 +23,9 @@ void fragment() {
 	float n = noise(p) * 0.65 + noise(p * 2.1) * 0.35;
 	float arc = pow(1.0 - min(1.0, abs(n - 0.5) * 9.0), 4.0);
 	float early = 1.0 - smoothstep(0.0, 0.32, life);
-	float fade = 1.0 - smoothstep(0.12, 0.95, life);
+	float fade = 1.0 - smoothstep(0.05, 0.62, life);
 	rim *= 0.35 + 0.65 * smoothstep(0.35, 0.75, n);
 	// The first instant is pale-blue plasma, the rest is fire.
 	vec3 thread = mix(mix(tint, vec3(1.0, 0.75, 0.4), 0.6), vec3(0.55, 0.82, 1.0), early);
-	ALBEDO = (tint * (rim * 1.2 + 0.05) + thread * arc * (0.45 + 0.6 * early) + vec3(1.0, 0.92, 0.78) * pow(face, 2.5) * early * 1.1) * fade;
+	ALBEDO = (tint * (rim * 0.65) + thread * arc * (0.45 + 0.6 * early) + vec3(1.0, 0.92, 0.78) * pow(face, 2.5) * early * 1.1) * fade;
 }

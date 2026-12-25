@@ -15,7 +15,7 @@ void vertex() {
 void fragment() {
 	float left = clamp(1.0 - age * mix(1.0, 1.9, own), 0.0, 1.0);
 	float blink = 0.75 + 0.25 * sin(age * 34.0 + own * 40.0);
-	vec3 hot = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.20), smoothstep(0.15, 0.6, left));
-	hot = mix(hot, vec3(1.0, 0.95, 0.80), smoothstep(0.72, 1.0, left));
-	ALBEDO = hot * COLOR.rgb * COLOR.a * smoothstep(0.0, 0.3, left) * blink * mix(0.35, 2.2, along);
+	vec3 hot = mix(vec3(1.0, 0.12, 0.01), vec3(1.0, 0.42, 0.08), smoothstep(0.15, 0.6, left));
+	hot = mix(hot, vec3(1.0, 0.80, 0.45), smoothstep(0.80, 1.0, left));
+	ALBEDO = hot * COLOR.rgb * COLOR.a * smoothstep(0.0, 0.3, left) * blink * mix(0.3, 1.5, along);
 }

@@ -13,7 +13,9 @@ void fragment() {
 	float face = abs(dot(normalize(NORMAL), normalize(VIEW)));
 	float run = UV.y * 2.0 * far;      // a tube uses only the upper half of the picture
 	float knots = noise(vec2(UV.x * 5.0 + run * 0.7, run * 1.6 + TIME * 26.0));
-	float core = smoothstep(0.80, 0.98, face);
+	float core = smoothstep(0.90, 1.0, face);
 	float sheath = pow(face, 2.2) * (0.35 + 0.9 * smoothstep(0.35, 0.85, knots));
+	float ends = smoothstep(0.0, 0.35, run) * smoothstep(0.0, 0.5, far - run);
 	ALBEDO = tint * sheath * 0.9 + vec3(0.75, 0.90, 1.0) * core * (0.9 + 0.5 * knots);
+	ALBEDO *= ends;
 }
