@@ -60,6 +60,11 @@ void fragment() {
   // Bright green algae carpets the tops of reef rock (owner's underwater reference).
   float carpet = smoothstep(.35,.8,sea_normal.y) * smoothstep(-.2,.5,sin(sea_point.x*1.9+sin(sea_point.z*1.3)*1.5)*.5+.35);
   base = mix(base, vec3(.20,.36,.13)*(.75+.25*sin(sea_point.z*5.0+sea_point.x*3.0)), carpet*.75);
+  // Encrusting life: pink coralline crust, orange sponge, dark weed in the folds.
+  vec3 q = sea_point*1.1;
+  float crust = sin(q.x*1.7+sin(q.y*1.9)*1.6)*sin(q.y*1.3+sin(q.z*1.6)*1.8)+.5*sin(q.z*3.7+q.x*2.0)*sin(q.y*4.3);
+  base = mix(base, vec3(.30,.13,.17)*(.6+arm.r*.7), smoothstep(.15,1.1,crust)*.55);
+  base = mix(base, vec3(.36,.17,.05)*(.6+arm.r*.7), smoothstep(.35,1.2,-crust)*.55);
  } else {
   float ripples = sin(sea_point.x*4.2+sin(sea_point.z*.64)*2.2);
   base *= vec3(1.05,1.00,.86) * (.96+ripples*.035);
@@ -71,6 +76,12 @@ void fragment() {
   meadow = clamp((wave-.05)/.45,0.0,1.0) * smoothstep(.6,.9,sea_normal.y);
   float tuft_noise = .70+.30*sin(sea_point.x*3.1+sin(sea_point.z*2.3)*1.4)*sin(sea_point.z*2.7-sea_point.x*1.3);
   base = mix(base, vec3(.09,.25,.05)*tuft_noise, meadow*.92);
+  // Between the meadows: brown and green algae film in the hollows, pale grit
+  // where the swell keeps the sand clean, in patches of every size.
+  vec2 w = sea_point.xz;
+  float film = sin(w.x*.31+sin(w.y*.23)*1.7)*sin(w.y*.27-sin(w.x*.19)*1.9)+.55*sin(w.x*.9+sin(w.y*1.1)*1.3)*sin(w.y*.83+sin(w.x*.7))+.3*(arm.r+base.g-1.0);
+  float felt = smoothstep(-.45,.55,film)*(1.0-meadow);
+  base = mix(base, mix(vec3(.21,.20,.10),vec3(.13,.21,.09),smoothstep(-.4,.6,sin(w.x*.13+w.y*.11)))*(.55+base.g*.9), felt*.80);
  }
  float depth = max(0.0,-sea_point.y);
  float attenuation = exp(-depth*.029)*daylight;

@@ -13,6 +13,7 @@ var _lighting_tick:=0.0
 var _shafts: Array[MeshInstance3D]=[]
 var _accent_material: ShaderMaterial
 var _accents: Array[MultiMeshInstance3D]=[]
+var _colony_material: ShaderMaterial
 var prepared:=false
 var _saved: Dictionary={}
 var _player: Node3D
@@ -25,7 +26,6 @@ var _kelp_material: ShaderMaterial
 var _ruin_builder: SurfaceTool
 var _mesh_task := -1
 var _mesh_data: RefCounted
-static var _kelp_mesh: ArrayMesh
 
 func _ready() -> void:
 	add_to_group("underwater_world")
@@ -66,6 +66,9 @@ func _prepare() -> void:
 	stream=preload("res://scripts/underwater_stream.gd").new();stream.name="ReefStream";stream.world=self;stream.ground=ground;add_child(stream)
 	# Owner (2026-12-22): fuller underwater grass. A dense meadow carpet near the diver.
 	var near_grass:=preload("res://scripts/seagrass_near.gd").new();near_grass.material_override=stream.get("_seagrass");add_child(near_grass)
+	for kind in 4:
+		var growth:=preload("res://scripts/reef_floor_near.gd").new();growth.kind=kind
+		growth.material_override=stream.get("_algae") if kind==3 else _kelp_material;add_child(growth)
 	_make_reef_passages()
 	_make_reef_accents()
 	var kelp_forest:=preload("res://scripts/kelp_forest.gd").new();kelp_forest.name="KelpForest";add_child(kelp_forest)
@@ -154,22 +157,7 @@ func _solid(parent: Node3D,at: Vector3,size: Vector3) -> void:
 	var body:=StaticBody3D.new();body.position=at;parent.add_child(body)
 	var shape:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=size;shape.shape=box;body.add_child(shape)
 
-static func _kelp() -> ArrayMesh:
-	if _kelp_mesh!=null:return _kelp_mesh
-	var surface:=SurfaceTool.new();surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for stalk in 7:
-		var angle:=stalk*2.4
-		var reach:=1.1+float(stalk%3)*.4
-		for segment in 10:
-			var t:=float(segment)/10;var next:=float(segment+1)/10
-			var a:=Vector3(cos(angle)*t*t*.65,t*reach,sin(angle)*t*t*.65)
-			var b:=Vector3(cos(angle)*next*next*.65,next*reach,sin(angle)*next*next*.65)
-			var width:=sin(t*PI)*.14;var tip_width:=sin(next*PI)*.14
-			var side:=Vector3(cos(angle+PI/2),0,sin(angle+PI/2))
-			var points:=[a-side*width,a+side*width,b-side*tip_width,a+side*width,b+side*tip_width,b-side*tip_width]
-			var uv:=[Vector2(0,t),Vector2(1,t),Vector2(0,next),Vector2(1,t),Vector2(1,next),Vector2(0,next)]
-			for vertex in 6:surface.set_uv(uv[vertex]);surface.add_vertex(points[vertex])
-	surface.generate_normals();_kelp_mesh=surface.commit();return _kelp_mesh
+static func _kelp() -> ArrayMesh:return REEF.mesh("RibbonWeed")
 
 func _process(delta: float) -> void:
 	_update_light(delta)
@@ -220,6 +208,7 @@ func _make_reef_passages() -> void:
 		var body := StaticBody3D.new();body.position=arch.position+Vector3(cos(angle)*4.5,.5+sin(angle)*4.5,0)
 		body.rotation.z=angle+PI/2;reef.add_child(body)
 		var shape := CollisionShape3D.new();var box := BoxShape3D.new();box.size=Vector3(1.5,1.6,4.2);shape.shape=box;body.add_child(shape)
+	_clothe_reef(reef)
 	# A rocky overhang beside the deep trench; its mouth stays open.
 	var cave := Vector2(-345,-475)
 	for side in [-1,1]:_reef_rock(reef,cave+Vector2(side*6,0),Vector3(3,5,7),2.2,side*.15)
@@ -253,6 +242,38 @@ static func craggy_rock_mesh() -> ArrayMesh:
 	var surface:=SurfaceTool.new();surface.create_from_arrays(arrays);surface.generate_normals()
 	_craggy_mesh=surface.commit();return _craggy_mesh
 
+## Colonies and fans standing on the big rocks of the passages.
+func _clothe_reef(reef: Node3D) -> void:
+	var rng := RandomNumberGenerator.new();rng.seed=77031
+	var rocks := reef.get_children().filter(func(part):return part is MeshInstance3D and part.mesh==craggy_rock_mesh())
+	var material: ShaderMaterial=stream.reef_material(0.0)
+	_rock_life.append(material)
+	for kind in stream.COLONIES:
+		var batch := MultiMesh.new();batch.transform_format=MultiMesh.TRANSFORM_3D;batch.use_colors=true;batch.mesh=REEF.mesh(kind);batch.instance_count=rocks.size()*4
+		for index in batch.instance_count:
+			var rock: Node3D=rocks[index%rocks.size()]
+			var turn := rng.randf()*TAU;var rise := rng.randf_range(-.1,.95);var flat := sqrt(1.0-rise*rise)
+			var ray := Vector3(cos(turn)*flat,rise,sin(turn)*flat)
+			var skin := rock.transform*(ray*_craggy_reach(ray)*.97)
+			var out := (rock.basis.inverse().transposed()*ray).normalized()
+			var up := out.lerp(Vector3.UP,.45).normalized()
+			var side := up.cross(Vector3(cos(turn+1.0),0,sin(turn+1.0))).normalized()
+			batch.set_instance_transform(index,Transform3D(Basis(side,up,side.cross(up)).scaled(Vector3.ONE*rng.randf_range(.8,1.9)),skin))
+			batch.set_instance_color(index,_pigment(kind,rng))
+		var draw := MultiMeshInstance3D.new();draw.name="RockLife"+kind;draw.multimesh=batch;draw.material_override=material
+		draw.visibility_range_end=70;draw.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;reef.add_child(draw)
+
+## Radius of the craggy rock along a direction (nearest of its own vertices).
+static func _craggy_reach(ray: Vector3) -> float:
+	if _craggy_points.is_empty():_craggy_points=craggy_rock_mesh().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var best := -2.0;var reach := 1.0
+	for index in range(0,_craggy_points.size(),3):
+		var dot := _craggy_points[index].normalized().dot(ray)
+		if dot>best:best=dot;reach=_craggy_points[index].length()
+	return reach
+static var _craggy_points: PackedVector3Array
+var _rock_life: Array[ShaderMaterial]=[]
+
 func _reef_rock(parent: Node3D, point: Vector2, size: Vector3, lift: float, yaw: float) -> void:
 	var rock := ART.part(parent,craggy_rock_mesh(),Vector3(point.x,surface_height(point)+lift,point.y),_ruin_material,"ErodedReefRock")
 	rock.scale=size;rock.rotation.y=yaw;rock.visibility_range_end=160;rock.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -275,15 +296,22 @@ func _update_light(delta: float) -> void:
 	for index in _shafts.size():
 		_shafts[index].visible=GameSettings.quality!=1 or index<2
 		_shafts[index].material_override.set_shader_parameter("daylight",daylight)
+	for material in _rock_life:material.set_shader_parameter("daylight",daylight)
+	if _colony_material!=null:_colony_material.set_shader_parameter("daylight",daylight)
 	if _accent_material!=null:_accent_material.set_shader_parameter("daylight",daylight)
 	for draw in _accents:
 		draw.multimesh.visible_instance_count=floori(float(draw.multimesh.instance_count)*.5) if GameSettings.quality in [0,1] else draw.multimesh.instance_count
+
+func _pigment(kind: String, rng: RandomNumberGenerator) -> Color:
+	var row: Array=stream.PIGMENT.get(kind,[Color.WHITE])
+	return (row[rng.randi()%row.size()] as Color).srgb_to_linear()*1.35
 
 func save_resources() -> Dictionary:return resource_state.duplicate(true)
 
 func _make_reef_accents() -> void:
 	var material := ShaderMaterial.new();material.shader=preload("res://shaders/underwater_organism.gdshader")
 	_accent_material=material
+	_colony_material=preload("res://scripts/underwater_stream.gd").reef_material(0.0)
 	var rng := RandomNumberGenerator.new();rng.seed=901387
 	for kind in ["Sponge","BranchCoral","FanCoral","BrainCoral","Urchin","Shell","Pebble"]:
 		var batch := MultiMesh.new();batch.transform_format=MultiMesh.TRANSFORM_3D;batch.use_colors=true
@@ -300,6 +328,6 @@ func _make_reef_accents() -> void:
 			var scale_value := Vector3.ONE*size
 			if kind=="Pebble":scale_value=Vector3(rng.randf_range(.03,.16),rng.randf_range(.02,.09),rng.randf_range(.03,.15))
 			batch.set_instance_transform(index,Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(scale_value),Vector3(point.x,surface_height(point)+(.025 if kind=="Pebble" else 0.0),point.y)))
-			batch.set_instance_color(index,Color(rng.randf_range(.55,.8),rng.randf_range(.53,.75),rng.randf_range(.45,.7)) if kind=="Pebble" else Color.WHITE)
-		var draw := MultiMeshInstance3D.new();draw.name="ReefAccent"+kind;draw.multimesh=batch;draw.material_override=material
+			batch.set_instance_color(index,Color(rng.randf_range(.55,.8),rng.randf_range(.53,.75),rng.randf_range(.45,.7)) if kind=="Pebble" else (_pigment(kind,rng)))
+		var draw := MultiMeshInstance3D.new();draw.name="ReefAccent"+kind;draw.multimesh=batch;draw.material_override=_colony_material if stream.PIGMENT.has(kind) else material
 		draw.visibility_range_end=65;draw.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;add_child(draw);_accents.append(draw)

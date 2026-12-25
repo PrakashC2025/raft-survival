@@ -14,6 +14,17 @@ var _active_quality := -1
 var _busy := false
 var _refresh := 0.0
 var _coral: ShaderMaterial
+var _colony: ShaderMaterial
+var _head: ShaderMaterial
+## Colonies built by tools/modelling/reef.py, and the tints they grow in.
+const COLONIES := ["Sponge","BranchCoral","FanCoral","BrainCoral","TableCoral","LeafCoral"]
+const PIGMENT := {
+	"Sponge":[Color(.92,.62,.16),Color(.62,.30,.62),Color(.86,.34,.22),Color(.78,.72,.40)],
+	"BranchCoral":[Color(.86,.60,.36),Color(.55,.52,.86),Color(.90,.52,.60),Color(.56,.74,.46)],
+	"FanCoral":[Color(.70,.26,.44),Color(.92,.52,.20),Color(.58,.34,.70),Color(.86,.74,.36)],
+	"BrainCoral":[Color(.84,.80,.52),Color(.60,.82,.56),Color(.88,.66,.44)],
+	"TableCoral":[Color(.70,.58,.42),Color(.58,.66,.52),Color(.66,.56,.72)],
+	"LeafCoral":[Color(.86,.68,.46),Color(.62,.70,.50),Color(.84,.52,.54)]}
 var _plants: ShaderMaterial
 var _kelp: ShaderMaterial
 var _algae: ShaderMaterial
@@ -29,14 +40,21 @@ const SEAGRASS_CLUMP := 12
 func _ready() -> void:
 	_player=get_tree().get_first_node_in_group("player") as Node3D
 	_coral=ShaderMaterial.new();_coral.shader=preload("res://shaders/underwater_organism.gdshader")
+	_colony=reef_material(0.0);_head=reef_material(1.0)
 	_plants=world._kelp_material
 	_kelp=_plants.duplicate() as ShaderMaterial
 	_kelp.set_shader_parameter("leaf_colour",Color(.64,.61,.31))
-	_algae=_plants.duplicate() as ShaderMaterial;_algae.set_shader_parameter("leaf_colour",Color(.78,.34,.24))
+	_algae=_plants.duplicate() as ShaderMaterial;_algae.set_shader_parameter("leaf_colour",Color(.50,.20,.17))
 	_seagrass=_plants.duplicate() as ShaderMaterial;_seagrass.set_shader_parameter("leaf_colour",Color(.56,.86,.32))
 	_far=world.get_node("OceanSandFloor").material_override
 	GameSettings.changed.connect(_quality_changed)
 	_quality_changed()
+
+static func reef_material(stone: float) -> ShaderMaterial:
+	var made := ShaderMaterial.new();made.shader=preload("res://shaders/reef_coral.gdshader")
+	made.set_shader_parameter("stone",stone)
+	made.set_shader_parameter("stone_normal",preload("res://textures/island/rock_nor_gl.jpg"));made.set_shader_parameter("stone_colour",preload("res://textures/island/rock_diff.jpg"))
+	return made
 
 func _quality_changed() -> void:
 	if _active_quality!=GameSettings.quality:
@@ -101,9 +119,17 @@ func _build_next() -> void:
 	var budget: int = [28,20,40,52,64][GameSettings.quality]
 	var reef_tile := (Vector2(tile)+Vector2.ONE*.5)*TERRAIN.TILE-Vector2(140,80)
 	# Twelve shared batches per tile; denser plants retain GPU sway and no AI.
-	for kind in ["Seagrass","Grass","Kelp","RibbonWeed","RedAlgae","Anemone","Sponge","BranchCoral","FanCoral","BrainCoral","Urchin","Shell","Rock"]:
+	# Reef heads come first: everything that needs hard ground gathers round them.
+	var heads: Array[Vector3]=[]
+	var solid := StaticBody3D.new();solid.name="ReefHeads";solid.set_meta("surface","stone");chunk.add_child(solid)
+	for kind in ["ReefHeadA","ReefHeadB","Seagrass","Grass","Kelp","RibbonWeed","RedAlgae","SeaLettuce","SeaFern","Anemone","Sponge","BranchCoral","FanCoral","BrainCoral","TableCoral","LeafCoral","Urchin","Shell","Rock"]:
 		var count: int = budget*4 if kind=="Grass" else (budget*2 if kind=="RibbonWeed" else (maxi(6,floori(float(budget)/2)) if kind=="Kelp" else (8 if kind in ["Rock","RedAlgae"] else 4)))
 		if kind=="Seagrass":count=SEAGRASS_PER_TILE[GameSettings.quality]
+		var head: bool=kind.begins_with("ReefHead")
+		var gathers: bool=kind in COLONIES or kind in ["Anemone","RedAlgae","SeaLettuce","SeaFern","Urchin"]
+		if head:count=[7,4,9,11,14][GameSettings.quality]+(4 if reef_tile.length_squared()<14400 else 0)
+		elif kind in COLONIES:count=[10,6,13,16,20][GameSettings.quality]
+		elif gathers and kind!="Urchin":count=floori(budget*(.4 if kind=="Anemone" else 1.5))
 		if reef_tile.length_squared()<14400:
 			if kind=="Grass":count*=2
 			elif kind=="Kelp":count*=2
@@ -125,28 +151,46 @@ func _build_next() -> void:
 					point=Vector2(chunk.position.x,chunk.position.z)+local
 				elif rng.randf()>TERRAIN.meadow_at(point):continue
 				else:clump_at=local
+			elif head and not heads.is_empty() and index%3!=0:
+				var beside: Vector3=heads[-1]
+				local=(Vector2(beside.x,beside.y)+Vector2.from_angle(rng.randf()*TAU)*(beside.z+rng.randf_range(.4,1.8))).clamp(Vector2.ONE*2,Vector2.ONE*46);point=Vector2(chunk.position.x,chunk.position.z)+local
+			elif gathers and not heads.is_empty() and index%5!=0:
+				# At the foot of a reef head, thinning out over the sand.
+				var home: Vector3=heads[index%heads.size()]
+				var away := Vector2.from_angle(rng.randf()*TAU)*(home.z+absf(rng.randfn(0,1.25)))
+				local=(Vector2(home.x,home.y)+away).clamp(Vector2.ONE,Vector2.ONE*47);point=Vector2(chunk.position.x,chunk.position.z)+local
 			var channel := point.x-140-sin((point.y-80)*.035)*9
 			var at_reef := point.distance_squared_to(Vector2(140,80))<8100
 			if at_reef and absf(channel)<4.0 and kind!="Shell":continue
 			var h := TERRAIN.surface_height(point)
-			if h < -58 and kind in ["Seagrass","Kelp","Grass","RibbonWeed","RedAlgae","Anemone","Sponge","FanCoral"]:continue
+			if h < -58 and kind in ["Seagrass","Kelp","Grass","RibbonWeed","RedAlgae","SeaLettuce","SeaFern","Anemone","Sponge","FanCoral","TableCoral","LeafCoral"]:continue
 			var scale_value := rng.randf_range(.65,1.45)
 			var size := Vector3.ONE*scale_value
 			if kind=="Rock":size=Vector3(rng.randf_range(.8,3.8),rng.randf_range(.7,2.8),rng.randf_range(.8,3.0))
 			if kind=="Kelp":size=Vector3(scale_value,rng.randf_range(.65,1.55),scale_value)
 			if kind=="Seagrass":size=Vector3(scale_value*1.3,rng.randf_range(.9,1.7),scale_value*1.3)
-			var at := Vector3(local.x,h+(size.y*.15 if kind=="Rock" else -.025),local.y)
-			batch.set_instance_transform(placed,Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(size),at))
-			batch.set_instance_color(placed,Color(rng.randf_range(.75,1),rng.randf_range(.85,1),rng.randf_range(.72,1)))
+			if head:size=Vector3.ONE*rng.randf_range(.75,1.7)*Vector3(1,rng.randf_range(.8,1.15),1)
+			elif kind in COLONIES:size*=1.15
+			var at := Vector3(local.x,h+(size.y*.15 if kind=="Rock" else (-.12*size.y if head else -.025)),local.y)
+			var spin := Basis(Vector3.UP,rng.randf()*TAU)
+			if kind in COLONIES:spin=Basis(Vector3(rng.randfn(0,1),0,rng.randfn(0,1)).normalized(),rng.randf()*.22)*spin
+			batch.set_instance_transform(placed,Transform3D(spin.scaled(size),at))
+			var tint := Color(rng.randf_range(.75,1),rng.randf_range(.85,1),rng.randf_range(.72,1))
+			if PIGMENT.has(kind):
+				var row: Array=PIGMENT[kind];tint=(row[rng.randi()%row.size()] as Color).lerp(tint,.18).srgb_to_linear()*1.35
+			batch.set_instance_color(placed,tint)
+			if head:
+				heads.append(Vector3(local.x,local.y,size.x*1.12))
+				var body := CollisionShape3D.new();var ball := SphereShape3D.new();ball.radius=size.x*1.02;body.shape=ball;body.position=at+Vector3.UP*size.y*.22;solid.add_child(body)
 			placed+=1
 			if BUDGET.exhausted(1,&"reef_stream",24,1500):
 				await get_tree().process_frame
 				if not is_instance_valid(chunk) or chunk.is_queued_for_deletion():_busy=false;return
 		batch.visible_instance_count=placed
 		var draw := MultiMeshInstance3D.new();draw.name=kind+"Batch";draw.multimesh=batch
-		draw.material_override=world._ruin_material if kind=="Rock" else (_kelp if kind=="Kelp" else (_seagrass if kind=="Seagrass" else (_algae if kind=="RedAlgae" else (_plants if kind in ["Grass","RibbonWeed"] else _coral))))
+		draw.material_override=world._ruin_material if kind=="Rock" else (_kelp if kind=="Kelp" else (_seagrass if kind=="Seagrass" else (_algae if kind=="RedAlgae" else (_plants if kind in ["Grass","RibbonWeed","SeaLettuce","SeaFern"] else (_head if head else (_colony if kind in COLONIES else _coral))))))
 		draw.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		draw.visibility_range_end=110 if kind in ["Rock","Kelp"] else (55 if GameSettings.quality==1 else 85)
+		draw.visibility_range_end=110 if kind in ["Rock","Kelp"] or head else 60 if kind in COLONIES else 42 if kind in ["SeaLettuce","SeaFern","Anemone","Urchin","Shell","Grass"] else (55 if GameSettings.quality==1 else 85)
 		chunk.add_child(draw)
 		if BUDGET.exhausted(16,&"reef_stream",32,2000):
 			await get_tree().process_frame
@@ -158,7 +202,7 @@ func _build_next() -> void:
 		var edge := (_radius+.5)*TERRAIN.TILE
 		_far.set_shader_parameter("stream_center",middle);_far.set_shader_parameter("stream_cut",edge-26.0)
 		var rim := Vector4(middle.x,middle.y,edge-24.0,edge-2.0)
-		for shared: ShaderMaterial in [world._ground_material,_plants,_kelp,_algae,_seagrass,_coral]:shared.set_shader_parameter("rim",rim)
+		for shared: ShaderMaterial in [world._ground_material,_plants,_kelp,_algae,_seagrass,_coral,_colony,_head]:shared.set_shader_parameter("rim",rim)
 
 func _make_loot(chunk: Node3D, tile: Vector2i, rng: RandomNumberGenerator) -> void:
 	var selector := posmod(tile.x*31+tile.y*17,7)
@@ -178,6 +222,7 @@ func _make_loot(chunk: Node3D, tile: Vector2i, rng: RandomNumberGenerator) -> vo
 	chunk.add_child(loot)
 
 func update_light(daylight: float) -> void:
+	for lit: ShaderMaterial in [_colony,_head,_seagrass]:lit.set_shader_parameter("daylight",daylight)
 	_coral.set_shader_parameter("daylight",daylight);_kelp.set_shader_parameter("daylight",daylight);_algae.set_shader_parameter("daylight",daylight)
 
 func _exit_tree() -> void:

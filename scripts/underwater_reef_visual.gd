@@ -1,9 +1,39 @@
 extends RefCounted
 ## Original reusable reef geometry. No downloaded models or runtime textures.
 static var _cache: Dictionary = {}
+## Corals and reef heads grown by tools/modelling/reef.py.
+const GROWN := preload("res://models/reef/reef.glb")
+
+static func _load_grown() -> void:
+	var root := GROWN.instantiate()
+	for part in root.find_children("*","MeshInstance3D",true,false):_cache[str(part.name)]=(part as MeshInstance3D).mesh
+	root.free()
+
+## A leaf from a root point: it rises, bows outward and tapers to a soft tip.
+## `ruffle` waves its edges; `bow` is how far the tip hangs over.
+static func _leaf(s: SurfaceTool, root: Vector3, lean: Vector3, tall: float, width: float, steps: int, shade: Color, ruffle: float=0.0, bow: float=.35, belly: float=0.0) -> void:
+	var out := Vector3(lean.x,0,lean.z);var side := Vector3(out.z,0,-out.x).normalized()
+	var twist := root.x*9.0+root.z*7.0
+	var row := []
+	for step in steps+1:
+		var t := float(step)/steps
+		var at := root+out*(t*t*1.0)+Vector3.UP*tall*(t-bow*t*t*.5)
+		var across := side.rotated(Vector3.UP,(t-.2)*.7*sin(twist))
+		var half := width*(lerpf(.55,1.0,minf(t*4.0,1.0)) if belly==0.0 else lerpf(.25,1.0,sin(minf(t*1.25+.05,1.0)*PI)*belly+(1.0-belly)))*sqrt(maxf(0.0,1.0-pow(t,3.0)))
+		var wave := Vector3(out.x,.25,out.z).normalized()*sin(t*17.0+twist)*ruffle*t
+		row.append([at-across*half+wave,at+across*half-wave,t])
+	for step in steps:
+		var a: Array=row[step];var b: Array=row[step+1]
+		var points := [a[0],a[1],b[0],a[1],b[1],b[0]] if step<steps-1 else [a[0],a[1],b[0]]
+		var uv := [Vector2(0,a[2]),Vector2(1,a[2]),Vector2(0,b[2]),Vector2(1,a[2]),Vector2(1,b[2]),Vector2(0,b[2])]
+		for v in points.size():s.set_color(shade);s.set_uv(uv[v]);s.add_vertex(points[v])
+
 
 static func mesh(kind: String) -> ArrayMesh:
 	if _cache.has(kind): return _cache[kind]
+	if not _cache.has("ReefHeadA"):
+		_load_grown()
+		if _cache.has(kind): return _cache[kind]
 	var s := SurfaceTool.new(); s.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new(); rng.seed=kind.hash()
 	match kind:
@@ -14,32 +44,6 @@ static func mesh(kind: String) -> ArrayMesh:
 					var c := ring*TAU/10;var d := (ring+1)*TAU/10
 					var points := [_arch_point(a,c),_arch_point(a,d),_arch_point(b,c),_arch_point(a,d),_arch_point(b,d),_arch_point(b,c)]
 					for point in points:s.set_color(Color.WHITE);s.set_uv(Vector2.ZERO);s.add_vertex(point)
-		"Sponge":
-			for stem in 5:
-				var at := Vector3(sin(stem*2.4)*.24,0,cos(stem*2.4)*.24)
-				_tube(s,at,.10+rng.randf()*.045,.35+rng.randf()*.65,Color(.65,.32,.065))
-		"BranchCoral":
-			for stem in 9:
-				var angle := stem*2.4
-				var start := Vector3(sin(angle)*.16,0,cos(angle)*.16)
-				var tip := start+Vector3(sin(angle)*.22,.35+rng.randf()*.4,cos(angle)*.22)
-				_branch(s,start,tip,.035,Color(.46,.20,.47))
-				for arm in 3:
-					var joint := start.lerp(tip,.40+arm*.17)
-					_branch(s,joint,joint+Vector3(sin(angle+arm)*.23,.18,cos(angle+arm)*.23),.018,Color(.56,.29,.53))
-		"FanCoral":
-			for arm in 13:
-				var tip := Vector3((float(arm)/12-.5)*.9,.45+sin(float(arm)/12*PI)*.55,sin(arm*2.4)*.06)
-				_branch(s,Vector3(0,.05,0),tip,.022,Color(.68,.25,.18))
-		"BrainCoral":
-			_sphere(s,Vector3(0,.2,0),Vector3(.4,.28,.36),Color(.63,.57,.29))
-			for line in 8:
-				var a := line*TAU/8
-				var previous := Vector3(0,.48,0)
-				for step in range(1,7):
-					var b := step*PI/12
-					var at := Vector3(cos(a+sin(b*9)*.10)*sin(b)*.40,.2+cos(b)*.28,sin(a+sin(b*9)*.10)*sin(b)*.36)
-					_branch(s,previous,at,.017,Color(.42,.40,.19));previous=at
 		"Urchin":
 			_sphere(s,Vector3(0,.12,0),Vector3.ONE*.12,Color(.11,.055,.13),10,5)
 			for spine in 28:
@@ -52,29 +56,54 @@ static func mesh(kind: String) -> ArrayMesh:
 				var a := -.7+ridge*.175
 				_branch(s,Vector3(0,.04,-.09),Vector3(sin(a)*.14,.065,cos(a)*.13),.005,Color(.84,.77,.61))
 		"Kelp":
-			_branch(s,Vector3.ZERO,Vector3(.14,4.5,.08),.021,Color(.48,.47,.22))
-			for leaf in 15:
-				var y := .2+leaf*.27; var side := -1.0 if leaf%2==0 else 1.0
-				_blade(s,Vector3(.03*y,y,0),Vector3(side*.72,.65,sin(leaf*2.4)*.35),.13)
+			# Young giant kelp: two stipes with long ruffled blades and their floats.
+			for stem in 2:
+				var foot := Vector3(stem*.16,0,stem*.09);var tall := 4.5-stem*1.4
+				var before := foot
+				for joint in range(1,8):
+					var t := float(joint)/7
+					var next := foot+Vector3(sin(t*3.0+stem)*.20,tall*t,cos(t*2.4+stem*2.0)*.14)
+					_leaf(s,before,next-before,next.y-before.y,.016,1,Color(.55,.50,.34),0.0,0.0)
+					for leaf in 3:
+						var a := (joint*3+leaf)*2.4+stem;var at := before.lerp(next,float(leaf)/3)
+						_leaf(s,at,Vector3(cos(a),0,sin(a))*(.62-.25*t),.42-.30*t+rng.randf()*.2,.075,5,Color(.9,.92+rng.randf()*.1,.8),.035,1.1,.8)
+					before = next
 		"Grass":
-			for leaf in 7:
-				var a := leaf*2.4
-				_blade(s,Vector3.ZERO,Vector3(cos(a)*.22,.34+float(leaf%3)*.13,sin(a)*.22),.019)
+			for leaf in 12:
+				var a := leaf*2.4;var r := .06+.16*sqrt(float(leaf)/12)
+				_leaf(s,Vector3(cos(a)*r,-.02,sin(a)*r),Vector3(cos(a+rng.randf())*.14,0,sin(a+rng.randf())*.14),.16+rng.randf()*.24,.009,2,Color(.85+rng.randf()*.3,1,.8))
 		"Seagrass":
-			# Eelgrass: long flat ribbons that lean out of one root clump.
-			for leaf in 9:
-				var a := leaf*2.4+rng.randf()*.4
-				var tall := .50+rng.randf()*.55
-				_ribbon(s,Vector3(cos(a)*.04,0,sin(a)*.04),Vector3(cos(a)*.20,tall,sin(a)*.20),.028)
+			# Eelgrass: long ribbons from a mat of roots, so tufts grow into a lawn.
+			for leaf in 11:
+				var a := leaf*2.4+rng.randf()*.6;var r := .30*sqrt((leaf+.5)/11)
+				var hang := a+rng.randfn(0,.8)
+				_leaf(s,Vector3(cos(a)*r,-.03,sin(a)*r),Vector3(cos(hang),0,sin(hang))*rng.randf_range(.10,.34),rng.randf_range(.45,1.02),rng.randf_range(.011,.017),3,Color(.80+rng.randf()*.35,1,.78),0.0,.45)
 		"RibbonWeed":
-			for leaf in 9:
-				var a:=leaf*2.4
-				_blade(s,Vector3(cos(a)*.08,0,sin(a)*.08),Vector3(cos(a)*.55,.9+float(leaf%4)*.25,sin(a)*.55),.075)
+			# Sugar kelp: broad belts with crimped edges on short stalks.
+			for leaf in 6:
+				var a := leaf*2.4+rng.randf()*.5;var root := Vector3(cos(a)*.07,-.02,sin(a)*.07)
+				_leaf(s,root,Vector3(cos(a),0,sin(a))*rng.randf_range(.35,.75),rng.randf_range(.75,1.55),rng.randf_range(.055,.085),8,Color(1.12,.92+rng.randf()*.1,.62),.045,.8,.7)
 		"RedAlgae":
+			# Dulse: flat fronds that fork and fork again.
+			for stem in 9:
+				var a := stem*2.4;var lean := Vector3(cos(a),0,sin(a))*rng.randf_range(.10,.26);var tall := rng.randf_range(.16,.34)
+				var root := Vector3(cos(a)*.05,-.02,sin(a)*.05)
+				_leaf(s,root,lean,tall,.022,2,Color(.9,.8,.8),0.0,.2)
+				for fork: float in [-1.0,1.0]:
+					_leaf(s,root+lean*.8+Vector3.UP*tall*.72,Vector3(cos(a+fork*.6),0,sin(a+fork*.6))*.16,tall*.9,.034,3,Color(1.1,.95,.95),.02,.5,.6)
+		"SeaLettuce":
+			for leaf in 9:
+				var a := leaf*2.4;_leaf(s,Vector3(cos(a)*.04,-.02,sin(a)*.04),Vector3(cos(a),0,sin(a))*rng.randf_range(.14,.30),rng.randf_range(.14,.30),rng.randf_range(.07,.11),5,Color(1.0+rng.randf()*.3,1.25,.55),.050,.9,.9)
+		"SeaFern":
+			# Feathery green algae: a mid rib with paired leaflets.
 			for stem in 7:
-				var a:=stem*2.4;var tip:=Vector3(cos(a)*.35,.4+float(stem%3)*.17,sin(a)*.35)
-				_branch(s,Vector3.ZERO,tip,.025,Color(.56,.20,.13))
-				for leaf in 4:_blade(s,tip*float(leaf+1)/5,Vector3(cos(a+leaf)*.24,.19,sin(a+leaf)*.24),.065)
+				var a := stem*2.4;var lean := Vector3(cos(a),0,sin(a))*rng.randf_range(.08,.24);var tall := rng.randf_range(.25,.52);var root := Vector3(cos(a)*.09,-.02,sin(a)*.09)
+				for pair in 7:
+					var t := (pair+1.0)/8;var at := root+lean*t*t+Vector3.UP*tall*t*.92
+					for hand: float in [-1.0,1.0]:
+						var reach: Vector3=Vector3(-sin(a),0,cos(a))*hand*.13*sin(t*2.6+.35)
+						_leaf(s,at,reach,.05,.008,1,Color(.8,1.1,.7),0.0,0.0)
+				_leaf(s,root,lean,tall,.006,3,Color(.7,.9,.6),0.0,.1)
 		"Anemone":
 			_sphere(s,Vector3(0,.12,0),Vector3(.24,.14,.22),Color(.48,.28,.23))
 			for arm in 18:

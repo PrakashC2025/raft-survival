@@ -54,7 +54,7 @@ func _grove(centre: Vector2, count: int, radius: float) -> MultiMeshInstance3D:
 	add_child(batch)
 	return batch
 
-## A unit-height strand: two crossed ribbons, 0.84 m wide, UV.y along the strand.
+## A unit-height strand: two crossed ribbons, 1.24 m wide, UV.y along the strand.
 static func strand_mesh() -> ArrayMesh:
 	if _mesh != null: return _mesh
 	var surface := SurfaceTool.new()
@@ -68,7 +68,7 @@ static func strand_mesh() -> ArrayMesh:
 			# A slight S-bend so the strand is not ruler straight.
 			var bend0 := Vector3(sin(t0 * 3.0) * 0.04, t0, 0)
 			var bend1 := Vector3(sin(t1 * 3.0) * 0.04, t1, 0)
-			var half := 0.42
+			var half := 0.62
 			var quad := [bend0 - across * half, bend0 + across * half, bend1 + across * half, bend1 - across * half]
 			var uv := [Vector2(0, t0), Vector2(1, t0), Vector2(1, t1), Vector2(0, t1)]
 			for corner in [0, 1, 2, 0, 2, 3]:

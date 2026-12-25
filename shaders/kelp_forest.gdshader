@@ -10,7 +10,7 @@ uniform vec3 blade_tip_color : source_color = vec3(0.34, 0.36, 0.11);
 uniform float daylight = 1.0;
 uniform float current = 0.55;
 varying float strand_t;
-varying vec3 strand_root;
+varying flat vec3 strand_root;
 
 void vertex() {
 	strand_t = UV.y;
@@ -27,22 +27,28 @@ void fragment() {
 	// x across the ribbon (0..1), y along the strand (0 root, 1 tip).
 	float x = UV.x - 0.5;
 	float y = UV.y;
-	float stipe = 1.0 - smoothstep(0.018, 0.03, abs(x));
-	// Long narrow blades stream from both sides of the stipe every few
-	// centimetres, drooping a little and rippling at their edges.
-	float count = 64.0;
-	float id = floor(y * count);
-	float side = mod(id, 2.0) * 2.0 - 1.0;
-	float along = clamp(x * side * 2.0, 0.0, 1.0);
-	float cell = fract(y * count) + along * 0.9;
-	float ripple = sin(along * 18.0 + id) * 0.04;
-	float blade_width = 0.38 * pow(sin(3.14159 * clamp(along * 0.95 + 0.05, 0.0, 1.0)), 0.6);
-	float blade = (1.0 - smoothstep(blade_width * 0.7, blade_width, abs(fract(cell) - 0.5 + ripple))) * step(0.015, along);
-	blade *= smoothstep(0.04, 0.14, y);
-	if (max(stipe, blade) < 0.5) { discard; }
-	float hash = fract(sin(id * 12.9898 + dot(strand_root.xz, vec2(3.1, 7.7))) * 43758.5);
-	vec3 col = mix(blade_color, blade_tip_color, along * 0.6 + hash * 0.25 + y * 0.2);
-	if (stipe > blade) { col = stipe_color; }
+	float stipe = 1.0 - smoothstep(0.010, 0.017, abs(x));
+	// Blades as long as an arm, each on its own float: they leave the stipe
+	// upward, bow over in the current and end in a ragged point.
+	float grove = fract(sin(dot(strand_root.xz, vec2(3.1, 7.7))) * 43758.5);
+	float side = sign(x);
+	float along = abs(x) * 2.0;
+	float count = 26.0 + grove * 8.0;
+	float v = y * count + side * .25 - along * (1.45 - along * 1.25) + sin(TIME * .8 + y * 14.0 + side) * .10 * along;
+	float id = floor(v);
+	float hash = fract(sin(id * 12.9898 + side * 4.7 + grove * 91.0) * 43758.5);
+	float reach = (.55 + .45 * hash) * smoothstep(1.02, .86, y);
+	float l = along / max(reach, .01);
+	float ruffle = sin(along * 34.0 + id * 2.0) * .035;
+	float width = .40 * pow(max(sin(3.14159 * clamp(l * .93 + .06, 0.0, 1.0)), 0.0), .7);
+	float off = abs(fract(v) - .5 + ruffle);
+	float blade = step(off, width) * step(l, 1.0) * step(.02, along) * smoothstep(.02, .10, y);
+	float bladder = 1.0 - step(.085, length(vec2((along - .07) * 1.1, (fract(v) - .5) * .20)));
+	if (max(max(stipe, blade), bladder * step(.06, y)) < 0.5) { discard; }
+	vec3 col = mix(blade_color, blade_tip_color, l * 0.5 + hash * 0.35 + y * 0.25);
+	col *= .72 + .28 * smoothstep(0.0, .14, off) + .035 * sin(off * 47.0 + l * 9.0);
+	if (bladder > .5) { col = mix(stipe_color, blade_tip_color, .7) * 1.25; }
+	if (stipe > max(blade, bladder)) { col = stipe_color; }
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	ALBEDO = col * (0.35 + 0.65 * daylight);
 	ROUGHNESS = 0.75;
