@@ -432,6 +432,14 @@ func plasma() -> Node3D:
 		add_child(_plasma)
 	return _plasma
 
+## Furrows and scratches of a blade (blade_marks.gd).
+var _cuts: Node3D
+func cuts() -> Node3D:
+	if _cuts==null:
+		_cuts = preload("res://scripts/blade_marks.gd").new()
+		add_child(_cuts)
+	return _cuts
+
 ## Pieces of broken stone (rubble.gd).
 var _rubble: Node3D
 func rubble() -> Node3D:

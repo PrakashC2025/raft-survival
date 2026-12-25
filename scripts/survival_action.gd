@@ -15,6 +15,7 @@ var _eaten := 0
 const EAT_CUES: Array[float] = [.30,.38,.46,.54,.62,.70,.78,.86,.93]
 const EAT_SOUNDS: Array[String] = ["bite","chew","chew","chew","bite","chew","chew","chew","swallow"]
 const CAST_BACK_PITCH := 1.75
+const HOLD := preload("res://scripts/hand_hold.gd")
 const EAT_HAND_POS := Vector3(.02,-.075,-.02)
 const EAT_FOOD_IN_PALM := Vector3(-.005,.075,-.07)
 const EAT_MOUTH := Vector3(-.01,-.115,-.20)
@@ -284,12 +285,20 @@ func play(action: String, seconds: float, at: Vector3, food_item: String="") -> 
 			grip.set("wrist",grip.get("skeleton").find_bone("Wrist.L"));grip.set("grip_offset",Vector3.ZERO);grip.set("animated_tool",true)
 	if action in ["chop","build","craft","scoop","cook","grab","pick","harvest","plant","door","brake","mine","dig","paddle","anchor","pump","strike","take_fish"]:
 		_view_tool=_make_tool(action) if action in ["chop","build","craft","scoop","cook","mine","dig","paddle","anchor","pump","strike"] else Node3D.new()
-		var hand := preload("res://models/first_person_arm.scn").instantiate() as Node3D
+		var hand := preload("res://models/first_person_arm_grip.scn").instantiate() as Node3D
 		MAT.apply_model(hand,MAT.Kind.SKIN);_view_tool.add_child(hand)
 		if action=="take_fish":hand.scale.x=-1.0
+		var grips := action in ["chop","build","craft","mine","dig","paddle","strike"] or action=="scoop" and str(player.get("active_item"))=="Shovel"
+		HOLD.set_shape(hand,"" if grips else ("cup" if action=="scoop" else "round"));HOLD.weigh(hand,1.0,0.0)
+		if grips and action!="strike":HOLD.fix(hand,Vector3(0,-.045,.008),Vector3.UP)
+		elif action=="strike":HOLD.fix(hand,HOLD.WRAP["Spear"][1],Vector3.FORWARD)
+		elif action=="scoop":hand.transform=HOLD.beneath(Vector3(0,-.03,-.19))
 		if action in ["harvest","build","craft","plant","cook","pump","strike","scoop"]:
 			var left := hand.duplicate() as Node3D
-			left.scale.x=-1.0;left.position.x=-0.36;left.position.z=-0.08
+			left.transform=Transform3D(Basis.from_scale(Vector3(-1,1,1)),Vector3(-.36,0,-.08))*hand.transform
+			if grips and action=="scoop":HOLD.fix(left,Vector3(0,.20,.008),Vector3.UP,true)
+			elif action=="strike":HOLD.fix(left,Vector3(0,-.02,-.34),Vector3.FORWARD,true)
+			else:left.remove_meta("fix")
 			if action=="cook":left.position=Vector3(-.18,-.23,.015);left.rotation.x=.30
 			_view_tool.add_child(left)
 		if action == "build":
@@ -399,7 +408,7 @@ func _make_fire_props(action: String) -> void:
 	player.get_node("CamPivot/SpringArm3D/Camera3D/HandPivot/Fist").add_child(_view_tool)
 	for is_left in [false,true]:
 		var grip:=Node3D.new();grip.name="LeftFireHand" if is_left else "RightFireHand";_view_tool.add_child(grip)
-		var hand:=preload("res://models/first_person_arm.scn").instantiate() as Node3D
+		var hand:=preload("res://models/first_person_arm_grip.scn").instantiate() as Node3D
 		MAT.apply_model(hand,MAT.Kind.SKIN);hand.set_meta("first_person_hand",true)
 		if is_left:hand.scale.x=-1
 		if is_left and action=="torch_off":hand.rotation.x=1.1
@@ -500,8 +509,9 @@ func _make_consumption(item: String) -> void:
 		if _mouth_rig!=null:_mouth_bone=_mouth_rig.find_bone("Head")
 		_food_third.position.x=-.045 if kind=="drink" else 0.0
 	_view_tool=Node3D.new();_view_tool.name="EatingHands"
-	var hand:=preload("res://models/first_person_arm.scn").instantiate() as Node3D
+	var hand:=preload("res://models/first_person_arm_grip.scn").instantiate() as Node3D
 	MAT.apply_model(hand,MAT.Kind.SKIN);hand.position=Vector3(.01,-.045,-.02);_view_tool.add_child(hand)
+	HOLD.set_shape(hand,"" if kind=="eat" and item in RITUAL.PEELED else "round");HOLD.weigh(hand,1.0,0.0)
 	_food_first=FOOD.create(item);_food_first.position=Vector3(0,-.01,-.22);_view_tool.add_child(_food_first)
 	if kind=="eat" and RITUAL.handles(item):
 		_ritual=item
@@ -511,6 +521,7 @@ func _make_consumption(item: String) -> void:
 		# the bowl or the piece of food rests in the hand, not on the knuckles.
 		hand.rotation.z=PI;hand.position=EAT_HAND_POS
 		_food_first.position=EAT_HAND_POS+EAT_FOOD_IN_PALM
+		if item in RITUAL.PEELED:HOLD.fix(hand,_food_first.position+Vector3(0,-.035,0),Vector3.UP)
 	player.get_node("CamPivot/SpringArm3D/Camera3D/HandPivot/Fist").add_child(_view_tool)
 
 func _advance_feedback() -> void:
@@ -633,6 +644,7 @@ func _process(delta: float) -> void:
 		_view_tool.visible=first
 		var pose := sample_pose()
 		_view_tool.position=pose.view_pos;_view_tool.rotation=pose.view_rot
+		if first:HOLD.live_tool(_view_tool,player.get("camera"))
 	var hand := player.get("_hand_item") as Node3D
 	if is_instance_valid(hand):hand.visible=(not is_instance_valid(_view_tool) or kind=="take_fish") and not (free_hands and (bool(player.get("is_swimming")) or is_instance_valid(player.get_node("HuntingCargo").held)))
 	if is_instance_valid(_held):_held.visible=not first and (not is_instance_valid(_tool) or kind=="take_fish") and not construction and not free_hands and kind not in ["board_boat","leave_boat","lift_carcass","place_carcass","prepare_animal","wrap_food","recover_cargo","open_bottle"]
@@ -660,9 +672,10 @@ func _sync_held() -> void:
 	_held.get_node("AnimatedHandGrip").set("grip_offset",_item_grip(item))
 	_held.get_node("AnimatedHandGrip").set("animated_tool",true)
 	# Bulky food sits against the palm; handles pass between curled fingers.
-	_held.get_node("AnimatedHandGrip").set("palm_clearance",0.065 if item in ["Stone","Coconut","Banana","Fish","Cooked Fish","Tomato","Potato","Baked Potato","Onion"] else 0.0)
+	_held.get_node("AnimatedHandGrip").set("palm_clearance",0.065 if item in ["Stone","Coconut","Fish","Cooked Fish","Tomato","Potato","Baked Potato","Onion"] else 0.0)
 
 func _item_grip(item: String) -> Vector3:
+	if item in ["Banana","Green Banana","Partly Ripe Banana","Carrot"]:return HOLD.WRAP[item][1]
 	if item in preload("res://scripts/survival_tool_visual.gd").ITEMS:return Vector3.ZERO
 	if item in preload("res://scripts/weapon_visual.gd").GUNS or item in preload("res://scripts/weapon_visual.gd").SEA or item=="Power Sword":return Vector3.ZERO
 	match item:

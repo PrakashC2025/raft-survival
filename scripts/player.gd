@@ -2591,7 +2591,16 @@ func _tick_save(delta: float) -> void:
 # ============================================================
 # HELD ITEM VISUAL — the selected hotbar item appears in the fist
 # ============================================================
+const HAND_HOLD := preload("res://scripts/hand_hold.gd")
 func _update_hand_item() -> void:
+	var before := _held_visual_item
+	var had := is_instance_valid(_hand_item)
+	_build_hand_item()
+	if _held_visual_item!=before or not had:
+		var arm := _hand_item.get_node_or_null("HumanHand") if is_instance_valid(_hand_item) else null
+		if arm!=null and active_item!="Power Sword": HAND_HOLD.take(active_item,_hand_item,arm)
+
+func _build_hand_item() -> void:
 	if _hand_item != null and is_instance_valid(_hand_item) and _held_visual_item == active_item:
 		return
 	if _fist_node == null or not is_instance_valid(_fist_node):
@@ -2828,7 +2837,7 @@ func _update_hand_item() -> void:
 			vest_mini.size = Vector3(0.36, 0.28, 0.2)
 			_hand_part(vest_mini, _hand_mat(Color(0.95, 0.35, 0.13)), Transform3D(Basis.IDENTITY, Vector3(0.0, -0.03, -0.26)))
 		"Coconut":
-			_add_hand_asset("res://models/kenney_coconut.glb", 0.3)
+			_add_hand_asset("res://models/kenney_coconut.glb", 0.19)
 		"Banana", "Tomato", "Potato", "Baked Potato":
 			var produce := preload("res://scripts/produce_visual.gd").create(active_item)
 			produce.position=Vector3(0,-0.01,-0.22)
@@ -2985,6 +2994,7 @@ func _update_hand_sway(_delta: float) -> void:
 			_hand_item.position+=action_pose.view_pos
 			_hand_item.rotation+=action_pose.view_rot
 	if active_item=="Power Sword": get_node("PowerSword").call("place_arm",_hand_item)
+	elif cam_mode==CAM_FPS: HAND_HOLD.live(_hand_item,_delta,_hand_time,maxf(kick,float(guns.get("kick")) if guns!=null else 0.0),camera)
 	if _rope_launcher != null and is_instance_valid(_rope_launcher):
 		_rope_launcher.get_node("LoadedHook").visible = not rope_system.is_active()
 	if _third_person_launcher != null and is_instance_valid(_third_person_launcher):

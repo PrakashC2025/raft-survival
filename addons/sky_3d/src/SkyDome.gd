@@ -40,7 +40,7 @@ var environment: Environment:
 
 
 func _update_ambient_color() -> void:
-	if not environment or not _sun_light_node:
+	if not environment or not _sun_light_node or environment.has_meta("own_ambient"): # the game mixes its own shade colour
 		return
 	var factor: float = clampf(-_sun_transform.origin.y + 0.60, 0., 1.)
 	var col: Color = _sun_light_node.light_color.lerp(atm_night_tint * _atm_night_intensity(), factor)

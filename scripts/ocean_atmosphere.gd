@@ -142,6 +142,7 @@ func _quality_changed() -> void:
 	get_viewport().use_occlusion_culling = false   # the world has no occluders; the empty buffer only cost time
 	var env := _sky.environment
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.set_meta("own_ambient",true)
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.ambient_light_sky_contribution = 0.55
 	_sky.set("sky_contribution",0.55)
@@ -245,11 +246,12 @@ func _process(delta: float) -> void:
 	fight_mood = move_toward(fight_mood,1.0 if get_tree().get_nodes_in_group("titan").size()>0 else 0.0,.2)
 	env.adjustment_contrast = lerpf(1.10,lerpf(1.02,1.20,daylight),fight_mood)
 	env.adjustment_saturation = lerpf(1.04,lerpf(.72,1.12,daylight),fight_mood)
-	env.ambient_light_energy = lerpf(1.0,lerpf(2.6,.70,daylight),fight_mood) * lerpf(0.52,0.84,daylight) * lerpf(1.0,0.64,storm) * lerpf(1.0,.36,MOON.eclipse)
+	env.ambient_light_energy = lerpf(1.0,lerpf(1.05,.70,daylight),fight_mood) * lerpf(1.30,0.84,daylight) * lerpf(1.0,0.64,storm) * lerpf(1.0,.36,MOON.eclipse)
 	# Open shade under trees and walls is lit by the whole bright sky.
-	if not underwater: env.ambient_light_color = Color(.26,.31,.45).lerp(Color(.24,.33,.56),fight_mood).lerp(Color(.68,.71,.70),daylight)
+	env.ambient_light_sky_contribution = lerpf(.22,.55,daylight)
+	if not underwater: env.ambient_light_color = Color(.36,.43,.60).lerp(Color(.33,.43,.68),fight_mood).lerp(Color(.68,.71,.70),daylight)
 	_sky.set("sun_energy",_dry_sun_energy * SUN_GAIN * lerpf(1.0,0.22,storm) * lerpf(1.0,.045,MOON.eclipse*MOON.eclipse))
-	_sky.set("moon_energy",_dry_moon_energy * lerpf(1.0,0.55,storm) * lerpf(.42,1.12,maxf(MOON.lit(MOON.phase_now),fight_mood)))   # a fight is never too dark to read
+	_sky.set("moon_energy",_dry_moon_energy * lerpf(1.0,0.55,storm) * lerpf(2.1,3.0,maxf(MOON.lit(MOON.phase_now),fight_mood)))   # night is blue and clear enough to walk by, never black
 	var fill := _sky.get_node_or_null("FillLight") as DirectionalLight3D
 	if fill != null:
 		# Broad sky bounce: diffuse only, so sunlight still owns water/wood glints.

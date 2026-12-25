@@ -149,16 +149,58 @@ func _land() -> void:
 	for garden in get_tree().get_nodes_in_group("island_wild_plants"):
 		if player.global_position.y<garden.global_position.y+6.0 and garden.mow(player.global_position+ahead*1.4,1.15) and effects!=null and effects.surfaces!=null:
 			effects.surfaces.leaves(player.global_position+ahead*1.4+Vector3.DOWN*.5,8,Color(.30,.48,.16),.8)
-	if struck.is_empty() and effects!=null and effects.surfaces!=null:
-		var front := space.intersect_ray(PhysicsRayQueryParameters3D.create(chest,chest+(ahead+Vector3.DOWN*.25)*REACH,1,[player.get_rid()]))
-		if not front.is_empty():
-			var kind: String = effects.plasma().surface(front,player.get_node("Firearms"))
-			if kind=="stone": _on_stone(front.position,front.normal,front.collider,effects)
-			elif kind=="built": effects.surfaces.wood(front.position,front.normal,300.0);player.call("play_world_sfx",CONTACT.pick("wood"),-4.0,front.position)
+	if effects!=null and effects.surfaces!=null: _mark_path(chest,effects,struck.is_empty())
 	if director!=null and not struck.is_empty():
 		director.shake(.42 if strong and float(cut.damage)>80.0 else .22)
 		if strong and float(cut.damage)>80.0: director.slow(.35,.10)
 	if director!=null and director.has_method("noise"): director.noise()
+
+## Follows the edge through the air: where it meets ground it leaves a furrow
+## and throws grains, on timber and stone a scratch, and water is flung up as
+## hard as the blow was.
+func _mark_path(chest: Vector3, effects: Node, clear: bool) -> void:
+	var ahead := _facing();var space := player.get_world_3d().direct_space_state
+	var guns := player.get_node("Firearms")
+	var over: bool = float(cut.damage)>80.0 and cut!=ROLL_CUT
+	var pitch := asin(clampf(-(player.camera as Camera3D).global_basis.z.y,-1.0,1.0))
+	var sea: float = effects.surfaces.height(chest)
+	var way := 1.0 if float(cut.twist)>=0.0 else -1.0
+	var runs := [];var wet := PackedVector3Array();var last := {}
+	for step in 11:
+		var s := step/10.0
+		var ray := ahead.rotated(Vector3.UP,lerpf(-1.0,1.0,s)*way)
+		var down := clampf(pitch*1.15+lerpf(.16,-.30,s),-1.25,.7)
+		if over: ray = ahead;down = lerpf(-.62,-1.22,s)+minf(0.0,pitch*.2)
+		ray = (ray*cos(down)+Vector3.UP*sin(down)).normalized()
+		var reach := REACH+.25
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(chest,chest+ray*reach,1,[player.get_rid()]))
+		if is_finite(sea) and ray.y<-.05 and chest.y>sea:
+			var far := (chest.y-sea)/-ray.y
+			if far<reach+.8 and (hit.is_empty() or far<chest.distance_to(hit.position)): wet.append(chest+ray*far);last = {};continue
+		if hit.is_empty(): last = {};continue
+		if last.is_empty() or last.collider!=hit.collider or (last.position as Vector3).distance_to(hit.position)>.75: runs.append([])
+		runs[-1].append(hit);last = hit
+	var hard := float(cut.damage)*edge
+	if not wet.is_empty():
+		# Speed of the thrown water follows the blow: a flick wets, a slam sends up a wall.
+		for index in range(0,wet.size(),maxi(1,wet.size()/3)):
+			effects.surfaces.splash(wet[index],Vector3.DOWN*(hard*.105)+ahead*2.0,.05+hard*.0014,index==0)
+	for run: Array in runs:
+		if run.size()<2: continue
+		var points := PackedVector3Array();var normals := PackedVector3Array()
+		for hit: Dictionary in run: points.append(hit.position);normals.append(hit.normal)
+		var middle: Dictionary = run[run.size()/2]
+		var kind: String = effects.plasma().surface(middle,guns)
+		if kind=="ground":
+			effects.cuts().cut(points,normals,.17+hard*.0012,1.0,Color(.40,.31,.22),middle.collider)
+			var grain: Color = Color(.78,.66,.46) if points[0].y<1.7 else Color(.36,.27,.18)
+			effects.surfaces.sand(points[points.size()/3],normals[0],hard*5.0,grain,false)
+			effects.surfaces.sand(points[points.size()-1],normals[-1],hard*3.0,grain,false)
+		elif clear and kind in ["stone","metal"]:
+			effects.cuts().cut(points,normals,.07,0.0,Color(.30,.30,.32),middle.collider);_on_stone(middle.position,middle.normal,middle.collider,effects)
+		elif clear and kind in ["built","wood"]:
+			effects.cuts().cut(points,normals,.08,0.0,Color(.26,.18,.11),middle.collider)
+			effects.surfaces.wood(middle.position,middle.normal,hard*6.0);player.call("play_world_sfx",CONTACT.pick("wood"),-4.0,middle.position)
 
 ## Steel on rock: a shower of sparks, a chip and a dark mark, and the arm jars.
 func _on_stone(at: Vector3, normal: Vector3, body: Node, effects: Node) -> void:
