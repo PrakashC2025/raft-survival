@@ -46,6 +46,7 @@ var _press := 0.0
 var push := 0.0                      # 0 hovering .. 1 sonic: length and heat of the jets
 var wake: Node3D
 var _flames: Array[MeshInstance3D] = []
+var _shed: Array[CPUParticles3D] = []   # embers and low smoke under each boot
 
 func _ready() -> void:
 	player = get_parent() as CharacterBody3D
@@ -106,8 +107,10 @@ func blast() -> bool:
 	player.call("play_world_sfx",CONTACT.pick("blast"),0.0)
 	var director := player.get_node_or_null("RobotDirector")
 	if director!=null:
-		director.effects.ring(at,.4,BLAST_REACH,.45,Color(.25,.8,1,.85))
-		director.effects.ring(at+Vector3.UP*.4,.2,BLAST_REACH*.7,.35,Color(.8,1,1,.6))
+		director.effects.ring(at,.4,BLAST_REACH,.50,Color(1,.42,.10,.9))
+		director.effects.ground_glow(at+Vector3.DOWN*.8,BLAST_REACH*.8,.6)
+		director.effects.flare_light(at,Color(1,.6,.28),7.0,.3)
+		director.effects.ring(at+Vector3.UP*.4,.2,BLAST_REACH*.7,.35,Color(.55,.8,1,.5))
 		director.effects.clear_bolts(at,BLAST_REACH)
 		director.shake(.5)
 	for robot in get_tree().get_nodes_in_group("robot"):
@@ -219,7 +222,7 @@ func _steer(delta: float) -> void:
 		if boosting:
 			player.call("play_world_sfx",CONTACT.pick("explosion" if sonic else "blast"),-6.0)
 			var effects: Node = player.get_node("RobotDirector").effects
-			if is_instance_valid(effects): effects.ring(player.global_position,.4,6.0 if sonic else 3.0,.4,Color(.9,.97,1,.7))
+			if is_instance_valid(effects): effects.ring(player.global_position,.4,6.0 if sonic else 3.0,.4,Color(1,.62,.28,.7))
 			if sonic: player.get_node("RobotDirector").shake(.4)
 	_still = _still+delta if Input.get_vector("move_left","move_right","move_back","move_forward").length()<.15 else 0.0
 	if _still>.6: boosting = false;sonic = false
@@ -269,10 +272,44 @@ func _build() -> void:
 		var halo := MeshInstance3D.new();var quad := QuadMesh.new();quad.size = Vector2.ONE*.34
 		halo.mesh = quad;halo.material_override = _halo();halo.position.y = -.05;halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		made.add_child(halo);_flames.append(made)
-	_glow = OmniLight3D.new();_glow.light_color = Color(.45,.78,1.0);_glow.omni_range = 5.0;_glow.shadow_enabled = false;_glow.visible = false
+	_make_shed()
+	_glow = OmniLight3D.new();_glow.light_color = Color(1.0,.60,.26);_glow.omni_range = 5.0;_glow.shadow_enabled = false;_glow.visible = false
 	_back.add_child(_glow)
 	_rig.skeleton_updated.connect(_follow)
 	preload("res://scripts/rope_hand_grip.gd").ensure_pose(_rig,player)
+
+## Embers fall out of the boot jets and a little smoke hangs where they burned.
+## The faster the flight, the longer the stretch each frame's share is laid over.
+func _make_shed() -> void:
+	var director := player.get_node_or_null("RobotDirector")
+	var effects: Node = director.effects if director!=null else null
+	if not is_instance_valid(effects) or not _shed.is_empty(): return
+	for side in 2:
+		var embers := CPUParticles3D.new()
+		embers.mesh = effects._ember_mesh();embers.amount = maxi(5,roundi(16*float(effects.budget().puffs)));embers.lifetime = .8
+		embers.local_coords = false;embers.particle_flag_align_y = true;embers.gravity = Vector3(0,-6.0,0);embers.spread = 22.0
+		embers.scale_amount_min = .30;embers.scale_amount_max = .75;embers.emitting = false
+		embers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;add_child(embers)
+		var haze: CPUParticles3D = effects._cloud(effects.SMOKE,false,.34,12,1.0,[Color(.42,.40,.39,.4),Color(.42,.41,.40,.34),Color(.5,.5,.5,.2),Color(.6,.6,.6,.1)],Vector2(.6,2.4),effects.fire_paint(0.0,1.0,1.4))
+		haze.one_shot = false;haze.explosiveness = 0.0;haze.spread = 16.0
+		_shed.append(embers);_shed.append(haze)
+
+func _run_shed(on: bool) -> void:
+	for index in _shed.size():
+		var cloud := _shed[index];var smoke := index%2==1
+		# At speed the smoke would only smear across the picture.
+		var live := on and (not smoke or push<.55)
+		if cloud.emitting!=live: cloud.emitting = live
+		if not live: continue
+		var flame := _flames[index/2]
+		var way := -flame.global_basis.y.normalized()
+		var step: Vector3 = player.velocity*minf(get_physics_process_delta_time(),.05)
+		var at := flame.global_position+way*flame.global_basis.y.length()*(.5 if smoke else .1)-step*.5
+		var along := step.normalized() if step.length()>.05 else Vector3.UP
+		cloud.global_transform = Transform3D(Basis.looking_at(along,Vector3.UP if absf(along.y)<.98 else Vector3.RIGHT),at)
+		cloud.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX;cloud.emission_box_extents = Vector3(.02,.02,maxf(.02,step.length()*.5))
+		cloud.direction = cloud.global_basis.inverse()*way
+		cloud.initial_velocity_min = 1.4+3.0*push;cloud.initial_velocity_max = 3.2+6.0*push
 
 static var _cone_mesh: CylinderMesh
 static func _cone() -> CylinderMesh:
@@ -290,7 +327,7 @@ static var _halo_paint: StandardMaterial3D
 static func _halo() -> StandardMaterial3D:
 	if _halo_paint==null:
 		_halo_paint = preload("res://scripts/combat_effects.gd")._halo_material().duplicate()
-		_halo_paint.albedo_color = Color(.30,.68,1.0,.55)
+		_halo_paint.albedo_color = Color(1.0,.42,.10,.50)
 	return _halo_paint
 
 ## The suit is a complete body, so everything under it is simply not drawn.
@@ -323,6 +360,7 @@ func _follow() -> void:
 	chest_at = (_rig.global_transform*_rig.get_bone_global_pose(_rig.find_bone("Chest"))).origin
 	head_way = ((_rig.global_transform*_rig.get_bone_global_pose(_rig.find_bone("Head"))).origin-(_rig.global_transform*_rig.get_bone_global_pose(_rig.find_bone("Hips"))).origin).normalized()
 	_back.visible = lift>.05 and int(player.cam_mode)>=1
+	_run_shed(_back.visible)
 	if not _back.visible: return
 	var hold := not hands_free()
 	var powers := player.get_node_or_null("SuitPowers")
@@ -349,8 +387,8 @@ func _follow() -> void:
 		var y := -way
 		var x := y.cross(Vector3.FORWARD if absf(y.z)<.9 else Vector3.RIGHT).normalized()
 		# Slow flight burns short and soft, fast flight long, narrow and white.
-		var long := size*lerpf(.28,1.70,push)
-		var wide := size*lerpf(.060,.100,push)
+		var long := size*lerpf(.46,1.90,push)
+		var wide := size*lerpf(.072,.105,push)
 		at += y*.02
 		flame.global_transform = Transform3D(Basis(x*wide,y*long,x.cross(y)*wide),at-y*long*.5)
 		flame.set_instance_shader_parameter("push",push)

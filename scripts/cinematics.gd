@@ -133,6 +133,15 @@ func slow_motion(scale: float, seconds: float) -> void:
 	_slow_left = maxf(_slow_left,clampf(seconds,0.0,2.5))
 	Engine.time_scale = _slow
 
+## The short stop of a heavy hit. Slow motion that already runs keeps its pace,
+## and stops cannot be chained into a stutter.
+var _hold_left := 0.0
+var _hold_rest := 0.0
+func hold(seconds: float) -> void:
+	if not GameSettings.fight_camera or not allow or busy() or _slow_left>0.0 or _hold_rest>0.0 or not is_equal_approx(Engine.time_scale,1.0): return
+	_hold_left = clampf(seconds,0.0,.10);_hold_rest = _hold_left+.16
+	Engine.time_scale = .06
+
 func _end_slow() -> void:
 	_slow_left = 0.0
 	Engine.time_scale = 1.0
@@ -258,6 +267,10 @@ func _process(_delta: float) -> void:
 	var real := clampf((now-_last_us)*.000001,0.0,.1)
 	_last_us = now
 	if not is_instance_valid(player): return
+	_hold_rest = maxf(0.0,_hold_rest-real)
+	if _hold_left>0.0:
+		_hold_left -= real
+		if _hold_left<=0.0 and _slow_left<=0.0 and Engine.time_scale<.07: Engine.time_scale = 1.0
 	if _slow_left>0.0:
 		_slow_left -= real
 		if _slow_left<=0.0: _end_slow()

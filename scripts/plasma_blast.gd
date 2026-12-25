@@ -6,7 +6,7 @@ extends Node3D
 const FIRE := preload("res://textures/fx/fire.png")
 const PATCHES := 9
 const BURNS := 6.5
-const BLUE := Color(.45,.78,1.0)
+const HOT := Color(1.0,.58,.24)
 var effects: Node3D
 var fires: Array[Dictionary] = []
 var _steam: Array[CPUParticles3D] = []
@@ -15,17 +15,19 @@ var _next_steam := 0
 func _ready() -> void:
 	top_level = true
 	for index in PATCHES:
-		var flame: CPUParticles3D = effects._cloud(FIRE,true,.55,14,.75,[Color(1,.75,.35,0),Color(1,.62,.22,.85),Color(1,.32,.08,.55),Color(.3,.1,.05,0)],Vector2(.7,1.5))
+		var flame: CPUParticles3D = effects._cloud(FIRE,true,.62,12,.95,[Color(.10,.09,.085,.5),Color(.12,.11,.10,.5),Color(.18,.17,.165,.45),Color(.28,.28,.28,.3)],Vector2(.75,1.55),effects.fire_paint(1.0,.75,.45))
 		flame.one_shot = false;flame.explosiveness = 0.0
 		flame.direction = Vector3.UP;flame.spread = 14.0
 		flame.gravity = Vector3(0,1.6,0)
 		flame.initial_velocity_min = .5;flame.initial_velocity_max = 1.5
 		flame.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 		var glow: OmniLight3D = null
-		if index%3==0:
+		var pool := MeshInstance3D.new();var spot := QuadMesh.new();spot.size = Vector2.ONE*2.0;spot.orientation = PlaneMesh.FACE_Y
+		pool.mesh = spot;pool.material_override = effects.paint("fx_glow_pool");pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;pool.visible = false;add_child(pool)
+		if index%3==0 and index/3<int(effects.budget().lamps):
 			glow = OmniLight3D.new();glow.light_color = Color(1,.55,.2);glow.omni_range = 6.0;glow.light_energy = 0.0;glow.shadow_enabled = false
 			add_child(glow)
-		fires.append({"flame":flame,"light":glow,"left":0.0,"size":1.0,"tick":0.0,"at":Vector3.ZERO})
+		fires.append({"flame":flame,"light":glow,"pool":pool,"left":0.0,"size":1.0,"tick":0.0,"at":Vector3.ZERO})
 	for index in 3:
 		var cloud: CPUParticles3D = effects._cloud(effects.SMOKE,false,1.1,16,1.8,[Color(1,1,1,0),Color(.95,.98,1,.55),Color(.92,.96,1,.28),Color(.9,.95,1,0)],Vector2(.6,2.2))
 		cloud.direction = Vector3.UP;cloud.spread = 40.0;cloud.gravity = Vector3(0,.8,0)
@@ -101,7 +103,7 @@ static func surface(hit: Dictionary, guns: Node) -> String:
 ## `size` 1 is a palm blast; the Arc Cannon and the shockwave are about 2.
 func burst(kind: String, hit: Dictionary, at: Vector3, size: float) -> void:
 	var normal: Vector3 = hit.get("normal",Vector3.UP)
-	effects.flare_light(at+normal*.5,BLUE,15.0*size,.55)
+	effects.flare_light(at+normal*.5,HOT,11.0*size,.45)
 	nova(at,normal,size*(1.25 if kind!="flesh" else .8))
 	match kind:
 		"water":
@@ -133,7 +135,7 @@ func burst(kind: String, hit: Dictionary, at: Vector3, size: float) -> void:
 			effects.rubble().chip(at,normal,5+int(4.0*size),3.6*size)
 		"flesh": effects.explosion(at,.4*size)
 		"metal":
-			effects.sparks(at,normal,26,Color(.75,.93,1))
+			effects.sparks(at,normal,26,Color(1,.84,.6))
 			effects.explosion(at+normal*.2,.55*size)
 		"built":
 			effects.explosion(at+normal*.1,.6*size)
@@ -155,6 +157,7 @@ func ignite(at: Vector3, size: float) -> void:
 	flame.emission_sphere_radius = .35*size
 	flame.scale_amount_min = .8*size;flame.scale_amount_max = 1.5*size
 	flame.emitting = true
+	pick.pool.global_transform = Transform3D(Basis.from_scale(Vector3(2.2,1,2.2)*size),at+Vector3.UP*.06);pick.pool.visible = true
 	if pick.light!=null: (pick.light as OmniLight3D).global_position = at+Vector3.UP*.7
 	set_physics_process(true)
 
@@ -166,7 +169,8 @@ func _physics_process(delta: float) -> void:
 		if fire.left<=0.0: continue
 		fire.left -= delta;fire.tick -= delta
 		if fire.light!=null: fire.light.light_energy = maxf(0.0,minf(1.0,fire.left))*(1.5+.4*sin(fire.left*23.0))
-		if fire.left<=0.0: fire.flame.emitting = false;continue
+		fire.pool.set_instance_shader_parameter("power",clampf(fire.left,0.0,1.0)*(.62+.08*sin(fire.left*19.0)))
+		if fire.left<=0.0: fire.flame.emitting = false;fire.pool.visible = false;continue
 		any = true
 		if fire.tick<=0.0:
 			fire.tick = .5

@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 // Shock wave running out over the surface that was hit.
 instance uniform float life = 0.0;
-uniform vec3 tint : source_color = vec3(0.30, 0.72, 1.0);
+uniform vec3 tint : source_color = vec3(1.0, 0.40, 0.09);
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
@@ -11,5 +11,5 @@ void fragment() {
 	float turn = atan(p.y, p.x);
 	float ray = 0.65 + 0.35 * sin(turn * 17.0 + sin(turn * 5.0) * 3.0);
 	float glow = (1.0 - smoothstep(0.0, 0.55, r)) * (1.0 - smoothstep(0.0, 0.45, life));
-	ALBEDO = (mix(tint, vec3(1.0), 0.35) * ring * ray + vec3(0.55, 0.85, 1.0) * glow) * (1.0 - life) * (1.0 - smoothstep(0.92, 1.0, r));
+	ALBEDO = (mix(tint, vec3(1.0, 0.85, 0.6), 0.3) * ring * ray + vec3(1.0, 0.62, 0.28) * glow) * (1.0 - life) * (1.0 - smoothstep(0.92, 1.0, r));
 }

@@ -11,7 +11,8 @@ const POWERS := {
 	"Chest Beam":{"damage":32.0,"cost":34.0,"wait":4.0,"range":140.0,"note":"320 over one second"},
 	"Shockwave":{"damage":80.0,"cost":35.0,"wait":1.2,"range":9.0,"note":"80 to all within 9 m"},
 }
-const COLOR := Color(.35,.80,1.0)
+const COLOR := Color(.35,.80,1.0)      # the keel beam and the wrists
+const HOT := Color(1.0,.60,.26)        # palms, missiles, jets
 const BEAM_TIME := 1.0
 const BOLT_SPEED := 240.0             # a far shot is seen to travel
 const AT_ONCE := 25.0                # nearer than this it lands in the same instant
@@ -28,7 +29,6 @@ var _arm := {1.0:0.0,-1.0:0.0}
 var _kick := {1.0:0.0,-1.0:0.0}
 var _beam_step := 0.0
 var _beam: MeshInstance3D
-var _beam_core: MeshInstance3D
 var _key := false
 var _missiles: Array[Dictionary] = []
 var _salvo: Array = []
@@ -168,7 +168,10 @@ func strike(target: Node, amount: float, at: Vector3, normal: Vector3) -> bool:
 	while node!=null and not (node.has_method("take_hit") or node.has_method("take_power") or node.has_method("shake_tree") or node.has_method("take_blast") or node.is_in_group("breakable_cover") or node.is_in_group("huntable_bird")): node = node.get_parent()
 	if node==null: return false
 	if node.has_method("take_hit"): node.call("take_hit",amount,at,player)
-	elif node.has_method("take_power"): node.call("take_power",amount,player.global_position)
+	elif node.has_method("take_power"):
+		node.call("take_power",amount,player.global_position)
+		var director := player.get_node_or_null("RobotDirector")
+		if director!=null: director.show_damage(at,amount)
 	elif node.is_in_group("huntable_bird"): node.get_meta("flock").call("hit_bird",int(node.get_meta("bird_index")))
 	elif node.has_method("take_blast") and str(node.get("required_tool"))!="Axe":
 		if node.call("take_blast",amount*(.45 if chosen=="Wrist Guns" else 1.0),at,player.global_position,_effects()): player.call("play_world_sfx",CONTACT.pick("stone"),0.0,at)
@@ -215,18 +218,19 @@ func _palm(data: Dictionary) -> void:
 	var end: Vector3 = shot.end
 	var effects := _effects()
 	if effects!=null:
-		effects.flare_light(from,COLOR,4.6,.16)
-		effects.sparks(from+(end-from).normalized()*.15,(end-from).normalized(),8,Color(.6,.88,1))
+		effects.flare_light(from,HOT,4.6,.16)
+		effects.sparks(from+(end-from).normalized()*.15,(end-from).normalized(),10,Color(1,.85,.6))
+		effects.flash_at(from+(end-from).normalized()*.12,Color(1,.72,.38),1.15)
 		player.get_node("RobotDirector").shake(.26)
 	player.call("play_world_sfx",CONTACT.pick("blast"),-4.0)
 	_tremble(28)
 	if from.distance_to(end)<AT_ONCE or effects==null:
 		if effects!=null:
-			effects.tracer(from,end,Color(.25,.70,1.0,.85),.26,.17)
-			effects.tracer(from,end,Color(.85,.97,1.0,.95),.09,.13)
+			effects.tracer(from,end,Color(1.0,.34,.05,.85),.22,.17)
+			effects.tracer(from,end,Color(1.0,.86,.60,.95),.07,.13)
 		_land(shot,data)
 	else:
-		effects.tracer(from,end,Color(.45,.82,1.0,.6),.07,.16)
+		effects.tracer(from,end,Color(1.0,.55,.18,.6),.06,.16)
 		_loose_bolt(from,shot,data)
 	if suit.flying: player.velocity -= (end-from).normalized()*.8
 
@@ -235,7 +239,7 @@ func _land(shot: Dictionary, data: Dictionary) -> void:
 	var end: Vector3 = shot.end
 	var effects := _effects()
 	if effects!=null:
-		if shot.get("wet",false) or not shot.hit.is_empty(): effects.sparks(end,shot.hit.get("normal",Vector3.UP),14,Color(.6,.88,1))
+		if shot.get("wet",false) or not shot.hit.is_empty(): effects.sparks(end,shot.hit.get("normal",Vector3.UP),14,Color(1,.85,.6))
 		_plasma(shot,1.15)
 		var near := player.global_position.distance_to(end)
 		if near<30.0 and not (shot.hit.is_empty() and not shot.get("wet",false)): player.get_node("RobotDirector").shake(.34*(1.0-near/40.0))
@@ -251,8 +255,8 @@ func _tremble(milliseconds: int) -> void:
 # ------------------------------------------------------- plasma on its way
 func _new_bolt() -> Dictionary:
 	var kit := preload("res://scripts/combat_effects.gd")
-	var node := MeshInstance3D.new();node.mesh = kit._spindle(.11,1.15);node.material_override = kit.glow(Color(.18,.60,1.0,.8))
-	var heart := MeshInstance3D.new();heart.mesh = kit._spindle(.045,.85);heart.material_override = kit.glow(Color(.90,.97,1.0),false);node.add_child(heart)
+	var node := MeshInstance3D.new();node.mesh = kit._spindle(.11,1.15);node.material_override = kit.glow(Color(1.0,.32,.05,.8))
+	var heart := MeshInstance3D.new();heart.mesh = kit._spindle(.045,.85);heart.material_override = kit.glow(Color(1.0,.92,.74),false);node.add_child(heart)
 	var halo := MeshInstance3D.new();var quad := QuadMesh.new();quad.size = Vector2.ONE*1.5;halo.mesh = quad;halo.material_override = suit._halo();node.add_child(halo)
 	for part in [node,heart,halo]: part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.top_level = true;node.visible = false;add_child(node)
@@ -324,7 +328,7 @@ func _run_beam(delta: float) -> void:
 	var effects := _effects()
 	if effects!=null:
 		effects.flare_light(shot.end,COLOR,4.2,.14)
-		effects.sparks(shot.end,shot.hit.get("normal",Vector3.UP),9,Color(.75,.93,1))
+		effects.sparks(shot.end,shot.hit.get("normal",Vector3.UP),12,Color(1,.85,.62))
 		if shot.get("wet",false): effects.surfaces.splash(shot.end,Vector3.DOWN*9.0,.3,false)
 		if not shot.hit.is_empty() and not _dig(shot.hit,.75) and not shot.hit.collider.has_method("take_blast"): effects.scorch(shot.end,shot.hit.normal,shot.hit.collider,1.6)
 	var director := player.get_node_or_null("RobotDirector")
@@ -336,17 +340,16 @@ func _show_beam(from: Vector3, to: Vector3) -> void:
 		var tube := CylinderMesh.new()
 		tube.top_radius = 1.0;tube.bottom_radius = 1.0;tube.height = 1.0;tube.radial_segments = 12;tube.rings = 1;tube.cap_top = false;tube.cap_bottom = false
 		_beam = MeshInstance3D.new();_beam.mesh = tube
-		_beam.material_override = preload("res://scripts/combat_effects.gd").glow(Color(.20,.62,1.0,.55))
-		_beam_core = MeshInstance3D.new();_beam_core.mesh = tube;_beam_core.scale = Vector3(.42,1,.42)
-		_beam_core.material_override = preload("res://scripts/combat_effects.gd").glow(Color(.92,.98,1.0),false)
-		for part in [_beam,_beam_core]: part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_beam.top_level = true;_beam.add_child(_beam_core);add_child(_beam)
+		_beam.material_override = preload("res://scripts/combat_effects.gd").paint("fx_beam")
+		_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_beam.top_level = true;add_child(_beam)
 	var length := from.distance_to(to)
 	_beam.visible = length>.3
 	if not _beam.visible: return
 	var up := (to-from)/length
 	var side := up.cross(Vector3.UP if absf(up.y)<.97 else Vector3.RIGHT).normalized()
-	var wide := .085*(1.0+.16*sin(beam_left*31.0))*smoothstep(0.0,.10,beam_left)*smoothstep(0.0,.08,BEAM_TIME-beam_left)
+	_beam.set_instance_shader_parameter("far",length)
+	var wide := .15*(1.0+.16*sin(beam_left*31.0))*smoothstep(0.0,.10,beam_left)*smoothstep(0.0,.08,BEAM_TIME-beam_left)
 	_beam.global_transform = Transform3D(Basis(side*maxf(wide,.002),up*length,side.cross(up)*maxf(wide,.002)),(from+to)*.5)
 
 # ----------------------------------------------------------------- missiles
@@ -402,9 +405,9 @@ func _new_missile() -> Dictionary:
 	var node := MeshInstance3D.new()
 	node.mesh = kit._missile_mesh();node.top_level = true;node.scale = Vector3.ONE*.7
 	var fire := MeshInstance3D.new();var quad := QuadMesh.new();quad.size = Vector2.ONE*.62
-	fire.mesh = quad;fire.material_override = kit._halo_material();fire.position.z = .34;node.add_child(fire)
+	fire.mesh = quad;fire.material_override = kit._halo_material();fire.position.z = .34;node.add_child(fire);kit._tail_fire(node,1.0)
 	add_child(node)
-	var trail: CPUParticles3D = _effects()._cloud(kit.SMOKE,false,.16,24,.55,[Color(1,.85,.6,.5),Color(.92,.94,.97,.26),Color(.88,.9,.92,.12),Color(.85,.85,.85,0)],Vector2(.5,1.9))
+	var trail: CPUParticles3D = _effects()._cloud(kit.SMOKE,false,.22,24,.80,[Color(.55,.52,.50,.7),Color(.55,.54,.53,.5),Color(.60,.60,.60,.3),Color(.7,.7,.7,.2)],Vector2(.5,2.6),kit.fire_paint(0.0,1.0,1.4))
 	trail.one_shot = false;trail.explosiveness = 0.0;trail.emitting = false
 	return {"node":node,"trail":trail,"live":false}
 

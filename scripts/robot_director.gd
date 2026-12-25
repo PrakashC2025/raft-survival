@@ -392,7 +392,8 @@ func hurt_player(from: Vector3, damage: float, zone: String = "body") -> void:
 		if to.length()<.3 or sword._facing().angle_to(to)<1.2:
 			damage *= .25
 			player.call("play_world_sfx",CONTACT.pick("armor_hit"),-1.0)
-			effects.sparks(player.global_position+Vector3.UP*.4+sword._facing()*.5,sword._facing(),12,Color(1,.9,.7))
+			effects.shield(player.global_position+Vector3.UP*.35+sword._facing()*.75,sword._facing())
+			hit_stop(.05)
 	var suit := player.get_node_or_null("ExoSuit")
 	var reaches: float = suit.call("absorb",damage) if suit!=null else damage
 	if reaches>=Stats.health and _light_ward(): return
@@ -437,6 +438,14 @@ func scene_playing() -> bool:
 	return stage!=null and (stage.busy() or stage.choosing())
 func slow(scale: float, seconds: float) -> void:
 	if cinema()!=null: cinema().slow_motion(scale,seconds)
+
+## A blow that lands holds the picture still for a few hundredths of a second.
+func hit_stop(seconds: float) -> void:
+	if cinema()!=null: cinema().hold(seconds)
+
+## A number over anything that was hit but is not a machine.
+func show_damage(at: Vector3, amount: float) -> void:
+	if hud()!=null: hud().number(at,amount)
 
 func launch_missiles(robot: Node3D) -> void:
 	if hud()!=null: hud().warn("MISSILES","GET BEHIND COVER",1.8)
@@ -533,6 +542,7 @@ func robot_hit(robot: Node3D, amount: float, critical: bool, at: Vector3) -> voi
 	_fight_quiet = 0.0
 	player.call("play_world_sfx",CONTACT.pick("critical" if critical else "robot_hit"),-8.0,at if not critical else Vector3.INF)
 	if hud()!=null: hud().hit(robot,amount,critical,robot.health<=0.0)
+	if amount>=60.0 and not critical: hit_stop(.04)
 
 func robot_stunned(robot: Node3D) -> void:
 	player.call("play_world_sfx",CONTACT.pick("armor_hit"),0.0,robot.chest())

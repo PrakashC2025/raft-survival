@@ -15,6 +15,8 @@ var _marker_kill := false
 var _marker_crit := false
 var _numbers: Array[Dictionary] = []
 var _hurts: Array[Dictionary] = []
+var _sting := 0.0            # red edge after any sharp loss of health: a bite, a fall, fire
+var _health_was := -1.0
 var _seen: Dictionary = {}
 var _banner := ""
 var _banner_sub := ""
@@ -67,6 +69,12 @@ func hit(robot: Node3D, amount: float, critical: bool, killed: bool) -> void:
 	_seen[robot.get_instance_id()] = 4.0
 	if _numbers.size()>14: _numbers.pop_front()
 	_numbers.append({"at":robot.chest()+Vector3(randf_range(-.3,.3),.45,0),"text":str(roundi(amount)),"crit":critical,"age":0.0,"side":randf_range(-1,1)})
+
+## The same small number for an animal, a tree or a bare hit point.
+func number(at: Vector3, amount: float) -> void:
+	_marker = maxf(_marker,.7);_marker_kill = false;_marker_crit = false
+	if _numbers.size()>14: _numbers.pop_front()
+	_numbers.append({"at":at+Vector3(randf_range(-.2,.2),.35,0),"text":str(roundi(amount)),"crit":false,"age":0.0,"side":randf_range(-1,1)})
 
 func hurt(from: Vector3, amount: float, zone: String = "body") -> void:
 	if zone=="head": warn("HEAD HIT","KEEP MOVING",.8)
@@ -159,6 +167,9 @@ func _process(delta: float) -> void:
 	_marker = maxf(0.0,_marker-delta*3.6)
 	_banner_left = maxf(0.0,_banner_left-delta)
 	if not player.get_node("Cinematics").busy(): _card_left = maxf(0.0,_card_left-delta);_hint_left = maxf(0.0,_hint_left-delta)
+	if _health_was-Stats.health>=3.0: _sting = clampf((_health_was-Stats.health)/14.0,.35,1.0)
+	_health_was = Stats.health
+	_sting = maxf(0.0,_sting-delta*1.3)
 	for list in [_numbers]:
 		for index in range(list.size()-1,-1,-1):
 			list[index].age += delta
@@ -183,7 +194,7 @@ func _process(delta: float) -> void:
 	var guns := player.get_node_or_null("Firearms")
 	_watch_beasts(delta)
 	_wind = move_toward(_wind,(1.0 if suit!=null and suit.sonic else .45)*(suit.rush if suit!=null and suit.flying and suit.boosting else 0.0),delta*2.0) if suit!=null else 0.0
-	var live: bool = _wind>.02 or not _beasts.is_empty() or _marker>0 or _banner_left>0 or _hint_left>0 or not _numbers.is_empty() or not _hurts.is_empty() or not _feed.is_empty() or not _lines.is_empty() \
+	var live: bool = _wind>.02 or _sting>0.0 or not _beasts.is_empty() or _marker>0 or _banner_left>0 or _hint_left>0 or not _numbers.is_empty() or not _hurts.is_empty() or not _feed.is_empty() or not _lines.is_empty() \
 		or _suit_shown>0 or (guns!=null and not guns.gun().is_empty()) or not _foes.is_empty()
 	if live or _was_live: queue_redraw()
 	_was_live = live
@@ -267,7 +278,7 @@ func _draw_numbers(unit: float) -> void:
 		var at := camera.unproject_position(entry.at)+Vector2(entry.side*24.0*t,-46.0*sqrt(t))*unit
 		var tint := WARM if entry.crit else Color(1,1,1)
 		tint.a = clampf((1.0-t)*2.2,0,1)
-		var px := int((23 if entry.crit else 17)*unit*(1.0+.5*maxf(0.0,1.0-t*8.0)))
+		var px := int((20 if entry.crit else 15)*unit*(1.0+.45*maxf(0.0,1.0-t*9.0)))
 		_text(entry.text+("!" if entry.crit else ""),at,px,tint,.5)
 
 func _bar(rect: Rect2, value: float, tint: Color, trail: float = -1.0) -> void:
@@ -463,8 +474,9 @@ func _draw_hurts(centre: Vector2, unit: float) -> void:
 	# Edges redden when health is low; a slow heartbeat, not a flash.
 	var low := clampf((38.0-Stats.health)/38.0,0,1)
 	var strength := low*(.30+.10*sin(_pulse*4.4))
-	for entry in _hurts: strength = maxf(strength,entry.left*.26*entry.force)
-	if strength>.01: _vignette(Color(.62,.015,.0,strength),.20)
+	for entry in _hurts: strength = maxf(strength,minf(1.0,entry.left)*.62*entry.force)
+	strength = maxf(strength,_sting*.55)
+	if strength>.01: _vignette(Color(.58,.010,.0,strength),.17+.06*strength)
 
 func _vignette(tint: Color, share: float) -> void:
 	var clear := Color(tint,0.0)

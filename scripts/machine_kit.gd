@@ -18,6 +18,10 @@ static func _empty() -> Dictionary:
 static func cached(key: String) -> ArrayMesh:
 	return _meshes.get(key) as ArrayMesh
 
+static func keep(key: String, mesh: ArrayMesh) -> ArrayMesh:
+	_meshes[key] = mesh
+	return mesh
+
 static func surface_material() -> ShaderMaterial:
 	if _surface == null:
 		_surface = ShaderMaterial.new()

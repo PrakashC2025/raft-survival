@@ -35,6 +35,7 @@ var _shots := 0
 var _orbit := 0.0
 var _orbit_way := 1.0
 var _flash := 0.0
+var _jolt := Vector3.ZERO
 var _power := 1.0
 var _gait := 0.0
 var _slam := 0.0
@@ -128,6 +129,7 @@ func take_hit(amount: float, at: Vector3, _source: Node = null) -> bool:
 		_leg_harm = minf(1.0,_leg_harm+amount/(max_health*.12))
 	health = maxf(0.0,health-amount)
 	_flash = 1.0;watching = false
+	if is_instance_valid(player): _jolt = ((global_position-player.global_position)*Vector3(1,0,1)).normalized()*clampf(amount*.0045,.05,.34)*(.4 if species=="Warden" else 1.0)
 	if species=="Skimmer":
 		velocity += (global_position-player.global_position).normalized()*minf(amount*.10,4.0) if is_instance_valid(player) else Vector3.ZERO
 		if state=="charge" and amount>=30.0: state="move";_clock=0.0
@@ -165,6 +167,8 @@ func _physics_process(delta: float) -> void:
 		part.set_instance_shader_parameter("power",_power if not dying else absf(sin(_age*31.0)))
 	if dying: _fall(delta);return
 	if not is_instance_valid(player): queue_free();return
+	# A hit rocks the whole machine back for an instant (only the picture moves).
+	_model.position = global_basis.orthonormalized().inverse()*_jolt*_flash*_flash
 	if stunned>0.0: _buckle(delta);return
 	match species:
 		"Skimmer": _fly(delta)
