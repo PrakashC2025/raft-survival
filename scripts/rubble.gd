@@ -111,8 +111,8 @@ func _physics_process(delta: float) -> void:
 			if speed>2.5 and entry.size>.14 and _heard<=0.0 and effects!=null and is_instance_valid(effects.player):
 				_heard = .07
 				effects.player.call("play_world_sfx",CONTACT.pick("stone"),clampf(-20.0+speed+entry.size*10.0,-20.0,-5.0),next)
-			if normal.y>.5 and (entry.motion.length()<1.1 or entry.age>4.0): entry.rest = delta
-		if entry.age>9.0: entry.rest = delta
+			if normal.y>.5 and entry.motion.length()<1.1 or entry.age>3.5 and normal.y>.1: entry.rest = delta
+		if entry.age>9.0 or under and entry.age>4.5 and entry.motion.length()<2.4: entry.rest = delta
 		entry.at = next
 		if entry.rest<=0.0: entry.turn = Basis(entry.spin,minf(entry.rate,22.0)*delta)*entry.turn
 		_place(entry)

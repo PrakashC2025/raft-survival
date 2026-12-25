@@ -34,7 +34,7 @@ static func clear(owner_: Node, spot: Vector2) -> Vector2:
 	if panel==null or not panel.button.has_area(): return spot
 	var taken: Rect2 = panel.button;var radar := layer.get_node_or_null("NovaRadar")
 	if radar!=null and radar.dial.has_area(): taken = taken.merge(radar.dial)
-	return Vector2(taken.end.x+42.0,spot.y) if taken.grow(38.0).has_point(spot) else spot
+	return Vector2(taken.end.x+62.0,spot.y) if taken.grow(38.0).has_point(spot) else spot
 
 func awake() -> bool:
 	var panel := player.get_node_or_null("CanvasLayer/NovaPanel");var director := player.get_node_or_null("RobotDirector")
