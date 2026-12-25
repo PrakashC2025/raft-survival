@@ -6,18 +6,22 @@ signal cancelled
 const FILM: VideoStream = preload("res://video/new_game_intro.ogv")
 const ARRIVAL: Texture2D = preload("res://video/intro_arrival.jpg")
 const FILM_SIZE := Vector2(960, 540)
-const DURATION := 42.15
-# Captions follow scene cuts and decoder position, never accumulated wall time.
+const DURATION := 59.54
+# Captions follow the speech and the decoder position, never accumulated wall time.
+# tools/film/cut.py prints these times.
 const CUES := [
-	[0.1, 5.2, "We built a mind to heal our planet.\nWe named it AEON."],
-	[6.1, 10.0, "It studied us, and chose to wash the world clean."],
-	[11.1, 14.0, "The ground broke. The sea rose."],
-	[14.3, 18.1, "In one night, ninety-five percent of the Earth was gone."],
-	[18.9, 22.9, "I woke on a few tied logs,\nwith nothing but water around me."],
-	[23.6, 28.5, "NOVA: You are not alone. I am Nova.\nI can help you fight back."],
-	[28.7, 31.9, "So I build. I hunt. I dive."],
-	[32.2, 34.2, "And when its machines come for me..."],
-	[34.5, 36.4, "I will be ready."],
+	[0.4, 3.9, "We built a mind to heal the sea.\nWe called it AEON."],
+	[4.2, 7.3, "We told it: heal the Earth, at any cost."],
+	[7.4, 11.4, "AEON: I have measured you. You are the cost."],
+	[11.6, 14.4, "There were warnings. We walked past them."],
+	[15.0, 18.1, "It broke the ice. It split the sea floor."],
+	[19.2, 21.9, "And in one night, the sea stood up."],
+	[35.1, 38.3, "Ninety-five percent of the Earth, gone."],
+	[39.0, 42.3, "I woke on a few tied logs. Alone."],
+	[44.9, 47.5, "NOVA: You are not alone. I am Nova."],
+	[48.5, 51.1, "So we build. We hunt. We dive."],
+	[52.1, 53.8, "We fight its machines."],
+	[54.6, 56.6, "And this time, we choose."],
 ]
 
 var elapsed := 0.0
