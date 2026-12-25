@@ -90,7 +90,7 @@ func _plant() -> void:
 			tree.call("restore_state",saved.get(str(tree.name),{"id":tree.get("plant_id"),"stage":3,"health":6,"timer":0.0}))
 			tree.set_process(_active)
 			for mesh in tree.find_children("*","MeshInstance3D",true,false):
-				mesh.visibility_range_end = 120.0
+				if not mesh.is_in_group("palm_crown") or str(mesh.name)=="leafs_far": mesh.visibility_range_end = 120.0
 		else:
 			var body := StaticBody3D.new()
 			var collider := CollisionShape3D.new()

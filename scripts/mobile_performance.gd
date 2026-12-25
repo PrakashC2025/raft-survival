@@ -245,6 +245,7 @@ func _has_viewport_property(property_name: String) -> bool:
 
 
 func refresh_foliage() -> void:
+	preload("res://scripts/vegetation_visual.gd").refresh_crowns(get_tree())
 	for node in get_tree().get_nodes_in_group("island_landscape_foliage"):
 		var batch := node as MultiMeshInstance3D
 		if batch == null or batch.multimesh == null: continue
