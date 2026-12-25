@@ -307,6 +307,23 @@ func collect(index: int, actor: Node3D,animate: bool=true) -> bool:
 	return true
 
 ## Height of a tree in metres, from what is really drawn.
+## The trunk line of a palm, in metres from `foot`.
+func trunk_of(index: int, foot: Vector3) -> Dictionary:
+	const TRUNK := preload("res://scripts/trunk_line.gd")
+	var entry := records[index];var original := _original_tree(entry)
+	if original!=null and int(entry.cycle)==0:
+		for part in original.find_children("*","MeshInstance3D",true,false):
+			if "trunk" in part.name.to_lower() or "stem" in part.name.to_lower(): return TRUNK.read(part.mesh,0,Transform3D(Basis.IDENTITY,-foot)*part.global_transform)
+		for part in original.find_children("*","MeshInstance3D",true,false):
+			for surface in part.mesh.get_surface_count():
+				var bark: Material = part.mesh.surface_get_material(surface)
+				if bark!=null and "Bark" in bark.resource_name: return TRUNK.read(part.mesh,surface,Transform3D(Basis.IDENTITY,-foot)*part.global_transform)
+		return {}
+	var mesh: Mesh = meshes[int(entry.kind)]
+	for surface in mesh.get_surface_count():
+		var paint := mesh.surface_get_material(surface)
+		if paint!=null and "Bark" in paint.resource_name: return TRUNK.read(mesh,surface,Transform3D(Basis.IDENTITY,-foot)*global_transform*Transform3D(Basis(Vector3.UP,float(entry.yaw)).scaled(Vector3.ONE*float(entry.size)),entry.at))
+	return {}
 func tall(index: int) -> float:
 	var entry := records[index];var original := _original_tree(entry)
 	if original==null or int(entry.cycle)>0: return (meshes[int(entry.kind)] as Mesh).get_aabb().end.y*float(entry.size)

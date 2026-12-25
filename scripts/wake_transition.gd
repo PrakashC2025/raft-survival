@@ -92,24 +92,24 @@ func _message() -> String:
 
 ## Share of the preparation that is done, for the bar.
 func _prepared() -> float:
-	if not is_instance_valid(_player): return 0.1
-	var done := 0.25
-	if _player.get("restoration_complete") != false: done += 0.2
+	if not is_instance_valid(_player): return 0.05
+	var done := 0.10
+	if _player.get("restoration_complete") != false: done += 0.10
 	var land := 0
 	for setup in _setups:
 		if not is_instance_valid(setup) or setup.get("setup_complete") == true: land += 1
 	done += 0.2 * (float(land) / _setups.size() if not _setups.is_empty() else 1.0)
-	if _hands_ready(): done += 0.1
-	if _recipes_ready(): done += 0.1
-	if _look!=null: done += 0.15 * (_look.done if is_instance_valid(_look) else 1.0)
+	if _hands_ready(): done += 0.05
+	if _recipes_ready(): done += 0.05
+	if _look!=null or _looked: done += 0.5 * (_look.done if is_instance_valid(_look) else 1.0)
 	return done
 
 func _process(delta: float) -> void:
 	if not _revealing:
-		_status.text = _message()
 		# Creep a little between steps: a still bar reads as a frozen phone.
 		_shown = maxf(_shown + minf(delta, 0.25) * 0.004, move_toward(_shown, _prepared(), minf(delta, 0.25) * 0.5))
 		_bar.value = minf(_shown, 0.99) * 100
+		_status.text = "%s   %d%%" % [_message(), int(_bar.value)]
 	if _player == null:
 		_player = get_tree().get_first_node_in_group("player")
 		if _player == null: return
@@ -121,6 +121,8 @@ func _process(delta: float) -> void:
 		_input_enabled = _player.is_processing_input()
 		_unhandled_enabled = _player.is_processing_unhandled_input()
 		_player.set_physics_process(false)
+		# Nothing of the world is drawn until first_look.gd shows it bit by bit.
+		if DisplayServer.get_name() != "headless": get_viewport().disable_3d = true
 		_player.set_process(false)
 		_player.set_process_input(false)
 		_player.set_process_unhandled_input(false)
@@ -176,6 +178,7 @@ var _look: Node3D
 var _looked := false
 func _drawn() -> bool:
 	if _looked: return true
+	if DisplayServer.get_name()!="headless" and _look==null and (Time.get_ticks_msec()-_met_player)/1000.0>comfort_wait*3.0: get_viewport().disable_3d = false
 	if DisplayServer.get_name()=="headless": _looked = true;return true
 	if _look==null:
 		# The sea bed is finished a little after the land; it belongs in the look.
@@ -211,6 +214,7 @@ func _world_ready() -> bool:
 	return waited > comfort_wait or (_hands_ready() and _recipes_ready())
 
 func _release_player() -> void:
+	if is_inside_tree(): get_viewport().disable_3d = false
 	if not _holding: return
 	_holding = false
 	if is_instance_valid(_player):
@@ -229,6 +233,7 @@ func _release_player() -> void:
 		Stats.enabled = _stats_enabled
 
 func _exit_tree() -> void:
+	get_tree().root.disable_3d = false
 	WORK.covered = false
 	_release_player()
 	if is_instance_valid(_waves): _waves.stop()

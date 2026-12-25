@@ -114,7 +114,7 @@ static func strike(tree: SceneTree, a: Vector3, b: Vector3, push: Vector3, radiu
 		var at: Vector3 = crown.spot(index);crown.drop(index,push)
 		var player := tree.get_first_node_in_group("player")
 		if player!=null:
-			player.call("play_world_sfx",preload("res://audio/pickup_rustle.ogg"),-4.0,at)
+			player.call("play_world_sfx",preload("res://audio/pickup_rustle.ogg"),-14.0,at)
 			var director: Node = player.get_node_or_null("RobotDirector")
 			if director!=null: director.effects.surfaces.leaves(at,7,Color(.20,.36,.12),.5)
 		return true

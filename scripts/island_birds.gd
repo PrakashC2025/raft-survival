@@ -30,10 +30,11 @@ func _ready() -> void:
 	if _destinations.is_empty(): _destinations.append(global_position+Vector3(180,0,-130))
 	_call_audio = AudioStreamPlayer3D.new()
 	_call_audio.name = "GullCall"
-	_call_audio.unit_size = 14.0
-	_call_audio.max_distance = 95.0
-	_call_audio.volume_db = -9.0
-	_call_timer = randf_range(3.0, 9.0)
+	_call_audio.unit_size = 4.0
+	_call_audio.attenuation_filter_cutoff_hz = 4000.0;_call_audio.attenuation_filter_db = -30.0
+	_call_audio.max_distance = 60.0
+	_call_audio.volume_db = -14.0
+	_call_timer = randf_range(12.0, 40.0)
 	for i in range(bird_count):
 		var bird := Node3D.new()
 		bird.name = "IslandBird_%02d" % i
@@ -180,7 +181,7 @@ func _update_calls(delta: float) -> void:
 	_call_timer -= delta
 	if _call_timer > 0.0 or _call_audio == null or not _call_audio.is_inside_tree():
 		return
-	_call_timer = randf_range(7.0, 16.0)
+	_call_timer = randf_range(28.0, 70.0)
 	var flying: Array[Node3D] = []
 	for data in _birds:
 		var bird := data["root"] as Node3D

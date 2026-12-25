@@ -112,7 +112,8 @@ func burst(kind: String, hit: Dictionary, at: Vector3, size: float) -> void:
 			var cloud := _steam[_next_steam];_next_steam = (_next_steam+1)%_steam.size()
 			cloud.global_position = at+Vector3.UP*.4;cloud.emission_sphere_radius = .7*size;cloud.restart()
 			effects.flare_light(at+Vector3.DOWN*.8,Color(.3,.85,1),9.0*size,.6)
-			_hurt(at,2.6*size,30.0*size)
+			_hurt(at+Vector3.DOWN*1.2,3.2*size,60.0*size)
+			_stun_fish(at,2.6+1.6*size)
 		"ground":
 			effects.surfaces.pit(at,normal,1.5*size)
 			effects.explosion(at+normal*.5,1.9*size)
@@ -125,6 +126,7 @@ func burst(kind: String, hit: Dictionary, at: Vector3, size: float) -> void:
 		"wood":
 			effects.explosion(at,.95*size)
 			ignite(at+normal*.05,.6)
+			_pit_below(hit,at,size)
 			effects.scorch(at,normal,hit.collider,2.2*size)
 		"stone":
 			effects.sparks(at,normal,24,Color(1,.72,.35))
@@ -140,6 +142,73 @@ func burst(kind: String, hit: Dictionary, at: Vector3, size: float) -> void:
 		"built":
 			effects.explosion(at+normal*.1,.6*size)
 			effects.scorch(at,normal,hit.collider,1.8*size)
+			_pit_below(hit,at,size)
+
+	_set_alight(at,1.3+1.0*size)
+	_singe_player(at,size)
+
+## A hit on a thing that stands on open ground breaks the ground beside it too.
+func _pit_below(hit: Dictionary, at: Vector3, size: float) -> void:
+	var guns := get_tree().get_first_node_in_group("player").get_node("Firearms")
+	var from := at+Vector3(hit.normal.x,0,hit.normal.z)*.25+Vector3.UP*.4
+	var skip: Array[RID] = []
+	var node := hit.get("collider") as Node
+	if node is CollisionObject3D and not node.is_in_group("island"): skip.append(node.get_rid())
+	var ground := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,from+Vector3.DOWN*1.9,1,skip))
+	if ground.is_empty() or not guns._is_sand(ground): return
+	if node!=null and node.is_in_group("campfire"):
+		burn_grass(ground.position,2.0*size);effects.scorch(ground.position,ground.normal,ground.collider,3.0*size);return
+	effects.surfaces.pit(ground.position,ground.normal,1.25*size)
+	burn_grass(ground.position,2.2*size)
+
+## Plasma is fire: bonfires and wall torches near the hit start to burn.
+func _set_alight(at: Vector3, radius: float) -> void:
+	for fire in get_tree().get_nodes_in_group("campfire"):
+		if fire is Node3D and fire.has_method("light_up") and fire.global_position.distance_to(at)<radius:
+			if not fire.burning: _tell("FIRE LIT BY PLASMA")
+			fire.light_up()
+	var cycle := preload("res://scripts/torch_cycle.gd")
+	for torch in get_tree().get_nodes_in_group("wall_torch"):
+		if not torch is Node3D or torch.get("burning")==true or torch.global_position.distance_to(at)>radius: continue
+		var player := get_tree().get_first_node_in_group("player")
+		torch.set("end_time",cycle.next_dawn(player));torch.set("fuel",cycle.seconds_left(player,torch.end_time));torch.set("burning",true)
+		if torch.has_method("_update_flame"): torch.call("_update_flame")
+
+func _tell(text: String) -> void:
+	var player := get_tree().get_first_node_in_group("player")
+	if player!=null: player.call("_hud_toast",text,1.8)
+
+## The blast reaches the survivor as well, a little, and never kills.
+func _singe_player(at: Vector3, size: float) -> void:
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	if player==null or not Stats.enabled: return
+	var near := 1.0-player.global_position.distance_to(at)/(2.4+1.5*size)
+	if near<=0.0: return
+	var pain := minf((2.0+7.0*near)*size*(.55 if player.get_node("ExoSuit").active() else 1.0),Stats.health-3.0)
+	if pain<.5: return
+	Stats.change_health(-pain)
+	_tell("TOO CLOSE TO THE BLAST")
+
+## A shot into the sea kills the fish around it; they come up and float.
+var _fish_wait := 0.0
+func _stun_fish(at: Vector3, radius: float) -> void:
+	var sea := get_tree().get_first_node_in_group("ocean")
+	var player := get_tree().get_first_node_in_group("player")
+	if sea==null or player==null or not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*.3,at+Vector3.DOWN*1.0,1)).is_empty(): return
+	var caught := 0
+	for group in ["surface_fish_school","underwater_shoal"]:
+		for school in get_tree().get_nodes_in_group(group):
+			while caught<3 and school.take_nearby(at+Vector3.DOWN*(0.0 if group=="surface_fish_school" else 1.5),radius): caught += 1
+	# Open water always has a fish somewhere under the hit, only not every second.
+	var now := Time.get_ticks_msec()/1000.0
+	if caught==0 and now>=_fish_wait: caught = 1
+	if caught==0: return
+	_fish_wait = now+3.0
+	for index in caught:
+		var way := Vector2.from_angle(randf()*TAU)*randf_range(.4,1.6)
+		var spot := at+Vector3(way.x,0,way.y)
+		get_tree().create_timer(.7+.35*index,false).timeout.connect(func() -> void:
+			if is_instance_valid(player): player.get_node("SurvivalServices").drop_items([{"item":"Fish","count":1}],spot,"Fish"))
 
 func _ground(at: Vector3) -> Vector3:
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*1.5,at+Vector3.DOWN*2.5,1))

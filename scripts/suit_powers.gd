@@ -14,8 +14,9 @@ const POWERS := {
 const COLOR := Color(.35,.80,1.0)      # the keel beam and the wrists
 const HOT := Color(1.0,.60,.26)        # palms, missiles, jets
 const BEAM_TIME := 1.0
-const BOLT_SPEED := 240.0             # a far shot is seen to travel
-const AT_ONCE := 25.0                # nearer than this it lands in the same instant
+const BOLT_SPEED := 150.0             # a far shot is seen to travel
+const BLOOM := .07                    # the fireball is at its brightest this long after the hit
+const AT_ONCE := 3.5                 # nearer than this it lands in the same instant
 const WET_REACH := 16.0              # the sea soaks plasma up
 var player: CharacterBody3D
 var suit: Node
@@ -84,6 +85,16 @@ func release() -> void: trigger = false
 
 func arm_weight(side: float) -> float:
 	return clampf(float(_arm[side])*5.0,0.0,1.0)
+## The left palm held out for a moment (lighting a fire), and its hot flash.
+func raise_palm(seconds: float) -> void: _arm[-1.0] = seconds+.25
+func spark(at: Vector3) -> void:
+	_kick[-1.0] = 1.0
+	var effects := _effects()
+	if effects==null: return
+	var from := palm(-1.0)
+	effects.tracer(from,at,Color(1.0,.34,.05,.85),.10,.16)
+	effects.flash_at(from,Color(1,.72,.38),.7);effects.sparks(at,Vector3.UP,12,Color(1,.8,.5));effects.flare_light(at,HOT,4.0,.25)
+	player.call("play_world_sfx",CONTACT.pick("blast"),-14.0,at)
 func recoil(side: float) -> float: return float(_kick[side])
 func charge() -> float:
 	var full := float(POWERS[chosen].wait)
@@ -245,8 +256,12 @@ func _land(shot: Dictionary, data: Dictionary) -> void:
 		if near<30.0 and not (shot.hit.is_empty() and not shot.get("wet",false)): player.get_node("RobotDirector").shake(.34*(1.0-near/40.0))
 	if shot.get("wet",false) or not shot.hit.is_empty(): player.call("play_world_sfx",CONTACT.pick("explosion"),-5.0,end)
 	if not shot.hit.is_empty() and is_instance_valid(shot.hit.collider):
-		strike(shot.hit.collider,float(data.damage),end,shot.hit.normal)
-		_burst(end,float(data.splash),float(data.damage)*.4,shot.hit.collider)
+		# First the blast is seen, then what it hit falls.
+		var struck := shot.hit.collider as Node;var normal: Vector3 = shot.hit.normal
+		await get_tree().create_timer(BLOOM,false,true).timeout
+		if not is_inside_tree(): return
+		if is_instance_valid(struck): strike(struck,float(data.damage),end,normal)
+		_burst(end,float(data.splash),float(data.damage)*.4,struck if is_instance_valid(struck) else null)
 
 ## A very slight buzz in the hands that hold the phone.
 func _tremble(milliseconds: int) -> void:

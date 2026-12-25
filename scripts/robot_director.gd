@@ -363,13 +363,36 @@ func _give(loot: Dictionary) -> void:
 			Inventory.notify_pickup(item,amount)
 		else: player.call("_spawn_item_pickup",item,amount,player.global_position+Vector3(0,.6,0)-player.global_basis.z)
 
+const WARNING := 45.0
+const READY := {"PLASMA":"GET READY: SUIT ON, PLASMA CHARGED","GUN":"GET READY: TAKE YOUR GUN, FIND COVER","SWORD":"GET READY: DRAW YOUR SWORD, FIND COVER","BOW":"GET READY: TAKE YOUR BOW OR SPEAR"}
+var _warned := false
+func _best_weapon() -> String:
+	if Inventory.has("Exo Suit",1): return "PLASMA"
+	for gun in ["Arc Cannon","Scrap Rifle","Salvage Pistol"]:
+		if Inventory.has(gun,1): return "GUN"
+	return "SWORD" if Inventory.has("Power Sword",1) else "BOW"
+
+## What main_task.gd shows: machines on their way, or the fight; {} otherwise.
+func threat() -> Dictionary:
+	if not is_instance_valid(player) or not get_tree().get_nodes_in_group("titan").is_empty(): return {}
+	var left := robots().size()
+	if left>0: return {"title":"DESTROY THE MACHINES","line":"%d LEFT · SHOOT, DODGE, USE COVER"%left}
+	if _warned and next_raid>0.0 and stand_down<=0.0: return {"title":"ARMED MACHINES IN %d s"%ceili(next_raid),"line":READY[_best_weapon()]}
+	return {}
+
 func _run_raids(delta: float) -> void:
 	if not _reached("THE DROWNED ISLANDS") or not str(_story().get("robot","")).is_empty(): return
 	if stand_down>0.0 or player.is_swimming or not robots().is_empty(): return
 	next_raid = maxf(0.0,next_raid-delta)
+	# NOVA hears them first: time to take a weapon.
+	if next_raid<=WARNING and next_raid>0.0 and not _warned and not _moonless() and not _hidden():
+		_warned = true
+		next_raid = maxf(next_raid,30.0)
+		if hud()!=null:
+			for entry in preload("res://scripts/story_radio.gd").THREAT[_best_weapon()]: hud().say(entry[0],entry[1])
 	if next_raid>0.0: return
-	if _moonless() or _hidden(): next_raid = 60.0;return
-	next_raid = randf_range(300.0,460.0)
+	if _moonless() or _hidden(): next_raid = 60.0;_warned = false;return
+	next_raid = randf_range(300.0,460.0);_warned = false
 	raid(3 if _reached("THE TRUTH") else 2 if _reached("REEF HUNTER") else 1)
 
 # ------------------------------------------------------------------ combat

@@ -32,10 +32,10 @@ func run() -> void:
 	var out: Vector3 = at-(rocks.get_parent().get_parent() as Node3D).global_position;out.y = 0
 	player.global_position = at+out.normalized()*7.0+Vector3.UP*4.0
 	await look(at+Vector3.UP*.45)
-	fire(powers);await frames(2)
+	fire(powers);await frames(14)
 	for unused in 3:
 		if shape.disabled: break
-		fire(powers);await frames(2)
+		fire(powers);await frames(14)
 	check(shape.disabled,"Plasma breaks a boulder up")
 	check(director.effects.rubble().lying()>=12,"It goes to pieces (%d)"%director.effects.rubble().lying())
 	check(pits.call()==0,"A stone never gets a sand crater")
@@ -58,7 +58,7 @@ func run() -> void:
 		var shot: Dictionary = guns.trace(guns.aim_ray(),220.0)
 		check(shot.hit.get("collider")==bird,"The shot meets the bird")
 		check(not guns._is_sand(shot.hit) and director.effects.plasma().surface(shot.hit,guns)=="flesh","A bird is not ground")
-		fire(powers);await frames(3)
+		fire(powers);await frames(16)
 		check(bird.get_meta("flock")._birds[int(bird.get_meta("bird_index"))].state!="flying","The bird falls")
 		check(pits.call()==0,"No crater in the sky")
 	# ---- a far animal
@@ -83,7 +83,7 @@ func run() -> void:
 		var ray := root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(spot+Vector3.UP*30,spot+Vector3.DOWN*5,3))
 		if ray.is_empty() or not guns._is_sand(ray) or ray.position.y<.8: continue
 		player.global_position = ray.position+Vector3(4,7,4);await look(ray.position)
-		fire(powers);await frames(3);found = pits.call()>0
+		fire(powers);await frames(16);found = pits.call()>0
 		if found: break
 	check(found,"Open sand still gets a crater")
 	print("PLASMA RANGE SMOKE: %d checks, %d failures"%[checks,failures]);quit(1 if failures else 0)

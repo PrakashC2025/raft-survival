@@ -75,7 +75,7 @@ static func draw(hud: Control, rect: Rect2, tall: float) -> void:
 	hud.draw_rect(Rect2(rect.position+Vector2(0,8),Vector2(3,rect.size.y-16)),GOLD)
 	var now := plan(hud)
 	if now.is_empty(): return
-	hud.call("_draw_text",str(now.title),rect.position+Vector2(12,20),13,GOLD)
+	hud.call("_draw_text","MAIN TASK · "+str(now.title),rect.position+Vector2(12,20),13,GOLD)
 	var y := 24.0
 	for row in _rows(hud,rect.size.x-24.0):
 		y += row[3]

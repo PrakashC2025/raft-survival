@@ -6,6 +6,7 @@ extends Node3D
 ## first turned to it, when a shot lit it, or on the first dive.
 signal finished
 const BATCH := 36
+const COPIES := 1<<18
 var longest := 25.0            # seconds; whatever is left is built during play
 const EXTRA := ["Skimmer","Stalker","Warden"]
 var player: Node3D
@@ -98,7 +99,11 @@ func run(owner_player: Node3D) -> void:
 	running = true
 	var began := Time.get_ticks_msec()
 	var back := get_viewport().get_camera_3d()
-	_camera = Camera3D.new();_camera.far = 400.0;_camera.fov = 70.0;add_child(_camera)
+	# Only the copies are drawn at first, a few at a time: the whole world in one
+	# picture made a phone build hundreds of drawing programs in a single frame,
+	# and the loading picture stood still for seconds.
+	get_viewport().disable_3d = false
+	_camera = Camera3D.new();_camera.far = 400.0;_camera.cull_mask = COPIES;_camera.fov = 70.0;add_child(_camera)
 	_holder = Node3D.new();_camera.add_child(_holder);_holder.position.z = -2.2
 	for index in 2:
 		var lamp := OmniLight3D.new();lamp.omni_range = 5.0;lamp.light_energy = 1.0;lamp.shadow_enabled = false;lamp.visible = false
@@ -122,27 +127,44 @@ func run(owner_player: Node3D) -> void:
 	var under := Vector3(stand.x+9.0,water-3.0,stand.z+9.0)
 	# [place, lamps]: the light count and the water each make their own program.
 	var passes := [[stand,0],[under,0],[under,1],[stand,1],[stand,2]]
-	var batches := ceili(things.size()/float(BATCH))
-	var step := 0
+	for thing in things:
+		if thing is VisualInstance3D: thing.layers = COPIES
+		for part in thing.find_children("*","VisualInstance3D",true,false): part.layers = COPIES
+	var group := 3;var last := Time.get_ticks_msec()
 	for pass_index in passes.size():
 		for index in 2: _lamps[index].visible = index<int(passes[pass_index][1])
-		for batch in maxi(batches,8):
+		var at := 0;var turn := 0
+		while at<things.size():
 			_camera.global_position = passes[pass_index][0]
-			_camera.rotation = Vector3(-.12,TAU*batch/maxi(batches,8),0)
+			_camera.rotation = Vector3(-.12,TAU*(turn%8)/8.0,0);turn += 1
 			for old in _holder.get_children(): _holder.remove_child(old)
-			for index in range(batch*BATCH,mini((batch+1)*BATCH,things.size())):
-				var thing := things[index]
-				var slot := index-batch*BATCH
+			for slot in mini(group,things.size()-at):
+				var thing := things[at+slot]
 				_holder.add_child(thing)
 				thing.position = Vector3((slot%9-4)*.26,(slot/9-1.5)*.26,0)
+			at += group
 			# Two frames: the shadow map of a new caster is drawn with the second.
 			for frame in 2:
 				await get_tree().process_frame
 				if not is_inside_tree(): return
-			step += 1
-			done = step/float(passes.size()*maxi(batches,8))
+			# As many at once as this phone draws without a visible stop.
+			var now := Time.get_ticks_msec();var took := now-last;last = now
+			group = maxi(1,group/2) if took>180 else (mini(BATCH,group*2) if took<80 else group)
+			done = .85*(pass_index+minf(1.0,at/float(things.size())))/float(passes.size())
 			if (Time.get_ticks_msec()-began)/1000.0>_limit(pass_index): break
 		if (Time.get_ticks_msec()-began)/1000.0>_limit(pass_index): break
+	for old in _holder.get_children(): _holder.remove_child(old)
+	# Then the real world, one direction after the other, over and under water.
+	_camera.fov = 45.0
+	for index in 2: _lamps[index].visible = false
+	for look in 16:
+		_camera.cull_mask = 0xFFFFF
+		_camera.global_position = passes[0 if look<8 else 1][0]
+		_camera.rotation = Vector3(-.12,TAU*look/8.0,0)
+		done = .85+.15*(look+1)/16.0
+		for frame in 2:
+			await get_tree().process_frame
+			if not is_inside_tree(): return
 	for thing in things: thing.free()
 	for made in _made: made.free()
 	_made.clear()

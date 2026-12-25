@@ -5,6 +5,8 @@ var pending: Dictionary = {}
 func _ready() -> void:
 	player=get_parent() as CharacterBody3D
 	process_mode=Node.PROCESS_MODE_ALWAYS
+## The suit's hot palm lights a fire at once: no stones, and rain does not matter.
+func _suited() -> bool:return player.get_node("ExoSuit").active()
 func busy() -> bool:return not pending.is_empty()
 func start(kind: String,target: Node3D=null) -> bool:
 	var service:=player.get_node("SurvivalServices")
@@ -29,22 +31,23 @@ func start(kind: String,target: Node3D=null) -> bool:
 		mount.local_transform=mount.support.global_transform.affine_inverse()*mount.transform
 		target=mount.support
 	if kind=="ignite_fire":
-		if not Inventory.has("Stone",2):player.call("_hud_toast","LIGHT FIRE · NEED 2 STONES (REUSABLE)");return false
+		if not _suited() and not Inventory.has("Stone",2):player.call("_hud_toast","LIGHT FIRE · NEED 2 STONES (REUSABLE)");return false
 		if target==null or not target.has_method("exposed_to_rain"):return false
-		if target.call("exposed_to_rain"):player.call("_hud_toast","FIRE IS WET · SHELTER IT FIRST");return false
+		if not _suited() and target.call("exposed_to_rain"):player.call("_hud_toast","FIRE IS WET · SHELTER IT FIRST");return false
 		if float(target.get("fuel"))<=0 and not Inventory.has("Wood",1):player.call("_hud_toast","LIGHT FIRE · NEED 1 WOOD FOR FUEL");return false
 	if kind=="torch_kindle":
 		var progress:=player.get_node("SurvivalProgression")
 		if not progress.is_held_lit() or not progress.kindle_target_ready(target):player.call("_hud_toast","AIM AT AN UNLIT BONFIRE, COOKING FIRE OR WALL TORCH");return false
 		if target.is_in_group("campfire") and float(target.get("fuel"))<=0 and not Inventory.has("Wood",1):player.call("_hud_toast","LIGHT FIRE · NEED 1 WOOD FOR FUEL");return false
 	if kind=="torch_light" and not player.get_node("SurvivalProgression").fire_source_ready(target):player.call("_hud_toast","AIM AT A LIT TORCH, BONFIRE OR COOKING SETUP");return false
-	var seconds:=2.2 if kind=="ignite_fire" else (1.6 if kind=="torch_kindle" else (1.3 if kind in ["torch_light","torch_mount"] else 1.0))
+	var seconds:=(.9 if _suited() else 2.2) if kind=="ignite_fire" else (1.6 if kind=="torch_kindle" else (1.3 if kind in ["torch_light","torch_mount"] else 1.0))
 	pending={"kind":kind,"target":target,"item":str(player.active_item),"elapsed":0.0,"seconds":seconds,"committed":false,
 		"damage":Stats.damage_revision,"start":player.global_position,"raft":player.call("_get_raft_node")}
 	if not mount.is_empty(): pending.mount=mount
 	var raft:=pending.raft as Node3D
 	if raft!=null and player.global_position.distance_to(raft.global_position)>15:pending.raft=null;raft=null
 	if raft!=null:pending.start=raft.to_local(player.global_position)
+	if kind=="ignite_fire" and _suited():player.get_node("SuitPowers").raise_palm(seconds)
 	player.call("play_action",kind,seconds,target.global_position if is_instance_valid(target) else player.global_position)
 	return true
 func cancel() -> void:
@@ -70,7 +73,7 @@ func _process(delta: float) -> void:
 		var target: Variant=pending.target
 		if target!=null and (not is_instance_valid(target) or target.is_queued_for_deletion() or not target.is_inside_tree() or player.global_position.distance_to(target.global_position)>(4.2 if pending.kind=="torch_mount" else 3.5)):
 			cancel();return
-		if pending.kind in ["ignite_fire","torch_light","torch_kindle"] and (target==null or target.call("exposed_to_rain")):
+		if pending.kind in ["ignite_fire","torch_light","torch_kindle"] and (target==null or (target.call("exposed_to_rain") and not (pending.kind=="ignite_fire" and _suited()))):
 			cancel();return
 	pending.elapsed+=delta
 	if not pending.committed and pending.elapsed>=pending.seconds*.70:
@@ -83,15 +86,18 @@ func _commit() -> bool:
 	var progress:=player.get_node("SurvivalProgression")
 	match str(pending.kind):
 		"ignite_fire":
-			if not Inventory.has("Stone",2) or target==null or target.call("exposed_to_rain"):return false
+			if target==null or (not _suited() and (not Inventory.has("Stone",2) or target.call("exposed_to_rain"))):return false
 			if float(target.get("fuel"))<=0:
 				if not Inventory.try_exchange({"Wood":1},{}):return false
 				target.set("fuel",90.0)
 			target.set("burning",true)
+			if _suited():
+				if target.has_method("light_up"):target.call("light_up")
+				player.get_node("SuitPowers").spark(target.global_position+Vector3.UP*.2)
 			if target.is_in_group("wall_torch"):
 				target.set("end_time",preload("res://scripts/torch_cycle.gd").next_dawn(player))
 				target.set("fuel",preload("res://scripts/torch_cycle.gd").seconds_left(player,target.end_time))
-			player.call("_hud_toast","FIRE LIT · STONES KEPT")
+			player.call("_hud_toast","FIRE LIT WITH YOUR SUIT" if _suited() else "FIRE LIT · STONES KEPT")
 		"torch_kindle":
 			# A burning stick lights the fire it is held to, like real kindling: no stones.
 			if target==null or not progress.is_held_lit() or not progress.kindle_target_ready(target):return false

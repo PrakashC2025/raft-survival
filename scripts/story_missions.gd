@@ -190,8 +190,13 @@ func _speak(chapter: String) -> void:
 	var lines: Array = radio.START.get(chapter,[])
 	if chapter=="THE LAST TIDE" or chapter=="LEGEND OF THE DROWNED SEA":lines=radio.ENDINGS["free" if path()=="free" else "erase"][chapter]
 	for entry in lines:overlay.say(entry[0],entry[1])
+	if lines.any(func(entry: Array) -> bool:return entry[0]=="NOVA"):_nova_shows.call_deferred()
 	var cinema := player.get_node_or_null("Cinematics")
 	if cinema != null:cinema.chapter(chapter)
+
+func _nova_shows() -> void:
+	var pointer := player.get_node_or_null("CanvasLayer/NovaPointer")
+	if pointer != null:pointer.follow("story")
 
 ## The decision at the terminal: "free" teaches AEON, "erase" destroys it.
 ## Saves from before the choice existed read as "erase", the older ending.

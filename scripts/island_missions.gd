@@ -92,6 +92,8 @@ func _land() -> Node: return player.get_node("LandBuilder")
 func _hud() -> Node: return player.get_node_or_null("CanvasLayer/CombatHUD")
 func _say(text: String) -> void:
 	if _hud()!=null: _hud().say("NOVA",text)
+	var pointer := player.get_node_or_null("CanvasLayer/NovaPointer")
+	if pointer!=null and state!="idle": pointer.follow.call_deferred("side")
 func _warn(title: String, sub: String) -> void:
 	if _hud()!=null: _hud().warn(title,sub)
 func _sound(bank: String, level: float = -8.0, at: Vector3 = Vector3.INF) -> void:

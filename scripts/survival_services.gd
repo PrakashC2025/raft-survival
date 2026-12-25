@@ -81,7 +81,7 @@ func use_item(item: String) -> bool:
 		if Stats.health>=Stats.MAX_VALUE:return false
 		_start_action("medkit",1.5,item)
 		player.call("play_action","bandage",1.5)
-		player.call("play_world_sfx",preload("res://audio/pickup_rustle.ogg"),-14.0)
+		player.call("play_world_sfx",preload("res://audio/pickup_rustle.ogg"),-20.0)
 		return true
 	if item in ["Can","Tumbler"]:
 		var at:=ocean_point()

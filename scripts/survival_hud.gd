@@ -1581,6 +1581,10 @@ func _draw_tab_caption(rect: Rect2, title: String, subtitle: String) -> void:
 	_draw_text(subtitle, Vector2(x, rect.position.y + rect.size.y * 0.76), int(clampf(rect.size.y * 0.19, 7.0, 9.0)), Color(0.70, 0.80, 0.74))
 
 
+func map_player_centre() -> Vector2:
+	var actor:=_get_player();var raft:=_get_raft()
+	if actor==null or raft==null:return _map_center
+	return _map_center+Vector2(actor.global_position.x-raft.global_position.x,actor.global_position.z-raft.global_position.z)/maxf(_map_range,1)*_map_plot_radius
 func map_player_arrow() -> PackedVector2Array:
 	var actor:=_get_player()
 	var raft:=_get_raft()
@@ -1732,6 +1736,11 @@ func _draw_map_overlay() -> void:
 		_draw_text(label_text, Vector2(label_x, label_y), label_fs, Color(0.93, 0.96, 0.86, 0.95))
 
 	MISSION_PANEL.mark_raft(self)
+	var nova:=_get_player().get_node_or_null("CanvasLayer/NovaPointer") if _get_player()!=null else null
+	if nova!=null and nova.following():
+		var chart_from:=map_player_centre()
+		var ship:=_get_raft();var zero:Vector3=ship.global_position if ship!=null else Vector3.ZERO
+		nova.draw_on_map(self,chart_from,_map_center+Vector2(nova.target.x-zero.x,nova.target.z-zero.z)/maxf(_map_range,1)*_map_plot_radius,_map_area_rect)
 	# Current raft marker stays at chart center as the world origin.
 	draw_circle(_map_center, 12.0, Color(0.26, 0.86, 0.95, 0.2))
 	draw_arc(_map_center, 10.0, 0.0, TAU, 28, Color(0.45, 0.92, 1.0, 0.96), 2.0, true)

@@ -54,11 +54,33 @@ func shape() -> Dictionary: return tree.call("climb_shape") if is_instance_valid
 
 ## The tree the survivor stands at and looks at, if it can be climbed now.
 func candidate() -> Node3D:
-	if active or player.is_swimming or bool(player.build_mode) or not is_instance_valid(player.aim_collider) or not player.aim_valid: return null
-	var found := _trunk(player.aim_collider)
+	if active or player.is_swimming or bool(player.build_mode): return null
+	var found := _trunk(player.aim_collider) if is_instance_valid(player.aim_collider) and player.aim_valid else null
+	if found==null or (found.call("climb_shape") as Dictionary).is_empty(): return _beside()
 	if found==null or (found.call("climb_shape") as Dictionary).is_empty(): return null
 	var away := found.global_position-player.global_position
-	return found if Vector2(away.x,away.z).length()<1.9 and absf(away.y+.9)<1.2 else null
+	if absf(away.y+.9)>1.6: return _beside()
+	var reach := Vector2(player.aim_point.x-player.global_position.x,player.aim_point.z-player.global_position.z).length()
+	return found if minf(reach,Vector2(away.x,away.z).length())<2.0 else null
+
+## The crosshair may slip past a leaning palm: the trunk an arm's length in front
+## counts as well. Looked for five times a second.
+var _found: Node3D
+var _look_at := -1000
+func _beside() -> Node3D:
+	var now := Time.get_ticks_msec()
+	if now-_look_at>=200 or not is_instance_valid(_found):
+		if now-_look_at<200: return null
+		_look_at = now;_found = null
+		var ahead := -player.global_basis.z;ahead.y = 0;ahead = ahead.normalized()
+		var ball := SphereShape3D.new();ball.radius = .75
+		var query := PhysicsShapeQueryParameters3D.new();query.shape = ball;query.collision_mask = 3
+		query.transform = Transform3D(Basis.IDENTITY,player.global_position+ahead*.75+Vector3.UP*.2);query.exclude = [player.get_rid()]
+		for touch in player.get_world_3d().direct_space_state.intersect_shape(query,8):
+			var near := _trunk(touch.collider)
+			if near==null or absf(near.global_position.y-player.global_position.y+.9)>1.6 or (near.call("climb_shape") as Dictionary).is_empty(): continue
+			_found = near;break
+	return _found
 
 func can_start() -> bool: return candidate()!=null and not is_instance_valid(player.get("boat_vehicle"))
 
@@ -96,7 +118,8 @@ func core(y: float) -> Vector3:
 	for index in line.size()-1:
 		if y<=line[index+1].y or index==line.size()-2:
 			var a: Vector3 = line[index];var b: Vector3 = line[index+1]
-			return tree.global_transform*(a+(b-a)*((y-a.y)/maxf(.01,b.y-a.y)))
+			var spot := a+(b-a)*((y-a.y)/maxf(.01,b.y-a.y))
+			return tree.global_position+spot if shape().get("metres",false) else tree.global_transform*spot
 	return tree.global_position+Vector3.UP*y
 
 # ------------------------------------------------------------------ climbing
@@ -216,14 +239,14 @@ func use() -> void:
 		if held[0]==tree: tree.call("take_fruit",held[1]);return
 		var at: Vector3 = held[0].spot(held[1])
 		if not held[0].pick(held[1]): player.call("_hud_toast","BAG FULL");return
-		player.call("play_action","pick",.5,at);player.call("play_world_sfx",preload("res://audio/pickup_rustle.ogg"),-9.0,at)
+		player.call("play_action","pick",.5,at);player.call("play_world_sfx",preload("res://audio/pickup_rustle.ogg"),-18.0,at)
 		player.call("_queue_save")
 	elif caption()=="SHAKE BRANCH" and _shake_wait<=0.0:
 		_shake_wait = 1.1
 		tree.call("shake_tree",0.0,player.global_position)
 		var director := player.get_node_or_null("RobotDirector")
 		if director!=null: director.effects.surfaces.leaves(player.global_position+Vector3.UP*1.4,14,Color(.20,.36,.12),1.2)
-		player.call("play_world_sfx",preload("res://audio/pickup_rustle.ogg"),-3.0)
+		player.call("play_world_sfx",preload("res://audio/pickup_rustle.ogg"),-12.0)
 		if crown().shake(.55)==0: player.call("_hud_toast","NOTHING RIPE CAME LOOSE")
 
 # --------------------------------------------------------------------- stone

@@ -78,9 +78,29 @@ func _place(pit: Dictionary, at: Vector3, normal: Vector3) -> void:
 	var node := pit.node as Node3D
 	var side := normal.cross(Vector3.FORWARD if absf(normal.z)<.9 else Vector3.RIGHT).normalized()
 	node.global_transform = Transform3D(Basis(side,normal,side.cross(normal)).scaled_local(Vector3.ONE*float(pit.size)),at)
+	_follow(pit)
 	node.visible = true
 	_show(pit)
 	set_process(true)
+
+const WAYS := 8
+## Bends the rim over the real ground, so no slope or bump can bury the pit.
+func _follow(pit: Dictionary) -> void:
+	if not is_inside_tree(): return
+	var node := pit.node as Node3D
+	var near := PackedFloat32Array();var far := PackedFloat32Array()
+	var space := get_world_3d().direct_space_state
+	var up := node.global_basis.y.normalized();var size := float(pit.size)
+	for ring in [[.62,near],[1.0,far]]:
+		for index in WAYS:
+			var way := Vector2.from_angle(TAU*index/WAYS)*float(ring[0])
+			var at: Vector3 = node.to_global(Vector3(way.x,0,way.y))
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at+up*.9,at-up*1.2,1))
+			var lift := 0.0
+			if not hit.is_empty() and not (hit.collider as Node).is_in_group("build_surface"): lift = clampf(((hit.position as Vector3)-at).dot(up)/size,-.6,.6)
+			ring[1].append(lift)
+	(pit.paint as ShaderMaterial).set_shader_parameter("near",near)
+	(pit.paint as ShaderMaterial).set_shader_parameter("far",far)
 
 func _show(pit: Dictionary) -> void:
 	var paint := pit.paint as ShaderMaterial

@@ -61,6 +61,7 @@ func _play(beat: String, progress: Node) -> void:
 	progress.events["first:"+beat] = 1
 	if beat=="salvage": progress.events["first:hello"] = 1   # already knows
 	for line in RADIO.FIRST[beat]: player.get_node("CanvasLayer/CombatHUD").say(line[0],line[1])
+	if player.has_node("CanvasLayer/NovaPointer"): player.get_node("CanvasLayer/NovaPointer").follow("story")
 	player.call("_queue_save")
 
 func _bring(beat: String) -> bool:

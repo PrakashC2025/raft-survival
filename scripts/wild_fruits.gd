@@ -137,7 +137,7 @@ func interact_survival(actor: Node3D) -> void:
 	ripe = false;_wait = REGROW;_fruit.visible = false;set_process(true)
 	remove_from_group("story_glint")
 	actor.call("play_action","pick",.8,global_position+Vector3.UP*1.2)
-	actor.call("play_world_sfx",preload("res://audio/pickup_rustle.ogg"),-8.0,global_position+Vector3.UP)
+	actor.call("play_world_sfx",preload("res://audio/pickup_rustle.ogg"),-17.0,global_position+Vector3.UP)
 	actor.call("_queue_save")
 
 func _process(delta: float) -> void:

@@ -80,7 +80,16 @@ func exposed_to_rain() -> bool:
 	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 8.0, 1, [get_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
+## Set alight by something hot (a plasma hit): no stones, and rain cannot put it
+## out while it is still that hot.
+var _hot := 0.0
+func light_up(hot_for: float=40.0) -> void:
+	if _preview:return
+	fuel=maxf(fuel,120.0);burning=true;_hot=maxf(_hot,hot_for)
+func stays_dry() -> bool:return _hot>0.0
+
 func extinguish() -> void:
+	_hot=0.0
 	burning=false
 	if is_instance_valid(_flames):_flames.hide()
 	if is_instance_valid(_light):_light.hide()
@@ -116,7 +125,8 @@ func _process(delta: float) -> void:
 	_seconds += delta
 	if _seconds >= 1.0:
 		_seconds = 0.0
-		if exposed_to_rain():
+		_hot=maxf(0.0,_hot-1.0)
+		if _hot<=0.0 and exposed_to_rain():
 			burning = false
 	if burning and fuel > 0.0:
 		fuel = maxf(0, fuel - delta)

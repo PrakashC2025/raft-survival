@@ -265,6 +265,7 @@ func scoop(at: Vector3, normal: Vector3, step: float) -> Dictionary:
 		pits = preload("res://scripts/blast_craters.gd").new()
 		add_child(pits)
 	var hole: Dictionary = pits.dig_on(at,normal,step)
+	for garden in get_tree().get_nodes_in_group("island_wild_plants"): garden.mow(at,.7+float(hole.get("size",.3)))
 	sand(at,normal,500.0,pits.SAND if at.y<1.7 else pits.EARTH,false)
 	return hole
 

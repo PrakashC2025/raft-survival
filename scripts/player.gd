@@ -325,6 +325,9 @@ func _ready() -> void:
 	var dive_kit:=preload("res://scripts/dive_kit.gd").new();dive_kit.name="DiveKit";add_child(dive_kit)
 	var combat_hud:=preload("res://scripts/combat_hud.gd").new();combat_hud.name="CombatHUD";$CanvasLayer.add_child(preload("res://scripts/weapon_wheel.gd").new());$CanvasLayer.add_child(combat_hud);$CanvasLayer.move_child(combat_hud,0)
 	var lens:=preload("res://scripts/nova_lens.gd").new();lens.name="NovaLens";$CanvasLayer.add_child(lens);$CanvasLayer.move_child(lens,0)
+	var assist:=preload("res://scripts/aim_assist.gd").new();assist.player=self;add_child(assist)
+	var task:=preload("res://scripts/main_task.gd").new();task.player=self;$CanvasLayer.add_child(task);$CanvasLayer.move_child(task,0)
+	var pointer:=preload("res://scripts/nova_pointer.gd").new();pointer.player=self;pointer.name="NovaPointer";$CanvasLayer.add_child(pointer);$CanvasLayer.move_child(pointer,0)
 	var director:=preload("res://scripts/robot_director.gd").new();director.name="RobotDirector";add_child(director)
 	var tapes:=preload("res://scripts/recordings.gd").new();tapes.name="Recordings";tapes.player=self;add_child(tapes);tapes.restore_state(Inventory.loaded_meta.get("recordings",{}))
 	$CanvasLayer.add_child(preload("res://scripts/nova_panel.gd").new())
@@ -774,6 +777,7 @@ func _play_footfall(sprinting: bool) -> void:
 	var in_suit: bool=_footstep_surface!="water" and get_node("ExoSuit").active()
 	if in_suit:_footstep_audio.stream=CONTACT_AUDIO.pick("step_suit")
 	if in_suit or _footstep_surface=="wood":level-=4.0
+	elif _footstep_surface in ["grass","leaves","soil"]:level-=5.0      # plants only whisper
 	_footstep_audio.volume_db=level+randf_range(-2.5,0.0)
 	_footstep_audio.pitch_scale=randf_range(.96,1.06) if sprinting else randf_range(.86,.97)
 	_footstep_audio.play()
@@ -909,7 +913,9 @@ func add_look_input(rel: Vector2, sens: float = MOUSE_SENSITIVITY) -> void:
 	if _equipment != null and _equipment.get("aiming"):
 		sens *= 0.55
 	if get_node("PortableElectronics").zoomed:sens*=clampf(camera.fov/75.0,.04,1.0)
-	_look_remaining += -rel * sens
+	var turned := rel*sens
+	var assist := get_node_or_null("AimAssist")
+	_look_remaining += -turned*(float(assist.pace(turned.length())) if assist!=null else 1.0)
 	if not GameSettings.smooth_look:_advance_look(0.0)
 
 func reset_look_input() -> void:
@@ -1454,6 +1460,7 @@ func _handle_pickup() -> void:
 	if get_node("SurvivorMoves").carrying():get_node("SurvivorMoves").put_down();return
 	if get_node("RobotDirector").finish():return
 	if not _rider.caption().is_empty() or _rider.active:_rider.use();return
+	if unlit_fire()!=null:unlit_fire().call("interact_survival",self);return
 	if _climber.active or not _climber.in_reach().is_empty():_climber.use();return
 	if get_node("IslandMissions").use():return
 	var salvage_target:=get_node("OceanSalvage").aimed_cache() as StaticBody3D
@@ -3048,6 +3055,22 @@ func _update_hand_sway(_delta: float) -> void:
 ##   - any debris within the nearby pickup range (the "reach out and grab it"
 ##     case — in real life you only take debris that is within your pickable
 ##     range, and the E key collects those even without precise aiming).
+## The unlit bonfire looked at, or the one right in front of the feet. It can be
+## lit whatever the hands hold: sword, gun or nothing, with the suit or without.
+func unlit_fire() -> Node3D:
+	if build_mode or is_swimming or _climber.active or is_instance_valid(boat_vehicle):return null
+	if active_item=="Burning Torch" and get_node("SurvivalProgression").is_held_lit():return null
+	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE:
+		if aim_collider.is_in_group("campfire"):return aim_collider as Node3D if _fire_is_out(aim_collider) else null
+		if not _is_sand_surface_hit():return null
+	var look:=-(camera as Camera3D).global_basis.z
+	for fire in get_tree().get_nodes_in_group("campfire"):
+		if not fire is Node3D or not _fire_is_out(fire) or global_position.distance_to(fire.global_position)>2.9:continue
+		if look.dot(camera.global_position.direction_to(fire.global_position+Vector3.UP*.15))>.9:return fire
+	return null
+func _fire_is_out(fire: Node) -> bool:return not bool(fire.get("burning")) or float(fire.get("fuel"))<=0.0
+
+
 func interaction_caption() -> String:
 	var machines := get_node_or_null("RobotDirector")
 	if machines != null and machines.call("finishable") != null:
@@ -3055,6 +3078,7 @@ func interaction_caption() -> String:
 	if not _rider.caption().is_empty():return _rider.caption()
 	if is_instance_valid(get_node("HuntingCargo").held):return "PLACE / LOAD"
 	if get_node("SurvivorMoves").carrying():return "PUT LOG DOWN"
+	if unlit_fire()!=null:return "LIGHT FIRE"
 	if _climber.active or not _climber.in_reach().is_empty():return _climber.caption()
 	var side_caption:=str(get_node("IslandMissions").caption())
 	if not side_caption.is_empty():return side_caption
@@ -3147,6 +3171,7 @@ func can_interact_now() -> bool:
 		return true
 	if not _rider.caption().is_empty():return true
 	if is_instance_valid(get_node("HuntingCargo").held) or get_node("SurvivorMoves").carrying():return true
+	if unlit_fire()!=null:return true
 	if _climber.active:return _climber.caption()!=""
 	if not _climber.in_reach().is_empty() or _climber.can_throw():return true
 	if not str(get_node("IslandMissions").caption()).is_empty():return true

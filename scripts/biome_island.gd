@@ -158,7 +158,7 @@ func _resources() -> void:
 		var visual := Node3D.new();visual.name="ResourceVisual";node.add_child(visual);node.visual=visual
 		var shape := CollisionShape3D.new()
 		if tree:
-			var trunk := ART.cylinder(visual,Vector3(0,2.1,0),.13,4.2,preload("res://scripts/survival_tool_visual.gd").material("wood"));trunk.name="SpruceTrunk";trunk.visibility_range_end=240
+			var trunk := ART.cylinder(visual,Vector3(0,2.1,0),.13,4.2,preload("res://scripts/survival_tool_visual.gd").material("wood"));trunk.name="SpruceTrunk";node.climb={"radius":.14,"fork":9.0,"top":2.9};trunk.visibility_range_end=240
 			var needles:=ART.part(visual,_pine(),Vector3.ZERO,_pine_material,"SnowyNeedles")
 			needles.visibility_range_end=160;needles.visibility_range_end_margin=15;needles.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var capsule := CylinderShape3D.new();capsule.radius=.22;capsule.height=4.5;shape.shape=capsule;shape.position.y=2.25

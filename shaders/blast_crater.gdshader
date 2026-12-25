@@ -7,6 +7,9 @@ uniform float open : hint_range(0.0, 1.0) = 1.0;
 uniform float hot : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 soil : source_color = vec3(0.34, 0.25, 0.17);
 const float PIT = 0.66;
+// Height of the real ground round the pit, in eight directions, in pit sizes.
+uniform float near[8];
+uniform float far[8];
 varying vec3 spot;
 varying vec3 eye;
 
@@ -18,7 +21,21 @@ float clods(vec2 p) {
 void vertex() {
 	VERTEX.y *= mix(0.12, 1.0, open);
 	spot = VERTEX;
+	float r = length(VERTEX.xz);
+	float turn = fract(atan(VERTEX.z, VERTEX.x) / 6.2831853) * 8.0;
+	int from = int(turn) % 8;
+	int to = (from + 1) % 8;
+	float part = fract(turn);
+	float inner = mix(near[from], near[to], part);
+	float outer = mix(far[from], far[to], part);
+	VERTEX.y += r < 0.62 ? inner * r / 0.62 : mix(inner, outer, (r - 0.62) / 0.38);
 	eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
+	// The same place on the screen, only a little nearer: small bumps and short
+	// grass roots between the measured points cannot cover it.
+	vec4 seen = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	float away = length(seen.xyz);
+	seen.xyz *= 1.0 - min(0.16, away * 0.2) / max(away, 0.01);
+	POSITION = PROJECTION_MATRIX * seen;
 }
 void fragment() {
 	vec2 at = spot.xz;

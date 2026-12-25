@@ -217,3 +217,12 @@ static func next_voice(progress: Node) -> Array:
 			progress.events["air:%d"%index] = 1
 			return AIR[index]
 	return []
+
+## Armed machines are on their way: said about 45 seconds before they arrive, by
+## what the survivor should have in hand (robot_director.gd, main_task.gd).
+const THREAT := {
+	"PLASMA": [["NOVA","Warning. Armed machines are coming for us. Charge your suit and get your plasma ready."]],
+	"GUN": [["NOVA","Warning. Armed machines are coming for us. Take your gun in hand and find cover."]],
+	"SWORD": [["NOVA","Warning. Armed machines are coming for us. Draw your sword and stay close to cover."]],
+	"BOW": [["NOVA","Warning. Armed machines are coming for us. Take your bow or spear and find cover."]],
+}

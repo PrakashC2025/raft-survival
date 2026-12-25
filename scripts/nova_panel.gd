@@ -137,7 +137,7 @@ func show_answer(answer: Dictionary) -> void:
 
 func choose(what: String) -> void:
 	match what:
-		"next": show_answer(ADVICE.next_step(player))
+		"next": show_answer(ADVICE.next_step(player));player.get_node("CanvasLayer/NovaPointer").follow("story")
 		"food": show_answer(ADVICE.food(player))
 		"missing": show_answer(ADVICE.missing(player))
 		"what": show_answer(ADVICE.what(player))

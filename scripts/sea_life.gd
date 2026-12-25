@@ -71,8 +71,9 @@ var _settle_wait := 3.0
 func _ready() -> void:
 	name = "SeaLife";add_to_group("sea_life")
 	for label in ["Voice","Calls","Splashes"]:
-		var voice := AudioStreamPlayer3D.new();voice.name = label;voice.unit_size = 14.0;voice.max_distance = 170.0
-		voice.attenuation_filter_cutoff_hz = 20500.0;add_child(voice)
+		var voice := AudioStreamPlayer3D.new();voice.name = label;voice.unit_size = 4.5;voice.max_distance = 75.0
+		# Far sounds are quieter and duller, as over real water.
+		voice.attenuation_filter_cutoff_hz = 4200.0;voice.attenuation_filter_db = -30.0;add_child(voice)
 		set("_"+label.to_lower(),voice)
 
 ## Built behind the loading picture, so nothing is made during play.
@@ -139,7 +140,7 @@ func call_pod(from: Vector3 = Vector3.INF) -> bool:
 			_pod_left = randf_range(60,95);_play_wait = 3.0
 			for one in pod:
 				one.at = _pod_at+one.slot;one.vel = _pod_way*5.0;one.air = false;one.node.visible = true
-			_say_voice(_calls,VOICES.dolphin.pick_random(),_pod_at,-4.0)
+			_say_voice(_calls,VOICES.dolphin.pick_random(),_pod_at,-9.0)
 			if not _told.has("pod"): _told["pod"] = true;_nova("Dolphins! They came to look at us. Stay still and they may play.")
 			return true
 	_pod_wait = 20.0
@@ -165,7 +166,8 @@ func _run_pod(delta: float) -> void:
 		_leap(pod.pick_random())
 		if randf()<.4:
 			var second: Dictionary = pod.pick_random();if not second.air: second.leap = .25+randf()*.3
-		if randf()<.6: _say_voice(_calls,VOICES.dolphin.pick_random(),_pod_at,-5.0)
+		if randf()<.3: _say_voice(_calls,VOICES.dolphin.pick_random(),_pod_at,-10.0)
+	if _calls.playing: _calls.global_position = _pod_at
 	var far := apart>70.0
 	for one in pod: _swim_dolphin(one,delta,far)
 	if _pod_left<=0.0 or apart>150.0:
@@ -226,7 +228,7 @@ func _swim_dolphin(one: Dictionary, delta: float, far: bool) -> void:
 func _break_surface(at: Vector3, velocity: Vector3, radius: float, loud: bool) -> void:
 	var effects := _effects()
 	if effects!=null and effects.surfaces!=null: effects.surfaces.splash(at,velocity*(1.2 if loud else .9),radius,false,2.6)
-	_say_voice(_splashes,preload("res://scripts/contact_audio.gd").pick_action("entry" if loud else "fish_splash"),at,-3.0 if loud else -9.0,1.12)
+	_say_voice(_splashes,preload("res://scripts/contact_audio.gd").pick_action("entry" if loud else "fish_splash"),at,-7.0 if loud else -13.0,1.12)
 
 # -------------------------------------------------------------------- events
 ## What can truly happen here, now; the one seen longest ago goes first.
@@ -533,6 +535,9 @@ func _sting(delta: float) -> void:
 
 func _say_voice(voice: AudioStreamPlayer3D, stream: AudioStream, at: Vector3, level: float, pitch: float = 1.0) -> void:
 	if stream==null: voice.stop();return
+	# A whale and the shaking sea bed carry far; everything else is a near sound.
+	var great: bool = stream==VOICES.whale or stream==VOICES.quake
+	voice.unit_size = 11.0 if great else 4.5;voice.max_distance = 170.0 if great else 75.0
 	voice.stream = stream;voice.global_position = at;voice.volume_db = level;voice.pitch_scale = pitch;voice.play()
 
 func _nova(text: String) -> void:

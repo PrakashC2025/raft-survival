@@ -105,7 +105,7 @@ func _process(delta: float) -> void:
 	var swell := sin(_elapsed * 0.48) * 0.7 + sin(_elapsed * 0.17 + 1.3) * 0.4
 	volume_db = lerpf(volume_db, OCEAN_LEVEL_DB + _shore_mix * 5.0 + swell - _under_mix * 5.0, smoothing)
 	_wind.volume_db = lerpf(_wind.volume_db, -32.0 + rain_amount * 5.0 - _under_mix * 20.0, smoothing)
-	var leaf_target := linear_to_db(maxf(_shore_mix * (1.0 - _under_mix) * 0.08, 0.0001))
+	var leaf_target := linear_to_db(maxf(_shore_mix * (1.0 - _under_mix) * 0.018, 0.0001))
 	_foliage.volume_db = lerpf(_foliage.volume_db, leaf_target, smoothing)
 	# Fade amplitude so even shallow dives are audible; dB interpolation from
 	# -80 kept most of the transition effectively silent on small speakers.

@@ -73,7 +73,8 @@ func run() -> void:
 	var foe := await target("Stalker",12.0);await look(foe.chest())
 	var hp: float = foe.health
 	powers.wait = 0.0
-	check(powers.fire() and foe.health<=hp-20.0,"The palm blast hits what the reticle is on")
+	var fired: bool = powers.fire();await ticks(14)
+	check(fired and foe.health<=hp-20.0,"The palm blast hits what the reticle is on")
 	var side: float = powers._side
 	await ticks(6)
 	check(powers.arm_weight(side)>.9,"The firing arm is raised")

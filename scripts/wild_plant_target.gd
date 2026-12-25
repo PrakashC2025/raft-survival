@@ -24,6 +24,16 @@ var leaf_tint := Color(.22,.40,.14)
 func crown_point() -> Vector3: return global_position+Vector3.UP*(garden.tall(plant_index)*.8 if is_instance_valid(garden) else 2.0)
 func shake_tree(damage: float, from: Vector3, at: Vector3=Vector3.INF, kind: String="blow") -> bool:
 	return is_instance_valid(garden) and required_tool=="Axe" and garden.shoot_tree(plant_index,damage,from,at,kind,self)
+## Palms can be climbed like every other tree (tree_climber.gd).
+var _climb := {}
+var _climb_at := -1
+func climb_shape() -> Dictionary:
+	if growth<1.0 or required_tool!="Axe": return {}
+	if _climb_at!=int(garden.records[plant_index].cycle):
+		_climb_at = int(garden.records[plant_index].cycle)
+		_climb = garden.trunk_of(plant_index,global_position)
+		if not _climb.is_empty(): _climb.top = float(_climb.top)-1.45;_climb.fork = float(_climb.top)+4.0;_climb.metres = true
+	return _climb if not _climb.is_empty() and float(_climb.top)>1.0 else {}
 func uproot() -> Node3D: return garden.uproot(plant_index)
 
 func interact_survival(actor: Node3D) -> void:
