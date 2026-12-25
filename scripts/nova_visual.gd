@@ -1,7 +1,7 @@
 extends Node3D
 ## NOVA's body, drawn by code: a palm-sized rescue float with a smooth pearl
 ## shell, a dark face plate, two ducted fans, swept ears and two small hands.
-## It looks along -Z. About 5k triangles; two materials, plus the dive shell.
+## It looks along -Z. About 6k triangles; two materials, plus the dive shell.
 const BODY := preload("res://shaders/nova_body.gdshader")
 const FACE := preload("res://shaders/nova_face.gdshader")
 const SHELL := preload("res://shaders/nova_shell.gdshader")
@@ -68,7 +68,8 @@ static func _sheet(st: SurfaceTool, across: int, down: int, spot: Callable, pain
 			var dv: Vector3 = spot.call(u,minf(v+e,1.0))-spot.call(u,maxf(v-e,0.0))
 			var n := dv.cross(du)
 			if n.length()<1e-10:
-				var inner: Vector3 = spot.call(u,.5);n = (at-inner)*(-1.0 if flip else 1.0)
+				# A pole: away from the middle row; the visor's centre simply looks out.
+				n = (at if paint_of.call(u,v,at) is Vector2 else at-spot.call(u,.5))*(-1.0 if flip else 1.0)
 			n = n.normalized()*(-1.0 if flip else 1.0)
 			points.append([at,n,paint_of.call(u,v,at)])
 	for j in down:
@@ -96,7 +97,7 @@ static func _build_body(st: SurfaceTool) -> void:
 	var rows := [-1.5707,-1.25,-.95,-.68,-.45,-.28,-.200,-.186,-.154,-.140,-.02,.16,.34,.50,.588,.604,.636,.652,.80,1.0,1.25,1.5707]
 	var row_at := func(v: float) -> float:
 		var x := v*(rows.size()-1);var i := clampi(floori(x),0,rows.size()-2);return lerpf(rows[i],rows[i+1],x-i)
-	_sheet(st,36,rows.size()-1,func(u: float,v: float) -> Vector3:
+	_sheet(st,32,rows.size()-1,func(u: float,v: float) -> Vector3:
 		var pitch: float = row_at.call(v);var sink := 0.0
 		for groove in GROOVES: sink = maxf(sink,1.0-smoothstep(.012,.028,absf(pitch-groove)))
 		return _egg(u*TAU,pitch,-.0045*sink),
@@ -109,7 +110,7 @@ static func _build_body(st: SurfaceTool) -> void:
 			if pitch>GROOVES[1] and absf(back)<.30: return [CORAL,.0,0.0]
 			return [PEARL,.05,0.0])
 	# Bezel round the visor.
-	_sheet(st,48,8,func(u: float,v: float) -> Vector3:
+	_sheet(st,36,6,func(u: float,v: float) -> Vector3:
 		var way := Vector2.from_angle(u*TAU);var tube := v*TAU
 		var mid := _visor(way,1.0);var out := mid.normalized()
 		var next := _visor(Vector2.from_angle(u*TAU+.02),1.0)
@@ -119,7 +120,7 @@ static func _build_body(st: SurfaceTool) -> void:
 	for side in [-1.0,1.0]:
 		var hub := Vector3(side*.222,.012,.018);var tilt := Basis(Vector3.BACK,side*-.16)
 		# Duct: a proper wing profile rolled into a ring, with a coral lip in front.
-		_sheet(st,28,10,func(u: float,v: float) -> Vector3:
+		_sheet(st,24,8,func(u: float,v: float) -> Vector3:
 			var turn := v*TAU;var r := .058+cos(turn)*.0075*(1.0 if cos(turn)>0 else .55);var y := sin(turn)*.021
 			return hub+tilt*Vector3(sin(u*TAU)*r,y,cos(u*TAU)*r),
 			func(u: float,v: float,_at: Vector3) -> Array:
@@ -131,11 +132,11 @@ static func _build_body(st: SurfaceTool) -> void:
 		_tube(st,hub+Vector3(0,-.018,0),hub+Vector3(0,.004,0),.012,.010,STEEL,.8)
 		for index in 3:
 			var way := Vector3(cos(index*TAU/3.0+.5),0,sin(index*TAU/3.0+.5))
-			_tube(st,hub+Vector3(0,-.014,0),hub+way*.055+Vector3(0,-.012,0),.0030,.0024,DARK,.4,6)
+			_tube(st,hub+Vector3(0,-.014,0),hub+way*.055+Vector3(0,-.012,0),.0030,.0024,DARK,.4,4)
 		# Navigation light at the outer rim.
 		_ball(st,hub+tilt*Vector3(side*.0665,0,0),Vector3(.006,.009,.012),PALE,1.6)
 		# Swept ear: thin, leaf-shaped, coral at the tip.
-		_sheet(st,12,12,func(u: float,v: float) -> Vector3:
+		_sheet(st,10,9,func(u: float,v: float) -> Vector3:
 			var root := Vector3(side*.070,.105,.022);var tip := Vector3(side*.128,.222,.105)
 			var mid := root.lerp(tip,v)+Vector3(side*-.004,.020,-.012)*sin(v*PI)
 			var wide := .024*sqrt(maxf(0.0,1.0-pow(v,2.4)))+.0004;var thin := .0056*(1.0-v*.7)
@@ -144,19 +145,19 @@ static func _build_body(st: SurfaceTool) -> void:
 		# Three cooling slots on each cheek.
 		for index in 3:
 			var a := _egg(side*(1.72+index*.13),-.34,.0010);var b := _egg(side*(1.72+index*.13),-.52,.0010)
-			_tube(st,a,b,.0034,.0034,DARK,.2,6)
+			_tube(st,a,b,.0034,.0034,DARK,.2,4)
 	# Lift ring below: this is the soft light it carries at night.
-	_sheet(st,32,8,func(u: float,v: float) -> Vector3:
+	_sheet(st,24,5,func(u: float,v: float) -> Vector3:
 		var turn := v*TAU;var r := .060+cos(turn)*.0052;return Vector3(sin(u*TAU)*r,-.1155+sin(turn)*.0052,cos(u*TAU)*r),
 		func(_u: float,_v: float,_at: Vector3) -> Array: return [PALE,.0,1.5],true)
 	# Little beam emitter under the chin, a tail fin and a rescue strap eye on top.
 	_tube(st,Vector3(0,-.084,-.090),Vector3(0,-.090,-.137),.0125,.0095,STEEL,.8,14)
 	_ball(st,Vector3(0,-.0903,-.1375),Vector3(.0066,.0066,.004),PALE,1.8)
-	_sheet(st,10,10,func(u: float,v: float) -> Vector3:
+	_sheet(st,8,7,func(u: float,v: float) -> Vector3:
 		var mid := Vector3(0,.045,.120).lerp(Vector3(0,.120,.205),v);var wide := .034*(1.0-v*.62)*sqrt(maxf(0.0,1.0-pow(v,6.0)))+.0004
 		return mid+Vector3(cos(u*TAU)*.0052*(1.0-v*.6),sin(u*TAU)*wide*.35,-sin(u*TAU)*wide),
 		func(_u: float,v: float,_at: Vector3) -> Array: return [CORAL,.0,0.0] if v>.75 else [SLATE,.35,0.0])
-	_sheet(st,18,8,func(u: float,v: float) -> Vector3:
+	_sheet(st,12,6,func(u: float,v: float) -> Vector3:
 		var ring := u*TAU;var turn := v*TAU;var r := .016+cos(turn)*.0034;return Vector3(sin(turn)*.0034,.128+cos(ring)*r,.018+sin(ring)*r),
 		func(_u: float,_v: float,_at: Vector3) -> Array: return [STEEL,.85,0.0])
 
@@ -166,8 +167,8 @@ static func _visor(way: Vector2, r: float) -> Vector3:
 	return _egg(way.x*k*.98,way.y*k*.50+.17,lerpf(.0052,.0010,pow(r,4.0)))
 
 static func _build_face(st: SurfaceTool) -> void:
-	_sheet(st,40,8,func(u: float,v: float) -> Vector3: return _visor(Vector2.from_angle(u*TAU),v),
-		func(u: float,v: float,_at: Vector3) -> Vector2: return Vector2.from_angle(u*TAU)*v)
+	_sheet(st,32,6,func(u: float,v: float) -> Vector3: return _visor(Vector2.from_angle(u*TAU),v),
+		func(u: float,v: float,_at: Vector3) -> Vector2: return Vector2.from_angle(u*TAU)*v,true)
 
 static func _build_fan(st: SurfaceTool) -> void:
 	for blade in 4:
@@ -181,13 +182,13 @@ static func _build_fan(st: SurfaceTool) -> void:
 
 ## A mitten with a cuff and a thumb.
 static func _build_hand(st: SurfaceTool) -> void:
-	_ball(st,Vector3.ZERO,Vector3(.021,.026,.018),PEARL,0.0,14,9)
-	_ball(st,Vector3(-.017,.004,-.006),Vector3(.0085,.013,.0085),PEARL,0.0,10,7)
-	_sheet(st,16,6,func(u: float,v: float) -> Vector3:
+	_ball(st,Vector3.ZERO,Vector3(.021,.026,.018),PEARL,0.0,12,7)
+	_ball(st,Vector3(-.017,.004,-.006),Vector3(.0085,.013,.0085),PEARL,0.0,7,5)
+	_sheet(st,10,5,func(u: float,v: float) -> Vector3:
 		var turn := v*TAU;var r := .0125+cos(turn)*.0042;return Vector3(sin(u*TAU)*r,.024+sin(turn)*.0058,cos(u*TAU)*r),
 		func(_u: float,_v: float,_at: Vector3) -> Array: return [SLATE,.35,0.0],true)
 
-static func _ball(st: SurfaceTool, at: Vector3, r: Vector3, tint: Color, glow: float, across: int = 10, down: int = 6) -> void:
+static func _ball(st: SurfaceTool, at: Vector3, r: Vector3, tint: Color, glow: float, across: int = 8, down: int = 5) -> void:
 	_sheet(st,across,down,func(u: float,v: float) -> Vector3:
 		var pitch := (v-.5)*PI;return at+Vector3(sin(u*TAU)*cos(pitch)*r.x,sin(pitch)*r.y,-cos(u*TAU)*cos(pitch)*r.z),
 		func(_u: float,_v: float,_at: Vector3) -> Array: return [tint,.0,glow])

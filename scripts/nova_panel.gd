@@ -107,6 +107,7 @@ func open() -> void:
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART;_title.add_theme_font_size_override("font_size",int(20*unit));_title.add_theme_color_override("font_color",TONES.info);top.add_child(_title)
 	var shut := _button("×",close);shut.name = "Close";shut.custom_minimum_size = Vector2(52,48)*unit;top.add_child(shut)
 	_text = Label.new();_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART;_text.add_theme_font_size_override("font_size",int(16*unit));_body.add_child(_text)
+	_text.custom_minimum_size.x = _panel.custom_minimum_size.x-40.0*unit   # or its first height is a tower
 	_menu()
 
 func close() -> void:
@@ -132,7 +133,7 @@ func _menu() -> void:
 func show_answer(answer: Dictionary) -> void:
 	_title.text = str(answer.title);_title.add_theme_color_override("font_color",TONES[answer.tone]);_text.text = str(answer.text)
 	if not str(answer.line).is_empty(): player.get_node("CanvasLayer/CombatHUD").voices.say("NOVA",str(answer.line))
-	_panel.reset_size()
+	_panel.reset_size.call_deferred()
 
 func choose(what: String) -> void:
 	match what:

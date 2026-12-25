@@ -16,6 +16,7 @@ var _age := 0.0
 var _wait := 0.0               # until the next shot
 var _blink := 2.0
 var _cheer := 0.0
+var _won := -1
 var _said := 0.0               # rest between spontaneous words
 var _size := 0.0               # 0 folded, 1 full
 var _dive := 0.0
@@ -94,6 +95,12 @@ func _process(delta: float) -> void:
 ## Four times a second: what to look at, is there danger, does a wall stand between.
 func _think() -> void:
 	_settle()
+	var story := player.get_node("SurvivalProgression");var won := int(story.level)
+	for event in story.events:
+		if str(event).begins_with("titan:"): won += 100
+	# A finished chapter or a fallen giant: dance, but let the story do the talking.
+	if won>_won and _won>=0: _cheer = maxf(_cheer,2.4 if won-_won<100 else 4.0)
+	if player.restoration_complete: _won = won
 	_focus = null;var best := 26.0
 	for robot in director.robots():
 		var away: float = robot.global_position.distance_to(player.global_position)
