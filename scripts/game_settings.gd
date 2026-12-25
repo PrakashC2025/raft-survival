@@ -253,6 +253,10 @@ func _boss_page(tabs: TabContainer) -> void:
 		var call_it:=Button.new();call_it.name="Call"+str(boss.id);call_it.text="CALL"
 		call_it.pressed.connect(func():close();director.call_boss.call_deferred(boss.id))
 		_add_row(page,"%s · %s"%[str(boss.name).capitalize(),boss.place],call_it)
+	if player.has_node("RobotArmy"):
+		var war:=Button.new();war.name="CallWar";war.text="CALL"
+		war.pressed.connect(func():close();player.get_node("RobotArmy").war.call_war.call_deferred())
+		_add_row(page,"The Iron Tide · four waves over the sea",war)
 
 func _settings_page(tabs: TabContainer, label: String, description: String) -> VBoxContainer:
 	var scroll:=ScrollContainer.new();scroll.name=label;scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;tabs.add_child(scroll)

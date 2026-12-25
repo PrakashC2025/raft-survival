@@ -47,7 +47,9 @@ func _restore() -> void:
 
 ## Machines lose interest once the survivor falls, so waking up is never a trap.
 func _on_player_died() -> void:
-	for robot in robots(): robot.queue_free()
+	for robot in robots():
+		if robot.has_method("rise"): robot.leave()      # the war fleet is used again
+		else: robot.queue_free()
 	effects.clear_bolts(player.global_position,400.0)
 	_story_wait = maxf(_story_wait,25.0)
 	next_raid = maxf(next_raid,120.0)
@@ -386,6 +388,8 @@ func hurt_player(from: Vector3, damage: float, zone: String = "body") -> void:
 	if dodge!=null and dodge.safe():
 		dodge.evade()
 		return
+	var army := player.get_node_or_null("RobotArmy")
+	if army!=null and army.remote.takes_hit(from,damage): return
 	var sword := player.get_node_or_null("PowerSword")
 	if sword!=null and sword.guarding():
 		var to := (from-player.global_position)*Vector3(1,0,1)

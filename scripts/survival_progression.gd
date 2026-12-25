@@ -3,7 +3,8 @@ extends Node3D
 const UNLOCKS := {"WaterPurifier": 2, "WindGenerator": 3, "ElectricLamp": 3,
 	"ElectricPurifier": 4, "RescueRadio": 5,
 	"Salvage Pistol": 8, "Ammo Clip": 8, "Power Cell": 9, "Scrap Rifle": 18, "Power Sword": 14, "Suit Core": 22, "Exo Suit": 22, "Arc Cannon": 22,
-	"Guard Frame": 20, "Guard Legs": 20, "Guard Cannon": 20, "Guard Mind": 20}
+	"Guard Frame": 20, "Guard Legs": 20, "Guard Cannon": 20, "Guard Mind": 20,
+	"Sparrow Robot": 20, "Kite Robot": 20, "Shell Robot": 20, "Mender Robot": 20, "Ram Robot": 20}
 ## Chapter order of saves written before chapters were saved by name.
 const OLD_ORDER := ["MAKE CAMP","SAFE WATER","HARNESS THE WIND","POWERED CAMP","SEND A SIGNAL","OCEAN SURVIVOR","THE DROWNED ISLANDS",
 	"REEF HUNTER","SHIPWRIGHT","VOICES ON THE RADIO","BOAR COUNTRY","THE RADIO PART","JAWS OF FAR COVE","THE LIGHTHOUSE","HOLD THE LINE","THE TRUTH"]
