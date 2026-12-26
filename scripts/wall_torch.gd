@@ -5,6 +5,7 @@ var burning := false
 var end_time := 0.0
 const CYCLE := preload("res://scripts/torch_cycle.gd")
 const VISUAL := preload("res://scripts/torch_visual.gd")
+const PLACE := preload("res://scripts/fire_place.gd")
 var _visual: Node3D
 var _light: OmniLight3D
 var _tick := 0.0
@@ -45,6 +46,7 @@ func _process(delta: float) -> void:
 		if fuel <= 0.0: burning = false
 	if _tick >= 0.4:
 		_tick = 0.0
+		if burning and in_water(): burning = false
 		var rain := get_tree().get_first_node_in_group("rain_system")
 		if burning and rain != null and bool(rain.call("is_raining")):
 			var start := to_global(Vector3(0,0.58,0))
@@ -91,7 +93,9 @@ func interact_survival(player: Node) -> void:
 func save_survival_state() -> Dictionary:
 	return {"fuel":fuel,"burning":burning,"end_time":end_time}
 
+func in_water() -> bool: return PLACE.in_water(self,.45)
 func exposed_to_rain() -> bool:
+	if in_water(): return true
 	var rain:=get_tree().get_first_node_in_group("rain_system")
 	if rain==null or not rain.call("is_raining"):return false
 	var at:=to_global(Vector3(0,.58,0))

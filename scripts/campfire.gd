@@ -1,5 +1,6 @@
 extends StaticBody3D
 const CUP := preload("res://scripts/water_cup.gd")
+const PLACE := preload("res://scripts/fire_place.gd")
 const SURFACES := preload("res://scripts/object_materials.gd")
 const FLAME: Shader = preload("res://shaders/campfire.gdshader")
 const COOKED := {"Fish": "Cooked Fish", "Raw Bird": "Roast Bird", "Potato": "Baked Potato", "Raw Meat": "Cooked Meat", "Raw Crab": "Cooked Crab"}
@@ -73,7 +74,10 @@ func _ready() -> void:
 		_crackle.max_distance = 14
 		add_child(_crackle)
 
+func in_water() -> bool: return PLACE.in_water(self)
+## Too wet to burn: rain on it, or it stands in water.
 func exposed_to_rain() -> bool:
+	if in_water(): return true
 	var rain := get_tree().get_first_node_in_group("rain_system")
 	if rain == null or not rain.call("is_raining"):
 		return false
@@ -85,7 +89,7 @@ func exposed_to_rain() -> bool:
 ## out while it is still that hot.
 var _hot := 0.0
 func light_up(hot_for: float=40.0) -> void:
-	if _preview:return
+	if _preview or in_water():return
 	fuel=maxf(fuel,120.0);burning=true;_hot=maxf(_hot,hot_for)
 func stays_dry() -> bool:return _hot>0.0
 
@@ -111,7 +115,7 @@ func interact_survival(player: Node) -> void:
 		if not services.BOILS.has(item) and preload("res://scripts/food_rules.gd").cooks_to(item).is_empty() or not services.call("put_on_fire",self):services.call("open_cooking",self)
 		return
 	if exposed_to_rain():
-		player.call("_hud_toast", "FIRE IS WET · BUILD A ROOF")
+		player.call("_hud_toast", PLACE.ON_WATER if in_water() else "FIRE IS WET · BUILD A ROOF")
 	elif not burning or item == "Wood":
 		if Inventory.has("Wood", 1):
 			Inventory.remove("Wood", 1)
@@ -131,7 +135,8 @@ func _process(delta: float) -> void:
 	if _seconds >= 1.0:
 		_seconds = 0.0
 		_hot=maxf(0.0,_hot-1.0)
-		if _hot<=0.0 and exposed_to_rain():
+		if burning and in_water(): extinguish()
+		elif _hot<=0.0 and exposed_to_rain():
 			burning = false
 	if burning and fuel > 0.0:
 		fuel = maxf(0, fuel - delta)

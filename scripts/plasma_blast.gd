@@ -6,6 +6,7 @@ extends Node3D
 const FIRE := preload("res://textures/fx/fire.png")
 const PATCHES := 9
 const BURNS := 6.5
+const PLACE := preload("res://scripts/fire_place.gd")
 const HOT := Color(1.0,.58,.24)
 var effects: Node3D
 var fires: Array[Dictionary] = []
@@ -169,12 +170,12 @@ func _pit_below(hit: Dictionary, at: Vector3, size: float) -> void:
 ## Plasma is fire: bonfires and wall torches near the hit start to burn.
 func _set_alight(at: Vector3, radius: float) -> void:
 	for fire in get_tree().get_nodes_in_group("campfire"):
-		if fire is Node3D and fire.has_method("light_up") and fire.global_position.distance_to(at)<radius:
+		if fire is Node3D and fire.has_method("light_up") and not fire.in_water() and fire.global_position.distance_to(at)<radius:
 			if not fire.burning: _tell("FIRE LIT BY PLASMA")
 			fire.light_up()
 	var cycle := preload("res://scripts/torch_cycle.gd")
 	for torch in get_tree().get_nodes_in_group("wall_torch"):
-		if not torch is Node3D or torch.get("burning")==true or torch.global_position.distance_to(at)>radius: continue
+		if not torch is Node3D or torch.get("burning")==true or torch.in_water() or torch.global_position.distance_to(at)>radius: continue
 		var player := get_tree().get_first_node_in_group("player")
 		torch.set("end_time",cycle.next_dawn(player));torch.set("fuel",cycle.seconds_left(player,torch.end_time));torch.set("burning",true)
 		if torch.has_method("_update_flame"): torch.call("_update_flame")
@@ -217,11 +218,10 @@ func _stun_fish(at: Vector3, radius: float) -> void:
 
 func _ground(at: Vector3) -> Vector3:
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*1.5,at+Vector3.DOWN*2.5,1))
-	return hit.position if not hit.is_empty() else at
+	return hit.position if not hit.is_empty() else Vector3.INF      # nothing there to burn on
 
 func ignite(at: Vector3, size: float) -> void:
-	var sea := get_tree().get_first_node_in_group("ocean")
-	if sea!=null and at.y<float(sea.call("get_height",at)): return
+	if not at.is_finite() or PLACE.under_water(get_tree(),at): return
 	var pick: Dictionary = fires[0]
 	for fire in fires:
 		if fire.left<pick.left: pick = fire
@@ -248,6 +248,7 @@ func _physics_process(delta: float) -> void:
 		any = true
 		if fire.tick<=0.0:
 			fire.tick = .5
+			if PLACE.under_water(get_tree(),fire.at): fire.left = .01;continue      # a wave put it out
 			_hurt(fire.at,.8+.6*fire.size,5.0)
 	if not any: set_physics_process(false)
 

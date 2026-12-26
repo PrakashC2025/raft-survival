@@ -128,8 +128,12 @@ func run() -> void:
 	check(is_equal_approx(suit.bite(10.0),.8),"A bite hardly gets through the suit")
 	# ---- plasma on each surface
 	var plasma: Node = director.effects.plasma()
+	# flames need something to lie on
+	var floor_body := StaticBody3D.new();var floor_shape := CollisionShape3D.new();var slab := BoxShape3D.new();slab.size = Vector3(20,1,20);floor_shape.shape = slab;floor_body.add_child(floor_shape)
+	current_scene.add_child(floor_body);floor_body.global_position = Vector3(300,4.5,300);await ticks(2)
 	for kind in ["water","ground","wood","stone","flesh","metal","built"]: plasma.burst(kind,{"normal":Vector3.UP,"collider":player},Vector3(300,5,300),1.0)
 	check(plasma.burning()>=3,"Plasma leaves fire on ground and wood (%d)"%plasma.burning())
+	floor_body.queue_free()
 	director.effects.surfaces.pits._process(400.0);director.effects.surfaces.pits._process(400.0)
 	# ---- pits
 	var surfaces: Node = director.effects.surfaces

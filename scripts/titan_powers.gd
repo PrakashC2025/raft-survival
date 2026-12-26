@@ -206,6 +206,7 @@ func _blast(at: Vector3, radius: float, damage: float) -> bool:
 	_hurt(damage*(1.0-.4*far/radius),(_body()-at).normalized()*4.5+Vector3.UP*4.0);return true
 
 func _pool(at: Vector3, radius: float, seconds: float) -> void:
+	if preload("res://scripts/fire_place.gd").under_water(director.get_tree(),at+Vector3.UP*.1): return      # the sea cools it at once
 	for entry in _pools:
 		if entry.left>0.0: continue
 		entry.left = seconds;entry.radius = radius

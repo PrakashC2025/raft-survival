@@ -33,6 +33,7 @@ func start(kind: String,target: Node3D=null) -> bool:
 	if kind=="ignite_fire":
 		if not _suited() and not Inventory.has("Stone",2):player.call("_hud_toast","LIGHT FIRE · NEED 2 STONES (REUSABLE)");return false
 		if target==null or not target.has_method("exposed_to_rain"):return false
+		if target.call("in_water"):player.call("_hud_toast",preload("res://scripts/fire_place.gd").ON_WATER);return false
 		if not _suited() and target.call("exposed_to_rain"):player.call("_hud_toast","FIRE IS WET · SHELTER IT FIRST");return false
 		if float(target.get("fuel"))<=0 and not Inventory.has("Wood",1):player.call("_hud_toast","LIGHT FIRE · NEED 1 WOOD FOR FUEL");return false
 	if kind=="torch_kindle":
@@ -86,7 +87,7 @@ func _commit() -> bool:
 	var progress:=player.get_node("SurvivalProgression")
 	match str(pending.kind):
 		"ignite_fire":
-			if target==null or (not _suited() and (not Inventory.has("Stone",2) or target.call("exposed_to_rain"))):return false
+			if target==null or target.call("in_water") or (not _suited() and (not Inventory.has("Stone",2) or target.call("exposed_to_rain"))):return false
 			if float(target.get("fuel"))<=0:
 				if not Inventory.try_exchange({"Wood":1},{}):return false
 				target.set("fuel",90.0)
