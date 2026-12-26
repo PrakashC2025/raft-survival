@@ -212,7 +212,7 @@ def _speak(words, sid, speed, model):
 
 
 _tamil = None
-def _speak_tamil(words, voice, speed, model):
+def _speak_tamil(words, voice, speed, model, again=3):
     """Kokoro-82M-Tamil (Apache-2.0, ragunath-ravi/Kokoro-82M-Tamil); needs torch, kokoro, phonemizer, espeakng_loader."""
     global _tamil
     import torch
@@ -240,7 +240,10 @@ def _speak_tamil(words, voice, speed, model):
     sound = re.sub(r"\s+", " ", sound).strip()
     with torch.no_grad(): x = net(sound, voices[voice][min(len(sound) - 1, 509)], speed).numpy().astype(np.float64)
     loud = np.flatnonzero(np.abs(x) > .006)
-    return x[max(0, loud[0] - 480):loud[-1] + 960] if len(loud) else x
+    x = x[max(0, loud[0] - 480):loud[-1] + 960] if len(loud) else x
+    # Once in a few hundred lines it comes out cut: far too short for its letters. Say it again.
+    if again and len(words) * RATE / max(1, len(x)) > 28 * speed + 4: return _speak_tamil(words, voice, speed, model, again - 1)
+    return x
 
 
 def envelope(x):
