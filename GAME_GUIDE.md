@@ -2,7 +2,7 @@
 
 Last updated: **2026-12-23**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
 
-## After 1.4.2 (2026-12-26)
+## Version 1.4.3 (2026-12-26)
 
 **Machines collect** (`machine_bag.gd`, node `RobotArmy.remote.bag`). While he flies a robot or the remote suit, and in his own suit in the air outside a fight, COLLECT takes the loose thing he looks at (18 m; every kind in `floating_things.gd`). Each machine has its own places (`PLACES`: Sparrow 4, Kite 6, Shell 8, Mender 6, Ram 12, suit 10; 20 a place), drawn left of RETURN. Within 8 m of his body it hands everything over. Saved in `robot_army.robots[n][2]` and `suit_hold`.
 
