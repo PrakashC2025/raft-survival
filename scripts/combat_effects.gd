@@ -459,6 +459,7 @@ func flash_at(at: Vector3, color: Color, size: float) -> void:
 	_flash.visible = true;_flash_left = .05
 
 func flare_light(at: Vector3, color: Color, energy: float, seconds: float) -> void:
+	LOAD.mark()
 	if _light_left>0.0 and _light_energy>energy: return
 	_light.global_position = at
 	_light.light_color = color
@@ -545,7 +546,7 @@ func explosion(at: Vector3, size: float = 1.0, smoke := true) -> void:
 	ground_glow(at+Vector3.DOWN*.45,3.2*size,.9)
 	var blast := _blasts[_next_blast]
 	_next_blast = (_next_blast+1)%_blasts.size()
-	for part in ["fire","smoke"] if smoke else ["fire"]:
+	for part in ["fire","smoke"] if smoke and not LOAD.lean() else ["fire"]:
 		var cloud := blast[part] as CPUParticles3D
 		cloud.global_position = at
 		cloud.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
@@ -644,7 +645,9 @@ func _physics_process(delta: float) -> void:
 		if float(entry.left)<=0.0 or to.y<-1.5: _stop(entry);continue
 		node.global_position = to
 
+const LOAD := preload("res://scripts/fight_load.gd")
 func _process(delta: float) -> void:
+	LOAD.tick(delta/maxf(.05,Engine.time_scale))
 	if _flash_left>0.0:
 		_flash_left -= delta
 		if _flash_left<=0.0: _flash.visible = false

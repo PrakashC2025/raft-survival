@@ -51,7 +51,7 @@ func run() -> void:
 	for one in get_nodes_in_group("underwater_shoal"):
 		if school==null or one.global_position.distance_to(Vector3(140,-8,80))<school.global_position.distance_to(Vector3(140,-8,80)): school = one
 	school.set_process(false);player.global_position = school.global_position+Vector3(0,40,0)
-	for step in 240: school._time += .033;school._swim(.033)
+	for step in 240: school._time += .033;school._centre += school._forward*.036;school._swim(.033)     # its middle travels, as in the game
 	var nearest := 99.0;var alike := 0.0
 	for a in school.COUNT:
 		alike += school._vel[a].normalized().dot(school._forward)

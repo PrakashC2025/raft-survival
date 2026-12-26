@@ -101,14 +101,16 @@ static func surface(hit: Dictionary, guns: Node) -> String:
 	return "built"
 
 ## `size` 1 is a palm blast; the Arc Cannon and the shockwave are about 2.
+const LOAD := preload("res://scripts/fight_load.gd")
 func burst(kind: String, hit: Dictionary, at: Vector3, size: float) -> void:
+	var full := not LOAD.lean()
 	var normal: Vector3 = hit.get("normal",Vector3.UP)
 	effects.flare_light(at+normal*.5,HOT,11.0*size,.45)
 	nova(at,normal,size*(1.25 if kind!="flesh" else .8))
 	match kind:
 		"water":
 			effects.surfaces.splash(at,Vector3.DOWN*(12.0+5.0*size),.42*size,true,5.0*size)
-			for step in 4: effects.surfaces.splash(at+Vector3(cos(step*1.6),0,sin(step*1.6))*.9*size,Vector3.DOWN*8.0,.22*size,false)
+			for step in 4 if full else 0: effects.surfaces.splash(at+Vector3(cos(step*1.6),0,sin(step*1.6))*.9*size,Vector3.DOWN*8.0,.22*size,false)
 			var cloud := _steam[_next_steam];_next_steam = (_next_steam+1)%_steam.size()
 			cloud.global_position = at+Vector3.UP*.4;cloud.emission_sphere_radius = .7*size;cloud.restart()
 			effects.flare_light(at+Vector3.DOWN*.8,Color(.3,.85,1),9.0*size,.6)
@@ -117,12 +119,12 @@ func burst(kind: String, hit: Dictionary, at: Vector3, size: float) -> void:
 			_stun_fish(at,2.6+1.6*size)
 		"ground":
 			effects.surfaces.pit(at,normal,2.3*size)
-			effects.rubble().clods(at,normal,7+int(4.0*size),5.2*sqrt(size),at.y<1.7)
+			effects.rubble().clods(at,normal,7+int(4.0*size) if full else 4,5.2*sqrt(size),at.y<1.7)
 			effects.ring(at+normal*.12,.5,5.5*size,.42,Color(1,.72,.42,.55))
 			effects.explosion(at+normal*.5,1.9*size)
-			effects.dust(at,2.0*size)
+			if full: effects.dust(at,2.0*size)
 			var turn := randf()*TAU
-			for step in 3+2*int(size>1.4):
+			for step in 3+2*int(size>1.4) if full else 1:
 				var side := Vector3(cos(turn+step*2.1),0,sin(turn+step*2.1))*size*1.7
 				ignite(_ground(at+side),.9+.5*size)
 			burn_grass(at,2.8*size)

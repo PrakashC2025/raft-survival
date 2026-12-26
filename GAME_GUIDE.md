@@ -16,9 +16,11 @@ Last updated: **2026-12-23**. This is the current project handover for the owner
 
 **Scouts and the case** (`scout_case.gd`, saved as `scout_case`; relays in `island_missions` as `wanted`). A drone or scout comes to look and does not shoot. Caught, NOVA shows in a hologram where it came from and what stands there, with a button that marks the way. Shot down or let go, AEON is warned, looks for him and sends a party after a while; taking down the relay on that island ends the hunt.
 
-**Remote control.** See `remote_control.gd` and `remote_screen.gd`: a robot or the empty suit is steered from the handheld's live screen, or from its own eyes; the choice is remembered.
+**Remote control.** See `remote_control.gd` and `remote_screen.gd`: a robot or the empty suit is steered from the handheld's live screen, or from its own eyes; the choice is remembered (`screen` in the robot save; old saves start with the handheld). The handheld draws the robot's camera at 480x270 every second frame and only while it is held; EYES/SCREEN or VIEW swaps at any time.
 
 **Loading** (`voyage_screen.gd`, `wake_transition.gd`, `main_menu.gd`). A moving picture stays until the world is ready; film, story and NOVA's voice begin only after it. A second thread reads the files that are not scripts.
+
+**No hitch in a fight** (`fight_load.gd`). Shots and blasts mark a fight. Until 3.5 s after the last one Auto quality neither resizes the 3D picture nor changes the frame rate (both are hitches themselves), unless frames take more than twice their time. When frames run late the effects drop their extras within a few frames (smoke clouds, small fires, extra splashes, most clods) and take them back when there is room. The Shockwave shakes one tree per tick, nearest first. Test: `fight_load_smoke`. Phone frame rate itself has not been measured.
 
 **Phone controls.** The stick opens under the thumb anywhere low on the left. Pushed far forward, or with one tap on RUN, he keeps running until it is let go. LOOK, VIEW and HELP wait behind MORE. A touch just beside a button counts as that button. `Auto aim (target lock)` is in Settings.
 

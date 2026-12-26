@@ -4,10 +4,16 @@ extends Node
 ## where he left it. The body is a stand-in on the deck or ground under it, so a
 ## drifting raft carries it. Nothing here is saved: a save made meanwhile is the
 ## same as one made at home.
+## Two ways to see it: from the machine's own eyes, or on the handheld in his
+## hands (remote_screen.gd). With the handheld his own camera stays with his
+## body; what steers, aims and fires is the same in both.
 const CONTACT := preload("res://scripts/contact_audio.gd")
 const FLIGHT := .62
 const ROBOT_REACH := 170.0
 const SUIT_REACH := 420.0
+const SCREEN := preload("res://scripts/remote_screen.gd")
+const STAND := 1<<16             # his own body, not drawn in front of his own eyes
+const OWN := 1<<17               # the machine he flies, not drawn to its own eyes
 var army: Node
 var player: CharacterBody3D
 var on := false
@@ -32,6 +38,17 @@ var _warned := 0.0
 var _health := 100.0
 var _pitch := 0.0
 var _yaw := 0.0
+var on_screen := false           # he holds the handheld now
+var by_screen := true            # what he chose last; saved with the squad
+var jolt := 0.0
+var screen: Node3D
+var _perch: Camera3D             # his own eyes, where his body stands
+var _marked: Array[Array] = []
+var _small: Node3D
+var _hands: SkeletonModifier3D
+var _mark_wait := 0.0
+var _mode_was := 0
+var _clock := 0.0
 
 func _ready() -> void:
 	name = "RemoteControl";process_priority = 60
@@ -50,6 +67,15 @@ func prepare() -> void:
 				if str(clip).get_file().to_lower()=="idle": _rig.get_animation(clip).loop_mode = Animation.LOOP_LINEAR;_rig.play(clip);_rig.speed_scale = .8
 	_body.process_mode = Node.PROCESS_MODE_DISABLED
 	_camera = Camera3D.new();_camera.far = player.camera.far;_camera.near = player.camera.near;_camera.top_level = true;add_child(_camera)
+	_camera.cull_mask = 0xFFFFF&~SCREEN.HAND
+	_perch = Camera3D.new();_perch.name = "OwnEyes";_perch.far = player.camera.far;_perch.near = .05;_perch.fov = SCREEN.LENS;_perch.top_level = true;_perch.cull_mask = 0xFFFFF&~STAND;add_child(_perch)
+	screen = SCREEN.new();_perch.add_child(screen);screen.build(self)
+	var small: Node3D = screen.copy();_body.add_child(small);small.scale = Vector3.ONE*.66;small.position = Vector3(0,.20,-.36);small.rotation.x = -.62
+	for part in _body.find_children("*","Skeleton3D",true,false):
+		if (part as Skeleton3D).find_bone("Chest")<0: continue
+		var hands := Hands.new();hands.name = "HandsOnRemote";hands.player = _body;hands.thing = small;hands.active = false;part.add_child(hands);_hands = hands
+	for part in _body.find_children("*","VisualInstance3D",true,false): part.layers = STAND
+	small.visible = false;_small = small
 
 # ------------------------------------------------------------------ asking
 func name_of(who: Node3D) -> String: return who.kind.to_upper() if who!=null else "SUIT"
@@ -72,13 +98,14 @@ func refusal(robot: Node3D) -> String:
 	return ""
 
 # --------------------------------------------------------------- switching
-func enter(robot: Node3D) -> bool:
+func enter(robot: Node3D, with_screen: bool = false) -> bool:
 	if _flying>=0.0 or (on and robot==driving): return false
 	var why := refusal(robot)
 	if not why.is_empty(): army.toast(why);return false
 	prepare()
 	GameSettings.release_gameplay_input()
 	_begin_flight()
+	_show(false)
 	if on: _let_go()
 	else: _leave_body()
 	player.get_node("ExoSuit").worn = robot==null;player.get_node("ExoSuit").flying = false
@@ -96,7 +123,9 @@ func enter(robot: Node3D) -> bool:
 		var up: Vector3 = suit.pieces.place().origin+Vector3.UP*.3 if suit.pieces.out else home_frame().origin-home_frame().basis.z*1.2+Vector3.UP*1.4
 		suit.pieces.snap(true)
 		player.global_position = up;suit.flying = true;suit._air = 1.0;_rise = .5
-	player.call("_apply_camera_mode");fix_view()
+	player.call("_apply_camera_mode");_show(with_screen);fix_view()
+	# From his own eyes to his own eyes there is nothing to fly.
+	if on_screen and _from.origin.distance_to(_perch.global_position)<.4: _flying = -1.0;_perch.make_current()
 	player.get_node("SurvivalEquipment").call("set_aiming",false)
 	army.toast(("%s · POWER: %s · TAP YOUR OWN ICON TO COME BACK"%[name_of(robot),robot.spec().power]) if robot!=null else "THE SUIT FLIES ALONE · YOU COMMAND FROM HERE",3.0)
 	player.call("play_world_sfx",CONTACT.pick("suit_on"),-9.0)
@@ -126,6 +155,7 @@ func back(why: String = "", at_once: bool = false) -> void:
 	if not on: return
 	GameSettings.release_gameplay_input()
 	if not at_once: _begin_flight()
+	_show(false)
 	# The empty suit stays where it came down; over open water it flies home.
 	if driving==null and not _wore and why.is_empty(): player.get_node("ExoSuit").pieces.leave(player.global_transform)
 	_let_go()
@@ -150,10 +180,51 @@ func home_point() -> Vector3: return home_frame().origin if on else player.globa
 
 # ------------------------------------------------------------- the camera
 func _begin_flight() -> void:
-	_from = _camera.global_transform if _flying>=0.0 else player.camera.global_transform;_fov = player.camera.fov;_flying = 0.0
+	var eyes := _camera if _flying>=0.0 else _eyes()
+	_from = eyes.global_transform;_fov = eyes.fov;_flying = 0.0
+## The camera he looks through when nothing flies.
+func _eyes() -> Camera3D: return _perch if on_screen else player.camera
+
+## The handheld comes up, or goes down.
+func _show(want: bool) -> void:
+	if on_screen==want: return
+	on_screen = want;screen.hold(want);_small.visible = want;_hands.active = want
+	for entry in _marked:
+		if is_instance_valid(entry[0]): entry[0].layers = entry[1]
+	_marked.clear();_mark_wait = 0.0
+	var aim := player.get_node_or_null("CanvasLayer/Crosshair") as CanvasItem
+	if aim!=null: aim.modulate.a = 0.0 if want else 1.0        # the aim is on the glass
+	if want: _mode_was = int(player.cam_mode);_stand_up()
+	else: player.cam_mode = _mode_was;player.camera.visible = true;player.call("_apply_camera_mode")
+
+## From the handheld to the machine's eyes and back, at any time.
+func swap() -> void:
+	if not on or _flying>=0.0: return
+	GameSettings.release_gameplay_input();_trigger = false;player.get_node("SuitPowers").release()
+	_begin_flight();_show(not on_screen);by_screen = on_screen;fix_view()
+	player.call("play_world_sfx",CONTACT.pick("radio_open"),-12.0)
+
+func _stand_up() -> void:
+	var home := home_frame();var breath := sin(_clock*1.6)*.004
+	_perch.global_transform = Transform3D(home.basis*Basis(Vector3.RIGHT,-.07+breath*.5),home*(player.cam_pivot.position+Vector3(0,breath,-.06)))
+	_perch.h_offset = sin(_clock*47.0)*.012*hurt_flash;_perch.v_offset = cos(_clock*39.0)*.009*hurt_flash
+
+## The machine stays in his sight and out of its own.
+func _mark_own() -> void:
+	var tops: Array = [driving] if driving!=null else [player._body_visual]
+	for top in tops:
+		for part in top.find_children("*","VisualInstance3D",true,false):
+			if part is Light3D or part.layers==OWN: continue
+			_marked.append([part,part.layers]);part.layers = OWN
+
+func away() -> float: return player.global_position.distance_to(home_point()) if on else 0.0
+func weak() -> float: return clampf(away()/(SUIT_REACH if driving==null else ROBOT_REACH),0.0,1.0)
+func share() -> float: return clampf(hull/100.0 if driving==null else driving.health/driving.full(),0.0,1.0)
+func aim_target() -> Node3D: return driving.target if driving!=null else army.aimed(player.camera.global_position,-player.camera.global_basis.z)
 
 func fix_view() -> void:
 	if not on: return
+	if on_screen: _fix_screen();return
 	if driving!=null:
 		player._body_visual.visible = false;player.call("_set_viewmodel_visible",false)
 		if player._third_person_launcher!=null: player._third_person_launcher.visible = false
@@ -161,21 +232,40 @@ func fix_view() -> void:
 		# Small machines are watched from nearer than a person is.
 		if int(player.cam_mode)!=0: player.spring_arm.spring_length = float(player.call("camera_distance"))*(1.0 if driving.kind=="Ram" else .82)
 
+## A robot is seen through as in first person. The suit keeps its flying body,
+## which only third person has, with the camera drawn in to the helmet.
+func _fix_screen() -> void:
+	var mode := 0 if driving!=null else 1
+	if int(player.cam_mode)!=mode:
+		if int(player.cam_mode)!=_mode_was and _mark_wait>0.0: _mode_was = int(player.cam_mode)
+		player.cam_mode = mode;player.call("_apply_camera_mode")
+	player.spring_arm.spring_length = 0.0;player.spring_arm.position = Vector3.ZERO
+	player._body_visual.visible = driving==null;player.camera.visible = false
+	if driving!=null: player.call("_set_viewmodel_visible",false);driving.visible = driving.alive()
+	if _flying<0.0 and player.camera.current: _perch.make_current()      # after a staged scene
+
 func _process(delta: float) -> void:
+	_clock += delta;jolt = maxf(0.0,jolt-delta*2.5)
 	hurt_flash = maxf(0.0,hurt_flash-delta);suit_wait = maxf(0.0,suit_wait-delta)
 	if on:
 		_body.global_transform = home_frame();fix_view()
+		if on_screen:
+			_mark_wait -= delta
+			if _mark_wait<=0.0: _mark_wait = 1.0;_mark_own()
+			_stand_up();screen.tick(delta)
 		_warned = maxf(0.0,_warned-delta)
 		if Stats.health<_health-.5: _hurt_home()
 		_health = Stats.health
 	if _flying<0.0: return
 	_flying += delta/FLIGHT/maxf(Engine.time_scale,.1)
-	var u := smoothstep(0.0,1.0,clampf(_flying,0,1));var goal: Transform3D = player.camera.global_transform
+	var u := smoothstep(0.0,1.0,clampf(_flying,0,1));var eyes := _eyes();var goal := eyes.global_transform
 	var arc := sin(u*PI);var far := _from.origin.distance_to(goal.origin)
-	_camera.global_transform = Transform3D(Basis(_from.basis.get_rotation_quaternion().slerp(goal.basis.get_rotation_quaternion(),u)),_from.origin.lerp(goal.origin,u)+Vector3.UP*arc*minf(far*.18+.5,9.0))
-	_camera.fov = lerpf(_fov,player.camera.fov,u)+arc*16.0
+	_camera.global_transform = Transform3D(Basis(_from.basis.get_rotation_quaternion().slerp(goal.basis.get_rotation_quaternion(),u)),_from.origin.lerp(goal.origin,u)+Vector3.UP*arc*minf(far*.18+.5*minf(far,1.0),9.0))
+	_camera.fov = lerpf(_fov,eyes.fov,u)+arc*16.0*minf(far,1.0)
+	# Not through the head of the body it leaves or comes home to.
+	_camera.cull_mask = 0xFFFFF&~(SCREEN.HAND|(STAND if _camera.global_position.distance_to(home_point()+player.cam_pivot.position)<.8 else 0))
 	if not _camera.current: _camera.make_current()
-	if _flying>=1.0: _flying = -1.0;player.camera.make_current();fix_view()
+	if _flying>=1.0: _flying = -1.0;eyes.make_current();fix_view()
 
 # -------------------------------------------------------- hits while away
 func _hurt_home() -> void:
@@ -193,6 +283,7 @@ func heal_near(at: Vector3, reach: float, amount: float) -> void:
 ## The director asks this before it hurts the survivor.
 func takes_hit(from: Vector3, damage: float) -> bool:
 	if not on: return false
+	jolt = 1.0
 	if driving!=null: driving.hurt(damage,from);return true
 	hull -= float(player.get_node("ExoSuit").absorb(damage))*2.2;army.director().shake(.3);army.hud().hurt(from,damage)
 	if hull<=0.0:
@@ -258,3 +349,18 @@ func _keep_suit_up() -> void:
 	if suit.energy<=3.0: back("THE SUIT IS OUT OF POWER · IT FLIES HOME");return
 	if player.global_position.y<sea+1.5 and not player.is_on_floor(): suit.flying = true;player.is_swimming = false
 	if player.global_position.y<sea+1.05: player.global_position.y = sea+1.05;player.velocity.y = maxf(player.velocity.y,2.0);player.is_swimming = false
+
+## Both hands of the body he left on the handheld's grips.
+class Hands extends "res://scripts/held_arm_pose.gd":
+	var thing: Node3D
+	func _process_modification() -> void:
+		var rig := get_skeleton()
+		if rig==null or thing==null: return
+		for side: float in [1.0,-1.0]:
+			var end := ".R" if side>0 else ".L"
+			var grip: Vector3 = thing.global_transform*Vector3(side*.225,-.10,-.03)
+			_solve(rig,rig.find_bone("UpperArm"+end),rig.find_bone("LowerArm"+end),rig.find_bone("Wrist"+end),grip,side,player.global_basis*Vector3(.6*side,-1,.1))
+			for finger in ["Index","Middle","Ring","Pinky"]:
+				for joint in [2,3]:
+					var bone := rig.find_bone("%s%d%s"%[finger,joint,end])
+					if bone>=0: _curl_finger(rig,bone,.7)

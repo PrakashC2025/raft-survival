@@ -6,12 +6,17 @@ const KINDS := preload("res://scripts/army_kinds.gd")
 const BLUE := Color(.42,.82,1.0)
 const AMBER := Color(1.0,.74,.32)
 const DARK := Color(.02,.075,.095,.80)
+const ASK_TIME := 9.0
 const ORDER_TEXT := {"follow":"FOLLOW","attack":"ATTACK","hold":"HOLD"}
 var player: CharacterBody3D
 var army: Node
 var open := false
 var _main: Button
 var _home: Button
+var _swap: Button
+var _ways: Array[Button] = []        # REMOTE SCREEN, ROBOT'S EYES
+var asking := -1                     # the row's place he wants to go to
+var _ask_left := 0.0
 var _units: Array[Button] = []
 var _orders: Array[Button] = []
 var _tick := 0.0
@@ -20,8 +25,10 @@ var _scale := 1.0
 func _ready() -> void:
 	name = "ArmyBar";mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_main = _button(func() -> void: open = not open;_refresh())
+	_main = _button(func() -> void: open = not open and asking<0;asking = -1;_refresh())
 	_home = _button(func() -> void: army.remote.back())
+	_swap = _button(func() -> void: army.remote.swap();_refresh())
+	for index in 2: _ways.append(_button(_go.bind(index==0)))
 	for index in 8: _units.append(_button(_pick.bind(index)))
 	for order in KINDS_ORDERS: _orders.append(_button(func() -> void: army.give(order);_refresh()))
 const KINDS_ORDERS := ["follow","attack","hold"]
@@ -34,7 +41,7 @@ func _button(what: Callable) -> Button:
 	return made
 
 func touch_button_at(at: Vector2) -> Button:
-	for made in [_main,_home]+_units+_orders:
+	for made in _ways+[_main,_home,_swap]+_units+_orders:
 		if made.is_visible_in_tree() and made.get_global_rect().has_point(at): return made
 	return null
 
@@ -43,14 +50,31 @@ func _pick(index: int) -> void:
 	if index==0:
 		if army.remote.on: army.remote.back()
 		else: army.toast("YOU ARE IN YOUR OWN BODY",1.2);return
-	elif index==1: if not army.remote.enter(null): return
-	elif index-2<army.robots.size(): if not army.remote.enter(army.robots[index-2]): return
+	else:
+		if index-2>=army.robots.size(): return
+		var who: Node3D = null if index==1 else army.robots[index-2];var why: String = army.remote.refusal(who)
+		if not why.is_empty(): army.toast(why);return
+		# From machine to machine he keeps the way of seeing he has.
+		if army.remote.on:
+			if not army.remote.enter(who,army.remote.on_screen): return
+		else: asking = index;_ask_left = ASK_TIME
 	open = false;_refresh()
+
+## He chose how to see it: on the handheld, or through its eyes.
+func _go(with_screen: bool) -> void:
+	var index := asking;asking = -1
+	if index==1 or index-2<army.robots.size() and index>1:
+		army.remote.by_screen = with_screen
+		army.remote.enter(null if index==1 else army.robots[index-2],with_screen)
+	_refresh()
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(player): return
 	if army==null: army = player.get_node_or_null("RobotArmy");return
 	_tick -= delta
+	if asking>=0:
+		_ask_left -= delta
+		if _ask_left<=0.0: asking = -1
 	if _tick>0.0 and army.remote.hurt_flash<=0.0: return
 	_tick = .12;_refresh()
 
@@ -64,13 +88,20 @@ func _refresh() -> void:
 	_scale = clampf(size.y/720.0,.80,1.35)
 	var u := 60.0*_scale;var gap := 12.0*_scale
 	_main.visible = some and not busy;_home.visible = away and not busy
+	if busy or away: asking = -1
+	_swap.visible = away and not busy
+	var each := Vector2(236.0,150.0)*_scale
+	for index in 2:
+		_ways[index].visible = asking>=0
+		_place(_ways[index],Vector2(size.x*.5+(-each.x-gap if index==0 else gap),size.y*.5-each.y*.55),each)
 	# Under BUILD, HELP and VIEW in the upper right corner.
 	var column := size.x-16.0*_scale-u*3.0-gap*2.0
 	_place(_main,Vector2(column,152.0*_scale+u+gap),Vector2.ONE*u)
 	_place(_home,Vector2(column-u-gap,152.0*_scale+u+gap),Vector2.ONE*u)
+	_place(_swap,Vector2(column-u-gap,152.0*_scale+(u+gap)*2.0),Vector2.ONE*u)
 	var suit: bool = Inventory.has("Exo Suit",1)
 	var count: int = 2+army.robots.size();# A chapter title or a warning uses the same place: the row waits for it.
-	var show_row: bool = open and _main.visible and army.hud()._card_left<=0.0 and army.hud()._banner_left<=0.0
+	var show_row: bool = open and asking<0 and _main.visible and army.hud()._card_left<=0.0 and army.hud()._banner_left<=0.0
 	var wide := 66.0*_scale;var row: float = count*wide+(count-1)*8.0*_scale
 	var left := clampf(size.x*.5-row*.5,size.x*.24,maxf(size.x*.24,column-u-gap*2.0-row));var top := 150.0*_scale
 	for index in _units.size():
@@ -93,6 +124,18 @@ func _person(at: Vector2, r: float, tint: Color) -> void:
 	draw_circle(at-Vector2(0,r*.52),r*.27,tint)
 	draw_colored_polygon(PackedVector2Array([at+Vector2(-r*.46,r*.62),at+Vector2(-r*.36,-r*.08),at+Vector2(0,-r*.20),at+Vector2(r*.36,-r*.08),at+Vector2(r*.46,r*.62)]),tint)
 
+func _tablet(at: Vector2, r: float) -> void:
+	draw_rect(Rect2(at-Vector2(r,r*.52),Vector2(r*2.0,r*1.04)),Color.WHITE,false,maxf(2.0,r*.09))
+	draw_rect(Rect2(at-Vector2(r*.62,r*.32),Vector2(r*1.24,r*.64)),Color(BLUE,.75))
+	for side in [-1.0,1.0]: draw_circle(at+Vector2(side*r*.81,0),r*.10,AMBER)
+	draw_line(at+Vector2(r*.55,-r*.52),at+Vector2(r*.62,-r*.92),Color.WHITE,maxf(2.0,r*.08))
+func _eye(at: Vector2, r: float) -> void:
+	var lid := PackedVector2Array()
+	for step in 25:
+		var turn := TAU*step/24.0
+		lid.append(at+Vector2(cos(turn)*r*1.15,sin(turn)*absf(sin(turn))*r*.62))
+	draw_polyline(lid,Color.WHITE,maxf(2.0,r*.10),true);draw_circle(at,r*.34,BLUE);draw_circle(at,r*.14,Color(0,.05,.08))
+
 const ART := preload("res://scripts/item_art.gd")
 func _draw() -> void:
 	if army==null or not _main.visible: return
@@ -109,6 +152,23 @@ func _draw() -> void:
 		draw_circle(middle,r,Color(.42,.03,.02,.9) if alarm else DARK);draw_arc(middle,r-1.5,0,TAU,32,Color(1,.3,.2) if alarm else AMBER,2.4,true)
 		_person(middle-Vector2(0,r*.12),r*.62,Color.WHITE)
 		_text("RETURN",middle+Vector2(0,r*.76),px,Color.WHITE)
+	if _swap.visible:
+		middle = _swap.position+_swap.size*.5
+		draw_circle(middle,r,DARK);draw_arc(middle,r-1.5,0,TAU,32,BLUE,2.4,true)
+		if army.remote.on_screen: _eye(middle-Vector2(0,r*.14),r*.52)
+		else: _tablet(middle-Vector2(0,r*.14),r*.62)
+		_text("EYES" if army.remote.on_screen else "SCREEN",middle+Vector2(0,r*.76),px,Color.WHITE)
+	if asking>=0:
+		var who: String = army.remote.name_of(null if asking==1 or asking-2>=army.robots.size() else army.robots[asking-2])
+		draw_style_box(_frame(false),Rect2(size.x*.5-190.0*_scale,_ways[0].position.y-44.0*_scale,380.0*_scale,36.0*_scale))
+		_text("HOW DO YOU WANT TO CONTROL IT?",Vector2(size.x*.5,_ways[0].position.y-19.0*_scale),roundi(19*_scale),Color.WHITE)
+		for index in 2:
+			var box := Rect2(_ways[index].position,_ways[index].size);var at := box.position+Vector2(box.size.x*.5,box.size.y*.36)
+			draw_style_box(_frame(army.remote.by_screen==(index==0)),box)
+			if index==0: _tablet(at,34.0*_scale)
+			else: _eye(at,30.0*_scale)
+			_text("REMOTE SCREEN" if index==0 else who+"'S EYES",box.position+Vector2(box.size.x*.5,box.size.y*.74),roundi(18*_scale),Color.WHITE)
+			_text("STAY HERE, USE THE HANDHELD" if index==0 else "SEE ONLY WHAT IT SEES",box.position+Vector2(box.size.x*.5,box.size.y*.90),px,Color(.72,.84,.88))
 	for index in _units.size():
 		if not _units[index].visible: continue
 		var box := Rect2(_units[index].position,_units[index].size);var ally: Node3D = army.robots[index-2] if index>1 and index-2<army.robots.size() else null

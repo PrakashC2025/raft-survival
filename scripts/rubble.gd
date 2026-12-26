@@ -69,7 +69,7 @@ func clods(at: Vector3, normal: Vector3, count: int, power: float, sandy: bool) 
 	for index in count:
 		var way := Vector2.from_angle(TAU*index/count+randf()*.5)
 		var out := (normal*randf_range(.9,1.5)+Vector3(way.x,0,way.y)*randf_range(.35,.9)).normalized()
-		_throw(at+normal*.25+Vector3(way.x,0,way.y)*randf_range(.2,.9),out*power*randf_range(.7,1.35),randf_range(.12,.42),Color(1.0,.86,.62) if sandy else Color(.50,.39,.29))
+		_throw(at+normal*.25+Vector3(way.x,0,way.y)*randf_range(.2,.9),out*power*randf_range(.7,1.35),randf_range(.12,.42),Color(.78,.70,.56) if sandy else Color(.50,.39,.29))
 
 func _throw(at: Vector3, motion: Vector3, size: float, tint: Color = Color.WHITE) -> void:
 	var entry := pieces[_next]

@@ -570,6 +570,7 @@ func _build_buttons() -> void:
 
 
 func _on_cam_pressed() -> void:
+	if _remote()!=null and _remote().on_screen: _remote().swap();return
 	var p := _get_player()
 	if p != null and p.has_method("cycle_camera_mode"):
 		p.call("cycle_camera_mode")

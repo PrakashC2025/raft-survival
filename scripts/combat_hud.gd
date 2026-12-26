@@ -259,6 +259,8 @@ func _draw() -> void:
 	var centre := size*.5
 	var reticle := player.get_node_or_null("CanvasLayer/Crosshair")
 	if reticle!=null: centre.y += float(reticle.get("aim_vertical_offset"))
+	var remote: Node = player.get_node("RobotArmy").remote
+	if remote.on_screen: draw_set_transform_matrix(remote.screen.fit(size))
 	if _wind>.02: _draw_wind(centre)
 	_draw_hurts(centre,unit)
 	_draw_suit(centre,unit)
@@ -267,6 +269,7 @@ func _draw() -> void:
 	_draw_gun(centre,unit)
 	_draw_marker(centre,unit)
 	_draw_numbers(unit)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 	if _card_left<=0.0: _draw_banner(unit)
 	_draw_card(unit)
 	_draw_feed(unit)

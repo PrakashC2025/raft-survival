@@ -103,13 +103,17 @@ func birds_and_bow_probe() -> void:
 	check(flock.migrating and flock._birds.size()==8 and flock._birds.all(func(bird):return bird.root.visible),"Eight migrating birds share a visible flock pass")
 	var first_velocity: Vector3=flock.bird_velocity(0)
 	check(first_velocity.dot(flock.bird_velocity(6))>35,"Flock members travel in the same direction instead of circling separately")
-	flock._time=40
+	# The pass is over and he no longer looks after them (watched, they fly on).
+	flock._time=40;flock._pass_age=flock.MIGRATION_PASS+1.0;flock._migration_anchor=Vector3(0,2,-2600)
 	for bird in flock._birds:bird.cooldown=0.0
-	for turn in 3:
+	for turn in 9:
 		await physics_frame
 		flock._physics_process(0)
 	check(flock._birds.all(func(bird):return not bird.root.visible and bird.target.collision_layer==0),"The group leaves a quiet interval without invisible hunt targets")
-	flock._time=10;flock._physics_process(0)
+	flock._time=10;flock._pass_age=12.0;flock._migration_anchor=Vector3(0,2,-60)
+	for turn in 6:
+		await physics_frame
+		flock._physics_process(0)
 	player.cam_mode=0;player.call("_apply_camera_mode");player.global_position=Vector3(0,6.2,-38)
 	inv.add("Bow",1);inv.add("Arrow",3);player.get_node("SurvivalServices").equip_owned("Bow");action.stop()
 	# The flock spreads out differently every time: take one that is in sight.

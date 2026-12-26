@@ -31,6 +31,7 @@ var _foliage_reduced := false
 # Every change of the 3D buffer or the plants costs a visible hitch, so Auto
 # changes seldom: it holds still after a change and never climbs back to a size
 # this phone has already failed at.
+const FIGHT := preload("res://scripts/fight_load.gd")
 const HOLD_AFTER_DROP := 6.0
 const HOLD_AFTER_RISE := 15.0
 const STEADY_WINDOWS := 28           # about 15 s of good frames before one step up
@@ -145,6 +146,10 @@ func _process(delta: float) -> void:
 	_frame_seconds = 0.0
 	_frame_count = 0
 	_worst = 0.0
+	# Mid-fight a new buffer or frame rate would be the very hitch it is meant to
+	# cure: the effects get lighter instead (fight_load.gd). Only a phone that is
+	# hopelessly late may still drop once.
+	if FIGHT.on() and average_frame_time < 2.0 / float(maxi(1, GameSettings.target_fps)): return
 	if _smoothness(average_frame_time) or _hold > 0.0: return
 	var before := _render_scale
 	_update_quality(average_frame_time)

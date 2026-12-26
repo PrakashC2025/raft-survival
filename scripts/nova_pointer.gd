@@ -81,7 +81,7 @@ func _process(delta: float) -> void:
 			_warned = true;overlay.say("NOVA",WRONG[_line%WRONG.size()]);_line += 1
 		if not own and away<=_near: drop();return
 	var hud := player.get_node_or_null("CanvasLayer/SurvivalHUD")
-	var hidden: bool = GameSettings.is_open or Stats.health<=0.0 or player.get("build_mode")==true and not own or not own and not get_tree().get_nodes_in_group("titan").is_empty() or (hud!=null and bool(hud.call("gameplay_input_blocked")))
+	var hidden: bool = GameSettings.is_open or player.get_node("RobotArmy").remote.on_screen or Stats.health<=0.0 or player.get("build_mode")==true and not own or not own and not get_tree().get_nodes_in_group("titan").is_empty() or (hud!=null and bool(hud.call("gameplay_input_blocked")))
 	_shown = move_toward(_shown,0.0 if hidden else 1.0,delta*4.0)
 	queue_redraw()
 

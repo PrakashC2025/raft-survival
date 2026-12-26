@@ -31,7 +31,7 @@ func build(owner_powers: Node, owner_effects: Node) -> void:
 		var way := Vector3(randfn(0,1),randfn(0,1),randfn(0,1)).normalized();_seeds.append(way*randf_range(.75,1.0))
 	for unused in 2:
 		var tube := MeshInstance3D.new();tube.mesh = powers._tube_mesh();tube.material_override = effects.paint("fx_beam");tube.visible = false;_plain(tube);add_child(tube);_pair.append(tube)
-	_jet = effects._cloud(effects.FIRE,true,.62,38,.42,[Color(1,.92,.7,.0),Color(1,.72,.32,.85),Color(.95,.38,.10,.7),Color(.25,.20,.18,0)],Vector2(.22,2.3))
+	_jet = effects._cloud(effects.FIRE,true,.8,64,.40,[Color(.75,.85,1,.9),Color(1,.76,.36,.9),Color(.95,.40,.10,.75),Color(.25,.12,.06,0)],Vector2(.20,2.6))
 	_jet.one_shot = false;_jet.explosiveness = 0.0;_jet.spread = 7.0;_jet.gravity = Vector3.UP*1.6
 	_jet.initial_velocity_min = 24.0;_jet.initial_velocity_max = 32.0;_jet.damping_min = 14.0;_jet.damping_max = 26.0
 	set_process(false)
@@ -86,7 +86,7 @@ func _process(delta: float) -> void:
 	_pair_left -= delta
 	for index in 2:
 		var on := _pair_left>0.0
-		if on: any = true;powers._lay_tube(_pair[index],powers.palm(1.0 if index==0 else -1.0),_ends[index],.055*(1.0+.2*sin(Time.get_ticks_msec()*.05+index)))
+		if on: any = true;powers._lay_tube(_pair[index],powers.palm(1.0 if index==0 else -1.0),_ends[index],.12*(1.0+.2*sin(Time.get_ticks_msec()*.05+index)))
 		else: _pair[index].visible = false
 	if _jet_left>0.0:
 		_jet_left -= delta;any = true

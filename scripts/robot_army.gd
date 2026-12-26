@@ -293,7 +293,7 @@ func switch_next() -> void:
 		var next: Variant = line[(now+step)%line.size()]
 		if next is String and next=="me": remote.back();return
 		var who: Node3D = null if next is String else next
-		if remote.refusal(who).is_empty(): remote.enter(who);return
+		if remote.refusal(who).is_empty(): remote.enter(who,remote.on_screen if remote.on else remote.by_screen);return
 	if not remote.on: toast(remote.refusal(robots[0]) if not robots.is_empty() else "CRAFT A ROBOT FIRST")
 
 func guide() -> Dictionary: return war.guide()
@@ -306,7 +306,7 @@ func save_state() -> Dictionary:
 	var list := []
 	for ally in robots: list.append([ally.kind,clampf(ally.health/ally.full(),0.0,1.0)])
 	for entry in reserve: list.append([entry.kind,entry.health])
-	return {"robots":list,"order":order,"wave":0 if war.called else war.wave,"wins":war.wins,"kills":kills,"granted":granted}
+	return {"robots":list,"order":order,"wave":0 if war.called else war.wave,"wins":war.wins,"kills":kills,"granted":granted,"screen":remote.by_screen}
 func restore_state(data: Variant) -> void:
 	if not data is Dictionary: return
 	var list: Variant = data.get("robots",[])
@@ -317,5 +317,6 @@ func restore_state(data: Variant) -> void:
 	order = str(data.get("order","follow"))
 	if order not in ["follow","attack"]: order = "follow"      # a held place means nothing after loading
 	granted = data.get("granted",false)==true
+	remote.by_screen = data.get("screen",true)!=false
 	war.wave = clampi(_whole(data.get("wave",0)),0,KINDS.WAVES.size()-1);war.wins = maxi(0,_whole(data.get("wins",0)));kills = maxi(0,_whole(data.get("kills",0)))
 static func _whole(value: Variant) -> int: return int(value) if (value is int or value is float) and is_finite(float(value)) else 0

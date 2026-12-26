@@ -229,7 +229,11 @@ func _plasma(shot: Dictionary, size: float) -> void:
 	if kind!="air": blast.burst(kind,shot.hit,shot.end,size)
 
 func _plasma_down(hit: Dictionary) -> void:
-	if not hit.is_empty(): _plasma({"hit":hit,"end":hit.position},2.0)
+	# The wave throws earth and dust, not fire: fire here would only blind him.
+	if hit.is_empty() or not _dig(hit,3.0): return
+	var effects := _effects()
+	effects.rubble().clods(hit.position,hit.normal,14,8.0,hit.position.y<1.7)
+	for step in 1 if preload("res://scripts/fight_load.gd").lean() else 3: effects.dust(hit.position+Vector3(cos(step*2.1),.1,sin(step*2.1))*2.6,1.2)
 
 ## Blows a pit in open ground; it fills itself in again (blast_craters.gd).
 func _dig(hit: Dictionary, size: float) -> bool:

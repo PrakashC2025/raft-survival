@@ -161,6 +161,18 @@ func _blocked() -> bool:
 	var hud := player.get_node_or_null("CanvasLayer/SurvivalHUD")
 	return hud!=null and bool(hud.call("gameplay_input_blocked"))
 
+## The wave runs outwards and shakes one tree a tick: all of them in one frame
+## would be felt as a jolt on a phone.
+var _wave: Array[Array] = []
+var _wave_at := Vector3.ZERO
+func _run_wave(delta: float) -> void:
+	for entry in _wave: entry[0] -= delta
+	if _wave.is_empty() or _wave[0][0]>0.0: return
+	var entry: Array = _wave.pop_front()
+	if not is_instance_valid(entry[1]): return
+	var tree: Node3D = entry[1];var at := _wave_at
+	tree.shake_tree(80.0,at)
+
 func blast() -> bool:
 	if not can_blast(): return false
 	energy -= BLAST_COST
@@ -190,7 +202,9 @@ func blast() -> bool:
 			if beast is Node3D and beast.has_method("take_power") and beast.global_position.distance_to(at)<BLAST_REACH: beast.take_power(80.0,at)
 	for group in ["wild_plant","biome_resource","plant"]:
 		for tree in get_tree().get_nodes_in_group(group):
-			if tree is Node3D and tree.has_method("shake_tree") and (group!="plant" or tree.get_parent().name=="CoastalGrove") and tree.global_position.distance_to(at)<BLAST_REACH: tree.shake_tree(80.0,at)
+			if tree is Node3D and tree.has_method("shake_tree") and (group!="plant" or tree.get_parent().name=="CoastalGrove") and tree.global_position.distance_to(at)<BLAST_REACH: _wave.append([tree.global_position.distance_to(at)/26.0,tree])
+	_wave_at = at
+	_wave.sort_custom(func(a: Array, b: Array) -> bool: return a[0]<b[0])
 	powers._plasma_down(player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at,at+Vector3.DOWN*3.0,1,[player.get_rid()])))
 	return true
 
@@ -204,6 +218,7 @@ func _use(amount: float) -> void:
 	energy = maxf(FLOOR if Inventory.unlimited and energy>=FLOOR else 0.0,energy-amount)
 
 func _physics_process(delta: float) -> void:
+	if not _wave.is_empty(): _run_wave(delta)
 	blast_wait = maxf(0.0,blast_wait-delta)
 	_quiet += delta
 	var on := active()
