@@ -446,6 +446,46 @@ func phrases(progress: Node) -> Dictionary:
 				for sound: String in SOUNDS[word]: out.get_or_add(phrase.replace(word,sound),phrase)
 	return out
 
+## What she misheard and he put right, with a tap or a "yes". It is one more way
+## that question may sound, so she knows it the next time. Only on this phone.
+const LEARNED := "user://nova_learned.json"
+var learned := {}
+var _learned_read := false
+func recall() -> Dictionary:
+	if not _learned_read:
+		_learned_read = true
+		var there: Variant = JSON.parse_string(FileAccess.get_file_as_string(LEARNED)) if FileAccess.file_exists(LEARNED) else null
+		if there is Dictionary:
+			for sound in there: if there[sound] is String: learned[str(sound)] = there[sound]
+	return learned
+func learn(sound: String, phrase: String, progress: Node) -> void:
+	sound = " ".join(sound.to_lower().split(" ",false))
+	if sound.length()<6 or sound.length()>76 or phrase.is_empty() or phrases(progress).has(sound) or recall().get(sound,"")==phrase: return
+	learned.erase(sound);learned[sound] = phrase
+	while learned.size()>120: learned.erase(learned.keys()[0])
+	var to := FileAccess.open(LEARNED,FileAccess.WRITE)
+	if to!=null: to.store_string(JSON.stringify(learned))
+## Everything the ears look for: the known questions and his own way to say them.
+func sounds(progress: Node) -> Dictionary:
+	if recall().is_empty(): return phrases(progress)
+	var out := phrases(progress).duplicate()
+	for sound in learned: if _meant.has(learned[sound]) and not out.has(sound): out[sound] = learned[sound]
+	return out
+
+func asked() -> String: return _asked
+func drop() -> void: _asked = ""      # she waits for no yes any more
+
+## Up to three other questions that sounded like it, one for each subject.
+func choices(near: PackedStringArray, taken: String, progress: Node) -> PackedStringArray:
+	var out: PackedStringArray = [];var seen := [_plain(taken)]
+	for phrase in near:
+		var id := _plain(find(phrase,progress))
+		if id.is_empty() or id in seen: continue
+		seen.append(id);out.append(phrase)
+		if out.size()==3: break
+	return out
+static func _plain(id: String) -> String: return id.trim_suffix("_truth").trim_suffix("_met")
+
 func _one(id: String, lines: Array) -> String:
 	var turn: int = _turn.get(id,randi()%lines.size());_turn[id] = turn+1
 	return str(lines[turn%lines.size()])
@@ -458,7 +498,7 @@ func reply(text: String, player: Node, guess: String = "") -> Dictionary:
 	var id := find(text,progress)
 	if not _asked.is_empty():
 		var open := _asked;_asked = ""
-		if id in ["yes","okay"]: text = open;id = find(open,progress)
+		if id in ["yes","okay"]: text = open;id = find(open,progress);out.agreed = true
 		elif id=="no": out.lines = [ONCE_MORE];out.id = "no";return out
 	if id.is_empty() and not guess.is_empty():
 		_asked = guess;out.id = "meant";out.lines = [_one("meant",MEANT)];out.note = guess.to_upper()+"?";return out

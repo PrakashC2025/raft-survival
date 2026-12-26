@@ -15,6 +15,8 @@ const PATIENCE := 6.5                # seconds without any voice
 const GLANCE := .8                   # a look at the words so far, this often
 const CLEAR := 2.5                   # misfit per sound up to which a known phrase was meant
 const MAYBE := 4.0                   # ... up to which she asks "did you mean this?"
+const FAR := 7.0                     # ... up to which it is offered as a button
+const CLOSE := 1.2                   # ... if it is hardly worse than the best one
 const LONGEST := 13.0
 const REST := 100.0                  # seconds until the model leaves memory
 var listening := false
@@ -23,6 +25,10 @@ var loading := false
 var loudness := 0.0
 var known := {}                      # how a phrase may sound -> the phrase; set before listen()
 var guess := ""                      # the phrase she thinks of when she is not sure
+var near: PackedStringArray = []     # known phrases that sound like it, the nearest first
+var raw := ""                        # the bare words, before they became a known phrase
+var _raw := ""
+var _near: PackedStringArray = []
 var _mind: Variant = null
 var _thread: Thread
 var _lock := Mutex.new()
@@ -62,8 +68,8 @@ func prepare() -> void:
 
 func listen(microphone: bool = true) -> void:
 	if not loaded or listening: return
-	_lock.lock();_turn += 1;_words = "";_hunch = "";_final = false;_jobs = [[_turn,known,false,true]];_lock.unlock()
-	_shown = "";guess = "";_long = 0.0;_ending = 0.0;loudness = 0.0;listening = true
+	_lock.lock();_turn += 1;_words = "";_hunch = "";_near = [];_raw = "";_final = false;_jobs = [[_turn,known,false,true]];_lock.unlock()
+	_shown = "";guess = "";near = [];raw = "";_long = 0.0;_ending = 0.0;loudness = 0.0;listening = true
 	if microphone: _open_mic()
 
 func _open_mic() -> void:
@@ -96,7 +102,7 @@ func _process(delta: float) -> void:
 	if _capture!=null and _mic.playing:
 		var ready_now := _capture.get_frames_available()
 		if ready_now>=1024: feed(_capture.get_buffer(ready_now))
-	_lock.lock();var words := _words;var final := _final;guess = _hunch;_lock.unlock()
+	_lock.lock();var words := _words;var final := _final;guess = _hunch;near = _near;raw = _raw;_lock.unlock()
 	_long += delta
 	if words!=_shown: _shown = words;partly.emit(words)
 	if final or _ending>0.0 and _long-_ending>3.0: _finish(words);return
@@ -195,17 +201,21 @@ func _work() -> void:
 			# A loud sea never falls silent: words that stay the same are a sentence too.
 			ended = ended or same>=2
 			if text.is_empty() and ended and not last: take.clear();seen = 0;first = -1;past = 0;looked = 0;voiced = 0;continue
-			var meant := text;var hunch := ""
+			var meant := text;var hunch := "";var others: PackedStringArray = []
 			if not text.is_empty() and not list.is_empty() and (ended or silent>.28):
 				var row: PackedStringArray = mind.match(list).split(" ")
 				if row.size()>=3:
 					var misfit := -int(row[1])/10.0/maxi(3,int(row[-1]));var phrase: String = sounds[names[int(row[0])]]
 					if misfit<CLEAR: meant = phrase
 					elif misfit<MAYBE and " " in phrase: hunch = phrase
-			_tell(turn,meant,hunch,ended)
+					for at in range(0,row.size()-1,2):
+						var other: String = sounds[names[int(row[at])]]
+						var worse := -int(row[at+1])/10.0/maxi(3,int(row[-1]))
+						if worse<FAR and worse-misfit<CLOSE and not other in others: others.append(other)
+			_tell(turn,meant,hunch,ended,others,text)
 	mind.close()
 
-func _tell(turn: int, words: String, hunch: String, final: bool) -> void:
+func _tell(turn: int, words: String, hunch: String, final: bool, others: PackedStringArray = [], bare: String = "") -> void:
 	_lock.lock()
-	if turn==_turn and not _final: _words = words;_hunch = hunch;_final = final
+	if turn==_turn and not _final: _words = words;_hunch = hunch;_near = others;_raw = bare;_final = final
 	_lock.unlock()

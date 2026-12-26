@@ -94,7 +94,7 @@ func ears(mic: Control, talk: RefCounted, progress: Node) -> void:
 		OS.delay_msec(4)
 	check(hearing.loaded,"The ears open")
 	var folder := OS.get_environment("NOVA_EARS_WAVS");if folder.is_empty(): return
-	hearing.known = talk.phrases(progress)
+	hearing.known = talk.sounds(progress)
 	var right := 0;var all := 0;var asked := 0;var spent := 0;var alone := 0;var index := -1
 	var every := maxi(1,int(OS.get_environment("NOVA_EARS_EVERY")))
 	for file in DirAccess.get_files_at(folder):

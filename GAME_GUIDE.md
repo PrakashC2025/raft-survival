@@ -2,7 +2,7 @@
 
 Last updated: **2026-12-23**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
 
-## Version 1.3.9
+## Version 1.4.0
 
 ### Radar and music
 - `nova_radar.gd`: dial right of NOVA's button from THE DROWNED ISLANDS on, 90 m, up = view. Red attacks, green animals, yellow unknown (story things, bottles, sunken loot), blue own robots. She speaks of a new yellow point at most every 150 s, never in a fight or a talk. Dark while NOVA is away.
@@ -2191,6 +2191,9 @@ Machine labels are small (font 20, pixel size 0.0028) and sit just above the mac
 - **Lines made at run time are spoken whole:** `parts()` cuts a text into sentences and plays every clip it finds, longest first. A new wish of a boss or fleet needs its sentence in `WISHES` (`robot_director.gd`) or `SAID` (`robot_war.gd`). ASK NOVA reads out what it shows about a thing; numbers stay text.
 - **Answers go first.** `say(..., answer = true)` puts an answer before waiting story lines and also speaks in a boss fight. Two silences end a conversation with a spoken line. She stops listening while a story line plays.
 - After any new line run `tools/generate_voices.py`, then `--import`. Test: `tests/nova_voice_smoke.gd`.
+- **"Or did you mean ...?"** When other questions sound nearly the same, up to three stand under the talking panel as buttons for 9 s (`nova_mic.gd` `choices`, `pick()`). `match()` in `ears.c` returns the twelve nearest phrases for this. A tap cuts the wrong answer short and answers the right question.
+- **She learns his way of speaking.** A tap, or "yes" to her question, stores the misheard words with the question they meant in `user://nova_learned.json` (at most 120, on the phone only). `sounds()` gives them to the ears as one more way that question may sound. Test: `tests/nova_choices_smoke.gd`.
+- Measured with 524 sentences by artificial Indian-accent voices on a desktop: 79 % right at once, 88 % with a tap. Not measured with a real voice on a phone. A larger model (NeMo medium, 68 MB) was tried and was no better.
 - **Everything afloat can be collected** (`scripts/floating_things.gd`): salvage, dropped things, hunted animals, loot bags, cargo cases, bottles, logs and memory chips. The rope gun marks, hooks and brings all of them; a swimmer within 3 m takes them with USE (cargo and bottles keep their own action). With a full bag the rest stays on the water. Things on a deck or beach are not fished. A new floating kind needs its group in `GROUPS` and a branch in `take()`. Test: `tests/floating_smoke.gd`.
 
 ## Twelve graphics rules (1.3.3)

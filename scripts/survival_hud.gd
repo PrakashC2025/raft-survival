@@ -519,7 +519,7 @@ func claims_touch(pos: Vector2) -> bool:
 	var nova:=get_node_or_null("../NovaPanel")
 	if nova!=null and nova.button.has_point(pos):return true
 	var mic:=get_node_or_null("../NovaMic")
-	if mic!=null and mic.button.has_point(pos):return true
+	if mic!=null and mic.claims(pos):return true
 	if _rope_slot_rect.has_point(pos) or _more_rect.has_point(pos): return true
 	if _trip_skip_rect.has_point(pos):return true
 	var side:=_side_card()

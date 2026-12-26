@@ -173,6 +173,11 @@ func _draw_over(foe: Node3D, camera: Camera3D, unit: float) -> void:
 		if big: _text(str(foe.spec().name) if giant else "THE WARDEN",spot-Vector2(0,high+6*unit),int(13*unit),Color(1,.95,.88,.95*bar.shown),.5)
 		return
 
+## A new question makes the rest of the old answer worthless.
+func hush_answers() -> void:
+	if not _lines.is_empty() and bool(_lines[0].answer): voices.stop();_line_age = 0.0
+	_lines = _lines.filter(func(line: Dictionary) -> bool: return not bool(line.answer))
+
 func _held() -> bool: return _quiet and not bool(_lines[0].answer)
 func talking() -> bool: return not _lines.is_empty()
 func _chirp() -> void:

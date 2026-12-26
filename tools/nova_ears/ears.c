@@ -290,11 +290,13 @@ static void edges(Ears *me) {
 }
 static int put(char *o, int v) { char d[12]; int n = 0, m = 0; if (v < 0) { o[m++] = '-'; v = -v; } do d[n++] = (char)('0' + v % 10); while (v /= 10); while (n) o[m++] = d[--n]; return m; }
 
-// match("phrase\nphrase...") -> "line score line score ... sounds": the three best, scores times ten.
+// match("phrase\nphrase...") -> "line score line score ... sounds": the nearest ones, scores times ten.
+#define NEAREST 12
 static void ears_match(Ears *me, GDExtensionConstStringPtr phrases) {
-	int size = (int)to_utf8(phrases, NULL, 0), line = 0, top[3] = { -1, -1, -1 }, n = 0, sounds = 0;
-	float worth[3] = { NONE, NONE, NONE };
+	int size = (int)to_utf8(phrases, NULL, 0), line = 0, top[NEAREST], n = 0, sounds = 0;
+	float worth[NEAREST];
 	char *list = mem(size + 1), one[82];
+	for (int i = 0; i < NEAREST; i++) { top[i] = -1; worth[i] = NONE; }
 	text_of(phrases, list, size + 1);
 	edges(me);
 	for (int t = 0; t < me->frames; t++) sounds += me->odds[t * VOCAB + BLANK] < 0;
@@ -304,14 +306,14 @@ static void ears_match(Ears *me, GDExtensionConstStringPtr phrases) {
 		for (; *b && *b != '\n'; b++) if (L < 80) one[L++] = *b == ' ' ? '_' : *b;
 		if (*b) b++;
 		float v = explain(me, one, L, 0, NULL);
-		for (int i = 0; i < 3; i++) if (v > worth[i]) {
-			for (int k = 2; k > i; k--) { worth[k] = worth[k - 1]; top[k] = top[k - 1]; }
+		for (int i = 0; i < NEAREST; i++) if (v > worth[i]) {
+			for (int k = NEAREST - 1; k > i; k--) { worth[k] = worth[k - 1]; top[k] = top[k - 1]; }
 			worth[i] = v; top[i] = line;
 			break;
 		}
 	}
 	unmem(list);
-	for (int i = 0; i < 3 && top[i] >= 0; i++) { n += put(me->text + n, top[i]); me->text[n++] = ' '; n += put(me->text + n, (int)(worth[i] * 10)); me->text[n++] = ' '; }
+	for (int i = 0; i < NEAREST && top[i] >= 0; i++) { n += put(me->text + n, top[i]); me->text[n++] = ' '; n += put(me->text + n, (int)(worth[i] * 10)); me->text[n++] = ' '; }
 	n += put(me->text + n, sounds);
 	me->text[n] = 0;
 }
