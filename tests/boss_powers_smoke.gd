@@ -155,7 +155,7 @@ func mood() -> void:
 func quiet() -> void:
 	var hud: Node = director.hud();stand(ahead(9.0));foe.set_physics_process(false);await ticks(150)
 	var bars: Array = hud._bars.filter(func(bar): return bar.id==foe.get_instance_id())
-	check(bars.size()==1 and bars[0].shown>.9 and hud._bars.size()>=6,"A bar hangs over its head")
+	check(bars.size()==1 and bars[0].shown>.9 and hud._bars.size()>=6,"A bar hangs over its head (%s, %d)"%[bars,hud._bars.size()])
 	hud._lines.clear();hud.say("NOVA","Later.");var age: float = hud._line_age;await ticks(30)
 	check(hud._quiet and hud._lines.size()==1 and hud._line_age==age,"The radio waits until the fight is over")
 	hud._lines.clear();player.get_node("CanvasLayer/SurvivalHUD").show_toast("DRIFT CARGO SIGHTED");check(player.get_node("CanvasLayer/SurvivalHUD")._toast!="DRIFT CARGO SIGHTED","News of the sea waits too")
