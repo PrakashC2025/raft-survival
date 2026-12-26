@@ -363,7 +363,8 @@ func move_all(to_box: bool, same:=false) -> int:
 	ui.refresh_storage();return moved
 
 func drop_items(items: Array,at: Vector3,species: String="") -> Node3D:
-	if not species.is_empty() and get_tree().get_nodes_in_group("animal_carcass").size()>=24:species=""
+	# A kill always stays the animal it was: when many lie about, the farthest goes.
+	if not species.is_empty():_make_room(at)
 	var bag: StaticBody3D=BOX.new() if species.is_empty() else preload("res://scripts/animal_carcass.gd").new()
 	if not species.is_empty():bag.species=species
 	bag.name="LostBackpack" if species.is_empty() else "Hunted"+species;bag.loot_bag=true;bag.capacity=30
@@ -372,7 +373,7 @@ func drop_items(items: Array,at: Vector3,species: String="") -> Node3D:
 	var ocean:=get_tree().get_first_node_in_group("ocean")
 	var level: float=float(ocean.call("get_height",at)) if ocean!=null else -1000.0
 	if species.is_empty():bag.global_position.y=maxf(at.y,level+.35)
-	bag.restore_survival_state({"contents":items})
+	bag.restore_survival_state({"contents":items});if species.is_empty():bag.show_contents()
 	if not species.is_empty():
 		var water_y: float=float(ocean.call("get_height",at)) if ocean!=null else 0.0
 		var ground:=player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*.5,at+Vector3.DOWN*1.2,1))
@@ -385,6 +386,15 @@ func drop_items(items: Array,at: Vector3,species: String="") -> Node3D:
 		bag.floating=below.is_empty() and at.y<level+1.5;bag.set_process(bag.floating)
 	_drops.append(bag)
 	return bag
+func _make_room(at: Vector3) -> void:
+	var lying:=get_tree().get_nodes_in_group("animal_carcass")
+	if lying.size()<24:return
+	var farthest: Node3D=null;var most:=-1.0
+	for body in lying:
+		if body.carried or body.is_queued_for_deletion() or body.has_meta("on_rope") or body.get_parent()!=get_tree().current_scene:continue
+		var apart:=minf(body.global_position.distance_to(at),body.global_position.distance_to(player.global_position))
+		if apart>most:most=apart;farthest=body
+	if farthest!=null:farthest.remove_from_group("animal_carcass");farthest.queue_free()
 func on_death() -> void:
 	player.get_node("HuntingCargo").on_death()
 	player.get_node("BoatBuilding").cancel_build()

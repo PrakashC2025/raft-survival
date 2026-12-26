@@ -64,10 +64,39 @@ func _make_bag() -> void:
 	add_child(visual)
 	var collider:=CollisionShape3D.new();var shape:=BoxShape3D.new();shape.size=Vector3(.7,.5,.5);collider.shape=shape;add_child(collider)
 	collision_layer=2;collision_mask=0
+	_sack=visual
+
+## Loose things look like what they are: no bag round them.
+var _sack: MeshInstance3D
+func show_contents() -> void:
+	if _sack==null:return
+	var shown:=0
+	for entry in contents:
+		if entry.is_empty() or shown>=4:continue
+		var item:=str(entry.item);var look: Node3D=PICKUP.real_look(item)
+		if look==null:
+			var maker:=PICKUP.new();maker.item_name=item;look=maker._make_visual();maker.free()
+		if look==null:continue
+		var holder:=Node3D.new();holder.name="Shown";holder.add_child(look);add_child(holder)
+		var box:=PICKUP.bounds_of(look);var longest:=box.get_longest_axis_size()
+		if longest>.8:holder.scale=Vector3.ONE*.8/longest
+		holder.rotation.y=shown*2.1
+		holder.position=Vector3([0.0,.34,-.32,.05][shown],-.02,[0.0,.12,.10,-.34][shown])
+		look.position-=Vector3(box.get_center().x,box.position.y+.05,box.get_center().z);shown+=1
+	_sack.visible=shown==0
+const PICKUP:=preload("res://scripts/food_pickup.gd")
+## "Metal", or "Metal, Wire and 2 more".
+func contents_label() -> String:
+	var names: Array[String]=[]
+	for entry in contents:
+		if not entry.is_empty() and str(entry.item) not in names:names.append(str(entry.item))
+	if names.is_empty():return "Empty bag"
+	return ", ".join(names.slice(0,2))+(" and %d more"%(names.size()-2) if names.size()>2 else "")
 
 func interact_survival(actor: Node) -> void:
+	if loot_bag and _sack!=null and not _sack.visible:preload("res://scripts/floating_things.gd").take(actor,self);return
 	actor.get_node("SurvivalServices").call("open_storage",self)
-func interaction_caption() -> String: return "OPEN LOOT BAG" if loot_bag else ("UNLOCK STORAGE" if locked else "OPEN STORAGE")
+func interaction_caption() -> String: return "TAKE "+contents_label().to_upper() if loot_bag else ("UNLOCK STORAGE" if locked else "OPEN STORAGE")
 func _process(_delta: float) -> void:
 	if not loot_bag or not floating:set_process(false);return
 	var sea:=get_tree().get_first_node_in_group("ocean")

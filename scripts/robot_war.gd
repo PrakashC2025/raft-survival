@@ -101,7 +101,7 @@ func start(at: Vector3, test: bool = false) -> bool:
 ## Settings > Bosses, and FIGHT AGAIN at the place: over the open water nearby.
 func call_war() -> bool:
 	if army.player.is_swimming or Stats.health<=0.0: army.toast("STAND ON THE RAFT OR AN ISLAND FIRST");return false
-	if army.robots.is_empty() and Inventory.unlock_all: army.grant()
+	if army.robots.is_empty() and army.packed_kinds().is_empty() and Inventory.unlock_all: army.grant()
 	stop();wave = 0
 	return start(_open_water(),true)
 func _open_water() -> Vector3:

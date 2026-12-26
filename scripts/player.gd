@@ -1507,6 +1507,11 @@ func near_debris() -> Node3D:
 	if best==null:best=FLOATING.near(self,NEARBY_PICKUP_RANGE)
 	return best
 
+## Flying in the suit he collects what he looks at, unless he is in a fight.
+func _suit_catch() -> Node3D:
+	var bag: Node = get_node("RobotArmy").remote.bag
+	return null if not bag.own_flight() or get_node("RobotDirector").fighting() else bag.target()
+
 func _handle_pickup() -> void:
 	if not Input.is_action_just_pressed("interact"):
 		return
@@ -1515,6 +1520,7 @@ func _handle_pickup() -> void:
 	if get_node("RobotDirector").finish():return
 	if not _rider.caption().is_empty() or _rider.active:_rider.use();return
 	if get_node("ExoSuit").aimed():get_node("ExoSuit").toggle();return
+	if _suit_catch()!=null:get_node("RobotArmy").remote.bag.collect();return
 	if unlit_fire()!=null:unlit_fire().call("interact_survival",self);return
 	if _climber.active or not _climber.in_reach().is_empty():_climber.use();return
 	if get_node("IslandMissions").use():return
@@ -1533,6 +1539,7 @@ func _handle_pickup() -> void:
 		_equipment.cancel_draw();aim_collider.call("interact_survival",self);return
 	if active_item.begins_with("Guard "):get_node("RobotWorkshop").install(active_item);return
 	if active_item=="Nova":get_node("RobotDirector").nova().let_out();return
+	if active_item.ends_with(" Robot"):get_node("RobotArmy").wake(active_item.trim_suffix(" Robot"));return
 	if active_item=="Fishing Rod" and _fishing_catch:
 		_handle_selected_item_use()
 		return
@@ -1654,6 +1661,7 @@ func _handle_selected_item_use() -> void:
 		select_piece_for_build(BUILD_RECIPE_NAMES.find(active_item))
 		return
 	if active_item=="Nova":get_node("RobotDirector").nova().let_out();return
+	if active_item.ends_with(" Robot"):get_node("RobotArmy").wake(active_item.trim_suffix(" Robot"));return
 	if active_item in ["Medkit","Can","Tumbler"] or FOOD_RULES.edible(active_item):
 		get_node("SurvivalServices").call("use_item",active_item)
 		return
@@ -2110,7 +2118,10 @@ func _process(delta: float) -> void:
 ## delivery. Mobile controls emulate actions with Input.action_press(), which
 ## updates action state but does not send an unhandled InputEvent to this node.
 func _poll_gameplay_actions() -> void:
-	if get_node("SurvivalServices").busy() or get_node("RobotArmy").remote.on:return
+	if get_node("RobotArmy").remote.on:              # the machine's own hand
+		if Input.is_action_just_pressed("interact") and get_node("RobotArmy").awake():get_node("RobotArmy").remote.bag.collect()
+		return
+	if get_node("SurvivalServices").busy():return
 	var hud: Node = get_node_or_null("CanvasLayer/SurvivalHUD")
 	if hud != null and hud.has_method("gameplay_input_blocked") \
 			and bool(hud.call("gameplay_input_blocked")):
@@ -2143,7 +2154,7 @@ func _poll_gameplay_actions() -> void:
 		_poll_build_mode_actions()
 		return
 	_f3_held = false
-	_handle_pickup()
+	if not get_node("RobotArmy").remote.on:_handle_pickup()
 	var aimed_pickup := aim_valid and aim_collider != null \
 			and aim_collider.is_in_group("debris") and aim_distance <= PICKUP_RANGE
 	if aimed_pickup:
@@ -3142,11 +3153,14 @@ func _fire_is_out(fire: Node) -> bool:return not bool(fire.get("burning")) or fl
 
 
 func interaction_caption() -> String:
+	var machine: Node = get_node("RobotArmy").remote
+	if machine.on:return machine.bag.caption()
 	if get_node("ExoSuit").aimed():return "GET IN"
 	var machines := get_node_or_null("RobotDirector")
 	if machines != null and machines.call("finishable") != null:
 		return "FINISH"
 	if not _rider.caption().is_empty():return _rider.caption()
+	if _suit_catch()!=null:return machine.bag.caption()
 	if is_instance_valid(get_node("HuntingCargo").held):return "PLACE / LOAD"
 	if get_node("SurvivorMoves").carrying():return "PUT LOG DOWN"
 	if unlit_fire()!=null:return "LIGHT FIRE"
@@ -3240,6 +3254,7 @@ func interaction_caption() -> String:
 
 
 func can_interact_now() -> bool:
+	if get_node("RobotArmy").remote.on or _suit_catch()!=null:return get_node("RobotArmy").remote.bag.target()!=null
 	var machines := get_node_or_null("RobotDirector")
 	if machines != null and machines.call("finishable") != null:
 		return true

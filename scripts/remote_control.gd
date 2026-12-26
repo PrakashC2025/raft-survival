@@ -42,6 +42,7 @@ var on_screen := false           # he holds the handheld now
 var by_screen := true            # what he chose last; saved with the squad
 var jolt := 0.0
 var screen: Node3D
+var bag: Node                    # what the machine picks up (machine_bag.gd)
 var _perch: Camera3D             # his own eyes, where his body stands
 var _marked: Array[Array] = []
 var _small: Node3D
@@ -51,6 +52,7 @@ var _mode_was := 0
 var _clock := 0.0
 
 func _ready() -> void:
+	bag = preload("res://scripts/machine_bag.gd").new();bag.name = "MachineBag";bag.remote = self;bag.player = player;add_child(bag)
 	name = "RemoteControl";process_priority = 60
 	Stats.player_died.connect(func() -> void: if on: back("",true))
 

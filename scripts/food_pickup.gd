@@ -94,7 +94,8 @@ func lie_down() -> void:
 	_visual.position -= Vector3(box.get_center().x, box.position.y + .15, box.get_center().z)
 	_base_y = _visual.position.y
 
-func _whole_bounds(top: Node3D) -> AABB:
+func _whole_bounds(top: Node3D) -> AABB: return bounds_of(top)
+static func bounds_of(top: Node3D) -> AABB:
 	var out := AABB();var found := false
 	for part in [top]+top.find_children("*", "MeshInstance3D", true, false):
 		if not part is MeshInstance3D or part.mesh == null: continue

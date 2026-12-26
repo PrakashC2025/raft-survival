@@ -7,6 +7,7 @@ const KINDS := preload("res://scripts/army_kinds.gd")
 const CONTACT := preload("res://scripts/contact_audio.gd")
 const AMBER := Color(1.0,.72,.30)
 const BLUE := Color(.35,.80,1.0)
+var hold: Array = []                 # its bag (machine_bag.gd); with something in it, it comes to him
 var kind := "Kite"
 var army: Node
 var health := 95.0
@@ -151,7 +152,7 @@ func _choose() -> void:
 	_step = army.shots.threat(global_position)*(9.0 if kind!="Shell" else 0.0)
 	var lead: Vector3 = army.leader();var turn: Basis = army.leader_basis()
 	var wing := Vector3((2.6+1.3*floorf(slot/2.0))*(1.0 if slot%2==0 else -1.0),.9+.4*(slot%3),-2.2-1.1*floorf(slot/2.0))
-	var post: Vector3 = army.hold_point+wing if army.order=="hold" else lead+turn*wing
+	var post: Vector3 = army.hold_point+wing if army.order=="hold" and hold.is_empty() else lead+turn*wing
 	if target==null: _goal = post;return
 	var foe: Vector3 = target.chest();var gap := global_position.distance_to(foe);var away: Vector3 = (lead-foe)*Vector3(1,0,1);away = away.normalized() if away.length()>.5 else Vector3.BACK
 	_orbit += .10*_way
@@ -167,8 +168,8 @@ func _choose() -> void:
 		_:
 			var side: Vector3 = away.rotated(Vector3.UP,sin(_orbit)*1.15+(slot-2)*.35)
 			_goal = foe+side*float(spec().range)*.72+Vector3.UP*(1.5+sin(_orbit*1.7)*1.6)
-	var leash := 11.0 if army.order=="hold" else (46.0 if army.order=="attack" else 24.0)
-	var root: Vector3 = army.hold_point if army.order=="hold" else lead
+	var leash := 11.0 if army.order=="hold" and hold.is_empty() else (46.0 if army.order=="attack" else 24.0)
+	var root: Vector3 = army.hold_point if army.order=="hold" and hold.is_empty() else lead
 	var off := _goal-root
 	if off.length()>leash: _goal = root+off.normalized()*leash
 	if gap>float(spec().range)*2.2 and army.order=="follow": _goal = post

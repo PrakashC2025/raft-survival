@@ -1232,7 +1232,7 @@ func _use_bag_selection(eat: bool) -> void:
 
 
 func _bag_can_use(item: String) -> bool:
-	return FOOD_RULES.edible(item) or item in ["Medkit","Can","Tumbler","Bandage","Solar Torch","Binoculars","Walkie Talkie","WindGenerator","ElectricLamp","Diving Tank","Life Vest"] or not preload("res://scripts/garden_items.gd").box_crop(item).is_empty() or not preload("res://scripts/garden_items.gd").seed_crop(item,true).is_empty()
+	return FOOD_RULES.edible(item) or item.ends_with(" Robot") or item in ["Medkit","Can","Tumbler","Bandage","Solar Torch","Binoculars","Walkie Talkie","WindGenerator","ElectricLamp","Diving Tank","Life Vest"] or not preload("res://scripts/garden_items.gd").box_crop(item).is_empty() or not preload("res://scripts/garden_items.gd").seed_crop(item,true).is_empty()
 
 func _bag_hold_slot() -> int:
 	if _inspect_slot<HOTBAR_COUNT:return maxi(0,_inspect_slot)
@@ -2025,7 +2025,7 @@ func _aimed_item_label() -> String:
 		if "item_name" in target:return ITEM_GUIDE.label(str(target.get("item_name")))
 		if "machine_type" in target:return ITEM_GUIDE.label(str(target.get("machine_type")))
 		if target.is_in_group("animal_carcass"):return str(target.get("species")).capitalize()+" · Whole animal"
-		if target.is_in_group("storage_box"):return "Loot Bag" if bool(target.get("loot_bag")) else "Storage Box"
+		if target.is_in_group("storage_box"):return str(target.call("contents_label")) if bool(target.get("loot_bag")) else "Storage Box"
 		if target.is_in_group("drift_cache"):return str(target.get_meta("map_label","Drift Cargo"))
 		if target.is_in_group("boat_workshop"):return "Boat Workshop"
 		if target.is_in_group("interactable_boat"):return "Rowboat"
@@ -2298,6 +2298,7 @@ func _bag_primary_caption(item: String) -> String:
 		var progress:=get_tree().get_first_node_in_group("survival_progression")
 		if progress!=null and progress.diving_tank:return "TAKE OFF"
 	if item in ["Diving Tank","Life Vest"]:return "EQUIP NOW"
+	if item.ends_with(" Robot"):return "SWITCH IT ON"
 	if item in ["Bandage","Medkit"]:return "HEAL NOW"
 	return "PLACE" if item=="WindGenerator" else "USE NOW"
 

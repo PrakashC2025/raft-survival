@@ -12,6 +12,7 @@ const SAY := {"follow":"ROBOTS · STAY WITH ME","attack":"ROBOTS · ATTACK","hol
 var player: CharacterBody3D
 var robots: Array[Node3D] = []
 var reserve: Array[Dictionary] = []     # more than the phone can fly at once: [kind, health]
+var asleep := {}                        # switched off, in his backpack: kind -> [health share]
 var order := "follow"
 var hold_point := Vector3.ZERO
 var shots: Node3D
@@ -55,7 +56,7 @@ func leader_basis() -> Basis: return Basis(Vector3.UP,player.global_rotation.y)
 func body_point() -> Vector3: return remote.home_point()
 func sea(at: Vector3) -> float: return effects().surfaces.height(at)
 func most() -> int: return [5,3,4,5,6][clampi(GameSettings.profile_index(),0,4)]
-func owned() -> int: return robots.size()+reserve.size()
+func owned() -> int: return robots.size()+reserve.size()+KINDS.ORDER.reduce(func(sum: int, kind: String) -> int: return sum+sleeping(kind).size(),0)
 
 ## Machines that can be shot now. A titan only while something on it is open.
 func foes() -> Array[Node3D]:
@@ -162,7 +163,7 @@ func add_robot(kind: String, share: float = 1.0) -> Node3D:
 func _collect() -> void:
 	for kind in KINDS.ORDER:
 		var item := str(KINDS.ALLIES[kind].item)
-		if not Inventory.has(item,1): continue
+		if Inventory.total(item)<=sleeping(kind).size(): continue
 		if owned()>=OWN_MOST:
 			if not has_meta("full_told"): set_meta("full_told",true);toast("YOU HAVE %d ROBOTS · THE NEW ONE WAITS IN YOUR BAG"%OWN_MOST,4.0)
 			continue
@@ -173,11 +174,56 @@ func _collect() -> void:
 		toast("%s JOINS YOU · %s"%[kind.to_upper(),str(KINDS.ALLIES[kind].job)] if made!=null else "%s WAITS IN RESERVE · IT TAKES A BROKEN ONE'S PLACE"%kind.to_upper(),4.0)
 		progress().call("record","robot_built");player.call("_queue_save")
 
+## Those of a kind that rest in the bag. One he gave away or dropped is forgotten.
+func sleeping(kind: String) -> Array:
+	if not asleep.has(kind): asleep[kind] = []
+	var here: int = Inventory.total(str(KINDS.ALLIES[kind].item))
+	while asleep[kind].size()>here: asleep[kind].pop_back()
+	return asleep[kind]
+func packed_kinds() -> Array:
+	return KINDS.ORDER.filter(func(kind: String) -> bool: return not sleeping(kind).is_empty())
+
+## Switched off and into his backpack. What it carried goes into his bag first.
+func pack(robot: Node3D, aloud: bool = true) -> bool:
+	if not is_instance_valid(robot) or robot not in robots or remote.driving==robot: return false
+	if not robot.alive(): toast("IT IS BROKEN · BACK IN %d s"%ceili(robot.broken));return false
+	if war.running: toast("NOT DURING THE BATTLE");return false
+	for entry in robot.hold.duplicate():
+		var over: int = Inventory.add(str(entry.item),int(entry.count))
+		if over>0: entry.count = over
+		else: robot.hold.erase(entry)
+	var kind: String = robot.kind;var before := sleeping(kind).size()
+	if not robot.hold.is_empty() or not Inventory.try_exchange({},{str(KINDS.ALLIES[kind].item):1}): toast("BACKPACK FULL · MAKE ROOM FOR %s"%kind.to_upper());return false
+	asleep[kind].resize(before);asleep[kind].append(clampf(robot.health/robot.full(),.05,1.0))
+	effects().ring(robot.global_position,.9,.1,.35,Color(.4,.8,1,.7))
+	robots.erase(robot);robot.queue_free()
+	for index in robots.size(): robots[index].slot = index
+	if not reserve.is_empty() and robots.size()<most(): var next: Dictionary = reserve.pop_front();add_robot(str(next.kind),float(next.health))
+	if aloud:
+		player.call("play_world_sfx",CONTACT.pick("suit_on"),-12.0);toast("%s IS OFF AND IN YOUR BACKPACK"%kind.to_upper())
+	player.call("_queue_save");return true
+func pack_all() -> void:
+	var line := reserve.duplicate();reserve.clear();var count := 0       # nobody takes a place while all go
+	for robot in robots.duplicate(): count += int(pack(robot,false))
+	reserve = line
+	if count>0: player.call("play_world_sfx",CONTACT.pick("suit_on"),-12.0);toast("%d ROBOTS ARE OFF AND IN YOUR BACKPACK"%count)
+
+## Out of the backpack and on again.
+func wake(kind: String) -> bool:
+	if not KINDS.ALLIES.has(kind) or sleeping(kind).is_empty(): return false
+	if robots.size()>=most(): toast("%d ROBOTS FLY ALREADY · SWITCH ONE OFF FIRST"%robots.size());return false
+	var share: float = asleep[kind][-1]
+	if not Inventory.try_exchange({str(KINDS.ALLIES[kind].item):1},{}): return false
+	sleeping(kind);var made := add_robot(kind,share)
+	if made!=null: effects().ring(made.global_position,.2,1.6,.5,Color(.4,.8,1,.8))
+	player.call("play_world_sfx",CONTACT.pick("suit_on"),-7.0);toast("%s IS ON · %s"%[kind.to_upper(),str(KINDS.ALLIES[kind].job)],3.0)
+	player.call("_queue_save");return true
+
 ## While everything is open for testing: one of each, once per save.
 func grant() -> void:
 	granted = true
 	for kind in KINDS.ORDER:
-		if not robots.any(func(ally: Node3D) -> bool: return ally.kind==kind) and robots.size()<most(): add_robot(kind)
+		if not robots.any(func(ally: Node3D) -> bool: return ally.kind==kind) and sleeping(kind).is_empty() and robots.size()<most(): add_robot(kind)
 
 func lost(robot: Node3D) -> void:
 	if remote.driving!=robot: toast(robot.kind.to_upper()+" IS DOWN · BACK IN 40 s",2.0)
@@ -186,7 +232,7 @@ func lost(robot: Node3D) -> void:
 		reserve.append({"kind":old_kind,"health":1.0})
 		var place := robots.find(robot);robots.erase(robot);robot.queue_free()
 		var made := add_robot(str(next.kind),float(next.health))
-		if made!=null: made.slot = place
+		if made!=null: made.slot = place;made.hold = robot.hold      # what it carried is not lost
 	player.call("_queue_save")
 func restore_all(share: float) -> void:
 	for ally in robots:
@@ -232,7 +278,7 @@ func prepare() -> void:
 		var node := MeshInstance3D.new();node.mesh = iron if index<8 else shell;node.top_level = true;node.visible = false;node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;add_child(node)
 		_chunks.append({"node":node,"iron":index<8,"left":0.0,"velocity":Vector3.ZERO,"spin":Vector3.ZERO})
 	bubble_mesh();beam_mesh();line_mesh()
-	remote.prepare();war.prepare()
+	remote.prepare();remote.bag.prepare();war.prepare()
 
 func smoke(at: Vector3, size: float) -> void:
 	if _puffs.is_empty(): return
@@ -304,16 +350,24 @@ func save_state() -> Dictionary:
 		var loaded: Variant = Inventory.loaded_meta.get("robot_army",{})
 		return loaded.duplicate(true) if loaded is Dictionary else {}
 	var list := []
-	for ally in robots: list.append([ally.kind,clampf(ally.health/ally.full(),0.0,1.0)])
+	for ally in robots: list.append([ally.kind,clampf(ally.health/ally.full(),0.0,1.0),ally.hold.duplicate(true)])
 	for entry in reserve: list.append([entry.kind,entry.health])
-	return {"robots":list,"order":order,"wave":0 if war.called else war.wave,"wins":war.wins,"kills":kills,"granted":granted,"screen":remote.by_screen}
+	return {"robots":list,"order":order,"wave":0 if war.called else war.wave,"wins":war.wins,"kills":kills,"granted":granted,"asleep":asleep.duplicate(true),"screen":remote.by_screen,"suit_hold":remote.bag.suit_hold.duplicate(true)}
 func restore_state(data: Variant) -> void:
 	if not data is Dictionary: return
-	var list: Variant = data.get("robots",[])
+	var list: Variant = data.get("robots",[]);remote.bag.suit_hold = remote.bag.clean(data.get("suit_hold",[]))
 	if list is Array:
 		for entry in list:
 			if not entry is Array or entry.size()<2 or not KINDS.ALLIES.has(str(entry[0])) or not (entry[1] is float or entry[1] is int): continue
-			add_robot(str(entry[0]),maxf(.3,float(entry[1])) if is_finite(float(entry[1])) else 1.0)
+			var made := add_robot(str(entry[0]),maxf(.3,float(entry[1])) if is_finite(float(entry[1])) else 1.0)
+			var held: Array = remote.bag.clean(entry[2]) if entry.size()>2 else []
+			if made!=null: made.hold = held
+			else: remote.bag.suit_hold.append_array(held)      # it rests in reserve: nothing is lost
+	asleep = {};var rest: Variant = data.get("asleep",{})
+	if rest is Dictionary:
+		for kind in KINDS.ORDER:
+			if not rest.get(kind) is Array: continue
+			asleep[kind] = rest[kind].filter(func(share: Variant) -> bool: return (share is float or share is int) and is_finite(float(share))).map(func(share: Variant) -> float: return clampf(float(share),.05,1.0))
 	order = str(data.get("order","follow"))
 	if order not in ["follow","attack"]: order = "follow"      # a held place means nothing after loading
 	granted = data.get("granted",false)==true

@@ -50,7 +50,7 @@ static func near(player: Node3D, reach: float) -> Node3D:
 
 static func label(thing: Node) -> String:
 	if thing.is_in_group("animal_carcass"): return str(thing.get("species"))
-	if thing.is_in_group("storage_box"): return "Bag"
+	if thing.is_in_group("storage_box"): return str(thing.call("contents_label"))
 	if thing.is_in_group("tree_log"): return "Wood"
 	if thing.is_in_group("data_core"): return "Memory chip"
 	if thing.is_in_group("spy_scout"): return "Scout"

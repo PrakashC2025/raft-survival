@@ -726,7 +726,7 @@ func _sync_mode() -> void:
 	var use_caption := str(p.call("interaction_caption")) if p != null and p.has_method("interaction_caption") else "USE"
 	var moving := _move_id != -1
 	var rope_equipped: bool = p != null and p.get("rope_gun_selected") == true and not carrying and not cargo_busy and rope != null and rope.can_cast()
-	var bow_equipped: bool = p != null and p.get("active_item") in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Harpoon Gun","Net Gun"] and not boating and not carrying and not cargo_busy and use_caption not in ["CARRY / CUT","RECOVER CARGO","OPEN BOTTLE"] and str(p.get_node("TitanRider").call("caption")).is_empty()
+	var bow_equipped: bool = p != null and p.get("active_item") in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Harpoon Gun","Net Gun"] and not boating and not carrying and not cargo_busy and not (use_caption.begins_with("COLLECT ") and p._suit_catch()!=null) and use_caption not in ["CARRY / CUT","RECOVER CARGO","OPEN BOTTLE"] and str(p.get_node("TitanRider").call("caption")).is_empty()
 	var can_build: bool = mode != "normal"
 	if p != null:
 		var raft := get_tree().get_first_node_in_group("raft") as Node3D
@@ -742,7 +742,7 @@ func _sync_mode() -> void:
 	var trigger2: bool = bow_equipped and p.get("active_item") not in ["Bow","Spear"] and not swimming
 	var away := _remote()
 	if away != null:            # flying a robot, or the suit on its own
-		can_interact=false;can_edit=false;can_climb=false;tree_climb=false;can_build=false;rope_equipped=false;swimming=false
+		can_interact=mode=="normal" and away.bag.target()!=null;can_edit=false;can_climb=false;tree_climb=false;can_build=false;rope_equipped=false;swimming=false
 		if away.driving!=null: can_blast=true;flying=true;fight=true;bow_equipped=false;can_reload=false;wheel=false;trigger2=false
 	var more := _more_left > 0.0 or bool(p.get("look_around")) if p != null else _more_left > 0.0
 	if more != _more_open: _more_open = more;_fight_state = []
