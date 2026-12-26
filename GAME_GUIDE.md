@@ -2,6 +2,26 @@
 
 Last updated: **2026-12-23**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
 
+## Version 1.4.2 (2026-12-26)
+
+**NOVA understands Tanglish.** Tamil speech is shown in Latin letters (`nova_letters.gd latin()`), never as a guessed English sentence; she answers in Tanglish-style Tamil or English, as he spoke. `game_settings.gd nova_tongue` holds the choice of ears.
+
+**NOVA does what she is told** (`nova_tasks.gd`, node `CanvasLayer/NovaMic/Tasks`). `order()` reads a sentence (English, Tanglish, Tamil): reminders ("remind me to cook in 5 minutes", "at 9 pm"; real, game or phone clock, also daily), places ("remember this place as shark bay", "take me to shark bay"), lessons (facts, "when a boss comes tell me ...", "when I say X do Y") and videos. An order comes before a question of `nova_talk`. Saved as meta `nova_tasks`; broken records are dropped.
+
+**Videos** (`nova_film.gd`, Android side `tools/nova_voice/src/nova/ears/Film.java`). "Start recording", "record a video called first island", "stop", "show my videos". The list is `user://nova_films.json`. Works only in the Android build; elsewhere she says that she cannot.
+
+**Her battery and repair** (`nova_robot.gd`). The sun charges her in about 90 s and a full battery lasts for days. Only `strain` 1.0 (hits in fights) or an empty battery silences her; `mend()` uses common parts.
+
+**Sword through leaves and limbs** (`leaf_cut.gd`, `cut_piece.gd`). The way of the blade is collected during the whole swing (`power_sword.gd _note_edge/_send_path`), cut on a worker through every palm, tree, wild plant and bush within `NEAR`, and what no longer hangs on the tree falls as its own mesh: wood drops, leaves sail, both lie flat or float and go after `LIES`. Trunks are felled below `HIGH` of their height and topped above it. Packed arrays are shared in GDScript: `_add_corners` copies them once per stroke (`state.own`) because the reader, the drawn mesh and other trees of the kind hold the same ones. Regrowth and felling call `whole(look)`. Test: `leaf_cut_smoke`.
+
+**Pits are real** (`dug_ground.gd`, `blast_craters.gd`). A blast or beam pit of at least `LEAST` m on an island's own ground takes the terrain squares and their collision out and puts a finer bowl there; one can walk down into it. Near the sea `_seep()` lets the water rise slowly to sea level, and `ocean.gd keep_out()` keeps the open sea out of it until then. Stones, cut pieces and bodies that lay there fall in (`wake()`, group `lies_on_ground`). Boulders in `ground_stones` sink with the ground and rise again; grass over a pit goes (`clear_plants`, `near_grass.gd` asks `bare()`). On loose earth `player.gd _try_step_up` allows a steeper walk, so no pit holds him. Smaller pits and pits on rock or floors stay a drawing. Test: `real_pits_smoke`.
+
+**Flight speed.** RUN is slow, fast, sonic, slow, one step per press, however long it is held; the run lock no longer cancels it.
+
+**Everything open for testing.** With `testing/unlock_all` every item and building can be made, the lamp included, and the five small robots join at once.
+
+**Loading.** Only grass within `wake_transition.gd NEAR` metres holds the loading picture up; other islands grow theirs during play. `first_look.gd` remembers in `user://first_look.json` (version, graphics chip, quality) that this phone has already built its drawing programs, and later starts go through them three times as many at once.
+
 ## Version 1.4.1 (2026-12-26)
 
 **Sea water by cup and can.** `survival_services.gd ocean_point()` takes the water under the crosshair or, failing that, open water within 2.6 m of the survivor (`_ocean_beside()`), so COLLECT WATER shows at the raft's edge, on a shore, in a boat and in third person. A filled tumbler or can held to a burning fire boils at once (BOIL WATER, 8 s; `BOILS`): Ocean Water Tumbler → Boiled Water Tumbler, Dirty Water Can → Clean Water Can. The testing gear (revision 2) adds one empty tumbler and one can.

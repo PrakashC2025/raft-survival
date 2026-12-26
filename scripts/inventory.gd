@@ -440,7 +440,7 @@ func recipe_cost(recipe: String) -> Dictionary:
 func can_afford(recipe: String) -> bool:
 	# Recovered LED kits and old saved lamps remain placeable. New LEDs
 	# wash up as salvage; their electronics are not manufactured from scraps.
-	if recipe=="ElectricLamp" and not has(recipe,1):return false
+	if recipe=="ElectricLamp" and not has(recipe,1) and not unlock_all:return false
 	if not recipe_unlocked(recipe):
 		return false
 	if infinite:

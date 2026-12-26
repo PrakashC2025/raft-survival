@@ -273,7 +273,7 @@ func _process(delta: float) -> void:
 	var below: bool = player.get_node("LandBuilder").underground.inside
 	for ally in robots:
 		if ally.is_physics_processing()==below: ally.set_physics_process(not below);ally.visible = not below and ally.alive()
-	if not granted and Inventory.unlock_all and Inventory.testing_resources_granted: grant();player.call("_queue_save")
+	if not granted and Inventory.unlock_all and (Inventory.testing_resources_granted or Inventory.unlimited): grant();player.call("_queue_save")
 	if Stats.health>0.0 and not remote.on: _collect()
 
 func _unhandled_input(event: InputEvent) -> void:

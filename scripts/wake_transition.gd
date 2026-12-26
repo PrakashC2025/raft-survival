@@ -92,6 +92,7 @@ func _input(_event: InputEvent) -> void:
 func _message() -> String:
 	return "RESTORING YOUR RAFT" if resuming else "WAKING ON THE OCEAN"
 
+const NEAR := 260.0                    # metres: only what he can see holds the picture up
 const FROM := .45                     # the menu's own loading fills the bar up to here
 ## What he is waiting for, in plain words.
 func _doing(done: float) -> String:
@@ -196,8 +197,9 @@ func _drawn() -> bool:
 		var deep := get_tree().get_first_node_in_group("underwater_world")
 		var waited := (Time.get_ticks_msec()-_met_player)/1000.0
 		if deep!=null and not deep.prepared and waited<comfort_wait*2.0: return false
-		# So does the tall grass, which grows only on finished land.
-		if waited<comfort_wait*2.0 and get_tree().get_nodes_in_group("island_grass").any(func(field: Node) -> bool: return not field.settled()): return false
+		# So does the tall grass, which grows only on finished land. Fields he cannot
+		# see from where he wakes grow on quietly while he plays.
+		if waited<comfort_wait*2.0 and get_tree().get_nodes_in_group("island_grass").any(func(field: Node) -> bool: return not field.settled() and field.global_position.distance_to(_player.global_position)<NEAR): return false
 		_look = preload("res://scripts/first_look.gd").new()
 		get_tree().current_scene.add_child(_look)
 		_look.finished.connect(func() -> void: _looked = true)

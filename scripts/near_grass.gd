@@ -120,6 +120,8 @@ func _plant(x: int, y: int) -> void:
 	multimesh.set_instance_custom_data(slot,Color(a,fmod(b*7.7+c,1.0),fmod(c*5.3+a,1.0),b))
 
 func _covered(at: Vector3) -> bool:
+	var dug := island.get_node_or_null("DugGround") if is_instance_valid(island) else null
+	if dug!=null and dug.bare(at): return true
 	for box in boxes:
 		var spot: Vector3 = box[0]*at
 		if absf(spot.x)<box[1].x and absf(spot.z)<box[1].y and absf(spot.y)<4.0: return true

@@ -58,6 +58,15 @@ const RUNTIME_RAY_BATCH_SIZE := 64
 const FRAME_WORK_BUDGET := preload("res://scripts/frame_work_budget.gd")
 
 ## Nothing left to grow (or no ground to grow on).
+var _spots := PackedVector3Array()
+## A pit opened there: its grass went with the ground.
+func clear_plants(at: Vector3, reach: float) -> int:
+	var field := get_node_or_null("GrassField") as MultiMeshInstance3D;var taken := 0
+	if field==null or global_position.distance_to(at)>90.0: return 0
+	var here := field.to_local(at)
+	for index in _spots.size():
+		if Vector2(_spots[index].x-here.x,_spots[index].z-here.z).length_squared()<reach*reach: taken += 1;field.multimesh.set_instance_transform(index,Transform3D(Basis.from_scale(Vector3.ONE*.0001),_spots[index]))
+	return taken
 func settled() -> bool: return _prepare_phase in ["ready","none"]
 
 func _ready() -> void:
@@ -130,7 +139,7 @@ func _build_field(generation: int) -> void:
 		for unused in 2:
 			await get_tree().process_frame
 			if not is_inside_tree():return
-		if is_instance_valid(warm):warm.queue_free()
+		# It stays, hidden, until the field stands: first_look.gd draws it.
 		if generation!=_build_generation:return
 	_prepare_phase="waiting for terrain"
 	# Do not scatter/retry over missing terrain while all four islands cook.
@@ -231,7 +240,7 @@ func _build_field(generation: int) -> void:
 					xforms.append(world_to_local * Transform3D(b, pos + n * 0.02))
 					customs.append(Color(_rng.randf(), _rng.randf(), _rng.randf(), _rng.randf()))
 
-		if not Engine.is_editor_hint() and (FRAME_WORK_BUDGET.exhausted(1,work_lane,16,500) or rays_since_yield >= ray_batch):
+		if not Engine.is_editor_hint() and (FRAME_WORK_BUDGET.exhausted(1,work_lane,16,500) or rays_since_yield >= ray_batch*(FRAME_WORK_BUDGET.COVERED if FRAME_WORK_BUDGET.covered else 1)):
 			_prepare_progress=Vector2i(target_count*3-attempts,target_count*3)
 			rays_since_yield = 0
 			await get_tree().process_frame
@@ -277,8 +286,10 @@ func _build_field(generation: int) -> void:
 	mmi.extra_cull_margin = 16.0
 	mmi.visibility_range_end = 100.0
 	mmi.material_override = material
-	mmi.add_to_group("island_grass_field")
+	mmi.add_to_group("island_grass_field");_spots = PackedVector3Array(xforms.map(func(one: Transform3D) -> Vector3: return one.origin));add_to_group("low_plants")
 	add_child(mmi)
+	var primer := get_node_or_null("GrassPipelineWarmup")
+	if primer!=null: primer.queue_free()
 	var performance := get_tree().get_first_node_in_group("mobile_performance")
 	if performance != null:
 		performance.call("refresh_foliage")

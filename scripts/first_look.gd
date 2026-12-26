@@ -7,6 +7,23 @@ extends Node3D
 signal finished
 const BATCH := 36
 const COPIES := 1<<18
+## A phone keeps the drawing programs it has built. Once this version has been
+## seen through on this phone with these graphics, they only have to be fetched
+## again: many more at a time, and one round of the real world.
+const NOTE := "user://first_look.json"
+const BATCH_KNOWN := 108
+static func _mark() -> String: return "%s|%s|%s|%s"%[ProjectSettings.get_setting("application/config/version",""),RenderingServer.get_video_adapter_name(),RenderingServer.get_video_adapter_api_version(),GameSettings.profile_index()]
+static func known() -> bool:
+	var text := FileAccess.get_file_as_string(NOTE) if FileAccess.file_exists(NOTE) else ""
+	var data: Variant = JSON.parse_string(text) if not text.is_empty() else null
+	return data is Dictionary and data.get("seen") is Array and _mark() in data.seen
+static func remember() -> void:
+	var text := FileAccess.get_file_as_string(NOTE) if FileAccess.file_exists(NOTE) else ""
+	var data: Variant = JSON.parse_string(text) if not text.is_empty() else null
+	var seen: Array = data.seen if data is Dictionary and data.get("seen") is Array else []
+	if _mark() in seen: return
+	seen.append(_mark());var file := FileAccess.open(NOTE,FileAccess.WRITE)
+	if file!=null: file.store_string(JSON.stringify({"seen":seen.slice(-6)}))
 var longest := 25.0            # seconds; whatever is left is built during play
 const EXTRA := ["Skimmer","Stalker","Warden"]
 var player: Node3D
@@ -153,7 +170,8 @@ func run(owner_player: Node3D) -> void:
 	for thing in things:
 		if thing is VisualInstance3D: thing.layers = COPIES
 		for part in thing.find_children("*","VisualInstance3D",true,false): part.layers = COPIES
-	var group := 3;var last := Time.get_ticks_msec()
+	var before := known();var most := BATCH_KNOWN if before else BATCH;var whole := true
+	var group := 48 if before else 3;var last := Time.get_ticks_msec()
 	for pass_index in passes.size():
 		for index in 2: _lamps[index].visible = index<int(passes[pass_index][1])
 		var at := 0;var turn := 0
@@ -164,7 +182,7 @@ func run(owner_player: Node3D) -> void:
 			for slot in mini(group,things.size()-at):
 				var thing := things[at+slot]
 				_holder.add_child(thing)
-				thing.position = Vector3((slot%9-4)*.26,(slot/9-1.5)*.26,0)
+				thing.position = Vector3((slot%9-4)*.26,(slot/9%4-1.5)*.26,-.3*(slot/36))
 			at += group
 			# Two frames: the shadow map of a new caster is drawn with the second.
 			for frame in 2:
@@ -172,15 +190,15 @@ func run(owner_player: Node3D) -> void:
 				if not is_inside_tree(): return
 			# As many at once as this phone draws without a visible stop.
 			var now := Time.get_ticks_msec();var took := now-last;last = now
-			group = maxi(1,group/2) if took>180 else (mini(BATCH,group*2) if took<80 else group)
+			group = maxi(1,group/2) if took>180 else (mini(most,group*2) if took<80 else group)
 			done = .85*(pass_index+minf(1.0,at/float(things.size())))/float(passes.size())
-			if (Time.get_ticks_msec()-began)/1000.0>_limit(pass_index): break
+			if (Time.get_ticks_msec()-began)/1000.0>_limit(pass_index): whole = whole and at>=things.size();break
 		if (Time.get_ticks_msec()-began)/1000.0>_limit(pass_index): break
 	for old in _holder.get_children(): _holder.remove_child(old)
 	# Then the real world, one direction after the other, over and under water.
 	_camera.fov = 45.0
 	for index in 2: _lamps[index].visible = false
-	for look in 16:
+	for look in ([0,2,4,6,8,12] if before else range(16)):
 		_camera.cull_mask = 0xFFFFF
 		_camera.global_position = passes[0 if look<8 else 1][0]
 		_camera.rotation = Vector3(-.12,TAU*look/8.0,0)
@@ -194,6 +212,7 @@ func run(owner_player: Node3D) -> void:
 	if is_instance_valid(back): back.make_current()
 	# Let the sea and the sky put the surface look back before anyone sees it.
 	for frame in 3: await get_tree().process_frame
+	if whole: remember()
 	running = false;done = 1.0
 	finished.emit()
 	queue_free()

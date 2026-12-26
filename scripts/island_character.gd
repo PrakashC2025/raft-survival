@@ -83,6 +83,7 @@ func _batch(label: String,mesh: Mesh,material: Material,transforms: Array[Transf
 	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	batch.visibility_range_end = 100.0 if decor else 230.0
 	batch.visibility_range_end_margin = 8.0
+	if not decor: batch.add_to_group("ground_stones");batch.set_meta("stones",transforms)
 	if decor:
 		batch.add_to_group("island_decor");batch.set_meta("spots",PackedVector3Array(transforms.map(func(one: Transform3D) -> Vector3: return one.origin)))
 		if not is_in_group("low_plants"): add_to_group("low_plants")

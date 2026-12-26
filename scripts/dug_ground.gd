@@ -132,6 +132,8 @@ func _swap() -> void:
 	var kept := owner_of;owner_of = ready_cells        # only what is already replaced is cut out
 	for index in blocks: _cut(_blocks[index])
 	owner_of = kept
+	for lawn in get_tree().get_nodes_in_group("near_grass"): if lawn.get("island")==island: lawn._refill()
+	_seat_stones()
 	# What lay there falls after the ground.
 	for pit in pits:
 		if pit.node==null or pit.get("told",0.0)>=float(pit.r): continue
@@ -155,10 +157,10 @@ static func _moved(at: Vector2, list: Array) -> Vector2:
 	for pit: Array in list:
 		var off: float = at.distance_to(pit[0])/float(pit[1])
 		if off>=EDGE: continue
-		if off<1.0: down = maxf(down,float(pit[2])*(1.0-off*off))
+		if off<1.0: down = maxf(down,float(pit[2])*(1.0-off*off)*(1.0-off*off))       # never too steep to walk out
 		# Lumpy: thrown-up earth is never a smooth ring.
 		var lump := .75+.25*sin(at.x*5.1+at.y*2.3)*sin(at.y*4.3-at.x*1.7)
-		rim = maxf(rim,float(pit[2])*.20*lump*sin(clampf((off-.80)/(EDGE-.80),0.0,1.0)*PI))
+		rim = maxf(rim,float(pit[2])*.14*lump*sin(clampf((off-.80)/(EDGE-.80),0.0,1.0)*PI))
 		bare = maxf(bare,1.0-smoothstep(.95,EDGE,off))
 	return Vector2(rim*(1.0-smoothstep(0.0,.25,down))-down,bare)
 
@@ -246,8 +248,9 @@ func _seep(delta: float) -> void:
 		for turn in 8: beach = minf(beach,ground_at(pit.at+Vector2.from_angle(TAU*turn/8.0)*float(pit.r)*1.5))
 		var speed := .5 if beach<sea+.02 else .11 if beach<sea+.6 else .045          # metres a second at first
 		var gap: float = sea-float(pit.level)
-		pit.level = minf(sea,float(pit.level)+maxf(speed*clampf(gap/.8,.12,1.0),.006)*delta) if gap>0.0 else sea
-		if float(pit.level)<sea-.05: dry.append(Vector4(world.x,world.z,float(pit.r)*1.02,0))
+		pit.level = minf(sea,float(pit.level)+maxf(speed*clampf(gap/.8,.12,1.0),.006)*delta) if gap>0.0 else maxf(sea,float(pit.level)-.06*delta)
+		# The calm water of the pit is its own: the waves outside never run through it.
+		dry.append(Vector4(world.x,world.z,float(pit.r)*1.02,0))
 		_show_water(pit)
 	if dry.size()!=_dry_sent or not dry.is_empty():
 		_dry_sent = dry.size();ocean.call("keep_out",self,dry)
@@ -260,12 +263,12 @@ func _show_water(pit: Dictionary) -> void:
 		disc.material_override = water_paint();disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;disc.visibility_range_end = 90.0;add_child(disc);pit.water = disc
 	pit.water.visible = deep>.01
 	# As wide as the bowl is at that height.
-	var wide: float = float(pit.r)*sqrt(clampf(deep/float(pit.deep),0.0,1.0))*1.03
+	var wide: float = float(pit.r)*sqrt(1.0-sqrt(clampf(1.0-deep/float(pit.deep),0.0,1.0)))*1.03
 	pit.water.transform = Transform3D(Basis.from_scale(Vector3(maxf(wide,.01),1,maxf(wide,.01))),Vector3(pit.at.x,pit.level,pit.at.y))
 static var _water: StandardMaterial3D
 static func water_paint() -> StandardMaterial3D:
 	if _water==null:
-		_water = StandardMaterial3D.new();_water.albedo_color = Color(.10,.27,.28,.74);_water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA;_water.roughness = .05;_water.metallic_specular = .8
+		_water = StandardMaterial3D.new();_water.albedo_color = Color(.05,.30,.33,.62);_water.disable_receive_shadows = true;_water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA;_water.roughness = .16;_water.metallic_specular = .35
 	return _water
 
 ## Height of the water for somebody at `at` (world): the pit's own while he is in it.
@@ -279,6 +282,35 @@ func lowered(at: Vector3) -> float:
 	var spot := island.to_local(at);var list := []
 	for pit in pits: list.append([pit.at,pit.r,pit.deep])
 	return maxf(0.0,-_moved(Vector2(spot.x,spot.z),list).x)
+func bare(at: Vector3) -> bool:
+	if pits.is_empty(): return false
+	var spot := island.to_local(at)
+	for pit in pits: if pit.at.distance_to(Vector2(spot.x,spot.z))<float(pit.r)*1.2: return true
+	return false
+
+## Boulders sink with the ground they stand on, and come up again with it.
+var _sunk := {}                      # "batch/index" -> how far
+var _solid := {}                     # the same -> its collision
+func _seat_stones() -> void:
+	for batch in get_tree().get_nodes_in_group("ground_stones"):
+		if not island.is_ancestor_of(batch): continue
+		var stones: Array = batch.get_meta("stones")
+		for index in stones.size():
+			var stone: Transform3D = stones[index];var key := "%s/%d"%[batch.get_path(),index];var down := 0.0
+			var world: Vector3 = batch.to_global(stone.origin)
+			for pit in pits:
+				if pit.node!=null and pit.at.distance_to(Vector2(island.to_local(world).x,island.to_local(world).z))<float(pit.r)*EDGE: down = lowered(world);break
+			if is_equal_approx(down,float(_sunk.get(key,0.0))): continue
+			if not _solid.has(key):
+				_solid[key] = null
+				for body_of in batch.get_parent().find_children("*","CollisionShape3D",true,false):
+					if body_of.global_position.distance_to(world)<.12: _solid[key] = body_of;break
+			var solid: CollisionShape3D = _solid[key]
+			if solid!=null and solid.disabled: continue          # it was broken before
+			_sunk[key] = down;var tween := create_tween()
+			var from: float = batch.multimesh.get_instance_transform(index).origin.y;if DisplayServer.get_name()=="headless": from = stone.origin.y
+			if solid!=null: solid.global_position = world+Vector3.DOWN*down
+			tween.tween_method(func(y: float) -> void: batch.multimesh.set_instance_transform(index,Transform3D(stone.basis,Vector3(stone.origin.x,y,stone.origin.z))),from,stone.origin.y-down,.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 func _exit_tree() -> void:
 	for pit in pits: if int(pit.task)>=0: WorkerThreadPool.wait_for_task_completion(pit.task);pit.task = -1
 	for cell: int in _hidden:                    # the mesh is shared with the next game

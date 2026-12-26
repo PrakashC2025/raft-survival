@@ -1439,6 +1439,10 @@ func _try_step_up() -> void:
 		var floor_body := get_slide_collision(collision_index).get_collider() as Node3D
 		if floor_body != null and _find_piece_name(floor_body)=="Stairs":
 			floor_max_angle=deg_to_rad(50.0)
+		elif floor_body != null and floor_body.is_in_group("island_ground"):
+			# Loose earth gives under the boots: no pit may hold him.
+			var dug := floor_body.get_parent().get_node_or_null("DugGround")
+			if dug!=null and dug.bare(global_position): floor_max_angle=deg_to_rad(58.0)
 	if is_swimming or not is_on_floor() or velocity.y > 0.1:
 		return
 	var horiz := Vector3(velocity.x, 0.0, velocity.z)

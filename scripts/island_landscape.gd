@@ -85,6 +85,7 @@ func _add_batch(label: String, mesh_value: Mesh, material_value: Material, trans
 	batch.visibility_range_end = 110.0 if foliage else 220.0
 	batch.visibility_range_end_margin = 12.0
 	batch.extra_cull_margin = 0.2
+	if not foliage: batch.add_to_group("ground_stones");batch.set_meta("stones",transforms)
 	if foliage:
 		batch.add_to_group("island_landscape_foliage");batch.set_meta("spots",PackedVector3Array(transforms.map(func(one: Transform3D) -> Vector3: return one.origin)))
 		if not is_in_group("low_plants"): add_to_group("low_plants")

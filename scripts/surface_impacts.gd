@@ -295,7 +295,7 @@ func pit(at: Vector3, normal: Vector3, size: float) -> void:
 			plop(at,size);return
 	if rooted(at,size): sand(at,normal,1500.0*size*size,pits.SAND if at.y<1.7 else pits.EARTH,false);return
 	pits.dig(at,normal,size)
-	for garden in get_tree().get_nodes_in_group("low_plants"): garden.clear_plants(at,size*1.05+.15)
+	for garden in get_tree().get_nodes_in_group("low_plants"): garden.clear_plants(at,size*1.12+.1)
 	sand(at,normal,4200.0*size*size,pits.SAND if at.y<1.7 else pits.EARTH,false)
 
 # --------------------------------------------------------------------- wood
