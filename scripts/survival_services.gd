@@ -470,7 +470,7 @@ func _process(delta: float) -> void:
 	_progress_tick+=delta
 	if _progress_tick>=.1:
 		_progress_tick=0.0
-		if is_instance_valid(focused_job) and not focused_job.job.is_empty() and not busy():
+		if is_instance_valid(focused_job) and not focused_job.job.is_empty() and focused_job.job.kind!="ready" and not busy():
 			ui.show_progress(_job_label,1.0-float(focused_job.job.remaining)/float(focused_job.job.duration))
 		elif not busy():ui.hide_progress()
 	_light_tick+=delta
