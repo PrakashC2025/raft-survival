@@ -9,8 +9,13 @@ float noise(vec2 p) {
 	vec2 c = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(c), hash(c + vec2(1, 0)), f.x), mix(hash(c + vec2(0, 1)), hash(c + vec2(1, 1)), f.x), f.y);
 }
+varying flat vec3 along;
+void vertex() { along = normalize((MODELVIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz); }
 void fragment() {
-	float face = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	// Seen along its length, as by the one who fires it, the beam must stay as
+	// bright: only the look across the tube counts.
+	vec3 across = VIEW - along * dot(VIEW, along);
+	float face = abs(dot(normalize(NORMAL), normalize(across + vec3(0.00001))));
 	float run = UV.y * 2.0 * far;      // a tube uses only the upper half of the picture
 	float knots = noise(vec2(UV.x * 5.0 + run * 0.7, run * 1.6 + TIME * 26.0));
 	float core = smoothstep(0.90, 1.0, face);
