@@ -135,7 +135,7 @@ func run() -> void:
 	prep.advance(2);check(inv.total("Bell Pepper Garden Box")==0 and inv.total("Dry Bell Pepper Seeds")==dry_before+2,"Opening a rare box saves its dry seeds, fruit and recovered parts")
 	player.get_node("SurvivalAction").stop();var services:=player.get_node("SurvivalServices");var camp:=piece("Bonfire",Vector3(4,.4,-3));camp.burning=true;camp.fuel=120;services.station=camp;player.global_position=camp.global_position+Vector3(0,.6,1);inv.add("Sliced Pumpkin",1)
 	check(services.start_cooking("Roasted Pumpkin"),"Sliced garden harvest works in the existing cooking station")
-	var job:=camp.get_node("StationJob");job.advance(12);check(inv.total("Roasted Pumpkin")==1,"Cooking sliced pumpkin delivers a useful cooked meal")
+	var job:=camp.get_node("StationJob");job.advance(12);services.take_boiled(camp);check(inv.total("Roasted Pumpkin")==1,"Cooking sliced pumpkin delivers a useful cooked meal")
 	player.get_node("SurvivalAction").stop();check(player._write_save("quick"),"The real save writer stores the new garden alongside old structures")
 	var metadata: Dictionary=inv.load_game("quick");check(metadata.get("garden_supply",{}).last_day==7,"The three-day schedule survives an actual save/load")
 	check(metadata.built.any(func(entry):return entry.t=="SeedDryingTray"),"The drying tray uses the backwards-compatible structure save flow")

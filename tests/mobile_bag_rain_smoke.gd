@@ -151,7 +151,7 @@ func recipe_swipe_probe() -> void:
 	current_scene.add_child(kitchen); kitchen.global_position = player.global_position + Vector3(0, -.7, -1.3)
 	kitchen.set_process(false); kitchen.burning = true; kitchen.fuel = 100
 	var service := player.get_node("SurvivalServices")
-	service.call("open_cooking", kitchen); await frames(8)
+	service.call("open_cooking", kitchen); service.ui._filter_recipes("ALL"); await frames(8)
 	var ui: CanvasLayer = service.get("ui")
 	var scroll: ScrollContainer = ui.get("_body").get_node("RecipeScroll")
 	var ingredients: RichTextLabel = ui.get("_rows")[0].ingredients

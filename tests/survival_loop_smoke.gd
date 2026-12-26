@@ -207,7 +207,7 @@ func _run() -> void:
 	check(not fire.exposed_to_rain(), "A solid roof shelters the campfire")
 	fire.burning = true
 	inv.call("add", "Fish", 2)
-	player.set("active_item", "Fish")
+	player.set("active_item", "")
 	player.global_position=fire.global_position+Vector3(0,1,1.5)
 	fire.call("interact_survival", player)
 	var service:=player.get_node("SurvivalServices")
