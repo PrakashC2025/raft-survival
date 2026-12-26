@@ -2,7 +2,7 @@
 
 Last updated: **2026-12-23**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
 
-## After 1.3.8 (not yet in an APK)
+## Version 1.3.9
 
 ### Radar and music
 - `nova_radar.gd`: dial right of NOVA's button from THE DROWNED ISLANDS on, 90 m, up = view. Red attacks, green animals, yellow unknown (story things, bottles, sunken loot), blue own robots. She speaks of a new yellow point at most every 150 s, never in a fight or a talk. Dark while NOVA is away.
