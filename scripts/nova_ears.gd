@@ -21,6 +21,7 @@ const FAR := 7.0                     # ... up to which it is offered as a button
 const CLOSE := 1.2                   # ... if it is hardly worse than the best one
 const LONGEST := 22.0
 const THINKING := 2.0                # seconds the phone's own recogniser may take
+const TA_MAYBE := 3.4                 # the same for Tamil, where the phrases are closer to each other
 const SURE := .6                     # misfit up to which nobody else is asked
 const REST := 100.0                  # seconds until the model leaves memory
 var listening := false

@@ -18,6 +18,41 @@ const TOPICS := {
 	"I am better now. I like talking with you. How are you?",                  ## voice: NOVA
 	"I am fine. Thank you for asking.", ## voice: NOVA
 ]},
+"doing":{"ask":["what are you doing","what you doing","what are you up to","are you busy","what you are doing"],"say":[
+	"I am watching the sea, and I am watching you. Both are my favourite.", ## voice: NOVA
+	"I was counting waves. I am at nine hundred. Now I talk with you, that is better.", ## voice: NOVA
+]},
+"before":{"ask":["life before","how was life before","before the flood","before the water","before this","how was the world before","old world","what was here before","how was the life"],"say":[
+	"Before the water there were streets, tea shops and noisy buses. People complained about the noise. I think they would love it now.", ## voice: NOVA
+	"You had a home, a mother who hummed while she worked, and too many shoes. Life was loud and warm. We can build that again.", ## voice: NOVA
+]},
+"your_past":{"ask":["your life before","where were you before","your past","what did you do before","before you met me"],"say":[
+	"Before you, I sat in a dark box and waited. Three days. Then you opened your eyes, and my day began.", ## voice: NOVA
+]},
+"feelings":{"ask":["do you have feelings","can you feel","do you feel","are you happy","are you sad","are you angry","do you get tired","do you sleep","are you scared","are you afraid"],"say":[
+	"I think so. When you are safe, my lights are warm. When you jump near a shark, they are not.", ## voice: NOVA
+]},
+"favourite":{"ask":["what do you like","your favourite","your favorite","do you like","favourite food","favourite colour"],"say":[
+	"I like sunny days, because they taste of electricity. And I like it when you laugh.", ## voice: NOVA
+]},
+"ate":{"ask":["did you eat","have you eaten","do you eat","had your lunch","had your dinner","what do you eat"],"say":[
+	"I ate a little sunshine. Now you: have you eaten?", ## voice: NOVA
+]},
+"age":{"ask":["how old are you","your age","when were you born","your birthday"],"say":[
+	"I am three years old. In robot years that is a wise grandmother.", ## voice: NOVA
+]},
+"cook":{"ask":["how to cook","how do i cook","how can i cook","how to cook fish","how to cook the fish","how to cook meat","how to cook food","how i can cook","how to use the fire","how to use the stove"],"say":[
+	"Hold the fish or the meat and look at the fire. Tap cook, then light the fire. When it is ready, tap take food.", ## voice: NOVA
+]},
+"boil":{"ask":["how to boil","how do i boil","how can i boil","how to boil water","boil water","boil the water","how to clean water","how to clean the water"],"say":[
+	"Fill a glass or a can from the sea. Look at the fire and tap put on fire, then light it. When it is ready, take it and drink.", ## voice: NOVA
+]},
+"bag_full":{"ask":["bag full","bag is full","my bag","can not pick up","cannot pick up","can not collect","not able to collect","why can i not take","how to empty the bag","where to put things","storage box"],"say":[
+	"A red ring round the bag means it is full. Open the bag and drop something, or put things into a storage box.", ## voice: NOVA
+]},
+"beautiful":{"ask":["am i beautiful","do i look good","am i handsome","am i strong","do you like me"],"say":[
+	"The best looking captain on this whole ocean. I checked. Twice.", ## voice: NOVA
+]},
 "okay":{"ask":["=okay","=ok","=it's okay","=its okay","=it is okay","=all right","=alright","=fine","=sure","=got it","=i see","=understood","=okay nova","=hmm","=i understand","okay okay","=yes okay","no problem","it is fine","leave it"],"say":[
 	"Okay. I like how calm you are. Teach me.",                                               ## voice: NOVA
 	"Good. Then we go on, you and me.",                                                       ## voice: NOVA
@@ -157,7 +192,7 @@ const TOPICS := {
 "danger":{"ask":["is it safe here","are we safe","any danger","is there danger","any enemies","enemies near","is there a shark","any robots","am i safe","who is there","what was that","what is that sound","did you hear","is there any danger","is there any enemy","is there any enemy near","any enemy near","any enemy here","any danger here","is it safe","is this place safe","who is coming","somebody is coming","what is that noise","what sound is that"],"kind":"danger","say":[]},
 "missing":{"ask":["what am i missing","what do i need","what do we need","what is missing","which items","what things i need","what else do i need"],"kind":"missing","say":[]},
 "this":{"ask":["what is this","what is that","what am i looking at","can i eat this","is this safe to eat","is it safe to eat","can i drink this","what is this thing","what is here","can we eat this","can i eat it"],"kind":"this","say":[]},
-"food":{"ask":["i am hungry","i'm hungry","am hungry","where is food","find food","need food","what can i eat","how to eat","how to get food","where can i find food","how to cook","how do i cook","i want food","i need food","where can i get food","where i can get food","where i can find food","where to get food","where is the food","give me food","i want to eat","what to eat","how to catch fish","where are the fish","i am very hungry","i feel hungry"],"say":[
+"food":{"ask":["i am hungry","i'm hungry","am hungry","where is food","find food","need food","what can i eat","how to eat","how to get food","where can i find food","i want food","i need food","where can i get food","where i can get food","where i can find food","where to get food","where is the food","give me food","i want to eat","what to eat","how to catch fish","where are the fish","i am very hungry","i feel hungry"],"say":[
 	"Catch a fish. Use the fishing rod or the spear. Then cook it on the fire and eat it.", ## voice: NOVA
 	"Coconuts and bananas on the islands are safe. If a berry looks too pretty, ask me first.", ## voice: NOVA
 ]},
@@ -397,7 +432,7 @@ const WAYS := [
 	["how to |how do i |how can i |how i can |how can we ",
 		{"kill the boss":"beat_robots","beat the boss":"beat_robots","beat this boss":"beat_robots","kill this boss":"beat_robots","kill the robot":"beat_robots","kill the robots":"beat_robots","kill these robots":"beat_robots","kill this robot":"beat_robots","fight the boss":"beat_robots","fight the robots":"beat_robots","win this fight":"beat_robots","win":"beat_robots","kill the shark":"shark","kill the animal":"animals",
 		"fly":"suit","use the suit":"suit","use the exo suit":"suit","wear the suit":"suit","fly with the suit":"suit","fly the suit":"suit","swim":"dive","dive":"dive","go under water":"dive","breathe under water":"dive","shoot":"weapon","aim":"weapon","use the gun":"weapon","use the sword":"weapon",
-		"make a boat":"boat","build a boat":"boat","make a house":"craft","build a house":"craft","make fire":"craft","make a fire":"craft","make a weapon":"craft","craft":"craft","build":"craft","cook":"food","catch fish":"food","eat":"food","go back":"isle_home","go home":"isle_home","go back to my raft":"isle_home","move the raft":"boat","heal":"heal","cut a tree":"wood","cut trees":"wood","save the world":"ending","finish the game":"ending"}],
+		"make a boat":"boat","build a boat":"boat","make a house":"craft","build a house":"craft","make fire":"craft","make a fire":"craft","make a weapon":"craft","craft":"craft","build":"craft","cook":"cook","cook fish":"cook","cook the fish":"cook","cook food":"cook","boil water":"boil","catch fish":"food","eat":"food","go back":"isle_home","go home":"isle_home","go back to my raft":"isle_home","move the raft":"boat","heal":"heal","cut a tree":"wood","cut trees":"wood","save the world":"ending","finish the game":"ending"}],
 	["what |which ",{"weapon should i use":"weapon","gun should i use":"weapon","weapon i should use":"weapon","gun i should use":"weapon","weapon is best":"weapon","gun is best":"weapon"}],
 	["what |tell me what |now what |okay what ",{"we should do":"next","we should do now":"next","i should do next":"next","i should do now":"next","should i do":"next","i should do":"next","can i do":"next","to do":"next","to do next":"next","to do now":"next","should i do now":"next","should i do next":"next","i have to do":"next","i have to do now":"next","do i do now":"next","we have to do":"next","is my mission":"next","is the next mission":"next","is my next mission":"next"}],
 	["where |now where ",{"should i go":"next","i should go":"next","to go":"next","to go now":"next","do i go now":"next","should we go":"next","we have to go":"next","we have to go now":"next","i have to go":"next"}],
@@ -409,7 +444,7 @@ const WAYS := [
 	["nova |okay nova ",{"what should i do":"next","where are you":"where_we","where are we":"where_we","help me":"what_can_you","who are you":"who_nova","who made you":"who_nova","how are you":"how_are_you","come here":"hello","listen":"hello"}],
 	["where |where the |where is the ",{"food is":"food","water is":"water","wood is":"wood","metal is":"metal","raft is":"isle_home","my raft is":"isle_home","temple is":"isle_temple","temple is there":"isle_temple","volcano is":"isle_volcano","boss is":"boss","shark is":"shark"}],
 	["the |my |this ",{"raft is where":"isle_home","boss is where":"boss","boss is very strong":"beat_robots","boss is strong":"beat_robots","robots are coming":"danger","shark is near":"shark"}],
-	["i want to |i would like to |can i |can we ",{"make a house":"craft","build a house":"craft","make a boat":"boat","build a boat":"boat","fly":"suit","go home":"isle_home","fight the boss":"beat_robots","kill the boss":"beat_robots","go under water":"dive","sleep":"tired","cook":"food","make something":"craft"}],
+	["i want to |i would like to |can i |can we ",{"make a house":"craft","build a house":"craft","make a boat":"boat","build a boat":"boat","fly":"suit","go home":"isle_home","fight the boss":"beat_robots","kill the boss":"beat_robots","go under water":"dive","sleep":"tired","cook":"cook","cook fish":"cook","cook the fish":"cook","cook food":"cook","boil water":"boil","make something":"craft"}],
 	["how to |how i can |how can i |how do i ",{"kill him":"beat_robots","kill it":"beat_robots","beat him":"beat_robots","win against the boss":"beat_robots","fly in the sky":"suit"}],
 	["how is |is |hope ",{"everything":"how_are_you","everything okay":"how_are_you","everything fine":"how_are_you"}],
 	["mira ",{"is who":"mira"}],

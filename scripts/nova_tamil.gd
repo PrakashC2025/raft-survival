@@ -8,14 +8,25 @@ const LETTERS := preload("res://scripts/nova_letters.gd")
 ## How a topic of nova_talk.gd is asked for. All words of a pattern must be heard.
 const ASK := {
 "hello":["=vanakkam","=vanakam nova","=hai","=hello","=hello nova","=nova","dei nova","kekutha","ketkutha","irukiya nova"],
-"how_are_you":["eppadi iruka","epdi iruke","epdi irukinga","nalla irukiya","saaptiya","soukiyama"],
+"how_are_you":["eppadi iruka","epdi iruke","epdi irukinga","nalla irukiya","nalla irukiya nova","soukiyama","eppadi irukeenga","ennachu unaku"],
+"doing":["enna panra","enna pannitu iruka","enna panringa","enna seira","ippo enna panra","busy ah iruka"],
+"before":["ithuku munnadi eppadi irunthuchu","munnadi life eppadi","life eppadi irunthuchu","vaazhkai eppadi irunthuchu","ulagam eppadi irunthuchu","munnadi eppadi irunthuchu","palaya vaazhkai","palaya ulagam","munnadi enna irunthuchu"],
+"your_past":["nee munnadi enga iruntha","nee munnadi enna panna","unnoda palaya kathai","enna paakurathuku munnadi"],
+"feelings":["unaku feelings iruka","unaku valikuma","nee santhoshama irukiya","nee sogama irukiya","unaku kovam varuma","unaku bayama iruka","nee thoonguviya","unaku thookam varuma"],
+"favourite":["unaku enna pudikum","unaku ethu pudikum","unaku pudicha","unaku pudichathu enna","favourite enna"],
+"ate":["nee saaptiya","saaptiya","saaptacha","nee enna saapiduva","saaptu mudichiya"],
+"age":["un vayasu enna","unaku ethana vayasu","un birthday eppo","nee eppo porantha"],
+"cook":["eppadi samaikirathu","eppadi samaikanum","meen eppadi samaikirathu","kari eppadi samaikirathu","saapadu eppadi samaikirathu","eppadi cook panrathu","meen eppadi suduvathu","samayal eppadi","aduppu eppadi"],
+"boil":["thanni eppadi kothika vaikirathu","thanni kothika vaikanum","kothika vaikirathu eppadi","thanni eppadi suththam panrathu","eppadi boil panrathu","thanni boil pannanum"],
+"bag_full":["bag full","bag full aayiduchu","bag la idam illa","bag nirambiduchu","edukka mudiyala","collect panna mudiyala","porul enga vaikirathu","pai niranjiduchu"],
+"beautiful":["naan azhaga irukena","naan eppadi irukenu sollu","enna pudikuma","unaku enna pudikuma"],
 "okay":["=sari","=seri","=ok","=okay","=okva","=sari da","=sari nova","purinjuthu","purinjuchu"],
 "will_do":["=polam","polama","vaa polam","seiren","pannuren","panren","poren","=kilambalam"],
 "good":["=super","=semma","=nalla iruku","=azhagu","semmaya iruku","supera iruku","azhaga iruku"],
-"praise":["nalla pannina","super nova","semma nova","kalakkita","nee than best","nalla velai"],
+"praise":["nalla pannina","super nova","semma nova","kalakkita","nee super","nee semma","nee super nova","nee than best","nalla velai"],
 "thanks":["nandri","romba thanks","=thanks","romba nandri"],
 "love":["unna pudikum","unnai pidikkum","kadhalikiren","love panren","friend ah iruppiya","kalyanam pannikiriya"],
-"lonely":["thaniya iruken","yarum illa","kashtama iruku","sogama iruku","azhuga varuthu"],
+"lonely":["thaniya iruken","thaniya iruku","yarum illa","kashtama iruku","sogama iruku","azhuga varuthu"],
 "scared":["bayama iruku","payama iruku","bayam","payamaa"],
 "bored":["bore adikuthu","bore adikkithu","pozhuthu pogala"],
 "tired":["thookam varuthu","tired ah iruku","kalaippa iruku","thoonganum","good night"],
@@ -29,7 +40,7 @@ const ASK := {
 "who_nova":["nee yaaru","neenga yaaru","un peru enna","un per enna","unna pathi sollu","nee robot ah"],
 "what_can_you":["enna panna mudiyum","unnala enna mudiyum","enaku help pannu","uthavi pannu","uthavi seiviya"],
 "who_am_i":["naan yaaru","en peru enna"],
-"mother":["enga amma","en amma","amma enga","en family","en kudumbam","amma"],
+"mother":["amma pathi","ammava pathi","enga amma","en amma","amma enga","en family","en kudumbam","amma"],
 "why_here":["yen inga irukom","yen inga iruken","enna aachu","enna nadanthuchu","eppadi inga vanthom","story enna"],
 "aeon":["aeon yaaru","aeon na enna","aeon enga","aeon pathi sollu","aeon"],
 "mira":["mira yaaru","mira enga","mira pathi sollu","mira"],
@@ -37,7 +48,7 @@ const ASK := {
 "beat_robots":["robot eppadi adikirathu","robot eppadi kollurathu","eppadi kollurathu","eppadi adikanum","eppadi sanda podurathu","boss eppadi kollurathu","boss eppadi adikirathu","eppadi jeikirathu"],
 "boss":["boss enga","boss yaaru","boss pathi","adutha boss","periya machine","periya robot","boss"],
 "ending":["naama jeippoma","pozhaipoma","sethuruvoma","jeika mudiyuma"],
-"next":["ippo enna pannanum","enna pannanum","enna panrathu","enna seiyanum","adutha enna","aduthu enna","adutha mission","enga poganum","enga porathu","mission enna","task enna","enna seiya","vazhi kaattu","vazhi sollu"],
+"next":["naan enna pannanum","naan ippo enna pannanum","enna panna vendum","naan enga poganum","ippo enna pannanum","enna pannanum","enna panrathu","enna seiyanum","adutha enna","aduthu enna","adutha mission","enga poganum","enga porathu","mission enna","task enna","enna seiya","vazhi kaattu","vazhi sollu"],
 "where_we":["enga irukom","enga iruken","naan enga","naama enga","ithu entha theevu","entha island","ithu entha idam"],
 "state":["en health eppadi iruku","naan eppadi iruken","en health","enaku enna aachu"],
 "time":["mani enna","time enna","enna neram","ethana naal","iravu eppo","eppo vidiyum"],
@@ -47,7 +58,7 @@ const ASK := {
 "this":["ithu enna","athu enna","ithu saapidalama","itha saapidalama","ithu enna porul"],
 "food":["pasikuthu","pasikkithu","saapadu enga","saapadu venum","enna saapidalam","saapida enna","meen eppadi pidikirathu","saapadu","fish enga"],
 "water":["thaagama iruku","thanni enga","thanni venum","thanni kudikanum","kudika thanni","thanni eppadi","thagam","thanni","water enga","water venum"],
-"heal":["adi pattuduchu","kaayam","valikuthu","health eppadi eathurathu","health eathanum","health venum","medkit enga","bandage enga","marunthu","saaga poren"],
+"heal":["romba kammiya iruku","adi pattuduchu","kaayam","valikuthu","health eppadi eathurathu","health eathanum","health venum","medkit enga","bandage enga","marunthu","saaga poren"],
 "wood":["maram eppadi vetturathu","maram vettanum","katta enga","kattai venum","maram enga","wood enga","wood venum","maram"],
 "metal":["irumbu enga","irumbu venum","metal enga","metal venum","plastic enga","plastic venum","kallu enga"],
 "craft":["eppadi seiyurathu","eppadi seirathu","eppadi panrathu","eppadi katturathu","veedu kattanum","veedu eppadi","craft eppadi","build eppadi","neruppu eppadi","theepandham eppadi"],
@@ -61,7 +72,7 @@ const ASK := {
 "isle_reef":["reef isle","reef island","reef theevu"],"isle_drift":["driftwood"],"isle_cove":["far cove","lighthouse","kalangarai vilakkam"],
 "isle_volcano":["volcano","erimalai"],"isle_winter":["winter isle","winter island","pani theevu"],"isle_spring":["spring isle","spring island"],
 "isle_temple":["temple isle","temple island","kovil","temple"],"isle_home":["en raft enga","raft enga","veetuku poganum","raft ku poganum"],
-"islands":["theevu enga","ethana theevu","island enga","pakkathula theevu","theevu","island poganum","theevuku poganum"],
+"islands":["theevu enga","ethana theevu","island enga","pakkathula theevu","theevu","island poganum","theevuku poganum","theevuku eppadi","island ku eppadi"],
 "yes":["=aama","=aamaa","=aam","=yes","=ama nova"],
 "no":["=illa","=illai","=venam","=vendam","=no","=appuram"],
 "fine_me":["naan nalla iruken","nalla iruken","santhoshama iruken"],
@@ -89,6 +100,8 @@ const KINDS := {
 "foe":["robot","enemy","enemies","machine","ethiri","boss","giant","stalker","warden","titan","skimmer","villain"],
 "boss":["boss","giant","titan","warden"],
 "kill":["kill","destroy","attack","fight","defeat","beat","finish","adikirathu","adikanum","adikalam","adikka","kollurathu","kolrathu","kollanum","jeikirathu","jeikanum","odaikirathu","thakkurathu","sanda","azhikirathu"],
+"how":["eppadi","how"],"busy":["pannitu"],"doing":["panra","pannitu","seira"],"thee":["nee","nova"],"then":["munnadi","before","palaya"],"was":["irunthuchu","irunthathu","iruntha"],
+"living":["life","vaazhkai","ulagam","world","ellam"],"age":["vayasu"],"boil":["boil","kothika","kothikka","kothikanum"],"cook":["cook","samaikirathu","samaikanum","samaikka","samayal"],"bag":["bag","pai"],"full":["full","nirambiduchu","niranjiduchu","idam"],
 "suit":["suit","armor","armour","kavasam"],
 "call":["call","koopidu","koopdu","anupu","anuppu","vara","varanum","vaa","kondu","venum","vendum","kudu","send","bring","varavai","podanum"],
 "fly":["fly","flying","parakurathu","parakkanum","parakanum","parakka","parakalam"],
@@ -98,9 +111,9 @@ const KINDS := {
 "hurt":["kaayam","valikuthu","adipattuduchu","bleeding","ratham","patruchu","pattuduchu"],
 "wood":["wood","maram","marathai","marathula","tree","trees","katta","kattai","viragu"],
 "metal":["metal","irumbu","plastic","iron"],
-"food":["food","sapadu","saapadu","sapdrathu","saapidurathu","saapidanum","pasikuthu","pasi","hungry","fish","meen","meat","kari","fruit","pazham","cook","samaikirathu","samaikanum"],
+"food":["food","saapida","sapadu","saapadu","sapdrathu","saapidurathu","saapidanum","pasikuthu","pasi","hungry","fish","meen","meat","kari","fruit","pazham"],
 "build":["house","veedu","raft","wall","roof","suvar","kurai","bonfire","neruppu","fire","campfire","torch","theepandham","door","floor","foundation","storage","purifier","stairs","bed"],
-"make":["build","make","craft","kattrathu","katturathu","kattanum","podrathu","podanum","seirathu","seiyurathu","seiyanum","perusa","pathavaikirathu","vaikirathu","vekirathu","create","upgrade"],
+"make":["build","moottrathu","moottanum","mootturathu","make","craft","kattrathu","katturathu","kattanum","podrathu","podanum","seirathu","seiyurathu","seiyanum","perusa","pathavaikirathu","vaikirathu","vekirathu","create","upgrade"],
 "boat":["boat","padagu","rowboat","ship"],
 "isle":["island","theevu","idam","place","edam"],
 "which":["entha","enna","peru","name","per"],
@@ -122,9 +135,10 @@ const KINDS := {
 }
 ## First that fits. Every kind named must be heard, each from another word.
 const MIXED := [
+["your_past","then thee"],["before","then was"],["before","living was"],["age","age"],["doing","thee what doing"],["doing","what busy"],["doing","now what doing"],
 ["story_time","story tell"],["bye","quiet"],["time","clock what"],["water","can"],["wood","wood cut"],
 ["dive","water under"],["dive","dive"],["call_suit","suit call"],["suit","suit"],["suit","fly"],
-["shark","shark"],["beat_robots","foe kill"],["heal","life low"],["heal","life what"],["heal","life make"],["heal","hurt"],
+["boil","water boil"],["cook","cook"],["cook","cook make"],["cook","food how make"],["bag_full","bag full"],["shark","shark"],["beat_robots","foe kill"],["heal","life low"],["heal","life what"],["heal","life make"],["heal","hurt"],
 ["isle","isle where"],["where_we","isle which"],["craft","build make"],["boat","boat"],["weapon","gun"],
 ["food","food"],["water","water"],["wood","wood"],["metal","metal"],["beat_robots","kill what"],
 ["next","next what"],["next","now what"],["next","now where go"],["next","next where"],
@@ -151,13 +165,15 @@ static func _mixed(heard: PackedStringArray) -> String:
 		for index in heard.size():
 			for want: String in _kinds[kind]:
 				# Short words must be right: "pani" is not "pannu".
-				if heard[index]==want or want.length()>=4 and near(heard[index],want)>=(.66 if want.length()>=6 else .8): places.append(index);break
+				if heard[index]==want or want.length()>=3 and near(heard[index],want)>=(.66 if want.length()>=6 else .8): places.append(index);break
 		found[kind] = places
 	for rule in MIXED:
 		var free := range(heard.size());var fits := true
 		for kind in str(rule[1]).split(" "):
 			var spot: int = -1
-			for index in found[kind]: if index in free: spot = index;break
+			for index in found[kind]:
+				# One word alone has to be the right one, not one that sounds a little like it.
+				if index in free and (" " in str(rule[1]) or _kinds[kind].any(func(want: String) -> bool: return near(heard[index],want)>=.8)): spot = index;break
 			if spot<0: fits = false;break
 			free.erase(spot)
 		if fits: return "islands" if rule[0]=="isle" else str(rule[0])
@@ -180,6 +196,17 @@ const SAY := {
 "bye":["சரி, அமைதியா இருக்கேன். வேணும்னா கூப்பிடு."],
 "sorry":["பரவால்ல விடு. நான் அப்பவே மறந்துட்டேன்."],
 "rude":["அய்யோ, வலிக்குது! உனக்கு பசிக்குதுன்னு நினைக்கிறேன்.","கேட்டுடுச்சு! ஆனாலும் உன்ன பிடிக்கும்."],
+"doing":["கடலையும் பாக்குறேன், உன்னையும் பாத்துக்கறேன். ரெண்டுமே எனக்கு பிடிச்ச வேலை.","அலைய எண்ணிட்டு இருந்தேன். இப்ப உன்கூட பேசுறேன், இதுதான் நல்லா இருக்கு."],
+"before":["முன்னாடி தெரு, டீக்கடை, பஸ் சத்தம்னு உலகமே கலகலன்னு இருந்துச்சு. இப்ப அலை சத்தம் மட்டும்தான். ஆனா மறுபடியும் கட்டுவோம்.","உனக்கு ஒரு வீடு இருந்துச்சு. வேலை செய்யும்போது பாட்டு முணுமுணுக்குற அம்மா இருந்தாங்க. அந்த வாழ்க்கைய திரும்ப கொண்டு வருவோம்."],
+"your_past":["உன்ன பாக்குறதுக்கு முன்னாடி ஒரு இருட்டு பெட்டில மூணு நாள் காத்திருந்தேன். நீ கண்ணு முழிச்சதும்தான் என் நாள் ஆரம்பிச்சுது."],
+"feelings":["இருக்குன்னுதான் நினைக்கிறேன். நீ சேஃபா இருந்தா என் லைட் சூடா இருக்கும். சுறா பக்கத்துல நீ குதிச்சா பயமா இருக்கும்."],
+"favourite":["வெயில் நாள் பிடிக்கும், அது எனக்கு சாப்பாடு மாதிரி. அப்புறம் நீ சிரிச்சா ரொம்ப பிடிக்கும்."],
+"ate":["நான் கொஞ்சம் வெயில் சாப்பிட்டேன். நீ சாப்டியா?"],
+"age":["எனக்கு மூணு வயசு. ரோபோ கணக்குல அது பாட்டி வயசு!"],
+"cook":["மீன் இல்லன்னா கறிய கையில எடுத்து நெருப்ப பாரு. குக் அமுக்கு, அப்புறம் நெருப்ப மூட்டு. வெந்ததும் டேக் ஃபுட் அமுக்கு."],
+"boil":["கிளாஸ்ல கடல் தண்ணி எடு. நெருப்ப பாத்து புட் ஆன் ஃபயர் அமுக்கு, அப்புறம் நெருப்ப மூட்டு. கொதிச்சதும் எடுத்து குடி."],
+"bag_full":["பேக் சுத்தி சிவப்பா இருந்தா அது ஃபுல். பேக்க திறந்து ஏதாவது கீழ போடு, இல்லன்னா ஸ்டோரேஜ் பாக்ஸ்ல வை."],
+"beautiful":["இந்த கடல்லயே நீதான் அழகான கேப்டன். ரெண்டு தடவ செக் பண்ணிட்டேன்."],
 "joke":["ரோபோ ஏன் பீச்சுக்கு போச்சு? சூரிய ஒளில சார்ஜ் போட!","கடல் ராஃப்ட்கிட்ட என்ன சொல்லிச்சு? ஒண்ணும் சொல்லல, சும்மா அலை அடிச்சுது.","சுறா ஏன் ஸ்கூலுக்கு போகல? அங்க ஏற்கனவே நிறைய மீன் இருக்காம்!"],
 "sing":["தள்ளு தள்ளு ராஃப்ட்ட தள்ளு, சுறா வருது ஓடு ஓடு! எப்படி, நல்லா இருக்கா?"],
 "story_time":["ஒரு தேங்காய் தனியா கடல தாண்டி போய் மரமா மாறிடும். மேப்பும் இல்ல, படகும் இல்ல. நம்மளாலயும் முடியும்.","ஒருத்தர் ஒரு மணி நேரம் கப்பலுக்கு கை காட்டினாராம். அது கப்பல் இல்ல, மேகம்! அவரே சிரிச்சுட்டாரு."],
@@ -228,7 +255,7 @@ const SAY := {
 "this":["இதப் பத்தி கீழ எழுதிருக்கேன், பாரு."],
 "why":["அது எனக்கும் தெரியல. ஏயான், மீரா, தீவு பத்தி கேளு, சொல்றேன்."],
 }
-const LOST := ["சரியா புரியல. இன்னொரு தடவ சொல்றியா?","கேட்டுச்சு, ஆனா புரியல. வேற மாதிரி சொல்லேன்."]
+const LOST := ["சரியா புரியல. இன்னொரு தடவ சொல்றியா?","கேட்டுச்சு, ஆனா புரியல. வேற மாதிரி சொல்லேன்.","தப்பா பதில் சொல்ல விரும்பல. கொஞ்சம் மெதுவா சொல்லு கேப்டன்."]
 ## Lines she puts together while playing.
 const LINES := {
 "First we make a camp. A fishing rod, a spear, and a fire. Pull in the wood that floats by, then open craft.":"முதல்ல கேம்ப் போடணும். தூண்டில், ஈட்டி, நெருப்பு வேணும். மிதக்குற கட்டைய இழு, அப்புறம் கிராஃப்ட் திற.",
@@ -290,7 +317,7 @@ static func script(text: String) -> bool:
 const HARD := {0x95:"k",0x99:"n",0x9A:"s",0x9C:"s",0x9E:"n",0x9F:"t",0xA3:"n",0xA4:"t",0xA8:"n",0xA9:"n",0xAA:"p",0xAE:"m",0xAF:"y",0xB0:"r",0xB1:"r",0xB2:"l",0xB3:"l",0xB4:"l",0xB5:"v",0xB7:"s",0xB8:"s",0xB9:""}
 const SOFT := {0x85:"a",0x86:"a",0x87:"i",0x88:"i",0x89:"u",0x8A:"u",0x8E:"i",0x8F:"i",0x90:"i",0x92:"u",0x93:"u",0x94:"u",0xBE:"a",0xBF:"i",0xC0:"i",0xC1:"u",0xC2:"u",0xC6:"i",0xC7:"i",0xC8:"i",0xCA:"u",0xCB:"u",0xCC:"u"}
 ## English words the way they are said here.
-const LOAN := {"pas":"pus","vatar":"vatir","alu":"ilu","kan":"kun","pilt":"pult","ilant":"islant","ilan":"islant","vipan":"viapun","put":"puat","aila":"isli","trum":"tirum","suk":"suki","mapa":"map"}
+const LOAN := {"pasa":"pus","pasu":"pus","rupu":"ruput","rupuva":"ruput","rupuku":"ruput","yin":"in","pik":"pak","pika":"pak","pikla":"pak","pikula":"pak","supar":"supir","supara":"supira","pitikum":"putikum","pitikuma":"putikuma","pas":"pus","vatar":"vatir","alu":"ilu","kan":"kun","pilt":"pult","ilant":"islant","ilan":"islant","vipan":"viapun","put":"puat","aila":"isli","trum":"tirum","suk":"suki","mapa":"map"}
 static var _keys := {}
 ## The rough sound of a word, the same for both ways to write it.
 static func key(word: String) -> String:
@@ -319,7 +346,8 @@ static func key(word: String) -> String:
 	return tight
 
 ## Short English words that would sound like another thing.
-const EXACT := {"food":"fud","foods":"fud","ஃபுட்":"fud","can":"kaan","cans":"kaan","கேன்":"kaan","கேன்ல":"kaan","health":"hilt","ஹெல்த்":"hilt","tree":"tree","trees":"tree","ட்ரீ":"tree"}
+const EXACT := {"tv":"tilivi","டிவி":"tilivi","திவி":"tilivi","பத்து":"ten","pathu":"ten","கெல்த்":"hilt","கெல்":"hilt","கெல்து":"hilt","ஜோ":"suki","ஜோத்":"suki","jok":"suki","ட்ரீய":"tree","கட்டை":"viraku","கட்டைய":"viraku","கட்டையில":"viraku","kattai":"viraku","kattaiya":"viraku","katta":"viraku","epdi":"ipati","yepdi":"ipati","eppdi":"ipati","எப்டி":"ipati","தனியா":"alunaa","thaniya":"alunaa","thaniyaa":"alunaa","தனியாக":"alunaa","iron":"ayarn","இங்க":"yinka","இங்கே":"yinka","inga":"yinka","inge":"yinka",
+	"கொதிக்க":"kotika","கொதிக்கணும்":"kotika","கொதிக்குது":"kotika","கொதிக்கிறது":"kotika","kothika":"kotika","kothikka":"kotika","kothikanum":"kotika","food":"fud","foods":"fud","ஃபுட்":"fud","can":"kaan","cans":"kaan","கேன்":"kaan","கேன்ல":"kaan","health":"hilt","ஹெல்த்":"hilt","tree":"tree","trees":"tree","ட்ரீ":"tree"}
 static func words(text: String) -> PackedStringArray:
 	var out := PackedStringArray();var plain := text.to_lower()
 	for mark in ["?",".",",","!","'","\"","-","।"]: plain = plain.replace(mark," ")
@@ -328,12 +356,24 @@ static func words(text: String) -> PackedStringArray:
 		if not sound.is_empty(): out.append(sound)
 	return out
 
+const ENDS := ["a","la","ku","iku","uku","ila","ula","uta","nka"]
+## Every word she knows by itself.
+static var _vocab := {}
+static func vocab() -> Dictionary:
+	if _vocab.is_empty():
+		for list: Array in KINDS.values(): for word: String in list: _vocab[key(word)] = true
+		for word: String in TAMIL: _vocab[key(word)] = true
+		for list: Array in ASK.values():
+			for line: String in list: for word in words(line.trim_prefix("=")): _vocab[word] = true
+	return _vocab
 static func near(heard: String, want: String) -> float:
 	if heard==want: return 1.0
+	if vocab().has(heard): return 0.0        # a word she knows is that word and not a similar one
 	if want.length()>=4 and heard.begins_with(want): return .95        # endings: -la, -ku, -nga
-	if want.length()>=4 and heard.length()>=3 and want.begins_with(heard) and want.length()-heard.length()<=2: return .8
+	if want.length()==3 and heard.begins_with(want) and heard.substr(3) in ENDS: return .9
+	if want.length()>=4 and heard.length()>=4 and want.begins_with(heard) and want.length()-heard.length()<=2: return .8
 	var long := maxi(heard.length(),want.length())
-	if long<4 or absi(heard.length()-want.length())>2 or long<6 and heard[0]!=want[0]: return 0.0
+	if long<4 or absi(heard.length()-want.length())>2 or long<8 and heard[0]!=want[0]: return 0.0
 	var row := range(want.length()+1)
 	for i in heard.length():
 		var past: int = row[0];row[0] = i+1
@@ -365,11 +405,15 @@ static func find(text: String) -> String:
 		if row[1]:
 			var bare := Array(heard).filter(func(w: String) -> bool: return w not in ["nuva","ta","kiptan"] or w in need)
 			if bare.size()!=need.size(): continue
-		var sum := 0.0
+		var sum := 0.0;var used := {}
 		for want in need:
-			var one := 0.0
-			for sound in heard: one = maxf(one,near(sound,want))
+			var one := 0.0;var spot := -1
+			for index in heard.size():
+				var value := 0.0 if used.has(index) else near(heard[index],want)
+				if value>one: one = value;spot = index
+			used[spot] = true
 			if strict and one<.8 and want.length()<6: one = 0.0     # a short word that is only similar is another word
+			if need.size()==1 and heard.size()>2 and one<.9: one = 0.0   # one similar word is no subject
 			if one<=0.0: sum = 0.0;break
 			sum += one*(.45 if _light.has(want) else 1.0+minf(want.length(),8)*.08)
 		if sum<=0.0: continue

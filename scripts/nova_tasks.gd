@@ -32,7 +32,7 @@ var _told := {}
 static var _lists := {}
 
 static func sounds() -> Array:
-	var out := Array(SAID)
+	var out := SAID.duplicate()
 	for word in ["one","two","three","five","ten","fifteen","twenty","thirty"]:
 		out.append("remind me in %s minutes"%word)
 	for word in ["oru","rendu","moonu","anju","pathu","pathinanju","irubathu"]: out.append("%s nimishathula nyabagapaduthu"%word)

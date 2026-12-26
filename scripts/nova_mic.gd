@@ -112,11 +112,19 @@ func _meant(text: String) -> String:
 	for reading in ears.readings: if tasks.wants(reading) or not talk.find(reading,progress).is_empty(): return reading
 	if tasks.wants(ears.raw) and ears.misfit>EARS.SURE: return ears.raw
 	if ears.misfit<EARS.CLEAR and not ears.near.is_empty(): return ears.near[0]
-	if ears.tamil() and ears.readings.is_empty() and ears.misfit<EARS.MAYBE and not ears.near.is_empty(): return ears.near[0]
+	# Tamil: a phrase that only roughly fits is taken when nothing else is as near.
+	# Otherwise she says that she did not get it, which is better than a wrong answer.
+	if ears.tamil() and not talk.find(ears.raw,progress).is_empty(): return ears.raw
+	if ears.tamil() and ears.readings.is_empty() and ears.misfit<EARS.TA_MAYBE and not ears.near.is_empty() and _one_subject(progress): return ears.near[0]
 	for reading in ears.readings: if not talk.hint(reading).is_empty(): return reading
 	if not talk.find(text,progress).is_empty(): return text
-	if near_talk() and ears.misfit<EARS.MAYBE and not ears.near.is_empty(): return ears.near[0]
+	if near_talk() and not ears.tamil() and ears.misfit<EARS.MAYBE and not ears.near.is_empty(): return ears.near[0]
 	return text
+
+func _one_subject(progress: Node) -> bool:
+	var first: String = talk.find(ears.near[0],progress)
+	for other in ears.near: if talk.find(other,progress)!=first: return false
+	return true
 
 ## He speaks, takes a breath and goes on: what he said before belongs to it.
 const JOIN := 1.7                    # seconds she waits after "and ..."

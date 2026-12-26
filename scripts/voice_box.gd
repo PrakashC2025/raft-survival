@@ -116,7 +116,7 @@ func read(speaker: String, text: String) -> bool:
 	if tamil and voice.is_empty(): voice = throat("en");text = load("res://scripts/nova_letters.gd").latin(text)
 	if not on() or voice.is_empty(): return false
 	who = speaker;_aloud = 0.0
-	DisplayServer.tts_speak(text,voice,int(clampf(GameSettings.volume*130.0,0,100)),1.15,1.08)
+	DisplayServer.tts_speak(text,voice,int(clampf(GameSettings.volume*130.0,0,100)),1.0,1.0)
 	return true
 func _reading() -> bool: return _aloud>=0.0
 

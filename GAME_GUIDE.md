@@ -4,11 +4,19 @@ Last updated: **2026-12-23**. This is the current project handover for the owner
 
 ## After 1.4.3 (2026-12-26)
 
+**Cooking without a menu** (`survival_services.gd put_on_fire()`, `take_boiled()`, `station_job.gd`, `water_cup.gd`). Raw food in the hand at a fire: COOK puts it in the pan, then LIGHT FIRE, "COOKING · N s", TAKE FOOD, EAT. A finished dish waits on the fire (job kind `ready`, saved) and goes neither into the bag nor on the ground by itself. Food that may be eaten raw also has EAT as the second button. With other things in the hand COOK opens the kitchen, whose first tab COOK NOW shows only dishes the bag has everything for; leaf and foil buttons appear only when they work.
+
+**Only the buttons that fit** (`mobile_controls.gd HAND_THINGS`). With food, a glass or medicine in the hand, EDIT, BUILD and SIT are hidden, and EDIT also while USE has something to offer or a weapon is held. The three dots bring them back for a moment. Jump, run, the weapon wheel and the suit's powers always stay.
+
+**Full bag** (`survival_hud.gd bag_used()`, `bag_alarm()`). The BAG button shows "BAG 24/30", turns amber with three places left and red with "FULL". A refused pickup pulses the ring, shows a large red sign, vibrates and sounds.
+
+**NOVA's Tamil** (`nova_tamil.gd`, `nova_tamil_ears.gd`, `nova_mic.gd _meant()`). New subjects in both languages: what she is doing, life before the flood, her past, feelings, likes, food, age, how to cook, how to boil water, a full bag, how he looks. A word she knows is never taken for a similar one, one heard word answers one word of a pattern, and a subject that hangs on one word needs that very word. What her ears wrote down counts before the nearest known phrase; a phrase that fits only roughly (`TA_MAYBE`) is taken only if nothing else is as near, otherwise she says that she did not get it. She has no language model: a question outside her subjects gets that same honest answer. `tests/data/nova_tamil_lines.txt` holds 130 sentences and their subjects. Measured on a desktop with recordings of an artificial Tamil voice: 37 of 40 known sentences and 35 of 40 freely worded ones (used while tuning); none of the 8 unrelated sentences got a wrong subject. Her Tamil answers are still read by the phone's own voice, now at normal speed and pitch.
+
 **Glass and can** (`water_cup.gd`, `player.cup`). The USE button takes the likely next step and a second button right above it (`mobile_controls.gd _btn_second`, key U) the other choice. Empty at the water: TAKE WATER (scoop and hold) / DRINK (scoop and drink). Full at a fire, lit or not: PUT ON FIRE / DRINK; then LIGHT FIRE, "BOILING · n s". Boiled water no longer jumps into the bag: it waits on the fire (station job kind `ready`, saved) until TAKE WATER puts it in the hand. Boiled, in hand: DRINK. A full glass at the water also offers POUR OUT.
 
 **The empty suit comes back by itself** (`suit_pieces.gd come_home()`, `_travel()`). Flown from the remote, the suit always leaves him: he stands there as himself with the handheld, and the suit's hands are empty (`player._bare_hands()`); his own item is back in his hand on RETURN. On RETURN, with low power, or when he changes to a robot, the suit flies the whole way home (up to 34 m/s, over the trees, feet down at the end) and stands beside him. It never puts itself on: look at it and TAKE SUIT. CALL SUIT from more than 14 m does the same; while he swims or falls it closes round him on arrival. With no free ground beside him it hovers there. Shot down or at his death it does not fly home. A save made meanwhile keeps the suit in the bag.
 
-Tests: `cup_water_smoke`, `suit_home_smoke`.
+Tests: `cup_water_smoke`, `suit_home_smoke`, `easy_hands_smoke`, `nova_tamil_smoke`.
 
 ## Version 1.4.3 (2026-12-26)
 

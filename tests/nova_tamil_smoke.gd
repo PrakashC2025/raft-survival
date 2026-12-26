@@ -13,6 +13,11 @@ func run() -> void:
 	for line in ["where is the water","what should i do now","how do i kill the boss","tell me a joke","I need food","வேர் இஸ் த வாட்டர்"]: check(not ta.spoken(line),"It is English: "+line)
 	for line in ["i want to go to the","ஆனா","naan volcano ku poitu appuram","எனக்கு தண்ணி வேணும் அப்புறம்"]: check(ta.trails(line) or not " " in line,"He goes on after: "+line)
 	check(not ta.trails("where is the water") and not ta.trails("தண்ணி எங்க இருக்கு"),"A whole question is whole")
+	# The way he really asks: topic|sentence, and talk that is not meant for her has no topic.
+	var asked := FileAccess.get_file_as_string((get_script() as Script).resource_path.get_base_dir().path_join("data/nova_tamil_lines.txt")).split("\n",false)
+	check(asked.size()>100,"The list of sentences is there")
+	for line in asked:
+		var row := line.split("|");check(ta.find(row[1])==row[0] and ta.spoken(row[1]),"%s -> %s, not %s"%[row[1],row[0],ta.find(row[1])])
 	for id in ta.ASK: check(talk.TOPICS.has(id),"Topic "+id)
 	for id in talk.TOPICS: check(ta.SAY.has(id) or talk.TOPICS[id].has("kind"),"Tamil answer for "+id)
 	var spoken := []
