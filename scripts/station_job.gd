@@ -35,7 +35,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	advance(delta)
 func advance(delta: float) -> void:
-	if job.is_empty():return
+	if job.is_empty() or job.kind=="ready":return
 	if _insert>0:
 		_insert=maxf(0.0,_insert-delta)
 		_can.position=_insert_from.lerp(Vector3(.25,.2,0),smoothstep(0,1,1.0-_insert/.65))
@@ -52,11 +52,11 @@ func _sync_visual() -> void:
 	var active:=not job.is_empty()
 	_label.visible=active
 	_can.visible=active and job.kind=="filter"
-	if active:_label.text=("FILTERING" if job.kind=="filter" else ("BOILING WATER" if job.kind=="boil" else str(job.item).to_upper()))+" · %ds"%ceili(float(job.remaining))
+	if active:_label.text="READY · TAKE IT" if job.kind=="ready" else ("FILTERING" if job.kind=="filter" else ("BOILING WATER" if job.kind=="boil" else str(job.item).to_upper()))+" · %ds"%ceili(float(job.remaining))
 	for index in _drops.size():
 		var drop:=_drops[index];drop.visible=active and job.kind=="filter"
 		if drop.visible:drop.position=Vector3(.18,.45-fmod(Time.get_ticks_msec()/1000.0*.6+index*.12,.48),0)
-	_sync_cooking(active and job.kind in ["cook","boil"])
+	_sync_cooking(active and job.kind in ["cook","boil","ready"])
 
 func _make_cooking_visual() -> void:
 	_pan=preload("res://scripts/survival_item_visual.gd").create_pan();_pan.position.y=.55;add_child(_pan)
@@ -109,13 +109,14 @@ static func _loop_audio(kind: String) -> AudioStreamWAV:
 	return stream
 
 func _sync_cooking(cooking: bool) -> void:
+	var wet: bool=cooking and job.kind in ["boil","ready"]
 	if _pan==null:
 		if not cooking:return
 		_make_cooking_visual()
 	if cooking and _meal_item!=str(job.item):
 		var old:=_meal.get_node_or_null("SlicedMeal")
 		if old!=null:_meal.remove_child(old);old.queue_free()
-		var contents: Node3D=preload("res://scripts/survival_item_visual.gd").create("Ocean Water Tumbler" if str(job.item)=="Boiled Water Tumbler" else "Dirty Water Can") if job.kind=="boil" else preload("res://scripts/meal_visual.gd").create(str(job.item),.247,0,true)
+		var contents: Node3D=preload("res://scripts/survival_item_visual.gd").create("Ocean Water Tumbler" if str(job.item)=="Boiled Water Tumbler" else "Dirty Water Can") if wet else preload("res://scripts/meal_visual.gd").create(str(job.item),.247,0,true)
 		_whole.clear()
 		if job.kind=="cook" and str(job.item)=="Cooked Fish":
 			# Fish is fried whole, lying on its side in the pan.
@@ -126,15 +127,15 @@ func _sync_cooking(cooking: bool) -> void:
 				var skin:=body.get_active_material(0)
 				if skin is StandardMaterial3D:
 					skin=skin.duplicate();body.material_override=skin;_whole.append(skin)
-		contents.name="SlicedMeal";contents.position.y=.05 if job.kind=="boil" else .026;_meal.add_child(contents);_meal_item=str(job.item)
+		contents.name="SlicedMeal";contents.position.y=.05 if wet else .026;_meal.add_child(contents);_meal_item=str(job.item)
 		var slices:=contents.get_node_or_null("SlicedIngredients") as MeshInstance3D
 		_slice_material=slices.material_override if slices!=null else null
-		_food_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA if job.kind=="boil" else BaseMaterial3D.TRANSPARENCY_DISABLED
-	if cooking and _sizzle_kind!=str(job.kind):
+		_food_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA if wet else BaseMaterial3D.TRANSPARENCY_DISABLED
+	if cooking and job.kind!="ready" and _sizzle_kind!=str(job.kind):
 		_sizzle.stop();_sizzle.stream=_loop_audio(str(job.kind));_sizzle_kind=str(job.kind)
 	_pan.visible=cooking and get_parent().get_node_or_null("CookingPan")==null
 	_meal.visible=cooking
-	_cooking_active=cooking and get_parent().get("burning")==true and float(get_parent().get("fuel"))>0
+	_cooking_active=cooking and job.kind!="ready" and get_parent().get("burning")==true and float(get_parent().get("fuel"))>0
 	var camera:=get_viewport().get_camera_3d()
 	var near:=camera!=null and camera.global_position.distance_squared_to(global_position)<144
 	_steam.visible=_cooking_active and near
@@ -145,7 +146,7 @@ func _sync_cooking(cooking: bool) -> void:
 	_smoke.emitting=_cooking_active and near and job.kind=="cook"
 	if not cooking:return
 	var progress:=1.0-float(job.remaining)/float(job.duration)
-	_food_material.albedo_color=Color(.56,.72,.78,.40) if job.kind=="boil" else Color(.68,.39,.16).lerp(Color(.34,.16,.055),progress)
+	_food_material.albedo_color=Color(.56,.72,.78,.40) if wet else Color(.68,.39,.16).lerp(Color(.34,.16,.055),progress)
 	_smoke.color=Color(1,1,1,lerpf(.45,1.0,progress))
 	# Half-way the food is tossed over so both sides brown.
 	var toss:=clampf((progress-.48)/.05,0.0,1.0) if job.kind=="cook" and _cooking_active else 0.0
@@ -153,14 +154,14 @@ func _sync_cooking(cooking: bool) -> void:
 	_meal.rotation.x=toss*TAU if toss<1.0 else 0.0
 	for skin in _whole:skin.albedo_color=Color(1.05,1.0,.95).lerp(Color(.62,.36,.14),smoothstep(.1,1.0,progress))
 	if _slice_material!=null:_slice_material.set_shader_parameter("cooked",progress)
-	if not _cooking_active:_label.text="FIRE OUT · "+str(job.item).to_upper()
+	if not _cooking_active and job.kind!="ready":_label.text="LIGHT THE FIRE TO BOIL IT" if job.kind=="boil" else "FIRE OUT · "+str(job.item).to_upper()
 	for index in _bubbles.size():
 		var bubble:=_bubbles[index];bubble.visible=_cooking_active and near
 		if not bubble.visible:continue
 		var phase:=fposmod((float(job.duration)-float(job.remaining))*1.3+index*.21,1.0)
 		var angle:=index*2.4
-		var spread:=.045 if job.kind=="boil" else .13
-		bubble.position=Vector3(cos(angle)*spread,(.117 if job.kind=="boil" else .033)+sin(phase*PI)*.012,sin(angle)*spread)
+		var spread:=.045 if wet else .13
+		bubble.position=Vector3(cos(angle)*spread,(.117 if wet else .033)+sin(phase*PI)*.012,sin(angle)*spread)
 		bubble.scale=Vector3.ONE*(.3+sin(phase*PI)*.7)
 func save_job() -> Dictionary:return job.duplicate(true)
 func begin_insertion(from: Vector3) -> void:
@@ -168,8 +169,8 @@ func begin_insertion(from: Vector3) -> void:
 func restore_job(data: Dictionary) -> void:
 	var kind:=str(data.get("kind",""));var item:=str(data.get("item",""))
 	var seconds: Variant=data.get("remaining",0)
-	if kind not in ["cook","filter","boil"] or (kind=="cook" and not RULES.RECIPES.has(item)) or (kind=="filter" and item!="Clean Water Can") or (kind=="boil" and item not in ["Boiled Water Tumbler","Clean Water Can"]):return
+	if kind not in ["cook","filter","boil","ready"] or (kind=="cook" and not RULES.RECIPES.has(item)) or (kind=="filter" and item!="Clean Water Can") or (kind in ["boil","ready"] and item not in ["Boiled Water Tumbler","Clean Water Can"]):return
 	if not (seconds is int or seconds is float) or not is_finite(float(seconds)):return
-	var duration:=5.0 if kind=="filter" else (8.0 if kind=="boil" else float(RULES.RECIPES[item].seconds))
+	var duration:=5.0 if kind=="filter" else (8.0 if kind in ["boil","ready"] else float(RULES.RECIPES[item].seconds))
 	job={"kind":kind,"item":item,"remaining":clampf(float(seconds),0,duration),"duration":duration}
 	_sync_visual()

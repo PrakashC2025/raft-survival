@@ -84,11 +84,7 @@ func use_item(item: String) -> bool:
 		player.call("play_world_sfx",preload("res://audio/pickup_rustle.ogg"),-20.0)
 		return true
 	if item in ["Can","Tumbler"]:
-		var at:=ocean_point()
-		if not at.is_finite():player.call("_hud_toast","GO TO THE EDGE OF THE RAFT OR THE SHORE TO FILL IT");return false
-		_start_action("fill",2.0,item)
-		player.call("play_action","fill",2.0,at)
-		return true
+		return scoop(item)
 	if RULES.edible(item):
 		var return_can: Dictionary={"Can":1} if item.ends_with("Water Can") else {}
 		if item.ends_with("Tumbler"):return_can={"Tumbler":1}
@@ -112,6 +108,15 @@ func use_item(item: String) -> bool:
 		player.call("_queue_save")
 		return true
 	return false
+
+## Dips the empty glass or can: he then holds the water, or drinks it at once.
+func scoop(vessel: String,then_drink: bool=false) -> bool:
+	if _blocked() or menu_open or busy() or vessel!=str(player.active_item) or not Inventory.has(vessel,1):return false
+	var at:=ocean_point()
+	if not at.is_finite():player.call("_hud_toast","GO TO THE EDGE OF THE RAFT OR THE SHORE TO FILL IT");return false
+	_start_action("fill",2.0,vessel);action.drink=then_drink
+	player.call("play_action","fill",2.0,at)
+	return true
 
 func _start_action(kind: String,seconds: float,item: String) -> void:
 	action={"kind":kind,"remaining":seconds,"duration":seconds,"item":item}
@@ -142,7 +147,8 @@ func advance_action(seconds: float) -> void:
 		var filled:="Ocean Water Tumbler" if vessel=="Tumbler" else "Dirty Water Can"
 		if Inventory.try_exchange({vessel:1},{filled:1}):
 			equip_owned(filled)
-			player.call("_hud_toast","OCEAN WATER · DRINK RAW OR BOIL AT A FIRE" if vessel=="Tumbler" else "SEAWATER · BOIL AT A FIRE OR FILTER IT")
+			if completed.get("drink",false):use_item(filled)
+			else:player.call("_hud_toast","SEA WATER IN YOUR HAND · PUT IT ON A FIRE, OR DRINK" if vessel=="Tumbler" else "SEA WATER IN YOUR HAND · PUT IT ON A FIRE OR FILTER IT")
 	player.call("_queue_save")
 
 ## Where the cup or can would dip: the water under the crosshair, or else open
@@ -291,13 +297,27 @@ func can_boil() -> bool:
 
 func start_boiling() -> bool:
 	if not can_boil():return false
-	var vessel:=boil_vessel()
-	if not Inventory.try_exchange({vessel:1},{}):return false
-	var target:=station;var job:=ensure_job(target)
+	return put_on_fire(station,boil_vessel())
+## The filled glass or can leaves his hand and stands on the fire, lit or not.
+func put_on_fire(target: Node3D,vessel: String="") -> bool:
+	if vessel.is_empty():vessel=str(player.active_item)
+	if _blocked() or busy() or not is_fire(target) or not BOILS.has(vessel):return false
+	var job:=ensure_job(target)
+	if not job.job.is_empty() or not Inventory.try_exchange({vessel:1},{}):return false
 	job.restore_job({"kind":"boil","item":BOILS[vessel],"remaining":8.0});focused_job=job;_job_label="BOILING WATER"
 	close_menu();player.call("play_action","fill",.9,target.global_position,vessel)
 	player.get_node("SurvivalAction").get("_label").text="PLACING WATER ON THE FIRE"
+	if not _station_ready(target):player.call("_hud_toast","THE WATER IS ON · NOW LIGHT THE FIRE",3.0)
 	player.call("_queue_save");return true
+## Boiled, it waits on the fire until he takes it, and is then in his hand.
+func take_boiled(target: Node3D) -> bool:
+	var job:=target.get_node_or_null("StationJob")
+	if _blocked() or busy() or job==null or str(job.job.get("kind",""))!="ready":return false
+	var item:=str(job.job.item)
+	if not Inventory.try_exchange({},{item:1}):player.call("_hud_toast","BAG FULL · MAKE ROOM FOR THE WATER");return false
+	job.job.clear();job.call("_sync_visual");equip_owned(item)
+	player.call("play_action","grab",.7,target.global_position)
+	player.call("_hud_toast","CLEAN WATER IN YOUR HAND · DRINK");player.call("_queue_save");return true
 func ensure_job(target: Node3D) -> Node3D:
 	var existing:=target.get_node_or_null("StationJob") as Node3D
 	if existing!=null:return existing
@@ -306,10 +326,17 @@ func finish_station_job(job: Node3D) -> void:
 	if not is_instance_valid(job) or job.get_script()!=JOB or job.job.is_empty() or float(job.job.remaining)>0:return
 	var item:=str(job.job.item)
 	if item not in ["Clean Water Can","Boiled Water Tumbler"] and not RULES.RECIPES.has(item):return
+	if str(job.job.kind)=="ready":return
+	var boiled:=str(job.job.kind)=="boil"
 	var heat_job:=str(job.job.kind) in ["cook","boil"]
 	# Clear before inventory signals/save callbacks; completion can only award once.
 	job.job.clear();job.call("_sync_visual")
 	if heat_job and job.get_parent().has_method("extinguish"):job.get_parent().call("extinguish")
+	if boiled:
+		job.restore_job({"kind":"ready","item":item,"remaining":0.0})
+		player.call("_hud_toast","THE WATER HAS BOILED · TAKE IT FROM THE FIRE",3.0)
+		player.call("play_world_sfx",preload("res://audio/action_ready.wav"),-13.0,job.global_position)
+		player.call("_queue_save");return
 	if Inventory.add(item,1)>0:drop_items([{"item":item,"count":1}],job.global_position+Vector3.UP*.35)
 	player.call("_hud_toast","READY · "+item.to_upper())
 	player.call("play_world_sfx",preload("res://audio/action_ready.wav"),-13.0)

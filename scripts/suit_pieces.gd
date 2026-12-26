@@ -29,7 +29,7 @@ var rig: Skeleton3D
 var stand: Skeleton3D                 # a copy of the skeleton, frozen in his last pose
 var solid: StaticBody3D
 var out := false                      # the empty suit stands in the world
-var stage := ""                       # "" or fly
+var stage := ""                       # "", fly (piece by piece) or home (the whole suit in the air)
 var clock := 0.0
 var fit := {}                         # piece -> 0 at the suit's place, 1 locked on the body
 var goal := {}
@@ -136,7 +136,8 @@ func snap(full: bool, hands: bool = false) -> void:
 	stage = ""
 	for piece in ORDER:
 		fit[piece] = float(full or (hands and piece in HANDS));goal[piece] = fit[piece]
-	if full: out = false;_solid(false)
+	if full: out = false;hover = false;_solid(false)
+	if _sound!=null: _sound.stop()
 	_show()
 
 ## Freezes the armour in his pose, on the ground under him.
@@ -156,44 +157,144 @@ func park(at: Transform3D) -> bool:
 	return true
 var _rest := Transform3D.IDENTITY
 
-## A remote flight ends: the suit stands down there, or folds away.
-func leave(at: Transform3D) -> void:
-	snap(false);out = false
-	if park(at): _solid(true);_paint.emission_energy_multiplier = 0.0
-	else: put_away()
-	suit.worn = false;_show()
+# ------------------------------------------------------------- the way home
+## The empty suit flies all the way back by itself, however far that is, and
+## stands beside him. It never puts itself on: that is his to ask (TAKE SUIT).
+const CRUISE := 34.0
+var hover := false                    # no ground beside him: it waits on its jets
+var straight_on := false              # called while he swims or falls: it closes round him
+var _speed := Vector3.ZERO
+var _aloft := 0.0
+var _spot := {}                       # where it will stand, carried by what is under it
+var _stance: Array[Transform3D] = []
+var _stance_rest := Transform3D.IDENTITY
+var _sound: AudioStreamPlayer3D
+
+## How he stands, so the suit he sends away comes back standing and not in mid air.
+func remember() -> void:
+	if rig==null: return
+	_stance.clear()
+	for bone in rig.get_bone_count(): _stance.append(rig.get_bone_pose(bone))
+	_stance_rest = Transform3D(Basis(Vector3.UP,player.global_rotation.y),player.global_position).affine_inverse()*rig.global_transform
+
+func come_home(from: Transform3D, speed: Vector3, wear: bool = false) -> void:
+	if rig==null: return
+	if not _stance.is_empty() and not out:
+		for bone in _stance.size(): stand.set_bone_pose(bone,_stance[bone])
+		_rest = _stance_rest
+	snap(false);out = true;hover = false;straight_on = wear;stage = "home";_anchor = null;_spot = {};_aloft = 0.0
+	_speed = speed.limit_length(CRUISE);_solid(false);suit.worn = false
+	solid.global_transform = Transform3D(from.basis.orthonormalized(),from.origin)
+	if _sound==null:
+		_sound = AudioStreamPlayer3D.new();_sound.stream = preload("res://scripts/robot_enemy.gd").looped("thruster");_sound.volume_db = -8.0;_sound.max_distance = 90.0;_sound.unit_size = 7.0;solid.add_child(_sound)
+	_sound.play();_ride();_show()
+
+func far() -> float: return place().origin.distance_to(_him().origin)
+## His own body, also while he flies a robot.
+func _him() -> Transform3D:
+	var remote: Node = player.get_node("RobotArmy").remote
+	return remote.home_frame() if remote.on else Transform3D(Basis(Vector3.UP,player.global_rotation.y),player.global_position)
+
+func _choose() -> void:
+	var him := _him();var free := _free_place(him)
+	hover = free.is_empty()
+	if hover:
+		var under := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(him.origin,him.origin+Vector3.DOWN*1.7,1,[player.get_rid(),solid.get_rid()]))
+		free = {"at":him*Transform3D(Basis.IDENTITY,Vector3(0,.25,-1.6)),"floor":under.get("collider")}
+	var ground := free.floor as Node3D
+	_spot = {"floor":ground,"local":ground.global_transform.affine_inverse()*free.at if ground!=null else free.at}
+func _goal() -> Transform3D:
+	var ground: Variant = _spot.floor
+	var at: Transform3D = ground.global_transform*_spot.local if is_instance_valid(ground) and ground.is_inside_tree() else _spot.local
+	if hover: at.origin.y = maxf(at.origin.y,_sea(at.origin)+1.1)
+	return at.orthonormalized()
+func _sea(at: Vector3) -> float:
+	var water := get_tree().get_first_node_in_group("ocean")
+	return float(water.call("get_height",at)) if water!=null else -1000.0
+
+func _travel(delta: float) -> void:
+	var him := _him();var now := solid.global_transform
+	if _spot.is_empty() or (_goal().origin-him.origin).length()>5.0 or now.origin.distance_to(_goal().origin)>14.0: _choose()
+	var goal_at := _goal();var flat := goal_at.origin-now.origin;var rise := flat.y;flat.y = 0.0
+	var wide := flat.length();_aloft += delta
+	# High over trees and masts on the way, and down onto its feet at the end.
+	var height := rise+minf(18.0,maxf(0.0,wide-1.2)*.55)
+	var wish := flat.normalized()*minf(clampf(wide*1.15,.6,CRUISE),wide/maxf(delta,.001))+Vector3.UP*clampf(height*1.7,-8.0,14.0)
+	if wide<.4 and absf(rise)<.4: wish.y = signf(rise)*minf(maxf(absf(rise)*1.7,.35),absf(rise)/maxf(delta,.001))
+	_speed = _speed.lerp(wish,1.0-exp(-(2.6 if wide>12.0 else 6.0)*delta))
+	now.origin += _speed*delta
+	now.origin.y = maxf(now.origin.y,_sea(now.origin)+.9)
+	var run := Vector3(_speed.x,0,_speed.z);var fast := clampf(run.length()/24.0,0.0,1.0)
+	var way := atan2(-run.x,-run.z) if wide>4.0 and run.length()>1.0 else goal_at.basis.get_euler().y
+	var turn := (Basis(Vector3.UP,way)*Basis(Vector3.RIGHT,-1.2*fast*smoothstep(1.0,14.0,wide))).get_rotation_quaternion()
+	now.basis = Basis(now.basis.get_rotation_quaternion().slerp(turn,1.0-exp(-4.5*delta)))
+	solid.global_transform = now;_ride()
+	if (wide<.12 and absf(goal_at.origin.y-now.origin.y)<.10) or _aloft>60.0: _arrive()
+
+func _arrive() -> void:
+	stage = "";_sound.stop();solid.global_transform = _goal()
+	_anchor = _spot.floor if is_instance_valid(_spot.floor) else null
+	_local = _anchor.global_transform.affine_inverse()*solid.global_transform if _anchor!=null else solid.global_transform
+	_solid(true);_ride();_say("armor_hit",-9.0,solid.global_position);_show()
+	if straight_on: straight_on = false;send(ORDER,true)
+	else: suit.arrived()
+
+## The boots burn while the whole suit is in the air.
+func _boots() -> void:
+	var aloft := out and (stage=="home" or hover and stage=="")
+	for piece in ["BootR","BootL"]:
+		var jet: MeshInstance3D = _jets[piece]
+		if not aloft:
+			if stage=="": jet.visible = false
+			continue
+		jet.visible = true
+		var up := solid.global_basis.y;var long := clampf(.45+_speed.length()*.035,.45,1.5) if stage=="home" else .4;var wide := .10
+		var sole: Vector3 = stand.global_transform*_pose(stand,piece)*_middle[piece]-up*.24
+		var x := solid.global_basis.x
+		jet.global_transform = Transform3D(Basis(x*wide,up*long,x.cross(up)*wide),sole-up*(long*.5))
+		(jet.get_child(0) as Node3D).global_transform = Transform3D(Basis.IDENTITY,sole)
 
 ## Off: the pieces leave him and stand up a step ahead, or beside or behind him.
 func stand_aside() -> bool:
 	if rig==null: return false
-	var space := get_world_3d().direct_space_state;var from := player.global_position
+	var free := _free_place(Transform3D(player.global_basis,player.global_position));hover = false
+	if free.is_empty() or not park(free.beside): return false
+	send(ORDER,false);return true
+
+## Free, level ground one step from him: ahead, at his side, or behind.
+func _free_place(him: Transform3D) -> Dictionary:
+	var space := get_world_3d().direct_space_state;var from := him.origin
 	for way in [Vector3(0,0,-1.5),Vector3(1.4,0,-.5),Vector3(-1.4,0,-.5),Vector3(0,0,1.4)]:
-		var at: Vector3 = from+player.global_basis*way
+		var at: Vector3 = from+him.basis*way
 		var skip: Array[RID] = [player.get_rid(),solid.get_rid()]
 		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(from+Vector3.UP*.3,at+(at-from).normalized()*.35+Vector3.UP*.3,1,skip)).is_empty(): continue
 		var ground := space.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*.3,at+Vector3.DOWN*1.7,1,skip))
 		if ground.is_empty() or absf(ground.position.y-(from.y-.9))>.5: continue
-		if park(Transform3D(player.global_basis,at)): send(ORDER,false);return true
-	return false
+		return {"at":Transform3D(him.basis.orthonormalized(),Vector3(at.x,ground.position.y+.9,at.z)),"beside":Transform3D(him.basis,at),"floor":ground.collider}
+	return {}
 
 func put_away() -> void:
-	out = false;_solid(false)
+	out = false;hover = false;_solid(false)
 	if stage!="fly": stage = ""
+	if _sound!=null: _sound.stop()
 	_show()
 
 # ------------------------------------------------------------------ each step
 func _physics_process(delta: float) -> void:
 	if rig==null: return
-	_ride()
+	if stage=="home": _travel(delta)
+	else: _ride()
 ## A drifting raft carries the empty suit along.
 func _ride() -> void:
 	if not out: return
 	if is_instance_valid(_anchor) and _anchor.is_inside_tree(): solid.global_transform = (_anchor.global_transform*_local).orthonormalized()
+	elif hover and stage=="": solid.global_position.y = lerpf(solid.global_position.y,maxf(_local.origin.y,_sea(solid.global_position)+1.1),.08)
 	stand.global_transform = solid.global_transform*_rest
 
 func _process(delta: float) -> void:
 	if rig==null: return
 	if stage=="fly": _fly(delta)
+	_boots()
 	if _arc!=null: _arc.visible = not suit.worn and rig.is_visible_in_tree()
 
 ## Where a piece waits: on the standing suit, or folded small on his back.
@@ -220,7 +321,7 @@ func _fly(delta: float) -> void:
 	_show()
 	if moving: return
 	stage = ""
-	if ORDER.all(func(piece: String) -> bool: return fit[piece]>=1.0): out = false;_solid(false);suit.locked()
+	if ORDER.all(func(piece: String) -> bool: return fit[piece]>=1.0): out = false;hover = false;_solid(false);suit.locked()
 	elif out and ORDER.all(func(piece: String) -> bool: return fit[piece]<=0.0): _solid(true);suit.stepped_out()
 	else: suit.settled()
 	_show()

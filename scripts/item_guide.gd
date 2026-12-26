@@ -128,7 +128,7 @@ static func quick_action(item: String) -> String:
 	if item=="Axe":return "Aim at a tree · Use to chop"
 	if item=="Pickaxe":return "Aim at rock or metal · Use to mine"
 	if item=="Shovel":return "Aim at soil or sand · Use to dig"
-	if item in ["Can","Tumbler"]:return "Fill at the sea · Boil at a fire"
+	if item in ["Can","Tumbler"]:return "Take water at the sea · Put it on a fire to boil"
 	if WILD.KINDS.has(item):return "Not sure it is safe · Look for signs or ask Nova"
 	if FOOD.edible(item):
 		var effects:=FOOD.effects(item)

@@ -25,7 +25,7 @@ const TIPS := {
 	"Power Sword":"Tap SWING for a three-cut combo. Swing in a DODGE for a spinning cut. AIM raises the blade and blocks.",
 	"Bow":"Hold to draw, aim, then release to shoot.",
 	"Can":"Stand by the sea and use to fill. Boil at a fire or filter.",
-	"Tumbler":"Stand by the sea and use to fill. Boil at a fire.",
+	"Tumbler":"At the sea: TAKE WATER or DRINK. Put it on a fire to boil it.",
 	"Medkit":"Use while standing still to heal.",
 	"Cooking Foil":"At a cooking fire, wrap a cooked meal for storage or a boat trip.",
 	"Bandage":"Use to heal an injury.",

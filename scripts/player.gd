@@ -918,6 +918,9 @@ func _handle_camera_and_hotbar_input(event: InputEvent) -> void:
 	# Number-row keys 1..6 select a hotbar slot (slot 1 = Potato Seed etc.
 	# on a fresh game) — same thing as clicking/tapping the hotbar item.
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_U:
+			use_second()
+			return
 		if event.keycode == KEY_V or event.keycode == KEY_C:
 			cycle_camera_mode()
 			return
@@ -1520,6 +1523,7 @@ func _handle_pickup() -> void:
 	if not _rider.caption().is_empty() or _rider.active:_rider.use();return
 	if get_node("ExoSuit").aimed():get_node("ExoSuit").toggle();return
 	if _suit_catch()!=null:get_node("RobotArmy").remote.bag.collect();return
+	if cup.use_fire():return
 	if unlit_fire()!=null:unlit_fire().call("interact_survival",self);return
 	if _climber.active or not _climber.in_reach().is_empty():_climber.use();return
 	if get_node("IslandMissions").use():return
@@ -2347,14 +2351,25 @@ func select_hotbar_slot(index: int) -> void:
 	if _editing != null:
 		return
 	active_slot_index = clampi(index, 0, Inventory.HOTBAR_COUNT - 1)
-	active_item = Inventory.slot_item(active_slot_index)
+	active_item = Inventory.slot_item(active_slot_index) if not _bare_hands() else ""
 	rope_gun_selected = active_item == "Rope"
 	_update_hand_item()
 	show_equipment_hint()
 	_queue_save()
 
 
+## The empty suit he flies from the remote has nothing in its hands.
+func _bare_hands() -> bool:
+	var remote: Node = get_node("RobotArmy").remote if has_node("RobotArmy") else null
+	return remote!=null and remote.on and remote.driving==null
+func _hold_again() -> void:
+	_equipment.call("cancel_draw");_equipment.call("set_aiming",false)
+	active_item = "" if _bare_hands() else "Rope" if rope_gun_selected else Inventory.slot_item(clampi(active_slot_index,0,Inventory.HOTBAR_COUNT-1))
+	_update_hand_item()
+
+
 func equip_rope_gun() -> bool:
+	if _bare_hands():return false
 	var hud := get_node_or_null("CanvasLayer/SurvivalHUD")
 	if build_mode or _editing != null or get_tree().paused or GameSettings.is_open \
 			or (hud != null and bool(hud.call("gameplay_input_blocked"))):
@@ -2378,7 +2393,7 @@ func show_equipment_hint() -> void:
 
 
 func _refresh_active_item() -> void:
-	active_item = "Rope" if rope_gun_selected else Inventory.slot_item(clampi(active_slot_index, 0, Inventory.HOTBAR_COUNT - 1))
+	active_item = "" if _bare_hands() else "Rope" if rope_gun_selected else Inventory.slot_item(clampi(active_slot_index, 0, Inventory.HOTBAR_COUNT - 1))
 	_update_hand_item()
 
 
@@ -3135,26 +3150,35 @@ func _update_hand_sway(_delta: float) -> void:
 ##     range, and the E key collects those even without precise aiming).
 ## The unlit bonfire looked at, or the one right in front of the feet. It can be
 ## lit whatever the hands hold: sword, gun or nothing, with the suit or without.
-func unlit_fire() -> Node3D:
+func unlit_fire() -> Node3D:return fire_ahead(true)
+## The bonfire or stove looked at, or in front of the feet; `cold`: only one that is out.
+func fire_ahead(cold: bool) -> Node3D:
 	if build_mode or is_swimming or _climber.active or is_instance_valid(boat_vehicle):return null
-	if active_item=="Burning Torch" and get_node("SurvivalProgression").is_held_lit():return null
+	if cold and active_item=="Burning Torch" and get_node("SurvivalProgression").is_held_lit():return null
 	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE:
-		if aim_collider.is_in_group("campfire"):return aim_collider as Node3D if _fire_is_out(aim_collider) else null
+		if aim_collider.is_in_group("campfire"):return aim_collider as Node3D if not cold or _fire_is_out(aim_collider) else null
 		if not _is_sand_surface_hit():return null
 	# A weapon in the hand keeps its own button; aim at the fire itself to light it.
 	if active_item in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Harpoon Gun","Net Gun"]:return null
 	var look:=-(camera as Camera3D).global_basis.z
 	for fire in get_tree().get_nodes_in_group("campfire"):
-		if not fire is Node3D or not _fire_is_out(fire) or global_position.distance_to(fire.global_position)>2.9:continue
+		if not fire is Node3D or (cold and not _fire_is_out(fire)) or global_position.distance_to(fire.global_position)>2.9:continue
 		if look.dot(camera.global_position.direction_to(fire.global_position+Vector3.UP*.15))>.9:return fire
 	return null
+## The glass or can in his hand, and its second button.
+var cup:=preload("res://scripts/water_cup.gd").new(self)
+func second_caption() -> String:
+	if get_node("RobotArmy").remote.on or get_node("SurvivorMoves").carrying() or is_instance_valid(get_node("HuntingCargo").held):return ""
+	return cup.second(interaction_caption())
+func use_second() -> void:
+	if not second_caption().is_empty():cup.use_second()
 func _fire_is_out(fire: Node) -> bool:return not bool(fire.get("burning")) or float(fire.get("fuel"))<=0.0
 
 
 func interaction_caption() -> String:
 	var machine: Node = get_node("RobotArmy").remote
 	if machine.on:return machine.bag.caption()
-	if get_node("ExoSuit").aimed():return "PUT ON SUIT"
+	if get_node("ExoSuit").aimed():return "TAKE SUIT"
 	var machines := get_node_or_null("RobotDirector")
 	if machines != null and machines.call("finishable") != null:
 		return "FINISH"
@@ -3162,6 +3186,8 @@ func interaction_caption() -> String:
 	if _suit_catch()!=null:return machine.bag.caption()
 	if is_instance_valid(get_node("HuntingCargo").held):return "PLACE / LOAD"
 	if get_node("SurvivorMoves").carrying():return "PUT LOG DOWN"
+	var at_fire: String=cup.at_fire()
+	if not at_fire.is_empty():return at_fire
 	if unlit_fire()!=null:return "LIGHT FIRE"
 	if is_swimming or active_item not in FIRES:
 		var close_by:=near_debris()
@@ -3173,7 +3199,7 @@ func interaction_caption() -> String:
 	if get_node("TreasureHunt").aimed_bottle()!=null:return "OPEN BOTTLE"
 	if get_node("StoryMissions").aimed_prop()!=null:return get_node("StoryMissions").caption()
 	if is_instance_valid(boat_vehicle):
-		if can_use_item_in_boat():return "COLLECT WATER" if active_item in ["Can","Tumbler"] else "DRINK" if FOOD_RULES.is_drink(active_item) else ("EAT" if FOOD_RULES.edible(active_item) else "HEAL")
+		if can_use_item_in_boat():return "TAKE WATER" if active_item in ["Can","Tumbler"] else "DRINK" if FOOD_RULES.is_drink(active_item) else ("EAT" if FOOD_RULES.edible(active_item) else "HEAL")
 		return "LEAVE BOAT"
 	if active_item in ["Harpoon Gun","Net Gun"]:return str(get_node("SeaWeapons").call("caption"))
 	if get_node("RaftDefense").aimed_repair()!=null:return "REPAIR RAFT"
@@ -3192,7 +3218,7 @@ func interaction_caption() -> String:
 	if active_item=="WindGenerator":return "PLACE"
 	if active_item=="Nova":return "LET NOVA OUT"
 	if active_item=="Medkit":return "USE MEDKIT"
-	if active_item in ["Can","Tumbler"]:return "COLLECT WATER"
+	if active_item in ["Can","Tumbler"]:return "TAKE WATER"
 	if active_item.ends_with("Water Can") and aim_valid and is_instance_valid(aim_collider) and get_node("SurvivalServices").is_filter(aim_collider):return "FILTER WATER"
 	if not is_instance_valid(aim_collider):aim_collider=null;aim_valid=false
 	if active_item=="Binoculars":return get_node("PortableElectronics").look_caption()
@@ -3260,7 +3286,7 @@ func can_interact_now() -> bool:
 	if not _rider.caption().is_empty():return true
 	if is_instance_valid(get_node("HuntingCargo").held) or get_node("SurvivorMoves").carrying():return true
 	if get_node("ExoSuit").aimed():return true
-	if unlit_fire()!=null:return true
+	if unlit_fire()!=null or not cup.at_fire().is_empty():return true
 	if (is_swimming or active_item not in FIRES) and near_debris()!=null:return true
 	if _climber.active:return _climber.caption()!=""
 	if not _climber.in_reach().is_empty() or _climber.can_throw():return true
@@ -3282,7 +3308,7 @@ func can_interact_now() -> bool:
 		return get_node("SurvivalTools").call("can_use")
 	if active_item in ["WindGenerator","ElectricLamp","Nova"]:return Inventory.has(active_item,1)
 	if active_item=="Medkit":return Stats.health<Stats.MAX_VALUE and Inventory.has(active_item,1)
-	if active_item in ["Can","Tumbler"]:return Inventory.has(active_item,1) and get_node("SurvivalServices").ocean_point().is_finite()
+	if active_item in ["Can","Tumbler"]:return Inventory.has(active_item,1) and cup.water()
 	if FOOD_RULES.edible(active_item) and Inventory.has(active_item,1):return true
 	if not is_instance_valid(aim_collider):aim_collider=null;aim_valid=false
 	if active_item in ["Solar Torch","Binoculars","Walkie Talkie"]:return Inventory.has(active_item,1)

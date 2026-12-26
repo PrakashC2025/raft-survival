@@ -35,7 +35,7 @@ func run() -> void:
 			player.rotation.y = turn*TAU/8;player.cam_pivot.rotation.x = -.15;await ticks(3)
 			found = found or services.ocean_point().is_finite()
 		check(found,"The sea beside the raft can be reached with a %s"%vessel)
-		check(player.can_interact_now() and player.interaction_caption()=="COLLECT WATER","The button offers COLLECT WATER with a %s"%vessel)
+		check(player.can_interact_now() and player.interaction_caption()=="TAKE WATER" and player.second_caption()=="DRINK","The buttons offer TAKE WATER and DRINK with a %s"%vessel)
 		check(services.use_item(vessel),"The %s starts to fill"%vessel)
 		services.advance_action(2.1)
 		var full := "Ocean Water Tumbler" if vessel=="Tumbler" else "Dirty Water Can"
@@ -43,13 +43,13 @@ func run() -> void:
 		var fire: Node3D = load("res://scenes/cooking_setup.tscn").instantiate();current_scene.add_child(fire)
 		fire.global_position = player.global_position+Vector3(0,-.7,-1.3);fire.set_process(false);fire.burning = true;fire.fuel = 100
 		services.equip_owned(full)
-		check(fire.interaction_caption()=="BOIL WATER","The fire offers BOIL WATER")
+		check(fire.interaction_caption()=="PUT ON FIRE","The fire offers PUT ON FIRE")
 		fire.interact_survival(player)
 		var job := fire.get_node_or_null("StationJob")
 		check(job!=null and job.job.get("kind")=="boil","Holding it to the fire boils it at once")
 		if job!=null:
 			job.set_process(false);var saved: Dictionary = job.save_job();job.restore_job(saved)
-			fire.burning = true;job.advance(20.0)
+			fire.burning = true;job.advance(20.0);player.get_node("SurvivalAction").stop();check(job.job.get("kind")=="ready","It waits on the fire");services.take_boiled(fire)
 		check(inv.total("Boiled Water Tumbler" if vessel=="Tumbler" else "Clean Water Can")==1,"Clean water comes off the fire")
 		services.close_menu();fire.queue_free();player.get_node("SurvivalAction").stop();await ticks(3)
 	# --- senses, high above everything so only the wall below is in the way

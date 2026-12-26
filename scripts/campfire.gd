@@ -99,14 +99,14 @@ func interact_survival(player: Node) -> void:
 	if _preview:
 		return
 	var item := str(player.get("active_item"))
+	if preload("res://scripts/water_cup.gd").ready_on(self):player.get_node("SurvivalServices").take_boiled(self);return
 	if not burning or item=="Stone":
 		player.get_node("FireActions").start("snuff_fire" if burning else "ignite_fire",self)
 		return
 	if burning and fuel>0 and item!="Wood":
 		var services:=player.get_node("SurvivalServices")
-		services.call("open_cooking",self)
 		# Filled at the sea and held to the fire: straight onto it.
-		if services.BOILS.has(item):services.call("start_boiling")
+		if not services.BOILS.has(item) or not services.call("put_on_fire",self):services.call("open_cooking",self)
 		return
 	if exposed_to_rain():
 		player.call("_hud_toast", "FIRE IS WET · BUILD A ROOF")
@@ -158,9 +158,12 @@ func save_survival_state() -> Dictionary:
 
 func interaction_caption() -> String:
 	var player:=get_tree().get_first_node_in_group("player")
+	var on_it: Dictionary=preload("res://scripts/water_cup.gd").job_on(self)
+	if on_it.get("kind","")=="ready":return "TAKE WATER"
 	if not burning or fuel<=0:return "LIGHT FIRE"
+	if on_it.get("kind","")=="boil":return "BOILING · %d s"%ceili(float(on_it.remaining))
 	if player!=null and player.active_item=="Stone":return "PUT OUT FIRE"
-	if player!=null and player.get_node("SurvivalServices").BOILS.has(player.active_item):return "BOIL WATER"
+	if player!=null and player.get_node("SurvivalServices").BOILS.has(player.active_item):return "PUT ON FIRE"
 	return "ADD FIREWOOD" if player!=null and player.active_item=="Wood" else "COOK / FIRE"
 
 func restore_survival_state(data: Dictionary) -> void:

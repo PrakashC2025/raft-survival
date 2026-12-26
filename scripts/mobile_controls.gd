@@ -95,6 +95,8 @@ var _can_edit := false
 var _can_interact := false  # center crosshair points at an interactable
 var _was_blocked := false
 var _use_caption := ""
+var _btn_second: Button          # a second choice for what he holds (water_cup.gd)
+var _second_caption := ""
 var _moving := false
 var _rope_equipped := false
 var _bow_equipped := false
@@ -490,6 +492,7 @@ func _build_buttons() -> void:
 	_btn_wheel = _make_button("wheel")
 	_btn_fire2 = _make_button("shoot")
 	_btn_edit = _make_button("pencil")
+	_btn_second = _make_button("second")
 	_btn_climb = _make_button("climb")
 	_btn_build = _make_button("hammer")
 	_btn_place = _make_button("check")
@@ -502,7 +505,7 @@ func _build_buttons() -> void:
 	_btn_leave = _make_button("back")
 	_btn_more = _make_button("more")
 
-	_all_buttons = [_btn_jump, _btn_rope, _btn_recall, _btn_run, _btn_use, _btn_aim, _btn_reload, _btn_blast, _btn_dodge, _btn_sit, _btn_wheel, _btn_fire2, _btn_dive,
+	_all_buttons = [_btn_jump, _btn_rope, _btn_recall, _btn_run, _btn_use, _btn_aim, _btn_reload, _btn_blast, _btn_dodge, _btn_sit, _btn_wheel, _btn_fire2, _btn_second, _btn_dive,
 			_btn_climb, _btn_edit, _btn_build, _btn_place, _btn_rotate, _btn_next,
 			_btn_remove, _btn_help, _btn_cam, _btn_look, _btn_leave, _btn_more]
 
@@ -550,6 +553,7 @@ func _build_buttons() -> void:
 			if visible and not _input_blocked(): _remote().power()
 		else: _combat_call("Dodge","start"))
 	_btn_sit.button_down.connect(func() -> void: _combat_call("SurvivorMoves","toggle_sit"))
+	_btn_second.button_down.connect(func() -> void: if visible and not _input_blocked() and _get_player()!=null: _get_player().call("use_second"))
 	_btn_fire2.button_down.connect(_on_use_down)
 	_btn_fire2.button_up.connect(_release_action.bind("interact"))
 	_btn_wheel.button_down.connect(_open_wheel)
@@ -724,6 +728,8 @@ func _sync_mode() -> void:
 	var tree_climb: bool = mode == "normal" and climber != null and not cargo_busy and (climber.active or climber.can_start())
 
 	var use_caption := str(p.call("interaction_caption")) if p != null and p.has_method("interaction_caption") else "USE"
+	var second := str(p.call("second_caption")) if can_interact and p.has_method("second_caption") else ""
+	var second_new := second != _second_caption;_second_caption = second
 	var moving := _move_id != -1
 	var rope_equipped: bool = p != null and p.get("rope_gun_selected") == true and not carrying and not cargo_busy and rope != null and rope.can_cast()
 	var bow_equipped: bool = p != null and p.get("active_item") in ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Harpoon Gun","Net Gun"] and not boating and not carrying and not cargo_busy and not (use_caption.begins_with("COLLECT ") and p._suit_catch()!=null) and use_caption not in ["CARRY / CUT","RECOVER CARGO","OPEN BOTTLE"] and str(p.get_node("TitanRider").call("caption")).is_empty()
@@ -747,7 +753,7 @@ func _sync_mode() -> void:
 	var more := _more_left > 0.0 or bool(p.get("look_around")) if p != null else _more_left > 0.0
 	if more != _more_open: _more_open = more;_fight_state = []
 	var fight_state := [flying,fight,wheel,trigger2,p.get_node("SuitPowers").chosen if can_blast else "",int(flying and p.get_node("ExoSuit").boosting)+int(flying and p.get_node("ExoSuit").sonic),p!=null and p.has_node("SurvivorMoves") and (p.get_node("SurvivorMoves").sitting or p.get_node("SurvivorMoves").seat_near()!=null),away!=null and away.driving!=null]
-	if fight_state == _fight_state and can_reload == _btn_reload.visible and can_blast == _btn_blast.visible and mode == _mode and rope_busy == _rope_busy and swimming == _swimming \
+	if not second_new and fight_state == _fight_state and can_reload == _btn_reload.visible and can_blast == _btn_blast.visible and mode == _mode and rope_busy == _rope_busy and swimming == _swimming \
 			and can_edit == _can_edit and can_interact == _can_interact and can_climb == _can_climb and tree_climb == _tree_climb \
 			and moving == _moving and rope_equipped == _rope_equipped and bow_equipped == _bow_equipped and can_build == _can_build and use_caption == _use_caption and boating==_boating:
 		return
@@ -772,6 +778,7 @@ func _sync_mode() -> void:
 	_btn_dodge.visible = normal and fight
 	_btn_wheel.visible = normal and wheel
 	_btn_fire2.visible = false
+	_btn_second.visible = normal and can_interact and _second_caption!=""
 	_btn_jump.visible = normal and not boating
 	_btn_leave.visible = normal and boating and use_caption!="LEAVE BOAT"
 	_btn_run.visible = normal and (moving or flying) and not boating
@@ -896,6 +903,8 @@ func _layout() -> void:
 	# the weapon wheel and the scope (AIM).
 	_btn_fire2.size = Vector2.ONE * secondary
 	_btn_fire2.position = _btn_aim.position
+	# The other choice stands right above the big button (AIM has moved left).
+	_btn_second.size = _btn_fire2.size;_btn_second.position = _btn_fire2.position
 	_btn_aim.position = _btn_wheel.position + Vector2(secondary+gap,0)
 	# Build mode reuses the same thumb spots: PLACE where CAST is, ROT where USE is.
 	_btn_place.position = _btn_rope.position
@@ -941,10 +950,12 @@ func _button_icon_kind(b: Button) -> String:
 		return "shoot"
 	if b == _btn_use:
 		if _use_caption in ["OPEN","CLOSE"]:return "door"
-		if _use_caption in ["EAT","DRINK","COLLECT WATER","FILTER WATER","WATER"]:return "meal" if _use_caption=="EAT" else "water"
+		if _use_caption in ["EAT","DRINK","TAKE WATER","COLLECT WATER","FILTER WATER","WATER"]:return "meal" if _use_caption=="EAT" else "water"
 		if _use_caption in ["PLANT","HARVEST","CLEAR"] or _use_caption.begins_with("COLLECT"):return "hand"
 		if _use_caption in ["COOK","COOKING","COOK / COLLECT"]:return "cook"
 		if _use_caption.begins_with("LIGHT"):return "light"
+	if b == _btn_second:return "light" if _second_caption=="LIGHT FIRE" else "water"
+	if _use_caption=="PUT ON FIRE" and b == _btn_use:return "cook"
 	if b == _btn_build:
 		# The build toggle morphs with its mode: hammer = enter, X = exit/cancel.
 		kind = "x" if (_mode == "build" or _mode == "edit") else "hammer"
@@ -1026,6 +1037,7 @@ func _button_caption(b: Button) -> String:
 	if b == _btn_dodge and _remote() != null and _remote().driving != null: return str(_remote().driving.spec().power)
 	if b == _btn_blast: return {"Palm Blast":"PALM","Wrist Guns":"GUNS","Twin Beams":"BEAMS","Flame":"FLAME","Missiles":"MISSILES","Chest Beam":"BEAM","Shockwave":"SHOCK"}.get(str(_get_player().get_node("SuitPowers").chosen),"POWER") if _get_player() != null else "POWER"
 	if b == _btn_fire2 and _get_player() != null and _get_player().get("active_item") == "Power Sword": return "SWING"
+	if b == _btn_second: return _second_caption
 	if b == _btn_use:
 		var player := _get_player()
 		if player != null and player.has_method("interaction_caption"):

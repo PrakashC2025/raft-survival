@@ -26,7 +26,8 @@ var _rig: AnimationPlayer
 var _anchor: Node3D
 var _local := Transform3D.IDENTITY
 var _last := Transform3D.IDENTITY
-var _wore := false
+var _wore := false               # he has the suit on himself while he flies a robot
+var _held := ""                  # what his hands put down: the empty suit carries nothing
 var _camera: Camera3D
 var _flying := -1.0
 var _from := Transform3D.IDENTITY
@@ -110,8 +111,9 @@ func enter(robot: Node3D, with_screen: bool = false) -> bool:
 	_show(false)
 	if on: _let_go()
 	else: _leave_body()
+	if robot==null: _wore = false          # the suit goes, he stays, and the remote is in his own hands
 	player.get_node("ExoSuit").worn = robot==null;player.get_node("ExoSuit").flying = false
-	on = true;driving = robot;_warned = 0.0;_health = Stats.health;_trigger = false
+	on = true;driving = robot;_empty_hands();_warned = 0.0;_health = Stats.health;_trigger = false
 	player.velocity = Vector3.ZERO;player.is_swimming = false;player.call("reset_look_input");player.orbit = 0.0
 	var suit := player.get_node("ExoSuit")
 	if robot!=null:
@@ -135,7 +137,16 @@ func enter(robot: Node3D, with_screen: bool = false) -> bool:
 
 static func _seat(robot: Node3D) -> Vector3: return Vector3.UP*(.35 if robot.kind=="Ram" else .55)
 
+## The empty suit flies with bare hands; his own things wait where his body is.
+func _empty_hands() -> void:
+	var bare := on and driving==null
+	if bare and _held.is_empty(): _held = str(player.active_item) if not str(player.active_item).is_empty() else "-"
+	elif not bare and not _held.is_empty(): _held = ""
+	else: return
+	player.call("_hold_again")
+
 func _leave_body() -> void:
+	if Inventory.has("Exo Suit",1): player.get_node("ExoSuit")._build();player.get_node("ExoSuit").pieces.remember()
 	_wore = player.get_node("ExoSuit").worn
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(player.global_position,player.global_position+Vector3.DOWN*2.0,1,[player.get_rid()]))
 	_last = Transform3D(Basis(Vector3.UP,player.rotation.y),player.global_position)
@@ -144,13 +155,16 @@ func _leave_body() -> void:
 	_pitch = player.cam_pivot.rotation.x;_yaw = player.rotation.y;_view = int(player.cam_mode)
 	_body.global_transform = _last;_body.visible = true;_body.process_mode = Node.PROCESS_MODE_INHERIT
 
-func _let_go() -> void:
+## `gone`: shot down or his own death. Otherwise the empty suit flies home alone.
+func _let_go(gone: bool = false) -> void:
 	_trigger = false
 	player.get_node("SuitPowers").release()
 	if driving!=null and is_instance_valid(driving): driving.driven = false;driving.visible = driving.alive()
 	elif driving==null:
 		var suit := player.get_node("ExoSuit")
-		suit.flying = false;suit.boosting = false;suit.sonic = false;suit.lift = 0.0;suit._jet.stop();suit.worn = _wore
+		suit.flying = false;suit.boosting = false;suit.sonic = false;suit.lift = 0.0;suit._jet.stop();suit.worn = false
+		if gone or suit_wait>0.0 or suit.pieces.rig==null: suit.pieces.snap(false);suit.pieces.put_away()
+		else: suit.pieces.come_home(player.global_transform,player.velocity)
 
 ## Home again, wherever the raft has carried the body.
 func back(why: String = "", at_once: bool = false) -> void:
@@ -158,10 +172,9 @@ func back(why: String = "", at_once: bool = false) -> void:
 	GameSettings.release_gameplay_input()
 	if not at_once: _begin_flight()
 	_show(false)
-	# The empty suit stays where it came down; over open water it flies home.
-	if driving==null and not _wore and why.is_empty(): player.get_node("ExoSuit").pieces.leave(player.global_transform)
-	_let_go()
-	on = false;driving = null;player.get_node("ExoSuit").worn = _wore
+	if why.is_empty() and driving==null: why = "THE SUIT FLIES BACK TO YOU · %d m"%roundi(away())
+	_let_go(at_once)
+	on = false;driving = null;_empty_hands();player.get_node("ExoSuit").worn = _wore
 	var home := home_frame()
 	player.global_position = home.origin+Vector3.UP*.05;player.rotation.y = home.basis.get_euler().y;player.velocity = Vector3.ZERO;player.is_swimming = false
 	player.orbit = 0.0;player.call("reset_look_input");player.cam_pivot.rotation.x = _pitch
@@ -348,7 +361,7 @@ func _aim_at(look: Vector3) -> Vector3:
 ## The empty suit never sinks: over water it is always on its jets.
 func _keep_suit_up() -> void:
 	var suit := player.get_node("ExoSuit");var sea: float = army.sea(player.global_position)
-	if suit.energy<=3.0: back("THE SUIT IS OUT OF POWER · IT FLIES HOME");return
+	if suit.energy<=3.0: back("THE SUIT IS LOW ON POWER · IT FLIES HOME");return
 	if player.global_position.y<sea+1.5 and not player.is_on_floor(): suit.flying = true;player.is_swimming = false
 	if player.global_position.y<sea+1.05: player.global_position.y = sea+1.05;player.velocity.y = maxf(player.velocity.y,2.0);player.is_swimming = false
 

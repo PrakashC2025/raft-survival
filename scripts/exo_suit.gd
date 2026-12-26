@@ -88,8 +88,14 @@ func call_suit() -> void:
 	if worn or not Inventory.has(ITEM,1) or pieces.busy(): return
 	_build()
 	if pieces.rig==null or not staged: pieces.snap(true);locked();return
+	if pieces.out and pieces.far()>CLOSE:
+		# From far away it flies here first, whole, and waits for him to take it.
+		player.call("_hud_toast","THE SUIT IS ON ITS WAY · %d m"%roundi(pieces.far()),2.4)
+		pieces.come_home(pieces.place(),Vector3.ZERO,player.is_swimming or not player.is_on_floor());return
 	player.call("_hud_toast","THE SUIT COMES TO YOU",1.6)
 	pieces.send(pieces.ORDER,true)
+
+const CLOSE := 14.0
 
 ## Only the two hands: palm blast and wrist guns without the armour.
 func hands_only() -> void:
@@ -126,6 +132,8 @@ func locked() -> void:
 	player.call("_queue_save")
 func stepped_out() -> void:
 	player.call("_hud_toast","THE SUIT WAITS HERE · CALL IT FROM ANYWHERE",2.6);player.call("_queue_save")
+func arrived() -> void:
+	player.call("_hud_toast","THE SUIT IS HERE · LOOK AT IT AND TAKE IT",3.0);player.call("_queue_save")
 func settled() -> void:
 	player.call("_hud_toast","SUIT HANDS ON · PALM BLAST AND WRIST GUNS" if pieces.hands_on() else "EXO SUIT OFF",2.0);player.call("_queue_save")
 
