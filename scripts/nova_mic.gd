@@ -16,6 +16,7 @@ var player: CharacterBody3D
 var ears: Node
 var talk := TALK.new()
 var button := Rect2()
+var speaker := Rect2()                # her voice on or off; the microphone has nothing to do with it
 var tongues := Rect2()                # TAMIL | ENGLISH, while the microphone is on
 var care := Rect2()                   # REPAIR NOVA or CHARGE NOVA, only while she needs it
 var on := false                      # not muted
@@ -86,6 +87,12 @@ func _follow_choice() -> void:
 func mute() -> void:
 	end();_hud().hush_answers()
 	if GameSettings.mic_on: GameSettings.update_setting("mic_on",false)
+
+## Her voice off: she says the same things, but they are only written.
+func sound(aloud: bool) -> void:
+	GameSettings.update_setting("nova_sound",aloud);var voices: Node = _hud().voices
+	if not aloud and voices.who=="NOVA": voices.stop()
+	note = "NOVA'S VOICE IS ON" if aloud else "NOVA'S VOICE IS OFF · TEXT ONLY";_note_left = 3.0;queue_redraw()
 
 func end() -> void: on = false;words = "";_words_left = 0.0;_rest()
 
@@ -200,14 +207,15 @@ func _process(delta: float) -> void:
 	_clock += delta;_note_left -= delta;_words_left -= delta
 	var usable := _usable();var before := button
 	var overlay := player.get_node_or_null("CanvasLayer/SurvivalHUD")
-	button = Rect2();care = Rect2();tongues = Rect2()
+	button = Rect2();speaker = Rect2();care = Rect2();tongues = Rect2()
 	if usable and overlay._pause_btn_rect.has_area() and overlay._vitals_rect.has_area():
 		var side: float = overlay._pause_btn_rect.size.x*1.22
 		var at := Vector2(overlay._vitals_rect.position.x-side*.68,overlay._vitals_rect.get_center().y)
 		# On a less wide screen the talking panel reaches as far as here: go below it.
 		var unit := clampf(size.y/720.0,.8,1.5)
-		if at.x-side*.5<size.x*.5+minf(size.x*.42,520.0*unit)*.5+6.0: at.y = 128.0*unit+side*.5
+		if at.x-side*1.6<size.x*.5+minf(size.x*.42,520.0*unit)*.5+6.0: at.y = 128.0*unit+side*.5
 		button = Rect2(at-Vector2(side,side)*.5,Vector2(side,side))
+		speaker = Rect2(at-Vector2(side*1.55,side*.44),Vector2(side,side)*.88)
 		if on: tongues = Rect2(button.position+Vector2(-side*.75,side*1.20),Vector2(side*2.5,side*.50))
 		var mate: Node = player.get_node("RobotDirector").nova()
 		if mate!=null and not mate.carried and (mate.mute() or mate.charge<.12): care = Rect2(button.position+Vector2(-side*.55,side*(1.80 if on else 1.18)),Vector2(side*2.1,side*.62))
@@ -272,6 +280,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if at!=Vector2.INF and tongues.grow(6).has_point(at):
 		get_viewport().set_input_as_handled();choose("ta-IN" if at.x<tongues.get_center().x else "en-IN");return
+	if at!=Vector2.INF and speaker.has_point(at): get_viewport().set_input_as_handled();sound(not GameSettings.nova_sound);return
 	if at==Vector2.INF or not button.has_point(at): return
 	get_viewport().set_input_as_handled()
 	if on: mute()
@@ -294,6 +303,7 @@ func _draw() -> void:
 	draw_line(at+Vector2(0,r*.36),at+Vector2(0,r*.58),tint,2.0,true);draw_line(at+Vector2(-r*.2,r*.58),at+Vector2(r*.2,r*.58),tint,2.0,true)
 	if not on:                                   # muted: a red stroke across
 		draw_line(at+Vector2(-r,-r)*.52,at+Vector2(r,r)*.52,Color(0,0,0,.7),6.0,true);draw_line(at+Vector2(-r,-r)*.52,at+Vector2(r,r)*.52,Color(1,.36,.32),3.0,true)
+	_draw_speaker()
 	var nova_now: Node = player.get_node("RobotDirector").nova()
 	if nova_now!=null:                           # her battery, a thin line under the microphone
 		var level: float = nova_now.charge;var from := at+Vector2(-r*.62,r+6.0);var broken: bool = nova_now.mute()
@@ -311,7 +321,7 @@ func _draw() -> void:
 		draw_style_box(_glass(1.25),care);draw_rect(care,Color(1,.55,.30,.55+.3*sin(_clock*4.0)),false,2.0)
 		draw_string(type,Vector2(care.position.x,care.get_center().y+tall*.36),name_it,HORIZONTAL_ALIGNMENT_CENTER,care.size.x,tall,Color(1,.88,.74))
 	if tasks.film.on():                          # it runs: a red light and how long
-		var type := ThemeDB.fallback_font;var tall := int(r*.62);var line := "REC %d:%02d"%[int(tasks.film.seconds)/60,int(tasks.film.seconds)%60];var left := at+Vector2(-r*1.2-type.get_string_size(line,0,-1,tall).x,tall*.36)
+		var type := ThemeDB.fallback_font;var tall := int(r*.62);var line := "REC %d:%02d"%[int(tasks.film.seconds)/60,int(tasks.film.seconds)%60];var left := at+Vector2(-r*3.3-type.get_string_size(line,0,-1,tall).x,tall*.36)
 		draw_string_outline(type,left,line,0,-1,tall,5,Color(0,0,0,.6));draw_string(type,left,line,0,-1,tall,Color(1,.9,.88))
 		draw_circle(left+Vector2(-tall*.55,-tall*.34),tall*.26,Color(1,.22,.18,.55+.45*sin(_clock*5.0)))
 	# Her words stand under the talking panel, on dark glass, in the middle.
@@ -323,6 +333,17 @@ func _draw() -> void:
 		draw_style_box(_glass(entry[2]),Rect2((size.x-area.x)*.5-px*.7,y,area.x+px*1.4,area.y+px*.5))
 		draw_multiline_string(font,Vector2((size.x-wide)*.5,y+px*1.2),entry[0],HORIZONTAL_ALIGNMENT_CENTER,wide,px,5,Color(entry[1],entry[2]))
 		y += area.y+px*.8
+
+func _draw_speaker() -> void:
+	var at := speaker.get_center();var r := speaker.size.x*.5;var loud: bool = GameSettings.nova_sound;var tint := Color(.42,.82,1.0) if loud else Color(.80,.84,.88)
+	draw_circle(at+Vector2(0,2),r+1,Color(0,0,0,.35));draw_circle(at,r,Color(.05,.09,.115,.80));draw_arc(at,r-1,0,TAU,40,Color(tint,.85),1.8,true)
+	var box := PackedVector2Array()
+	for p in [Vector2(-.52,-.17),Vector2(-.30,-.17),Vector2(-.02,-.42),Vector2(-.02,.42),Vector2(-.30,.17),Vector2(-.52,.17)]: box.append(at+p*r)
+	draw_colored_polygon(box,tint)
+	if loud:
+		for wave in 2: draw_arc(at+Vector2(r*.02,0),r*(.26+.22*wave),-.8,.8,12,tint,2.0,true)
+	else:
+		draw_line(at+Vector2(-r,-r)*.52,at+Vector2(r,r)*.52,Color(0,0,0,.7),6.0,true);draw_line(at+Vector2(-r,-r)*.52,at+Vector2(r,r)*.52,Color(1,.36,.32),3.0,true)
 
 var _box: StyleBoxFlat
 func _glass(strength: float) -> StyleBoxFlat:

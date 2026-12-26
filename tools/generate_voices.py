@@ -1,6 +1,6 @@
 """Speech for every story line. Offline, free: Kokoro-82M (Apache-2.0) through sherpa-onnx.
 
-  python tools/generate_voices.py --model DIR [--jobs 2] [--list]
+  python tools/generate_voices.py --model DIR [--tamil DIR] [--jobs 2] [--list]
 
 Reads the lines out of scripts/*.gd, writes audio/voice/<key>.ogg (mono 24 kHz Vorbis)
 and audio/voice/index.json {key: [seconds, envelope]}. Only missing clips are made and
@@ -15,18 +15,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "audio", "voice")
 RATE = 24000
 FPS = 15                    # mouth envelope, one digit 0-9 per step
-# speaker number, speed, pitch factor, colour
-CAST = {
-    "YOU": (16, 1.00, 1.00, "plain"),
-    "NOVA": (3, 1.04, 1.07, "nova"),
-    "MIRA": (21, 0.97, 0.98, "radio"),
-    "AEON": (27, 0.90, 0.84, "aeon"),
-    "KAVAL": (14, 0.92, 0.88, "metal"),
-    "FISHERMAN": (26, 0.95, 0.95, "radio"),
-    "NURSE": (5, 1.03, 0.97, "radio"),
-    "A CHILD": (10, 1.00, 1.20, "radio"),
-    "STATIC": (12, 0.94, 0.97, "static"),
-}
+# Who speaks with which voice: tools/voices.json, one entry per character. Change an entry and run
+# this again: only that character's clips are made anew, the text and the game stay as they are.
+#   engine "kokoro"        speaker number in the English Kokoro model (--model)
+#   engine "kokoro_tamil"  speaker = a voice file in the Tamil Kokoro model (--tamil DIR)
+#   engine "files"         folder = own recordings, <key>.wav (see --list for the keys)
+# speed, pitch: factors. colour: plain, nova, radio, aeon, metal or static.
+# "NOVA ta" is NOVA's Tamil; any other character may get a " ta" entry too.
+CAST = json.load(open(os.path.join(ROOT, "tools", "voices.json"), encoding="utf-8"))
+MADE = os.path.join(ROOT, "tools", "voices_made.json")     # with which voice each character was recorded
+TAMIL = re.compile("[\u0b80-\u0bff]")
+def cast_of(who, text=""):
+    if TAMIL.search(text) and who + " ta" in CAST: who += " ta"
+    return who, CAST.get(who) or {"engine": "kokoro", "speaker": SPARE[zlib.crc32(who.encode()) % len(SPARE)], "speed": 1.0, "pitch": 1.0, "colour": "radio"}
 SPARE = [2, 9, 11, 13, 15, 17, 18, 20, 22, 23, 24, 25]     # anyone the story adds later
 SAY_AS = {"Drifthorn": "Drift horn", "medkit": "med kit", "AEON": "Eon", "NOVA": "Nova", "KAVAL": "Kaval", "Guardian 01": "Guardian zero one", "·": ","}
 SAD = ("mother", "cannot return", "lonely", "forty days", "stopped believing", "gone", "stay with me", "drowned", "small again")
@@ -87,6 +88,15 @@ def lines():
             if m:
                 for s in re.finditer(STR, row[:m.start()]):
                     if " " in s[1] and re.search("[a-z]", s[1]): add(m[1].strip(), s[1])
+        # Her Tamil: whole sentences only, not the words she listens for.
+        if name == "nova_tamil.gd":
+            for m in re.finditer(STR, code[code.index("const SAY"):code.index("static func script")]):
+                if TAMIL.search(m[1]) and re.search(r"[.!?]\s*$", m[1]): add("NOVA", m[1])
+        if name in ("nova_tasks.gd", "nova_robot.gd"):
+            for row in code.splitlines():
+                if re.search(r"_answer\(|_say\(|say\(", row):
+                    for m in re.finditer(STR, row):
+                        if TAMIL.search(m[1]) and re.search(r"[.!?:]\s*$", m[1]): add("NOVA", m[1])
     return list(found), partial
 
 
@@ -98,7 +108,7 @@ def mood(text):
     elif any(w in low for w in ALARM): speed, pitch, gain, wait = 1.10, 1.025, 1.08, .7
     elif any(w in low for w in CALM): speed, pitch, gain, wait = .94, 1.0, .92, 1.2
     if text.count("!") : speed *= 1.04; pitch *= 1.02; gain *= 1.05
-    if len(text) < 28: speed *= .95
+    if len(text) < 28 and not TAMIL.search(text): speed *= .95
     return speed, pitch, gain, wait
 
 
@@ -201,6 +211,38 @@ def _speak(words, sid, speed, model):
     return x
 
 
+_tamil = None
+def _speak_tamil(words, voice, speed, model):
+    """Kokoro-82M-Tamil (Apache-2.0, ragunath-ravi/Kokoro-82M-Tamil); needs torch, kokoro, phonemizer, espeakng_loader."""
+    global _tamil
+    import torch
+    if _tamil is None:
+        import types, importlib.util, espeakng_loader
+        from phonemizer.backend.espeak.wrapper import EspeakWrapper
+        EspeakWrapper.set_library(espeakng_loader.get_library_path()); os.environ["ESPEAK_DATA_PATH"] = espeakng_loader.get_data_path()
+        if hasattr(EspeakWrapper, "set_data_path"): EspeakWrapper.set_data_path(espeakng_loader.get_data_path())
+        from phonemizer.backend import EspeakBackend
+        # Only the network of the package, not its English text part.
+        pack = types.ModuleType("kokoro"); pack.__path__ = list(importlib.util.find_spec("kokoro").submodule_search_locations); sys.modules["kokoro"] = pack
+        from kokoro.model import KModel
+        try:
+            from loguru import logger; logger.remove()
+        except ImportError: pass
+        torch.set_num_threads(1)
+        raw = torch.load(model + "/kokoro_tamil_kmodel.pth", map_location="cpu", weights_only=True)
+        def old(part): return {k.replace(".parametrizations.weight.original0", ".weight_g").replace(".parametrizations.weight.original1", ".weight_v").removeprefix("module."): v for k, v in part.items()}
+        path = os.path.join(__import__("tempfile").gettempdir(), "raft_tamil_%d.pth" % os.getpid())
+        torch.save({k: old(v) for k, v in raw.items()}, path); net = KModel(config=model + "/config.json", model=path).eval(); os.remove(path)
+        _tamil = (net, EspeakBackend(language="ta", preserve_punctuation=True, with_stress=True), {})
+    net, letters, voices = _tamil
+    if voice not in voices: voices[voice] = torch.load(f"{model}/voices/{voice}.pt", weights_only=True)
+    sound = re.sub(r"\([a-z-]+\)", "", letters.phonemize([words], strip=True)[0]).replace("\u026d", "l").replace("\u0289", "u")
+    sound = re.sub(r"\s+", " ", sound).strip()
+    with torch.no_grad(): x = net(sound, voices[voice][min(len(sound) - 1, 509)], speed).numpy().astype(np.float64)
+    loud = np.flatnonzero(np.abs(x) > .006)
+    return x[max(0, loud[0] - 480):loud[-1] + 960] if len(loud) else x
+
+
 def envelope(x):
     n = RATE // FPS; count = max(1, len(x) // n)
     r = np.array([np.sqrt(np.mean(x[i * n:(i + 1) * n] ** 2) + 1e-12) for i in range(count)])
@@ -209,13 +251,20 @@ def envelope(x):
 
 
 def make(job):
-    who, text, model, out = job
+    who, text, model, tamil, out = job
     import soundfile as sf
-    sid, speed, pitch, kind = CAST.get(who, (SPARE[zlib.crc32(who.encode()) % len(SPARE)], 1.0, 1.0, "radio"))
+    voice = cast_of(who, text)[1]; key = key_of(who, text)
+    speed, pitch, kind = voice.get("speed", 1.0), voice.get("pitch", 1.0), voice.get("colour", "plain")
     quick, high, gain, wait = mood(text); pitch *= high; parts = []
-    for words, rest in pieces(text):
+    if voice["engine"] == "files":
+        own = os.path.join(voice["folder"], key + ".wav")
+        if not os.path.exists(own): return None
+        x, rate = sf.read(own, dtype="float64", always_2d=True); x = x.mean(axis=1)
+        parts.append(np.interp(np.arange(0, len(x), rate / RATE), np.arange(len(x)), x))
+    for words, rest in pieces(text) if voice["engine"] != "files" else []:
         if words:
-            x = _speak(words, sid, speed * quick / pitch, model)
+            if voice["engine"] == "kokoro_tamil": x = _speak_tamil(words, voice["speaker"], speed * quick / pitch, tamil)
+            else: x = _speak(words, voice["speaker"], speed * quick / pitch, model)
             parts.append(np.interp(np.arange(0, len(x), pitch), np.arange(len(x)), x))
         parts.append(np.zeros(int(rest * wait * RATE)))
     if not any(np.any(p) for p in parts): return None
@@ -226,14 +275,13 @@ def make(job):
     x = x * (.105 * gain / max(1e-6, np.sqrt(np.mean(talk ** 2))))
     x = np.where(np.abs(x) > .7, np.sign(x) * (.7 + .22 * np.tanh((np.abs(x) - .7) / .22)), x)
     n = int(.012 * RATE); x[:n] *= np.linspace(0, 1, n); x[-n:] *= np.linspace(1, 0, n)
-    key = key_of(who, text)
-    sf.write(os.path.join(out, key + ".tmp"), x.astype(np.float32), RATE, format="OGG", subtype="VORBIS", compression_level=.88)
+    sf.write(os.path.join(out, key + ".tmp"), x.astype(np.float32), RATE, format="OGG", subtype="VORBIS", compression_level=voice.get("squeeze", .88))
     os.replace(os.path.join(out, key + ".tmp"), os.path.join(out, key + ".ogg"))
     return key, round(len(x) / RATE, 2), envelope(x), float(np.max(np.abs(x))), who
 
 
 def main():
-    a = argparse.ArgumentParser(); a.add_argument("--model"); a.add_argument("--jobs", type=int, default=2); a.add_argument("--list", action="store_true"); a.add_argument("--with", dest="extra", action="append", default=[])
+    a = argparse.ArgumentParser(); a.add_argument("--model"); a.add_argument("--tamil"); a.add_argument("--jobs", type=int, default=2); a.add_argument("--list", action="store_true"); a.add_argument("--with", dest="extra", action="append", default=[])
     a = a.parse_args(); EXTRA.extend(a.extra); found, partial = lines()
     print(len(found), "lines;", len(partial), "are finished at run time (only the fixed start is spoken):")
     for who, text in partial: print("   ", who, "|", text)
@@ -248,8 +296,15 @@ def main():
     for file in os.listdir(OUT):
         if re.fullmatch(r"[0-9a-f]{12}\.ogg(\.import)?|.*\.tmp", file) and file[:12] not in want: os.remove(os.path.join(OUT, file))
     # A clip made by a run that was stopped before it wrote the list is made again.
-    todo = [(w, t, a.model, OUT) for k, (w, t) in want.items() if k not in index or not os.path.exists(os.path.join(OUT, k + ".ogg"))]
-    extra_words(a.model, [t for _, t in found])
+    # A character whose entry in voices.json changed is recorded anew.
+    made = json.load(open(MADE, encoding="utf-8")) if os.path.exists(MADE) else {}
+    casts = {k: cast_of(*l) for k, l in want.items()}
+    todo = [(w, t, a.model, a.tamil, OUT) for k, (w, t) in want.items() if k not in index or not os.path.exists(os.path.join(OUT, k + ".ogg")) or made.get(casts[k][0], casts[k][1]) != casts[k][1]]
+    engines = {casts[key_of(w, t)][1]["engine"] for w, t, *_ in todo}
+    if "kokoro" in engines:
+        if not a.model: sys.exit("--model is needed: the English Kokoro model")
+        extra_words(a.model, [t for _, t in found if not TAMIL.search(t)])
+    if "kokoro_tamil" in engines and not a.tamil: sys.exit("--tamil is needed: the Tamil Kokoro model")
     print(len(todo), "to make", flush=True); peak = 0; total = 0
     with ProcessPoolExecutor(min(a.jobs, 2)) as pool:
         for i, got in enumerate(pool.map(make, todo)):
@@ -257,6 +312,7 @@ def main():
             index[got[0]] = [got[1], got[2]]; peak = max(peak, got[3]); total += got[1]
             if i % 6 == 5: json.dump(index, open(path, "w"), separators=(",", ":"), sort_keys=True); print(i + 1, "done", flush=True)
     json.dump(index, open(path, "w"), separators=(",", ":"), sort_keys=True)
+    json.dump(dict(casts.values()), open(MADE, "w", encoding="utf-8"), indent=1, sort_keys=True)
     size = sum(os.path.getsize(os.path.join(OUT, k + ".ogg")) for k in index)
     print(f"{len(index)} clips, {sum(v[0] for v in index.values()):.0f} s, {size / 1e6:.2f} MB; new: {total:.0f} s, highest peak {peak:.2f}")
 

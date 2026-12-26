@@ -55,4 +55,14 @@ func run() -> void:
 	for frame in 4: await process_frame
 	var tap := InputEventScreenTouch.new();tap.pressed = true;tap.position = mic.button.get_center();mic._input(tap)
 	check(not mic.on and not settings.mic_on and not ears.listening,"The next tap mutes it, and that is kept too")
+	# The speaker beside it: her voice off, her words still written, the microphone as it was.
+	mic.begin();await frames(3);var heard: bool = settings.nova_sound;settings.nova_sound = true;hud._lines.clear();hud.voices.stop()
+	hud.say("NOVA","Follow my arrow.",0.0,true);hud._speak_line();check(hud.voices.speaking(),"She is heard")
+	tap.position = mic.speaker.get_center();mic._input(tap)
+	check(mic.speaker.has_area() and not mic.speaker.intersects(mic.button) and not settings.nova_sound and not hud.voices.speaking() and hud.talking(),"One tap: silent at once, the text stays")
+	check(mic.on and settings.mic_on and overlay.claims_touch(mic.speaker.get_center()),"The microphone stays on")
+	for line in ["Follow my arrow.","சரி, வா போலாம்."]: hud._lines.clear();hud.say("NOVA",line,0.0,true);hud._speak_line();check(hud.talking() and not hud.voices.speaking(),"Only written: "+line)
+	hud._lines.clear();hud.say("MIRA",hud.player.get_node("CanvasLayer/NovaMic").TALK.DEAF);check(not hud._dumb("MIRA"),"The others are still heard")
+	mic._input(tap);hud._lines.clear();hud.say("NOVA","சரி, வா போலாம்.",0.0,true);hud._speak_line();check(settings.nova_sound and hud.voices.speaking() and hud.voices.after.is_empty(),"The next tap: heard again, her Tamil too")
+	settings.nova_sound = heard;mic.mute();hud.voices.stop()
 	ears.loaded = false;print("NOVA LISTENS: %d checks, %d failures"%[checks,failures]);quit(1 if failures else 0)

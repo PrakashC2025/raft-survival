@@ -2,7 +2,7 @@
 
 Last updated: **2026-12-23**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
 
-## After 1.4.3 (2026-12-26)
+## Version 1.4.4 (2026-12-26)
 
 **Cooking without a menu** (`survival_services.gd put_on_fire()`, `take_boiled()`, `station_job.gd`, `water_cup.gd`). Raw food in the hand at a fire: COOK puts it in the pan, then LIGHT FIRE, "COOKING · N s", TAKE FOOD, EAT. A finished dish waits on the fire (job kind `ready`, saved) and goes neither into the bag nor on the ground by itself. Food that may be eaten raw also has EAT as the second button. With other things in the hand COOK opens the kitchen, whose first tab COOK NOW shows only dishes the bag has everything for; leaf and foil buttons appear only when they work.
 
@@ -14,6 +14,12 @@ Last updated: **2026-12-23**. This is the current project handover for the owner
 
 **NOVA's English** (`nova_ears.gd _work()`, `_longer()`; `nova_talk.gd WAYS`, `_last_part()`). The ears now get only 0.2 s before and 0.3 s after the voice, because long silence beside a noisy voice made them mishear. Softer syllables no longer end a sentence, of two phrases that fit about as well the longer one wins, and one small word found in a longer sentence is no answer. She knows many more everyday ways to ask (about 4,300 sounds in all), and the end of a long sentence can be the question ("this boss is too strong, how do I win"). `find()` renews its phrases when a chapter changes.
 Measured on a desktop with artificial voices, two thirds of them with noise or a muffled microphone and two thirds with an Indian accent, on 204 recordings of 34 sentences written after the phrase list: 130 right at once and 18 more after "did you mean this?" (before: 112 and 16; only the rule for the end of a sentence was added after a look at 82 of them). Not measured with a real person or on a phone. The rest is the limit of the small English model.
+
+**NOVA's Tamil voice** (`audio/voice`, `combat_hud.gd say()`, `voice_box.gd left()`). All her Tamil sentences are recordings (young female voice, Kokoro-82M-Tamil) instead of the phone's reader. Only his own words, such as the text of a reminder, are read by the phone after the recorded part.
+
+**NOVA's voice off** (`nova_mic.gd sound()`, `GameSettings.nova_sound`). The speaker button beside the microphone silences only NOVA's voice: everything she says is still written, the microphone keeps listening, other characters and all other sounds stay. The choice is kept; the same switch is in Settings as "NOVA's voice". "Spoken voices" there silences everybody.
+
+**Changing a voice** (`tools/voices.json`, `tools/generate_voices.py`). Every character has one entry: engine, speaker, speed, pitch, colour; "NOVA ta" is NOVA's Tamil. Change the entry and run the tool: only that character is recorded anew, the dialogues and the game code stay as they are. Engine "files" takes finished recordings from a folder. `tools/voices_made.json` remembers what was recorded with which voice.
 
 **Where fire burns** (`fire_place.gd`). On the raft, on land, on a wall; never on or in water, neither the sea nor water in a dug pit. `in_water()` of the bonfire, stove and wall torch follows the height of the waves (what stands on the raft always counts as dry): stones, a torch, the suit's palm and plasma cannot light it there, and a burning one goes out. Plasma flames and molten slag do not lie on water and never hang in the air. Building a fire where the waves reach was already refused, and the torch in the hand already goes out in the water and in the rain.
 

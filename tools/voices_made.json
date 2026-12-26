@@ -1,0 +1,73 @@
+{
+ "A CHILD": {
+  "colour": "radio",
+  "engine": "kokoro",
+  "pitch": 1.2,
+  "speaker": 10,
+  "speed": 1.0
+ },
+ "AEON": {
+  "colour": "aeon",
+  "engine": "kokoro",
+  "pitch": 0.84,
+  "speaker": 27,
+  "speed": 0.9
+ },
+ "FISHERMAN": {
+  "colour": "radio",
+  "engine": "kokoro",
+  "pitch": 0.95,
+  "speaker": 26,
+  "speed": 0.95
+ },
+ "KAVAL": {
+  "colour": "metal",
+  "engine": "kokoro",
+  "pitch": 0.88,
+  "speaker": 14,
+  "speed": 0.92
+ },
+ "MIRA": {
+  "colour": "radio",
+  "engine": "kokoro",
+  "pitch": 0.98,
+  "speaker": 21,
+  "speed": 0.97
+ },
+ "NOVA": {
+  "colour": "nova",
+  "engine": "kokoro",
+  "pitch": 1.07,
+  "speaker": 3,
+  "speed": 1.04
+ },
+ "NOVA ta": {
+  "colour": "plain",
+  "engine": "kokoro_tamil",
+  "pitch": 1.09,
+  "speaker": "ta_female",
+  "speed": 1.0,
+  "squeeze": 0.95
+ },
+ "NURSE": {
+  "colour": "radio",
+  "engine": "kokoro",
+  "pitch": 0.97,
+  "speaker": 5,
+  "speed": 1.03
+ },
+ "STRANGER": {
+  "colour": "radio",
+  "engine": "kokoro",
+  "pitch": 1.0,
+  "speaker": 18,
+  "speed": 1.0
+ },
+ "YOU": {
+  "colour": "plain",
+  "engine": "kokoro",
+  "pitch": 1.0,
+  "speaker": 16,
+  "speed": 1.0
+ }
+}

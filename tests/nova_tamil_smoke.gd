@@ -23,4 +23,11 @@ func run() -> void:
 	var spoken := []
 	for list in [talk.NOW.values(),talk.WAY.values(),talk.FAR,talk.AT_SEA,talk.HERE.values(),talk.BODY.values(),talk.HOURS,talk.SKY,talk.ALARM.values(),[talk.BELOW,talk.CALM,talk.RECIPE]]: spoken.append_array(list)
 	for line in spoken: check(ta.LINES.has(line),"Tamil for: "+line)
+	# Every Tamil sentence has her own recorded voice, to its end; what he said himself is read by the phone.
+	var box: GDScript = load("res://scripts/voice_box.gd");var mute := 0
+	var tamil_lines: Array = ta.LINES.values()+ta.LOST
+	for id in ta.SAY: tamil_lines.append_array(ta.SAY[id])
+	for line in tamil_lines: if box.parts("NOVA",line).is_empty() or not box.left("NOVA",line).is_empty(): mute += 1;print("NO VOICE: ",line)
+	check(mute==0,"Her Tamil is recorded (%d of %d are not)"%[mute,tamil_lines.size()])
+	check(box.left("NOVA","கேப்டன், நேரம் ஆச்சு! மீன் சமைக்கணும்")=="மீன் சமைக்கணும்","His own words follow the recording")
 	print("NOVA TAMIL SMOKE: %d checks, %d failures"%[checks,failures]);quit(int(failures>0))

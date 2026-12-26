@@ -49,19 +49,23 @@ static func find(speaker: String, text: String) -> String:
 	return ""
 ## Every clip a text needs, in order: whole parts as they were recorded, so a
 ## line put together at run time is spoken to its end. Unknown parts are left out.
-static func parts(speaker: String, text: String) -> PackedStringArray:
-	var out: PackedStringArray = [];var said := text.replace("\n"," ").strip_edges();var cuts: Array[int] = [0]
+static func parts(speaker: String, text: String) -> PackedStringArray: return _walk(speaker,text)[0]
+## What follows the last recorded part: "Captain, it is time! " and then his own words.
+static func left(speaker: String, text: String) -> String: return _walk(speaker,text)[1]
+static func _walk(speaker: String, text: String) -> Array:
+	var out: PackedStringArray = [];var said := text.replace("\n"," ").strip_edges();var cuts: Array[int] = [0];var end := 0
 	for i in range(1,said.length()):
-		if said[i]==" " and said[i-1] in [".","!","?"]: cuts.append(i+1)
+		if said[i]==" " and said[i-1] in [".","!","?",":"]: cuts.append(i+1)
 	cuts.append(said.length()+1)
 	var from := 0
 	while from<cuts.size()-1:
 		var next := from+1
 		for to in range(cuts.size()-1,from,-1):
 			var key := (speaker+"|"+said.substr(cuts[from],cuts[to]-cuts[from]-1).strip_edges()).sha1_text().left(12)
-			if index().has(key): out.append(key);next = to;break
+			if index().has(key): out.append(key);next = to;end = cuts[to];break
 		from = next
-	return out
+	return [out,said.substr(end).strip_edges()]
+var after := ""                # read by the phone's own voice once the clips are over
 static func long(keys: PackedStringArray) -> float:
 	var sum := 0.0
 	for key in keys: sum += length(key)+.08
@@ -124,13 +128,13 @@ func say(speaker: String, text: String) -> float:
 	var keys := parts(speaker,text);speak_all(speaker,keys);return long(keys) if on() else 0.0
 
 func stop() -> void:
-	_want = "";_env = "";_rest.clear()
+	_want = "";_env = "";_rest.clear();after = ""
 	if _aloud>=0.0: _aloud = -1.0;DisplayServer.tts_stop()
 	if _player!=null: _player.stop()
 
 ## The voice of the line is still being fetched: the text waits for it.
 func waiting() -> bool: return not _want.is_empty()
-func speaking() -> bool: return _reading() or not _want.is_empty() or not _rest.is_empty() or (_player!=null and _player.playing)
+func speaking() -> bool: return _reading() or not after.is_empty() or not _want.is_empty() or not _rest.is_empty() or (_player!=null and _player.playing)
 func at() -> float: return _player.get_playback_position() if _player.playing else 0.0
 ## 0..1, how loud the voice is in this moment.
 func mouth() -> float:
@@ -163,6 +167,7 @@ func _process(delta: float) -> void:
 		elif not _asked.has(_want): prepare(_want)
 		elif _wait>12.0: _want = "";_env = ""
 	elif not _rest.is_empty() and not _player.playing: _follow()
+	elif not after.is_empty() and not _player.playing: read(who,after)
 	if _player.playing and not on(): stop()
 	var goal := minf(hush,DUCK if _player.playing or _reading() else 0.0)
 	if _duck==goal: return

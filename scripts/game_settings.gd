@@ -21,6 +21,7 @@ var nova_speech := "ta-IN" if OS.get_locale_language()=="ta" or OS.get_locale().
 var mic_on := false          # NOVA listens all the time, until it is muted
 var aim_lock := true         # the sight stays on what it is aimed at (aim_assist.gd)
 var voices := true            # spoken story lines
+var nova_sound := true        # NOVA is heard; off: her words are only written
 var fight_camera := true     # boss framing, story shots' slow motion
 var day_minutes := DEFAULT_DAY_MINUTES
 var head_bob := false
@@ -82,6 +83,7 @@ func _ready() -> void:
 		nova_speech = "ta-IN" if str(config.get_value("game", "nova_speech", nova_speech))=="ta-IN" else "en-IN"
 		aim_lock = bool(config.get_value("game", "aim_lock", true))
 		voices = bool(config.get_value("game", "voices", true))
+		nova_sound = bool(config.get_value("game", "nova_sound", true))
 		day_minutes = valid_day_minutes(float(config.get_value("game", "day_minutes", DEFAULT_DAY_MINUTES)))
 		head_bob = bool(config.get_value("game", "head_bob", false))
 		smooth_look = bool(config.get_value("game", "smooth_look", true))
@@ -109,12 +111,13 @@ func update_setting(key: String, value: Variant) -> void:
 		"nova_speech": nova_speech = "ta-IN" if str(value)=="ta-IN" else "en-IN"
 		"aim_lock": aim_lock = bool(value)
 		"voices": voices = bool(value)
+		"nova_sound": nova_sound = bool(value)
 		"day_minutes": day_minutes = clampf(float(value), MIN_DAY_MINUTES, MAX_DAY_MINUTES)
 		"head_bob": head_bob = bool(value)
 		"smooth_look": smooth_look = bool(value)
 	_apply()
 	var config := ConfigFile.new()
-	for property in ["quality", "fps_auto", "look_speed", "invert_look", "volume", "third_person", "camera_view", "fly_look", "fight_camera", "mic_on", "nova_speech", "aim_lock", "voices", "day_minutes", "head_bob", "smooth_look"]:
+	for property in ["quality", "fps_auto", "look_speed", "invert_look", "volume", "third_person", "camera_view", "fly_look", "fight_camera", "mic_on", "nova_speech", "aim_lock", "voices", "nova_sound", "day_minutes", "head_bob", "smooth_look"]:
 		config.set_value("game", property, get(property))
 	config.set_value("game", "fps", target_fps)
 	if config.save(SETTINGS_PATH) != OK:
@@ -243,6 +246,8 @@ func _build_panel() -> void:
 	fights.toggled.connect(func(value: bool):fights.text="On" if value else "Off";update_setting("fight_camera",value));_add_row(controls,"Fight camera & slow motion",fights)
 	var speech:=CheckButton.new();speech.name="VoicesToggle";speech.text="On" if voices else "Off";speech.button_pressed=voices
 	speech.toggled.connect(func(value: bool):speech.text="On" if value else "Off";update_setting("voices",value));_add_row(controls,"Spoken voices",speech)
+	var hers:=CheckButton.new();hers.name="NovaSoundToggle";hers.text="On" if nova_sound else "Text only";hers.button_pressed=nova_sound
+	hers.toggled.connect(func(value: bool):hers.text="On" if value else "Text only";update_setting("nova_sound",value));_add_row(controls,"NOVA's voice",hers)
 	var tongue:=OptionButton.new();tongue.name="NovaSpeechChoice";tongue.add_item("Tamil + Tanglish");tongue.add_item("English");tongue.selected=0 if nova_speech=="ta-IN" else 1
 	tongue.item_selected.connect(func(index: int):update_setting("nova_speech","ta-IN" if index==0 else "en-IN"));_add_row(controls,"I speak with NOVA in",tongue)
 	var bob:=CheckButton.new();bob.name="HeadBobToggle";bob.text="On" if head_bob else "Off";bob.button_pressed=head_bob

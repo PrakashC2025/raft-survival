@@ -1,0 +1,12 @@
+{
+"YOU": {"engine": "kokoro", "speaker": 16, "speed": 1.0, "pitch": 1.0, "colour": "plain"},
+"NOVA": {"engine": "kokoro", "speaker": 3, "speed": 1.04, "pitch": 1.07, "colour": "nova"},
+"MIRA": {"engine": "kokoro", "speaker": 21, "speed": 0.97, "pitch": 0.98, "colour": "radio"},
+"AEON": {"engine": "kokoro", "speaker": 27, "speed": 0.9, "pitch": 0.84, "colour": "aeon"},
+"KAVAL": {"engine": "kokoro", "speaker": 14, "speed": 0.92, "pitch": 0.88, "colour": "metal"},
+"FISHERMAN": {"engine": "kokoro", "speaker": 26, "speed": 0.95, "pitch": 0.95, "colour": "radio"},
+"NURSE": {"engine": "kokoro", "speaker": 5, "speed": 1.03, "pitch": 0.97, "colour": "radio"},
+"A CHILD": {"engine": "kokoro", "speaker": 10, "speed": 1.0, "pitch": 1.2, "colour": "radio"},
+"STATIC": {"engine": "kokoro", "speaker": 12, "speed": 0.94, "pitch": 0.97, "colour": "static"},
+"NOVA ta": {"engine": "kokoro_tamil", "speaker": "ta_female", "speed": 1.0, "pitch": 1.09, "colour": "plain", "squeeze": 0.95}
+}

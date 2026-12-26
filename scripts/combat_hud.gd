@@ -107,12 +107,13 @@ func say(who: String, text: String, seconds: float = 0.0, answer: bool = false) 
 	# Tamil letters are only for the phone's voice; he reads English ones.
 	var aloud := text;text = LETTERS.latin(text)
 	# A spoken line lasts as long as its clips, which are loaded ahead of its turn.
-	var clips: PackedStringArray = voices.parts(who,text) if voices.on() and not _dumb(who) else PackedStringArray()
+	var clips: PackedStringArray = voices.parts(who,aloud) if voices.on() and not _dumb(who) else PackedStringArray()
 	var clip: String = "" if clips.is_empty() else clips[0]
 	var read := 1.9+text.length()*.056
 	if not clip.is_empty():
 		voices.prepare(clip)
 		read = voices.long(clips)+.45
+		if answer or TAMIL.script(aloud): read += voices.left(who,aloud).length()*.08
 	var at := _lines.size()
 	if answer:
 		at = 0
@@ -125,10 +126,14 @@ func _speak_line() -> void:
 	if _lines[0].get("spoken",true): return
 	_lines[0].spoken = true
 	var aloud := str(_lines[0].get("aloud",""))
-	if _lines[0].clips.is_empty() and not _dumb(_lines[0].who) and (TAMIL.script(aloud) or bool(_lines[0].get("answer",false))): voices.read(_lines[0].who,aloud)
-	else: voices.speak_all(_lines[0].who,_lines[0].clips)
+	if _dumb(_lines[0].who): return
+	if _lines[0].clips.is_empty() and (TAMIL.script(aloud) or bool(_lines[0].get("answer",false))): voices.read(_lines[0].who,aloud)
+	else:
+		voices.speak_all(_lines[0].who,_lines[0].clips)
+		if not _lines[0].clips.is_empty() and (bool(_lines[0].get("answer",false)) or TAMIL.script(aloud)): voices.after = voices.left(_lines[0].who,aloud)
 ## NOVA was hit too hard, or is empty: her words are only written until he helps her.
 func _dumb(who: String) -> bool:
+	if who=="NOVA" and not GameSettings.nova_sound: return true      # the speaker button beside the microphone
 	if who!="NOVA" or not is_instance_valid(player): return false
 	var director := player.get_node_or_null("RobotDirector");var nova: Node = director.nova() if director!=null else null
 	return is_instance_valid(nova) and nova.mute()

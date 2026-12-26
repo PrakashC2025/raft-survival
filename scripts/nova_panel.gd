@@ -132,7 +132,7 @@ func _menu() -> void:
 
 func show_answer(answer: Dictionary) -> void:
 	_title.text = str(answer.title);_title.add_theme_color_override("font_color",TONES[answer.tone]);_text.text = str(answer.text)
-	if not str(answer.line).is_empty(): player.get_node("CanvasLayer/CombatHUD").voices.say("NOVA",str(answer.line)+" "+str(answer.text))
+	if GameSettings.nova_sound and not str(answer.line).is_empty(): player.get_node("CanvasLayer/CombatHUD").voices.say("NOVA",str(answer.line)+" "+str(answer.text))
 	_panel.reset_size.call_deferred()
 
 func choose(what: String) -> void:
