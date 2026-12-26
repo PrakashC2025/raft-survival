@@ -89,13 +89,15 @@ func _batch(label: String,mesh: Mesh,material: Material,transforms: Array[Transf
 	add_child(batch)
 
 ## A pit has opened here: what grew on that ground is gone with it.
-func clear_plants(at: Vector3, reach: float) -> void:
-	if global_position.distance_to(at)>70.0: return
+func clear_plants(at: Vector3, reach: float) -> int:
+	var taken := 0
+	if global_position.distance_to(at)>70.0: return 0
 	for batch in get_children():
 		if not batch.has_meta("spots"): continue
 		var here: Vector3 = (batch as Node3D).to_local(at);var spots: PackedVector3Array = batch.get_meta("spots")
 		for index in spots.size():
-			if Vector2(spots[index].x-here.x,spots[index].z-here.z).length_squared()<reach*reach: (batch as MultiMeshInstance3D).multimesh.set_instance_transform(index,Transform3D(Basis.from_scale(Vector3.ZERO),spots[index]))
+			if Vector2(spots[index].x-here.x,spots[index].z-here.z).length_squared()<reach*reach: taken += 1;(batch as MultiMeshInstance3D).multimesh.set_instance_transform(index,Transform3D(Basis.from_scale(Vector3.ZERO),spots[index]))
+	return taken
 
 func _wait() -> bool:
 	if BUDGET.exhausted(): await get_tree().process_frame

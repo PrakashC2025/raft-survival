@@ -15,6 +15,10 @@ static func arrays(mesh: Mesh, surface: int) -> Array:
 static func prepare(tree: SceneTree) -> void:
 	for key in _kept.keys(): if (_kept[key][0] as WeakRef).get_ref()==null: _kept.erase(key)
 	var parts := preload("res://scripts/wood_split.gd")
+	for grown in tree.get_nodes_in_group("biome_resource"):
+		if grown.required_tool!="Axe" or not is_instance_valid(grown.visual): continue
+		for part in parts.parts_of(grown.visual):
+			for surface in part.mesh.get_surface_count(): arrays(part.mesh,surface)
 	for garden in tree.get_nodes_in_group("island_wild_plants"):
 		for entry in garden.records:
 			var standing: Node3D = garden._original_tree(entry)

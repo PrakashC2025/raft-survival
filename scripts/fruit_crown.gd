@@ -53,8 +53,27 @@ func _process(delta: float) -> void:
 		if ages[index]<RIPE+.08: _show(index)
 	_tick = 0.0
 
+## The fruit goes down with the crown it hangs on; the tree starts anew.
+var cut := false
+func go_with(top: Node3D) -> Node3D:
+	var other := create(item,_places,_rng.randi());other.cut = true;other.ages = ages.duplicate()
+	top.add_child(other);other.global_transform = global_transform;other._true = _true
+	for index in ages.size(): _gone(index);other._show(index)
+	return other
+
+## The crown has hit the ground: a third comes off and rolls, and so does what
+## would lie in the earth. The rest hangs on and is cut or picked one by one.
+func settle() -> void:
+	var space := get_world_3d().direct_space_state
+	for index in ages.size():
+		if not grown(index): continue
+		var at := spot(index);var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*2.0,at+Vector3.DOWN*.12,1))
+		if _rng.randf()<.33 or not hit.is_empty():
+			var fallen := drop(index,Vector3(_rng.randf_range(-1.2,1.2),_rng.randf_range(.5,1.6),_rng.randf_range(-1.2,1.2)))
+			if fallen!=null and not hit.is_empty(): fallen.global_position = hit.position+Vector3.UP*.3
+
 func _gone(index: int) -> void:
-	ages[index] = -_rng.randf()*.10;_show(index)
+	ages[index] = -_rng.randf()*.10 if not cut else -1e6;_show(index)
 
 ## Lets one fruit go. Far from the survivor nothing needs to be drawn falling.
 func drop(index: int, push: Vector3) -> Node3D:

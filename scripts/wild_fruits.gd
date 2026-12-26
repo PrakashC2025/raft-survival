@@ -103,7 +103,8 @@ func _ready() -> void:
 	for index in int(data.count):
 		var a := index*2.4+rng.randf()*.5;var y := rng.randf_range(1.0,1.62)
 		var out := sqrt(maxf(.05,1.0-pow((y-1.25)/.72,2.0)))*rng.randf_range(.74,.84)
-		batch.set_instance_transform(index,Transform3D(Basis(Vector3.UP,a).rotated(Vector3.RIGHT,rng.randf_range(-.25,.25)).scaled(Vector3.ONE*rng.randf_range(.85,1.15)),Vector3(cos(a)*out,y,sin(a)*out)))
+		_places.append(Transform3D(Basis(Vector3.UP,a).rotated(Vector3.RIGHT,rng.randf_range(-.25,.25)).scaled(Vector3.ONE*rng.randf_range(.85,1.15)),Vector3(cos(a)*out,y,sin(a)*out)));batch.set_instance_transform(index,_places[index])
+	_back.resize(int(data.count))
 	_fruit = MultiMeshInstance3D.new();_fruit.name = "Fruit";_fruit.multimesh = batch;_fruit.material_override = skin()
 	_fruit.visibility_range_end = 45.0;add_child(_fruit)
 	set_process(false)
@@ -128,19 +129,66 @@ func _bush() -> Node3D:
 		root.add_child(mesh)
 	return root
 
-func interaction_caption() -> String: return "PICK" if ripe else "NO RIPE FRUIT YET"
+## One hand takes one fruit (small berries come as a bunch), and only one the arm
+## can reach from where the survivor stands: for the far side he walks round.
+const ARM := 1.22                # metres from the shoulder to the fingertips, leaning in
+const BUNCH := {"Jamun":4}
+var _back := PackedFloat32Array()     # seconds until each hangs again; 0 is ripe
+var _busy_until := 0
+func _spot(index: int) -> Vector3: return _fruit.to_global((_places[index] as Transform3D).origin)
+var _places: Array = []
+func hanging() -> int:
+	var count := 0
+	for wait in _back: count += int(wait<=0.0)
+	return count
+
+## The fruit within reach that is nearest to where he looks, or -1.
+func in_hand(actor: Node3D) -> int:
+	var shoulder := actor.global_position+Vector3.UP*.52;var eye: Camera3D = actor.get("camera");var best := -1;var least := INF
+	for index in _back.size():
+		if _back[index]>0.0: continue
+		var at := _spot(index);var far := at.distance_to(shoulder)
+		if far>ARM: continue
+		var turn := (at-eye.global_position).normalized().angle_to(-eye.global_basis.z) if eye!=null else 0.0
+		if far+turn*1.5<least: least = far+turn*1.5;best = index
+	return best
+
+func interaction_caption() -> String:
+	if hanging()==0: return "NO RIPE FRUIT YET"
+	var actor := get_tree().get_first_node_in_group("player") as Node3D
+	return "PICK "+kind.to_upper() if actor==null or in_hand(actor)>=0 else "OUT OF REACH · GO NEARER OR WALK ROUND"
 
 func interact_survival(actor: Node3D) -> void:
-	if not ripe: actor.call("_hud_toast","NO RIPE FRUIT YET");return
-	if not Inventory.try_exchange({},{kind:3}): actor.call("_hud_toast","BAG FULL");return
-	Inventory.notify_pickup(kind,3)
-	ripe = false;_wait = REGROW;_fruit.visible = false;set_process(true)
+	if Time.get_ticks_msec()<_busy_until: return
+	if hanging()==0: actor.call("_hud_toast","NO RIPE FRUIT YET");return
+	var index := in_hand(actor)
+	if index<0: actor.call("_hud_toast","OUT OF REACH · GO NEARER OR WALK ROUND");return
+	if not Inventory.try_exchange({},{kind:1}): actor.call("_hud_toast","BAG FULL");return
+	_busy_until = Time.get_ticks_msec()+650
+	var at := _spot(index);var taken := [index]
+	while taken.size()<int(BUNCH.get(kind,1)):
+		var next := -1
+		for other in _back.size():
+			if _back[other]<=0.0 and not other in taken and (next<0 or _spot(other).distance_to(at)<_spot(next).distance_to(at)): next = other
+		if next<0: break
+		taken.append(next)
+	for one in taken: _back[one] = REGROW+one*7.0
+	ripe = hanging()>0;set_process(true)
 	remove_from_group("story_glint")
-	actor.call("play_action","pick",.8,global_position+Vector3.UP*1.2)
-	actor.call("play_world_sfx",preload("res://audio/pickup_rustle.ogg"),-17.0,global_position+Vector3.UP)
+	actor.call("play_action","pick",.7,at,kind)
+	# It leaves the twig when the fingers close on it.
+	get_tree().create_timer(.32,false).timeout.connect(func() -> void:
+		if not is_inside_tree(): return
+		for one in taken: _fruit.multimesh.set_instance_transform(one,Transform3D(Basis.from_scale(Vector3.ONE*.0001),(_places[one] as Transform3D).origin))
+		Inventory.notify_pickup(kind,1);actor.call("play_world_sfx",preload("res://audio/pickup_rustle.ogg"),-17.0,at))
 	actor.call("_queue_save")
 
 func _process(delta: float) -> void:
-	_wait -= delta
-	if _wait>0.0: return
-	ripe = true;_fruit.visible = true;set_process(false)
+	var left := false
+	for index in _back.size():
+		if _back[index]<=0.0: continue
+		_back[index] -= delta
+		if _back[index]<=0.0: _back[index] = 0.0;_fruit.multimesh.set_instance_transform(index,_places[index])
+		else: left = true
+	ripe = hanging()>0
+	if not left: set_process(false)

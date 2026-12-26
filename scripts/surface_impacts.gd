@@ -277,7 +277,7 @@ func prepare_pits() -> void:
 
 ## A bush or tree that still stands holds its ground: no pit opens under it.
 func rooted(at: Vector3, size: float) -> bool:
-	for group in ["wild_plant","biome_resource","plant"]:
+	for group in ["wild_plant","biome_resource","plant","wild_fruit"]:
 		for plant in get_tree().get_nodes_in_group(group):
 			if not plant is Node3D or not (plant as Node3D).is_visible_in_tree() or plant is CollisionObject3D and plant.collision_layer==0: continue
 			var off: Vector3 = plant.global_position-at

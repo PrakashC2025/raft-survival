@@ -183,6 +183,8 @@ static var _dark: ShaderMaterial
 ## runs from 0 (a hair crack) to 1 (about to break).
 static func crack(holder: Node3D, at: Vector3, normal: Vector3, along: Vector3, radius: float, amount: float, key: String, holes: Array = [], bark := PackedFloat32Array()) -> void:
 	var old := holder.get_node_or_null(NodePath(key))
+	# Rapid fire: the drawing follows about seven times a second, not each round.
+	if old!=null and Time.get_ticks_msec()-int(old.get_meta("made",0))<140: return
 	if old!=null: old.name = key+"_old";old.queue_free()
 	if _dark==null:
 		_dark = ShaderMaterial.new();_dark.shader = preload("res://shaders/wood_crack.gdshader")
@@ -232,7 +234,7 @@ static func crack(holder: Node3D, at: Vector3, normal: Vector3, along: Vector3, 
 			for step in 9:
 				st.set_normal(face);st.set_color(Color(paint,1.0));st.add_vertex(holder.to_local(place))
 				for corner in [rim[step],rim[(step+1)%9]]: st.set_normal(face);st.set_color(Color(paint,0.0));st.add_vertex(holder.to_local(corner))
-	var split := MeshInstance3D.new();split.name = key;split.mesh = st.commit();split.material_override = _dark
+	var split := MeshInstance3D.new();split.name = key;split.set_meta("made",Time.get_ticks_msec());split.mesh = st.commit();split.material_override = _dark
 	split.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;split.visibility_range_end = 45.0
 	holder.add_child(split)
 
@@ -278,7 +280,7 @@ static func bark_map(holder: Node3D, look: Node3D, middle: Vector3, out: Vector3
 		var turn := into*piece.global_transform
 		for surface in piece.mesh.get_surface_count():
 			if not is_wood(piece,surface): continue
-			var arrays: Array = piece.mesh.surface_get_arrays(surface)
+			var arrays: Array = load("res://scripts/mesh_reader.gd").arrays(piece.mesh,surface)
 			var points: PackedVector3Array = turn*(arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
 			var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX]!=null else PackedInt32Array(range(points.size()))
 			for tri in range(0,order.size()-2,3):

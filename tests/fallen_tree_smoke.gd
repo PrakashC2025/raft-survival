@@ -78,10 +78,13 @@ func run() -> void:
 	check(shot.health==0,"and bring it down")
 	await wait(420)
 	logs = fallen()
-	check(logs.size()==2 and absf(minf(logs[0].length,logs[1].length)-1.4)<.45,"It lands in two pieces, broken at the holes")
+	check(logs.size()==1 and is_instance_valid(shot._fall) and absf(shot._fall.at_height-1.4)<.1 and logs[0].global_position.distance_to(shot.global_position)>1.0,"It breaks at the holes and only the upper part falls")
+	var stump: Node3D = shot._fall.stump;var top_of := 0.0
+	for part in stump.find_children("*","MeshInstance3D",true,false): top_of = maxf(top_of,(part.global_transform*part.get_aabb()).end.y-shot.global_position.y)
+	check(stump.is_visible_in_tree() and top_of>1.0 and top_of<1.9,"The stump stays rooted (%.2f m)"%top_of)
 	# ---- growing again waits for the survivor to leave
 	shot.advance_tree(400.0)
-	check(shot.health==0 and fallen().size()==2,"Nothing grows through the trunk while the survivor is near")
+	check(shot.health==0 and fallen().size()==1,"Nothing grows through the trunk while the survivor is near")
 	player.global_position += Vector3(0,40,200)
 	shot.advance_tree(1.0)
 	await process_frame

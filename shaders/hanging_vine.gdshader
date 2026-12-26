@@ -24,6 +24,7 @@ void vertex() {
 	vec3 world = vec3(off.x, 0.0, off.y) * drop * drop;
 	world.y = dot(world.xz, world.xz) * 0.5 / max(size, 0.4);
 	world += vec3(sin(TIME * 7.0 + drop * 40.0 + phase), 0.0, cos(TIME * 6.1 + drop * 33.0)) * 0.012 * leafy * (0.3 + gust);
+	world *= 1.0 - step(0.5, INSTANCE_CUSTOM.z);              // lying on the ground: still
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * world;
 }
 

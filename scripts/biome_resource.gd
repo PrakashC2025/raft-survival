@@ -72,17 +72,21 @@ func tool_hit(actor: Node3D,item: String) -> bool:
 
 ## Comes down away from the blow and stays there, whole, until somebody cuts it.
 func topple(away: Vector3) -> void:
-	if is_instance_valid(_fall):_fall.queue_free()
+	_clear_stump()
 	_break_at=SPLIT.worst(_holes);_holes.clear();SPLIT.clear_cracks(self)
 	var player := get_tree().get_first_node_in_group("player")
 	if player!=null and player.has_node("RobotDirector") and is_instance_valid(player.get_node("RobotDirector").effects):player.get_node("RobotDirector").effects.clear_marks(global_position,1.0,tree_height+1.0)
 	if player!=null:player.call("play_world_sfx",CONTACT_AUDIO.pick("wood"),-4.0,global_position+Vector3.UP)
-	_fall = preload("res://scripts/tree_fall.gd").fell(visual,away,tree_height)
+	# Roots and stump stay in the ground; what stood above the break falls.
+	var fruits:=_crown();var copy:=_copy();get_parent().add_child(copy);copy.global_transform=visual.global_transform;visual.hide()
+	_fall=BREAK.snap(get_parent(),copy,global_position,tree_height,trunk_radius(),away,_break_at)
+	if fruits!=null:_fruit=fruits.go_with(_fall.top)
+	VINES.let_go(get_tree(),global_position,VINE_REACH,tree_height)
 	_fall.connect("struck",_landed)
 	_fall.connect("finished",_lie_down)
 
 func _landed(speed: float, at: Vector3) -> void:
-	if _crown()!=null:_crown().spill()
+	if is_instance_valid(_fruit):_fruit.settle()
 	var player := get_tree().get_first_node_in_group("player")
 	if player==null:return
 	player.call("play_world_sfx",CONTACT_AUDIO.pick_action("body_impact"),clampf(-10.0+speed*.9,-8.0,3.0),at)
@@ -94,12 +98,19 @@ func _landed(speed: float, at: Vector3) -> void:
 func trunk_radius() -> float:return float(climb.get("radius",.16))
 
 func _lie_down() -> void:
-	if not is_instance_valid(visual) or health>0:return
-	var copy:=_copy()
-	get_tree().current_scene.add_child(copy)
-	copy.global_transform=visual.global_transform
-	hide()
-	LOG.lie(copy,tree_height,trunk_radius(),_break_at)
+	if not is_instance_valid(_fall):return
+	var down: Node3D=_fall.top
+	var piece:=LOG.lie(down,tree_height-_fall.at_height,trunk_radius(),-1.0)
+	if piece!=null:piece.root_at=global_position
+	if piece!=null and is_instance_valid(_fruit):_fruit.reparent(piece)
+
+const BREAK:=preload("res://scripts/tree_break.gd")
+const VINES:=preload("res://scripts/hanging_vines.gd")
+const VINE_REACH:=4.3
+var _fruit: Node3D
+func _clear_stump() -> void:
+	if is_instance_valid(_fall):_fall.queue_free()
+	_fall=null
 
 func _copy() -> Node3D:
 	var copy := visual.duplicate(0) as Node3D
@@ -111,6 +122,7 @@ func _copy() -> Node3D:
 func uproot() -> Node3D:
 	var copy:=_copy()
 	health=0;regrow_wait=360;growth=0;collision_layer=0;hide()
+	VINES.let_go(get_tree(),global_position,VINE_REACH,tree_height)
 	return copy
 
 func crown_point() -> Vector3:return global_position+Vector3.UP*tree_height*.8
@@ -163,9 +175,9 @@ func advance_tree(seconds: float) -> void:
 			return
 	if health==0:
 		if not LOG.clear_for(get_tree(),global_position):return
-		if is_instance_valid(_fall):_fall.queue_free()
+		_clear_stump()
 		health=4;growth=.02;show()
-		if visual!=null:visual.rotation=Vector3.ZERO;visual.position=Vector3.ZERO
+		if visual!=null:visual.show();visual.rotation=Vector3.ZERO;visual.position=Vector3.ZERO
 	growth=minf(1.0,growth+maxf(0,seconds)/30.0)
 	if visual!=null:visual.scale=Vector3.ONE*growth
-	if growth>=1:collision_layer=1
+	if growth>=1:collision_layer=1;VINES.grow_back(get_tree(),global_position,VINE_REACH)

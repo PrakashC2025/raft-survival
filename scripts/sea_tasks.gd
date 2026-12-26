@@ -152,7 +152,7 @@ func _look_after(step: float) -> void:
 	for key in needs:
 		if needs[key] and float(_care.get(key,0.0))<=0.0:
 			_care[key] = 1500.0 if key=="night" else 240.0
-			for entry in preload("res://scripts/story_radio.gd").CARE[key]: overlay.say(entry[0],entry[1])
+			var radio := preload("res://scripts/story_radio.gd");var entry: Array = radio.turn_of(key,radio.CARE[key]);overlay.say(entry[0],entry[1])
 			return
 
 func save_state() -> Dictionary:

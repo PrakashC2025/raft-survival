@@ -97,10 +97,14 @@ func run() -> void:
 	check(kinds.size()==6,"All six fruits grow on the island")
 	var bush := bushes[0] as Node3D
 	var owned: int = inv.total(bush.kind)
-	aim(bush,1.2);await press_use()
-	check(inv.total(bush.kind)==owned+3 and not bush.ripe,"In play: using a ripe bush picks three fruit")
-	bush.interact_survival(player)
-	check(inv.total(bush.kind)==owned+3 and bush.interaction_caption()=="NO RIPE FRUIT YET","A picked bush is empty")
+	aim(bush,1.0);var hung: int = bush.hanging();player.global_position.z -= .75;await press_use()
+	check(inv.total(bush.kind)==owned+1 and bush.hanging()<hung and bush.ripe,"In play: a hand takes one fruit at a time (%d of %d left)"%[bush.hanging(),hung])
+	for pick in 40: bush._busy_until = 0;bush.interact_survival(player)
+	check(bush.hanging()>0 and "REACH" in bush.interaction_caption(),"The far side is out of reach (%d left)"%bush.hanging())
+	for side in 8:
+		player.global_position = bush.global_position+Vector3(cos(side*TAU/8),1.0,sin(side*TAU/8))*Vector3(.95,1,.95)
+		for pick in 40: bush._busy_until = 0;bush.interact_survival(player)
+	check(bush.hanging()==0 and bush.interaction_caption()=="NO RIPE FRUIT YET","Walking round it picks the bush empty (%d left)"%bush.hanging())
 	# ---- the root gate
 	var gate: StaticBody3D = temple.gate
 	var story := player.get_node("SurvivalProgression")

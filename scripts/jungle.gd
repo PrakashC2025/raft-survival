@@ -3,6 +3,7 @@ extends Node3D
 ## and bamboo, all of which can be cut or shot; vines in the crowns; bushes with
 ## good and bad fruit; ferns and long grass. Everything small is drawn in blocks
 ## that disappear with distance, so only what the player can see costs anything.
+const VINES := preload("res://scripts/hanging_vines.gd")
 const CROWN := preload("res://scripts/fruit_crown.gd")
 const TREES := preload("res://scripts/tree_species_visual.gd")
 const RESOURCE := preload("res://scripts/biome_resource.gd")
@@ -65,6 +66,9 @@ func build() -> void:
 			await get_tree().process_frame
 			if not is_inside_tree(): return
 	preload("res://scripts/hanging_vines.gd").hang(self,hangs,"ForestVines",130.0)
+	await get_tree().physics_frame
+	if not is_inside_tree(): return
+	for tree in get_children(): if tree is RESOURCE and tree.health==0: VINES.let_go(get_tree(),tree.global_position,tree.VINE_REACH,tree.tree_height,true)
 	var kinds := FRUIT.KINDS.keys();var made := 0
 	for attempt in 300:
 		if made>=18: break

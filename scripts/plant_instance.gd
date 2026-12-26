@@ -1218,9 +1218,21 @@ func _start_fall(shot := false) -> void:
 	var actor := _get_player()
 	if actor != null and actor.has_method("play_world_sfx"):
 		actor.call("play_world_sfx", CONTACT_AUDIO.pick("wood"), -5.0, global_position + Vector3.UP)
-	var fall := preload("res://scripts/tree_fall.gd").fell(_visual,away,_fall_length)
-	fall.connect("struck",_fall_impact)
-	fall.connect("finished",_finish_fell)
+	if plant_id=="Banana":              # a soft stem folds at the ground
+		var fold := preload("res://scripts/tree_fall.gd").fell(_visual,away,_fall_length)
+		fold.connect("struck",_fall_impact);fold.connect("finished",_finish_fell);return
+	for fruit in _fruits:
+		if is_instance_valid(fruit.get("mesh")):
+			fruit.mesh.get_parent().remove_child(fruit.mesh);fruit.mesh.queue_free()
+			fruit.mesh=null
+	var copy := _container.duplicate(0) as Node3D
+	add_child(copy);copy.global_transform = _container.global_transform;_container.hide()
+	if is_instance_valid(_broken):_broken.queue_free()
+	_broken = preload("res://scripts/tree_break.gd").snap(self,copy,global_position,_fall_length,_fall_radius,away,WOOD_SPLIT.worst(_holes))
+	_broken.connect("struck",_fall_impact)
+	_broken.connect("finished",_finish_fell)
+
+var _broken: Node3D
 
 
 ## A bullet or arrow in the trunk: the crown shivers and drops leaves. Enough
@@ -1411,25 +1423,23 @@ func _finish_fell() -> void:
 		var fruit_hit: CollisionShape3D = fruit.get("hit_shape")
 		if is_instance_valid(fruit_hit):fruit_hit.queue_free()
 	_fruits.clear()
-	_build_stump_visual()
+	_container.show()
+	if is_instance_valid(_broken):_update_collision()      # its own stump stands there already
+	else:_build_stump_visual()
 	_container.scale = Vector3.ONE
 	_visual.rotation = Vector3.ZERO
 
 
 ## The tree stays on the ground exactly as it fell; only its fruit has come off.
 func _leave_trunk() -> void:
-	for fruit in _fruits:
-		if is_instance_valid(fruit.get("mesh")):
-			fruit.mesh.get_parent().remove_child(fruit.mesh);fruit.mesh.queue_free()
-			fruit.mesh=null
-	var copy := _container.duplicate(0) as Node3D
-	get_tree().current_scene.add_child(copy)
-	copy.global_transform = _container.global_transform
-	preload("res://scripts/tree_log.gd").lie(copy,_fall_length,_fall_radius,WOOD_SPLIT.worst(_holes))
+	if is_instance_valid(_broken):
+		var piece := preload("res://scripts/tree_log.gd").lie(_broken.top,_fall_length-_broken.at_height,_fall_radius,-1.0)
+		if piece!=null:piece.root_at=global_position
 	_holes.clear()
 
 
 func _do_remove_stump() -> void:
+	if is_instance_valid(_broken):_broken.queue_free()
 	_cancel_hold()
 	var planter := get_parent().get_parent() as Planter
 	if planter != null and planter.has_method("clear_plant"):

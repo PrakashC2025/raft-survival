@@ -227,6 +227,7 @@ func _sync(index: int) -> void:
 func _process(delta: float) -> void:
 	if not prepared: return
 	_cooldown = maxf(0.0,_cooldown-delta)
+	_send_mask(delta)
 	if Input.is_action_pressed("interact") and _cooldown <= 0.0:
 		var actor := get_tree().get_first_node_in_group("player") as Node3D
 		if _can_use(actor):
@@ -352,6 +353,7 @@ func uproot(index: int) -> Node3D:
 const FELL := 130.0
 var _wounds := {}
 var _holes := {}
+var _stumps := {}
 func shoot_tree(index: int, damage: float, from: Vector3, at: Vector3=Vector3.INF, kind: String="blow", body: Node3D=null) -> bool:
 	var entry := records[index]
 	if int(entry.kind)>=2 or float(entry.growth)<=0.0: return false
@@ -376,13 +378,17 @@ func _fell(index: int, from: Vector3, break_at: float) -> void:
 	actor.call("play_world_sfx",preload("res://scripts/contact_audio.gd").pick("wood"),-4.0,base+Vector3.UP)
 	var director: Node = actor.get_node_or_null("RobotDirector")
 	if director!=null and is_instance_valid(director.effects): director.effects.clear_marks(base,1.0,high+1.0)
-	var fall := preload("res://scripts/tree_fall.gd").fell(trunk,base-from,high)
+	if is_instance_valid(_stumps.get(index)): _stumps[index].queue_free()
+	var fall := preload("res://scripts/tree_break.gd").snap(self,trunk,base,high,.15,base-from,break_at)
+	_stumps[index] = fall
 	fall.connect("struck",func(speed: float, at: Vector3) -> void:
 		actor.call("play_world_sfx",preload("res://scripts/contact_audio.gd").pick_action("body_impact"),clampf(-10.0+speed*.9,-8.0,3.0),at)
 		if director!=null:
 			director.effects.dust(at,1.6)
 			director.effects.surfaces.leaves(at+Vector3.UP*.4,26,Color(.22,.40,.14),1.8))
-	fall.connect("finished",func() -> void: LOG.lie(trunk,high,.15,break_at))
+	fall.connect("finished",func() -> void: 
+		var piece := LOG.lie(fall.top,high-fall.at_height,.15,-1.0)
+		if piece!=null: piece.root_at = base)
 	actor.call("_queue_save")
 
 ## A felled tree always falls: what the bag cannot hold stays beside the stump.
@@ -500,9 +506,26 @@ func mow(at: Vector3, reach: float) -> bool:
 		if int(entry.kind)<2 or float(entry.growth)<=0.0 or _flat_distance(here,entry.at)>reach+.25: continue
 		entry.growth = 0.0;entry.wait = _delay(entry);entry.cycle = int(entry.cycle)+1;entry.health = 1
 		_sync(index)
-	_mask_dirty = true
-	_refresh_clearings()
+	_paint_cut(cuts[-1])
 	return true
+
+## Rapid fire mows many times a second: only the new spot is painted, and the
+## picture goes to the graphics chip at most eight times a second.
+var _mask_wait := 0.0
+var _mask_new := false
+func _paint_cut(cut: Dictionary) -> void:
+	if _mask_image==null or _mask==null: _mask_dirty = true;_refresh_clearings();return
+	_blot(_mask_image,Vector3(cut.at.x,cut.at.z,cut.r));_mask_new = true
+func _send_mask(delta: float) -> void:
+	_mask_wait -= delta
+	if _mask_new and _mask_wait<=0.0: _mask_new = false;_mask_wait = .12;_mask.update(_mask_image)
+func _blot(image: Image, circle: Vector3) -> void:
+	var extent := radius+1.0
+	var center := Vector2(circle.x,circle.y)/extent*0.5*MASK_SIZE+Vector2.ONE*MASK_SIZE*0.5
+	var pixels := circle.z/extent*0.5*MASK_SIZE
+	for y in range(maxi(0,floori(center.y-pixels)),mini(MASK_SIZE,ceili(center.y+pixels)+1)):
+		for x in range(maxi(0,floori(center.x-pixels)),mini(MASK_SIZE,ceili(center.x+pixels)+1)):
+			if Vector2(x+0.5,y+0.5).distance_to(center)<=pixels: image.set_pixel(x,y,Color.WHITE)
 
 func _regrow_cuts(delta: float) -> void:
 	if cuts.is_empty(): return
@@ -528,13 +551,7 @@ func _refresh_clearings() -> void:
 			if float(entry.growth)<=0.0: circles.append(Vector3(entry.at.x,entry.at.z,1.05 if int(entry.kind)<2 else 0.8))
 		var image := Image.create(MASK_SIZE,MASK_SIZE,false,Image.FORMAT_R8)
 		image.fill(Color.BLACK)
-		var extent := radius+1.0
-		for circle in circles:
-			var center := Vector2(circle.x,circle.y)/extent*0.5*MASK_SIZE+Vector2.ONE*MASK_SIZE*0.5
-			var pixels := circle.z/extent*0.5*MASK_SIZE
-			for y in range(maxi(0,floori(center.y-pixels)),mini(MASK_SIZE,ceili(center.y+pixels)+1)):
-				for x in range(maxi(0,floori(center.x-pixels)),mini(MASK_SIZE,ceili(center.x+pixels)+1)):
-					if Vector2(x+0.5,y+0.5).distance_to(center)<=pixels: image.set_pixel(x,y,Color.WHITE)
+		for circle in circles: _blot(image,circle)
 		_mask_image = image
 		if _mask == null: _mask=ImageTexture.create_from_image(image)
 		else: _mask.update(image)

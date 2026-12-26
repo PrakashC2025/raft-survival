@@ -67,8 +67,11 @@ static func build(species: String, variant: int, sapling: bool) -> Node3D:
 	# Leaf cards are thin; their shadow adds cost on phones for little gain.
 	leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if sapling else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	root.add_child(leaves)
+	if data.has("props"):
+		var props := MeshInstance3D.new();props.name = "PropRoots";props.mesh = data["props"];props.material_override = _bark_material(species);root.add_child(props)
+		props.set_meta("cords",data["prop_cords"])
 	if data.has("strands"):
-		var cords := MeshInstance3D.new();cords.name = "Strands";cords.mesh = data["strands"];cords.material_override = _leaf_material("Strand")
+		var cords := MeshInstance3D.new();cords.name = "Strands";cords.mesh = data["strands"];cords.material_override = _leaf_material("Strand");cords.set_meta("cords",data["strand_cords"])
 		cords.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;root.add_child(cords)
 	if not sapling:
 		var canopy := Node3D.new()
@@ -231,11 +234,11 @@ static func _generate(species: String, variant: int, sapling: bool) -> Dictionar
 	leaves.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var fruit_center := Vector3.ZERO
 	if GROWN.has(species) and not sapling:
-		var strands := SurfaceTool.new();strands.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var strands := SurfaceTool.new();strands.begin(Mesh.PRIMITIVE_TRIANGLES);_cords = []
 		var fruit := _grow(bark, leaves, strands, rng, GROWN[species])
 		bark.generate_normals();bark.generate_tangents()
 		var made := {"bark": bark.commit(), "leaves": _leaf_mesh(leaves), "fruit_center": Vector3(GROWN[species].crown)+Vector3.DOWN*.25, "fruit":fruit}
-		if GROWN[species].has("strands"): made["strands"] = strands.commit()
+		if GROWN[species].has("strands"): made["strands"] = strands.commit();made["strand_cords"] = _cords
 		return made
 	match species:
 		"Mango":
@@ -243,7 +246,10 @@ static func _generate(species: String, variant: int, sapling: bool) -> Dictionar
 		"Kapok":
 			fruit_center = _kapok(bark, leaves, rng, sapling)
 		"Banyan":
+			_cords = [];_props = SurfaceTool.new();_props.begin(Mesh.PRIMITIVE_TRIANGLES)
 			fruit_center = _banyan(bark, leaves, rng)
+			bark.generate_normals();bark.generate_tangents();_props.generate_normals();_props.generate_tangents()
+			return {"bark": bark.commit(), "leaves": _leaf_mesh(leaves), "fruit_center": fruit_center, "props": _props.commit(), "prop_cords": _cords}
 		_:
 			fruit_center = _bamboo(bark, leaves, rng, sapling)
 	bark.generate_normals();bark.generate_tangents()
@@ -314,6 +320,7 @@ static func _grow(bark: SurfaceTool, leaves: SurfaceTool, strands: SurfaceTool, 
 		var tuft := tufts[index%tufts.size()]+Vector3(rng.randf_range(-.5,.5),-.05,rng.randf_range(-.5,.5))
 		var drop := minf(rng.randf_range(1.2,3.2),tuft.y-1.3);var wide := drop*.42
 		if drop<.6: continue
+		_cords.append([tuft,drop,wide*.16])
 		var a := rng.randf()*TAU
 		for cross in 2:
 			var right := Vector3(cos(a+cross*PI*.5),0,sin(a+cross*PI*.5))*wide*.5
@@ -416,6 +423,9 @@ static func _kapok(bark: SurfaceTool, leaves: SurfaceTool, rng: RandomNumberGene
 
 ## An old banyan: a trunk of many fused stems, long level limbs held up by roots
 ## that grew down from them, and a wide dark crown.
+## Where hanging roots and cords hold on: [point, length, thickness].
+static var _cords: Array = []
+static var _props: SurfaceTool
 static func _banyan(bark: SurfaceTool, leaves: SurfaceTool, rng: RandomNumberGenerator) -> Vector3:
 	for stem in 7:
 		var a := TAU * stem / 7.0 + rng.randf_range(-0.25, 0.25)
@@ -439,7 +449,8 @@ static func _banyan(bark: SurfaceTool, leaves: SurfaceTool, rng: RandomNumberGen
 			var from := start.lerp(mid, t * 2.0) if t < 0.5 else mid.lerp(tip, t * 2.0 - 1.0)
 			var low := -0.1 if root == 1 else from.y * rng.randf_range(0.35, 0.6)
 			var thick := 0.055 if root == 1 else 0.016
-			_tube(bark, [from, Vector3(from.x + rng.randf_range(-0.1, 0.1), (from.y + low) * 0.5, from.z), Vector3(from.x, low, from.z)], [thick * 0.7, thick, thick * 1.2], 5, Color(0.9, 0.88, 0.82))
+			_cords.append([from,from.y-low,thick])
+			_tube(_props, [from, Vector3(from.x + rng.randf_range(-0.1, 0.1), (from.y + low) * 0.5, from.z), Vector3(from.x, low, from.z)], [thick * 0.7, thick, thick * 1.2], 5, Color(0.9, 0.88, 0.82))
 	_leaf_ball(leaves, Vector3(0, 6.6, 0), Vector3(2.6, 1.1, 2.6), 60, 1.0, rng, Color(1, 1, 1, 0.6))
 	return Vector3(0, 5.0, 0)
 

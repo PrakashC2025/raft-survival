@@ -177,11 +177,34 @@ const ENDINGS := {
 }
 ## Small, human lines from Nova while surviving. Each is said at most every few minutes.
 const CARE := {
-	"thirst":[["NOVA","You need water. Boiled or purified water, please. Never drink from the sea."]],
-	"hunger":[["NOVA","Your hands are shaking. Eat something cooked. I will keep watch."]],
-	"health":[["NOVA","You are badly hurt. Use a bandage, then rest. I only just found you."]],
-	"night":[["NOVA","The whole world is under us. And still, the stars came back tonight."]],
+	"thirst":[["NOVA","Your lips are dry. Find clean water soon."],["NOVA","Please drink. A coconut is fine too."],["NOVA","You have not had water for a long time. Shall we boil some?"],["NOVA","You need water. Boiled or purified water, please. Never drink from the sea."]],
+	"hunger":[["NOVA","I can hear your stomach from here. Shall we catch a fish?"],["NOVA","You are slow today. Food will help."],["NOVA","It is time to eat. Anything cooked is good."],["NOVA","Your hands are shaking. Eat something cooked. I will keep watch."]],
+	"health":[["NOVA","You are bleeding. Stop and use a bandage."],["NOVA","That looks bad. Find a safe place and heal."],["NOVA","Slow down. You cannot take many more hits."],["NOVA","You are badly hurt. Use a bandage, then rest. I only just found you."]],
+	"night":[["NOVA","Another day done. You did well."],["NOVA","It is quiet now. I like the sound of the waves at night."],["NOVA","Try to sleep a little. I will keep my light low."],["NOVA","The whole world is under us. And still, the stars came back tonight."]],
 }
+
+## What people say to themselves over a drink or a meal. Never each time, never
+## the same words again until all the others have been said.
+const SMALL := {
+	"drink":[["YOU","Ah. That is better."],["YOU","Cold. Good."],["YOU","I needed that."],["YOU","Slowly. Do not waste a drop."],["YOU","My throat was like sand."],
+		["YOU","Nova, do you ever get thirsty?"],["YOU","Clean water. I used to leave the tap running."],["YOU","One more sip. Then we go."],["YOU","It tastes of smoke. I do not mind."],["NOVA","Good. Your heart is calmer already."]],
+	"eat":[["YOU","Not bad. Not bad at all."],["YOU","I was so hungry."],["YOU","A little salt, and it would be perfect."],["YOU","My mother cooked it better."],["YOU","That will keep me going."],
+		["YOU","Hot food. The best part of the day."],["YOU","I could eat two of these."],["NOVA","You eat very fast. I am only saying."],["NOVA","Good. You have more colour in your face."]],
+}
+static var _bags := {}
+static var _next_small := 0
+static func turn_of(kind: String, pool: Array) -> Array:
+	if not _bags.has(kind) or (_bags[kind] as Array).is_empty():
+		var fresh := range(pool.size());fresh.shuffle()
+		if fresh.size()>1 and fresh[-1]==_bags.get(kind+"/last",-1): fresh.push_front(fresh.pop_back())
+		_bags[kind] = fresh
+	var index: int = (_bags[kind] as Array).pop_back();_bags[kind+"/last"] = index
+	return pool[index]
+static func remark(player: Node, kind: String) -> void:
+	var hud := player.get_node_or_null("CanvasLayer/CombatHUD");var now := Time.get_ticks_msec()
+	if hud==null or hud.talking() or now<_next_small or randf()>.45 or not player.get_node("SurvivalProgression").events.has("first:"+("drink" if kind=="drink" else "fire")): return
+	_next_small = now+randi_range(100000,220000)
+	var line := turn_of(kind,SMALL[kind]);hud.say(line[0],line[1])
 
 ## What the sky means: later, when Nova can scan, and in the first days.
 const SKY_NOVA := {

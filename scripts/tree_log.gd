@@ -266,6 +266,7 @@ func shake_tree(damage: float, _from: Vector3, at: Vector3 = Vector3.INF, kind: 
 func cut(at: Vector3, actor: Node3D = null) -> StaticBody3D:
 	if length<LEAST*2.0 or _busy: return null
 	var here := clampf(to_local(at).z,-length*.5+LEAST,length*.5-LEAST)
+	for child in get_children(): if child.has_method("settle") and child.is_in_group("fruit_crown"): child.spill();child.queue_free()
 	var along := global_basis.z
 	var first := here+length*.5;var second := length-first
 	var tail := global_position-global_basis.z*length*.5

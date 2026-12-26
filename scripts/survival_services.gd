@@ -103,6 +103,7 @@ func use_item(item: String) -> bool:
 		if lens!=null and preload("res://scripts/wild_fruits.gd").KINDS.has(item):lens.learn(item)
 		var drinking:=RULES.is_drink(item)
 		var journal:=player.get_node("SurvivalProgression")
+		if int(values[2])>=0 and not RULES.RAW.has(item):preload("res://scripts/story_radio.gd").remark(player,"drink" if drinking else "eat")
 		if drinking and int(values[2])>=0:journal.call("record","drink_safe")
 		elif not drinking and int(values[2])>0 and not RULES.RAW.has(item):journal.call("record","eat_cooked")
 		player.get_node("SurvivalAction").call("play","drink" if drinking else "eat",2.8 if drinking else (3.6 if preload("res://scripts/eating_ritual.gd").handles(item) else 2.6),Vector3.ZERO,item)

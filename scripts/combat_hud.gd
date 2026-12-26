@@ -93,8 +93,15 @@ func warn(title: String, sub: String = "", seconds: float = 3.0) -> void:
 	_banner = title;_banner_sub = sub;_banner_left = seconds;_banner_time = seconds
 
 ## `answer`: she was asked. It goes before what still waits, and also in a boss fight.
+var _told := {}
 func say(who: String, text: String, seconds: float = 0.0, answer: bool = false) -> void:
 	if _lines.size()>9 and not answer: return
+	if not answer:
+		# Whoever keeps hitting the same gate has heard it. It is said again only
+		# after he has let it be for a while.
+		var now := Time.get_ticks_msec()*.001;var before: float = _told.get(text,-1e9);_told[text] = now
+		if now-before<20.0: return
+		if _told.size()>40: _told = {text:now}
 	# A spoken line lasts as long as its clips, which are loaded ahead of its turn.
 	var clips: PackedStringArray = voices.parts(who,text) if voices.on() else PackedStringArray()
 	var clip: String = "" if clips.is_empty() else clips[0]
@@ -204,6 +211,7 @@ func _process(delta: float) -> void:
 	if _health_was-Stats.health>=3.0: _sting = clampf((_health_was-Stats.health)/14.0,.35,1.0)
 	_health_was = Stats.health
 	_sting = maxf(0.0,_sting-delta*1.3)
+	_feel_health(delta)
 	for list in [_numbers]:
 		for index in range(list.size()-1,-1,-1):
 			list[index].age += delta
@@ -230,7 +238,7 @@ func _process(delta: float) -> void:
 	var guns := player.get_node_or_null("Firearms")
 	_watch_beasts(delta)
 	_wind = move_toward(_wind,(1.0 if suit!=null and suit.sonic else .45)*(suit.rush if suit!=null and suit.flying and suit.boosting else 0.0),delta*2.0) if suit!=null else 0.0
-	var live: bool = _wind>.02 or _sting>0.0 or not _beasts.is_empty() or _marker>0 or _banner_left>0 or _hint_left>0 or not _numbers.is_empty() or not _hurts.is_empty() or not _feed.is_empty() or not _lines.is_empty() \
+	var live: bool = _loss>0.0 or _gain>.01 or _wind>.02 or _sting>0.0 or not _beasts.is_empty() or _marker>0 or _banner_left>0 or _hint_left>0 or not _numbers.is_empty() or not _hurts.is_empty() or not _feed.is_empty() or not _lines.is_empty() \
 		or _suit_shown>0 or (guns!=null and not guns.gun().is_empty()) or not _foes.is_empty()
 	if live or _was_live: queue_redraw()
 	_was_live = live
@@ -511,8 +519,29 @@ func _draw_hurts(centre: Vector2, unit: float) -> void:
 	var low := clampf((38.0-Stats.health)/38.0,0,1)
 	var strength := low*(.30+.10*sin(_pulse*4.4))
 	for entry in _hurts: strength = maxf(strength,minf(1.0,entry.left)*.62*entry.force)
-	strength = maxf(strength,_sting*.55)
+	strength = maxf(strength,maxf(_sting*.55,smoothstep(0,1,_loss)*.62))
+	if _gain>.01 and strength<=.05: _vignette(Color(.06,.62,.22,smoothstep(0,1,_gain)*.42),.15)
 	if strength>.01: _vignette(Color(.58,.010,.0,strength),.17+.06*strength)
+
+## Every loss of health reddens the edges with a light tremble, whatever caused
+## it; every gain breathes in as soft green.
+var _loss := 0.0
+var _gain := 0.0
+var _seen_health := -1.0
+var _healed := 0.0
+func _feel_health(delta: float) -> void:
+	var now: float = Stats.health
+	if _seen_health<0.0 or player.get("restoration_complete")!=true or now<=0.0: _seen_health = now;_loss = 0.0;_gain = 0.0;return
+	var change := now-_seen_health;_seen_health = now
+	_loss = maxf(0.0,_loss-delta*.95);_healed = maxf(0.0,_healed-delta)
+	if change<-.001:
+		var force := clampf(.42-change*.055,.42,1.0);_healed = 0.0
+		if force>_loss+.12: player.get_node("RobotDirector").shake(clampf(.26-change*.02,.26,.62))
+		_loss = maxf(_loss,force)
+	elif change>.001: _healed = maxf(_healed,.7 if change<1.0 else 1.5);_glow = maxf(_glow,clampf(.34+change*.03,.34,1.0))
+	if _healed<=0.0: _glow = 0.0
+	_gain = lerpf(_gain,_glow*(.86+.14*sin(_pulse*2.6)) if _healed>0.0 else 0.0,1.0-exp(-delta*(3.2 if _healed>0.0 else 1.6)))
+var _glow := 0.0
 
 func _vignette(tint: Color, share: float) -> void:
 	var clear := Color(tint,0.0)

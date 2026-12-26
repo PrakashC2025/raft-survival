@@ -214,7 +214,7 @@ func in_reach() -> Array:
 		return [tree]+hanging if not hanging.is_empty() else []
 	var camera := player.camera as Camera3D
 	for fruit in get_tree().get_nodes_in_group("fruit_crown"):
-		if fruit.global_position.distance_squared_to(player.global_position)>100.0 or not fruit.is_visible_in_tree(): continue
+		if fruit.global_position.distance_squared_to(player.global_position)>(400.0 if fruit.cut else 100.0) or not fruit.is_visible_in_tree(): continue
 		if active and not tree.is_ancestor_of(fruit): continue
 		if active:
 			var index: int = fruit.reachable(chest,REACH)
