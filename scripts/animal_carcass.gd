@@ -15,7 +15,7 @@ const FISH:=preload("res://scripts/fish_visual.gd")
 ## Species that leave a whole body behind.
 const MODELS:={"Boar":"boar","Crocodile":"crocodile","Crab":"crab","Turtle":"turtle","Bird":"gull","Fish":"fish","Grouper":"grouper","Ray":"ray","Octopus":"octopus","Shark":"shark","Dolphin":"dolphin","Eel":"eel","Angler":"angler"}
 ## How each body lies: size, roll onto its side, and the offset that rests it on the ground.
-const LIE:={"Boar":[1.0,PI/2,Vector3(.6,.22,0)],"Crocodile":[1.0,.1,Vector3(0,.03,0)],"Crab":[1.1,.06,Vector3(0,.012,0)],"Turtle":[.8,.05,Vector3(0,.0,0)],"Bird":[.9,.18,Vector3(0,.06,0)],"Grouper":[1.0,PI/2,Vector3(0,.17,0)],"Ray":[.6,.04,Vector3(0,.04,0)],"Octopus":[.8,.1,Vector3(0,.0,0)],"Shark":[.9,.55,Vector3(0,.46,0)],"Dolphin":[1.0,1.25,Vector3(.1,0.48,0)],"Eel":[.9,1.2,Vector3(0,.08,0)],"Angler":[.9,1.2,Vector3(0,.2,0)]}
+const LIE:={"Boar":[1.0,PI/2,Vector3(.6,.22,0)],"Crocodile":[1.0,.1,Vector3(0,.03,0)],"Crab":[1.1,.06,Vector3(0,.012,0)],"Turtle":[.8,.05,Vector3(0,.0,0)],"Bird":[.9,.18,Vector3(0,.06,0)],"Grouper":[1.0,PI/2,Vector3(0,.17,0)],"Ray":[.6,.04,Vector3(0,.04,0)],"Octopus":[.8,.1,Vector3(0,.0,0)],"Shark":[.9,.55,Vector3(0,.46,0)],"Dolphin":[1.0,1.25,Vector3(.1,0.48,0)],"Eel":[.9,1.2,Vector3(0,.08,0)],"Angler":[.9,1.2,Vector3(0,.35,0)]}
 var _rig: RefCounted
 
 func _ready() -> void:
