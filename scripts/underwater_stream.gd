@@ -69,13 +69,22 @@ func _quality_changed() -> void:
 	_centre=Vector2i(99999,99999)
 	_refresh=1.0
 
+## Nobody sees the sea bed from the air, and a fast flight would build and throw
+## away a tile every second, just while the next island comes into view. It is
+## built when the flight slows down or comes near the water.
+func _passing_over() -> bool:
+	var suit:=_player.get_node_or_null("ExoSuit")
+	if suit==null or not suit.flying or _player.global_position.y<4.0:return false
+	var speed: Vector3=_player.velocity;speed.y=0.0
+	return speed.length()>7.0
+
 func _process(delta: float) -> void:
 	_refresh+=delta
 	_show_life()
 	if _refresh>=.2 and is_instance_valid(_player):
 		_refresh=0
-		request_position(Vector2(_player.global_position.x,_player.global_position.z))
-	if not _busy and not _pending.is_empty():
+		if not _passing_over():request_position(Vector2(_player.global_position.x,_player.global_position.z))
+	if not _busy and not _pending.is_empty() and not _passing_over():
 		_busy=true;call_deferred("_build_next")
 
 ## The sea is opaque from above, so the reef under it is never seen from land,

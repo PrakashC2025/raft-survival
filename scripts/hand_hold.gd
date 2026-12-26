@@ -127,14 +127,18 @@ static func take(item: String, holder: Node3D, hand: Node3D) -> void:
 		set_shape(hand,how.shape)
 		if how.shape!="trigger": fix(hand,how.at,how.axis)
 	if item in SUPPORT:
-		var second := (load("res://models/first_person_arm_grip.scn") as PackedScene).instantiate() as Node3D
-		second.name = "SupportHand";second.set_meta("first_person_hand",true)
-		preload("res://scripts/object_materials.gd").apply_model(second,preload("res://scripts/object_materials.gd").Kind.SKIN)
-		holder.add_child(second)
-		var rest: Vector3 = {"Scrap Rifle":Vector3(.012,.012,-.42),"Arc Cannon":Vector3(.010,.008,-.40)}.get(item,Vector3(.01,.005,-.34))
-		var basis := Basis(Vector3.UP,-.50)*Basis(Vector3.RIGHT,.42)*Basis(Vector3.BACK,PI+.15)*Basis.from_scale(Vector3(-1,1,1))
-		second.transform = Transform3D(basis,rest-basis*BOWL)
-		set_shape(second,"cup")
+		support(holder,item)
+
+static func support(holder: Node3D, item: String) -> Node3D:
+	var second := (load("res://models/first_person_arm_grip.scn") as PackedScene).instantiate() as Node3D
+	second.name = "SupportHand";second.set_meta("first_person_hand",true)
+	preload("res://scripts/object_materials.gd").apply_model(second,preload("res://scripts/object_materials.gd").Kind.SKIN)
+	holder.add_child(second)
+	var rest: Vector3 = {"Scrap Rifle":Vector3(.012,.012,-.42),"Arc Cannon":Vector3(.010,.008,-.40)}.get(item,Vector3(.01,.005,-.34) if item!="Salvage Pistol" else Vector3(-.02,-.06,-.12))
+	var basis := Basis(Vector3.UP,-.50)*Basis(Vector3.RIGHT,.42)*Basis(Vector3.BACK,PI+.15)*Basis.from_scale(Vector3(-1,1,1))
+	second.transform = Transform3D(basis,rest-basis*BOWL)
+	set_shape(second,"cup")
+	return second
 
 ## Turn a long thing upright and slide it so `part` of its length is in the fist.
 static func _stand(thing: Node3D, turn: Vector3, at: Vector3, part: float) -> void:

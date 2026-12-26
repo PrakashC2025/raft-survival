@@ -69,7 +69,7 @@ func _process(delta: float) -> void:
 func _tell() -> void:
 	if _wait>0.0 or player.is_swimming: return
 	var hud := player.get_node("CanvasLayer/CombatHUD");var mic := player.get_node_or_null("CanvasLayer/NovaMic")
-	if hud.talking() or player.get_node("RobotDirector").fighting() or mic!=null and mic.on: return
+	if hud.talking() or player.get_node("RobotDirector").fighting() or mic!=null and mic.on and (mic.near_talk() or mic.ears.voice): return
 	for blip in blips:
 		if not blip.still or _told.has(blip.node.get_instance_id()): continue
 		_told[blip.node.get_instance_id()] = true;_wait = QUIET

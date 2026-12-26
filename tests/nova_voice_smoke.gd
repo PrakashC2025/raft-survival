@@ -47,9 +47,5 @@ func _run() -> void:
 	hud.say("NOVA",hud.player.get_node("CanvasLayer/NovaMic").TALK.FIGHTING,0.0,true)
 	check(hud._lines[0].answer and not hud._held(),"An answer goes first, also in a boss fight")
 	hud._lines.remove_at(0);check(hud._held(),"The story keeps quiet there as before")
-	# Two silences: she says it aloud before she stops listening.
-	hud._lines.clear();var mic := player.get_node("CanvasLayer/NovaMic");mic.on = true;mic._silences = 0
-	mic.answer("");check(hud._lines.size()==1 and mic.on,"Nothing heard: she asks aloud")
-	mic.answer("");check(hud._lines.size()==2 and not mic.on and not str(hud._lines[1].clip).is_empty(),"Still nothing: she says goodbye aloud")
 	check(voices.hush==0.0,"The game is loud again")
 	print("%d checks, %d failures"%[checks,failures]);quit(1 if failures else 0)

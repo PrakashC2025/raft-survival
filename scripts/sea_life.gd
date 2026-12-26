@@ -119,10 +119,32 @@ func _process(delta: float) -> void:
 				else: _event_wait = 12.0
 
 # ------------------------------------------------------------------ dolphins
+const BODY := preload("res://scripts/dolphin_body.gd")
+const LEAPS: Array[AudioStream] = [preload("res://audio/sea/dolphin_splash1.wav"),preload("res://audio/sea/dolphin_splash2.wav"),preload("res://audio/sea/dolphin_splash3.wav")]
+const KEEP_OFF := 11.0              # metres no dolphin comes nearer than
+func _living() -> Array: return pod.filter(func(one: Dictionary) -> bool: return one.node.visible)
+
+## A shot, a spear or a blast that reaches one hurts it; the others flee.
+func _hit_dolphin(amount: float, from: Vector3, index: int) -> void:
+	var one: Dictionary = pod[index];var target: Area3D = one.node.get_node("Target")
+	if amount<=0.0 or target.dying or not one.node.visible: return
+	target.health -= amount
+	_pod_left = minf(_pod_left,13.0);_play_wait = 99.0
+	for other in pod:
+		var away: Vector3 = (other.at-from)*Vector3(1,.3,1);other.vel += away.normalized()*4.0
+	if target.health>0.0: return
+	target.rest(true);one.node.visible = false
+	var services := player.get_node_or_null("SurvivalServices")
+	if services==null: return
+	var carcass: Node3D = services.drop_items([{"item":"Raw Meat","count":3}],one.at,"Dolphin")
+	carcass.global_rotation.y = one.node.global_rotation.y
+	player.call("_queue_save")
+
 func _fetch_pod() -> void:
 	if not pod.is_empty(): return
 	for index in 4:
 		var body := Node3D.new();body.name = "Dolphin%d"%index;add_child(body);body.visible = false
+		var target := BODY.new();target.name = "Target";body.add_child(target);target.hurt.connect(_hit_dolphin.bind(index))
 		var model: Node3D = RIG.create("Dolphin");body.add_child(model)
 		var size := [1.0,.94,1.05,.62][index] as float
 		model.scale = Vector3.ONE*size
@@ -139,7 +161,7 @@ func call_pod(from: Vector3 = Vector3.INF) -> bool:
 			_pod_at = Vector3(at.x,-1.5,at.z);_pod_way = (here-at)*Vector3(1,0,1);_pod_way = _pod_way.normalized().rotated(Vector3.UP,randf_range(-.3,.3))
 			_pod_left = randf_range(60,95);_play_wait = 3.0
 			for one in pod:
-				one.at = _pod_at+one.slot;one.vel = _pod_way*5.0;one.air = false;one.node.visible = true
+				one.at = _pod_at+one.slot;one.vel = _pod_way*5.0;one.air = false;one.node.visible = true;one.node.get_node("Target").rest(false)
 			_say_voice(_calls,VOICES.dolphin.pick_random(),_pod_at,-9.0)
 			if not _told.has("pod"): _told["pod"] = true;_nova("Dolphins! They came to look at us. Stay still and they may play.")
 			return true
@@ -150,7 +172,7 @@ func _run_pod(delta: float) -> void:
 	_pod_left -= delta
 	var here := player.global_position;var away := (_pod_at-here)*Vector3(1,0,1);var apart := away.length()
 	# They circle whoever interests them, and leave when they have seen enough.
-	var wanted := -away.normalized() if apart>15.0 else away.normalized().cross(Vector3.UP)
+	var wanted := -away.normalized() if apart>27.0 else away.normalized().slerp(away.normalized().cross(Vector3.UP),.5) if apart>.1 and apart<20.0 else away.normalized().cross(Vector3.UP)
 	if _pod_left<14.0: wanted = away.normalized()
 	var ahead := _pod_at+_pod_way*9.0
 	if _floor(ahead)>-3.6:
@@ -159,20 +181,22 @@ func _run_pod(delta: float) -> void:
 	var pace := 5.2 if apart<40.0 else 7.5
 	_pod_at += _pod_way*pace*delta
 	_pod_at.y = -1.7+sin(_time*.35)*.8
-	if player.is_swimming and _depth()>2.0: _pod_at.y = clampf(lerpf(_pod_at.y,here.y+.6,.5),_floor(_pod_at)+1.4,-1.2)
+	if player.is_swimming and _depth()>2.0: _pod_at.y = clampf(lerpf(_pod_at.y,here.y+.6,.3),_floor(_pod_at)+1.4,-1.2)
 	_play_wait -= delta
 	if _play_wait<=0.0 and _pod_left>4.0:
 		_play_wait = randf_range(3.5,9.0)
-		_leap(pod.pick_random())
+		var there := _living()
+		if there.is_empty(): _pod_left = 0.0;return
+		_leap(there.pick_random())
 		if randf()<.4:
-			var second: Dictionary = pod.pick_random();if not second.air: second.leap = .25+randf()*.3
+			var second: Dictionary = there.pick_random();if not second.air: second.leap = .25+randf()*.3
 		if randf()<.3: _say_voice(_calls,VOICES.dolphin.pick_random(),_pod_at,-10.0)
 	if _calls.playing: _calls.global_position = _pod_at
 	var far := apart>70.0
-	for one in pod: _swim_dolphin(one,delta,far)
+	for one in _living(): _swim_dolphin(one,delta,far)
 	if _pod_left<=0.0 or apart>150.0:
 		_pod_left = 0.0;_pod_wait = randf_range(POD_REST.x,POD_REST.y)
-		for one in pod: one.node.visible = false
+		for one in pod: one.node.visible = false;one.node.get_node("Target").rest(true)
 
 ## Up through the surface: the speed it needs is what the height costs.
 func _leap(one: Dictionary) -> void:
@@ -206,7 +230,7 @@ func _swim_dolphin(one: Dictionary, delta: float, far: bool) -> void:
 			# A cruising dolphin slopes up and down; it does not stand on its head.
 			var run := Vector2(velocity.x,velocity.z).length();velocity.y = clampf(velocity.y,-maxf(run,1.0)*.8,maxf(run,1.0)*.8)
 			var gap := at-player.global_position
-			if gap.length()<1.9: velocity += gap.normalized()*(1.9-gap.length())*9.0*delta*6.0
+			if gap.length()<KEEP_OFF: velocity += (gap*Vector3(1,.2,1)).normalized()*(KEEP_OFF-gap.length())*7.0*delta
 			one.wake -= delta
 			if at.y>level-.34 and one.wake<=0.0 and not far:
 				one.wake = .5
@@ -228,7 +252,7 @@ func _swim_dolphin(one: Dictionary, delta: float, far: bool) -> void:
 func _break_surface(at: Vector3, velocity: Vector3, radius: float, loud: bool) -> void:
 	var effects := _effects()
 	if effects!=null and effects.surfaces!=null: effects.surfaces.splash(at,velocity*(1.2 if loud else .9),radius,false,2.6)
-	_say_voice(_splashes,preload("res://scripts/contact_audio.gd").pick_action("entry" if loud else "fish_splash"),at,-7.0 if loud else -13.0,1.12)
+	_say_voice(_splashes,LEAPS.pick_random(),at,-11.0 if loud else -17.0,1.0 if loud else 1.15)
 
 # -------------------------------------------------------------------- events
 ## What can truly happen here, now; the one seen longest ago goes first.
@@ -385,7 +409,7 @@ func _run_ball(delta: float, ease: float) -> void:
 		# They ring the ball and cut through it one at a time.
 		_pod_at = _at+out.normalized().rotated(Vector3.UP,delta*.62)*lerpf(out.length(),5.5,1.0-exp(-delta*.8));_pod_at.y = _at.y
 		_pod_way = out.normalized().cross(Vector3.UP)*-1.0
-		if fposmod(_age,4.5)<delta: var one: Dictionary = pod.pick_random();one.vel = (_at-one.at).normalized()*9.0;_say_voice(_splashes,preload("res://scripts/contact_audio.gd").pick_action("fish_dart"),_at,0.0)
+		if fposmod(_age,4.5)<delta and not _living().is_empty(): var one: Dictionary = _living().pick_random();one.vel = (_at-one.at).normalized()*9.0;_say_voice(_splashes,preload("res://scripts/contact_audio.gd").pick_action("fish_dart"),_at,0.0)
 
 func _make_drift() -> void:
 	if _snow==null:

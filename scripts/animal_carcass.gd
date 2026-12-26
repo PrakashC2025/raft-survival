@@ -13,9 +13,9 @@ const FALL_TIME:=.7
 const RIG:=preload("res://scripts/animal_rig.gd")
 const FISH:=preload("res://scripts/fish_visual.gd")
 ## Species that leave a whole body behind.
-const MODELS:={"Boar":"boar","Crocodile":"crocodile","Crab":"crab","Turtle":"turtle","Bird":"gull","Fish":"fish","Grouper":"grouper","Ray":"ray","Octopus":"octopus","Shark":"shark"}
+const MODELS:={"Boar":"boar","Crocodile":"crocodile","Crab":"crab","Turtle":"turtle","Bird":"gull","Fish":"fish","Grouper":"grouper","Ray":"ray","Octopus":"octopus","Shark":"shark","Dolphin":"dolphin"}
 ## How each body lies: size, roll onto its side, and the offset that rests it on the ground.
-const LIE:={"Boar":[1.0,PI/2,Vector3(.6,.22,0)],"Crocodile":[1.0,.1,Vector3(0,.03,0)],"Crab":[1.1,.06,Vector3(0,.012,0)],"Turtle":[.8,.05,Vector3(0,.0,0)],"Bird":[.9,.18,Vector3(0,.06,0)],"Grouper":[1.0,PI/2,Vector3(0,.17,0)],"Ray":[.6,.04,Vector3(0,.04,0)],"Octopus":[.8,.1,Vector3(0,.0,0)],"Shark":[.9,.55,Vector3(0,.46,0)]}
+const LIE:={"Boar":[1.0,PI/2,Vector3(.6,.22,0)],"Crocodile":[1.0,.1,Vector3(0,.03,0)],"Crab":[1.1,.06,Vector3(0,.012,0)],"Turtle":[.8,.05,Vector3(0,.0,0)],"Bird":[.9,.18,Vector3(0,.06,0)],"Grouper":[1.0,PI/2,Vector3(0,.17,0)],"Ray":[.6,.04,Vector3(0,.04,0)],"Octopus":[.8,.1,Vector3(0,.0,0)],"Shark":[.9,.55,Vector3(0,.46,0)],"Dolphin":[1.0,1.25,Vector3(.1,.24,0)]}
 var _rig: RefCounted
 
 func _ready() -> void:
@@ -23,7 +23,7 @@ func _ready() -> void:
 	for index in capacity:contents[index]={}
 	add_to_group("storage_box");add_to_group("animal_carcass");collision_layer=2;collision_mask=0
 	var collision:=CollisionShape3D.new();collision.name="CarcassCollision"
-	var box:=BoxShape3D.new();box.size=Vector3(.65,.4,1.6) if species in ["Boar","Crocodile","Shark"] else Vector3(.5,.25,.65);collision.shape=box;collision.position.y=.2;add_child(collision)
+	var box:=BoxShape3D.new();box.size=Vector3(.65,.4,1.6) if species in ["Boar","Crocodile","Shark","Dolphin"] else Vector3(.5,.25,.65);collision.shape=box;collision.position.y=.2;add_child(collision)
 	visual=make_visual(species);add_child(visual)
 	_sea=get_tree().get_first_node_in_group("ocean") as Node3D
 	var caption:=Label3D.new();caption.name="CarcassCaption";caption.text=species.to_upper()+" · CARRY / PREPARE";caption.position.y=.7;caption.font_size=26;caption.pixel_size=.003;caption.billboard=BaseMaterial3D.BILLBOARD_ENABLED;caption.visibility_range_end=8;add_child(caption)
@@ -56,7 +56,7 @@ func let_go(speed: Vector3) -> void:
 ## A little blood shows the kill.
 func bleed() -> void:
 	await get_tree().create_timer(.8).timeout
-	if is_inside_tree() and not carried:preload("res://scripts/blood_mark.gd").under(global_position,self,{"Boar":.6,"Crocodile":.7,"Shark":.9,"Bird":.22,"Crab":.2,"Fish":.22}.get(species,.4))
+	if is_inside_tree() and not carried:preload("res://scripts/blood_mark.gd").under(global_position,self,{"Boar":.6,"Crocodile":.7,"Shark":.9,"Dolphin":.7,"Bird":.22,"Crab":.2,"Fish":.22}.get(species,.4))
 
 func interaction_caption() -> String:return "HUNTED "+species.to_upper()
 func interact_survival(actor: Node) -> void:actor.get_node("HuntingCargo").open(self)

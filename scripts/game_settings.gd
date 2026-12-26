@@ -16,6 +16,8 @@ var volume := 0.8
 var third_person := false
 var camera_view := 0          # 0 first person, 1 shoulder, 2 adventure, 3 wide
 var fly_look := true         # flying: the view turns freely round the suit
+var mic_on := false          # NOVA listens all the time, until it is muted
+var aim_lock := true         # the sight stays on what it is aimed at (aim_assist.gd)
 var voices := true            # spoken story lines
 var fight_camera := true     # boss framing, story shots' slow motion
 var day_minutes := DEFAULT_DAY_MINUTES
@@ -74,6 +76,8 @@ func _ready() -> void:
 		third_person = camera_view > 0
 		fly_look = bool(config.get_value("game", "fly_look", true))
 		fight_camera = bool(config.get_value("game", "fight_camera", true))
+		mic_on = bool(config.get_value("game", "mic_on", false))
+		aim_lock = bool(config.get_value("game", "aim_lock", true))
 		voices = bool(config.get_value("game", "voices", true))
 		day_minutes = valid_day_minutes(float(config.get_value("game", "day_minutes", DEFAULT_DAY_MINUTES)))
 		head_bob = bool(config.get_value("game", "head_bob", false))
@@ -98,13 +102,15 @@ func update_setting(key: String, value: Variant) -> void:
 			third_person = camera_view > 0
 		"fly_look": fly_look = bool(value)
 		"fight_camera": fight_camera = bool(value)
+		"mic_on": mic_on = bool(value)
+		"aim_lock": aim_lock = bool(value)
 		"voices": voices = bool(value)
 		"day_minutes": day_minutes = clampf(float(value), MIN_DAY_MINUTES, MAX_DAY_MINUTES)
 		"head_bob": head_bob = bool(value)
 		"smooth_look": smooth_look = bool(value)
 	_apply()
 	var config := ConfigFile.new()
-	for property in ["quality", "fps_auto", "look_speed", "invert_look", "volume", "third_person", "camera_view", "fly_look", "fight_camera", "voices", "day_minutes", "head_bob", "smooth_look"]:
+	for property in ["quality", "fps_auto", "look_speed", "invert_look", "volume", "third_person", "camera_view", "fly_look", "fight_camera", "mic_on", "aim_lock", "voices", "day_minutes", "head_bob", "smooth_look"]:
 		config.set_value("game", property, get(property))
 	config.set_value("game", "fps", target_fps)
 	if config.save(SETTINGS_PATH) != OK:
@@ -227,6 +233,8 @@ func _build_panel() -> void:
 	camera_options.item_selected.connect(func(index: int):update_setting("camera_view",index));_add_row(controls,"Camera",camera_options)
 	var around:=CheckButton.new();around.name="FlyLookToggle";around.text="On" if fly_look else "Off";around.button_pressed=fly_look
 	around.toggled.connect(func(value: bool):around.text="On" if value else "Off";update_setting("fly_look",value));_add_row(controls,"Look all around while flying",around)
+	var lock:=CheckButton.new();lock.name="AimLockToggle";lock.text="On" if aim_lock else "Off";lock.button_pressed=aim_lock
+	lock.toggled.connect(func(value: bool):lock.text="On" if value else "Off";update_setting("aim_lock",value));_add_row(controls,"Auto aim (target lock)",lock)
 	var fights:=CheckButton.new();fights.name="FightCameraToggle";fights.text="On" if fight_camera else "Off";fights.button_pressed=fight_camera
 	fights.toggled.connect(func(value: bool):fights.text="On" if value else "Off";update_setting("fight_camera",value));_add_row(controls,"Fight camera & slow motion",fights)
 	var speech:=CheckButton.new();speech.name="VoicesToggle";speech.text="On" if voices else "Off";speech.button_pressed=voices

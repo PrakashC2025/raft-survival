@@ -83,8 +83,19 @@ func _batch(label: String,mesh: Mesh,material: Material,transforms: Array[Transf
 	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	batch.visibility_range_end = 100.0 if decor else 230.0
 	batch.visibility_range_end_margin = 8.0
-	if decor: batch.add_to_group("island_decor")
+	if decor:
+		batch.add_to_group("island_decor");batch.set_meta("spots",PackedVector3Array(transforms.map(func(one: Transform3D) -> Vector3: return one.origin)))
+		if not is_in_group("low_plants"): add_to_group("low_plants")
 	add_child(batch)
+
+## A pit has opened here: what grew on that ground is gone with it.
+func clear_plants(at: Vector3, reach: float) -> void:
+	if global_position.distance_to(at)>70.0: return
+	for batch in get_children():
+		if not batch.has_meta("spots"): continue
+		var here: Vector3 = (batch as Node3D).to_local(at);var spots: PackedVector3Array = batch.get_meta("spots")
+		for index in spots.size():
+			if Vector2(spots[index].x-here.x,spots[index].z-here.z).length_squared()<reach*reach: (batch as MultiMeshInstance3D).multimesh.set_instance_transform(index,Transform3D(Basis.from_scale(Vector3.ZERO),spots[index]))
 
 func _wait() -> bool:
 	if BUDGET.exhausted(): await get_tree().process_frame
@@ -250,6 +261,10 @@ func _cove() -> void:
 
 ## A clear spring pool in the middle of the cove: still water, a dark bed seen
 ## through it and a ring of wet stones. It lies on the ground; feet wade in it.
+var _pool_at := Vector3.INF
+func wet(at: Vector3) -> bool:
+	var off := to_local(at)-_pool_at
+	return off.is_finite() and absf(off.y)<1.2 and Vector2(off.x,off.z).length()<2.75
 func _pool() -> void:
 	var at := Vector2(-9.5,11.0)
 	for attempt in 60:
@@ -290,6 +305,7 @@ func _pool() -> void:
 	pool.material_override = water
 	pool.visibility_range_end = 160.0
 	add_child(pool)
+	_pool_at = Vector3(at.x,centre.y,at.y);add_to_group("still_water")
 	var ring: Array[Transform3D] = []
 	for step in 30:
 		var p := Vector2(edge[step].x,edge[step].z)

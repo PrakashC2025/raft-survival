@@ -178,7 +178,14 @@ func hush_answers() -> void:
 	if not _lines.is_empty() and bool(_lines[0].answer): voices.stop();_line_age = 0.0
 	_lines = _lines.filter(func(line: Dictionary) -> bool: return not bool(line.answer))
 
-func _held() -> bool: return _quiet and not bool(_lines[0].answer)
+## Somebody spoke into her words. An answer is over; a line of the story waits
+## and is said again afterwards.
+var hold := false
+func interrupt() -> void:
+	if _lines.is_empty(): voices.stop();return
+	if bool(_lines[0].answer): hush_answers();return
+	voices.stop();_lines[0].spoken = false;_line_age = 0.0
+func _held() -> bool: return (_quiet or hold) and not bool(_lines[0].answer)
 func talking() -> bool: return not _lines.is_empty()
 func _chirp() -> void:
 	if is_instance_valid(player): player.call("play_world_sfx",CONTACT.pick("radio_open"),-16.0)

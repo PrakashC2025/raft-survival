@@ -2,13 +2,12 @@
 
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
-uid="uid://dt34gbp8gok5w"
-path="res://.godot/imported/d7a86a7cbdc3.ogg-c55673f42c6063a01b6f8d20c0a94dff.oggvorbisstr"
+uid="uid://b6fd3dh0c61ug"
+valid=false
 
 [deps]
 
 source_file="res://audio/voice/d7a86a7cbdc3.ogg"
-dest_files=["res://.godot/imported/d7a86a7cbdc3.ogg-c55673f42c6063a01b6f8d20c0a94dff.oggvorbisstr"]
 
 [params]
 

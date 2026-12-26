@@ -270,9 +270,13 @@ func show_filter() -> void:
 	_filter_button=Button.new();_filter_button.text="INSERT & FILTER · 5 SECONDS";_filter_button.custom_minimum_size.y=52;_filter_button.disabled=not Inventory.has("Dirty Water Can",1);_filter_button.pressed.connect(service.start_filtering);_body.add_child(_filter_button)
 func show_storage() -> void:
 	_begin("LOST BACKPACK" if service.storage.loot_bag else "STORAGE BOX · SAFE ON DEATH","storage")
-	var hint:=Label.new();hint.text="Drag between slots, or tap an item to move its stack into a free slot.";_body.add_child(hint)
+	var row:=HBoxContainer.new();row.add_theme_constant_override("separation",8);_body.add_child(row)
+	for button in [["PUT ALL IN BOX",true,false],["PUT SAME ITEMS",true,true],["TAKE ALL",false,false]]:
+		if service.storage.loot_bag and button[1]:continue
+		var one:=Button.new();one.name=str(button[0]).to_pascal_case().replace(" ","");one.text=button[0];one.custom_minimum_size=Vector2(140,42);one.pressed.connect(func() -> void:service.move_all(button[1],button[2]));row.add_child(one)
+	var hint:=Label.new();hint.text="Tap an item to move it, or drag it. Your quick bar stays with you.";hint.size_flags_horizontal=Control.SIZE_EXPAND_FILL;hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;row.add_child(hint)
 	if not service.storage.loot_bag:
-		var lock_button:=Button.new();lock_button.text="LOCK BOX";lock_button.custom_minimum_size=Vector2(120,40);lock_button.size_flags_horizontal=Control.SIZE_SHRINK_END;lock_button.pressed.connect(service.toggle_storage_lock);_body.add_child(lock_button)
+		var lock_button:=Button.new();lock_button.text="LOCK BOX";lock_button.custom_minimum_size=Vector2(120,40);lock_button.custom_minimum_size.y=42;lock_button.pressed.connect(service.toggle_storage_lock);row.add_child(lock_button)
 	var columns:=HBoxContainer.new();columns.add_theme_constant_override("separation",18);columns.size_flags_vertical=Control.SIZE_EXPAND_FILL;_body.add_child(columns)
 	for is_box in [false,true]:
 		var column:=VBoxContainer.new();column.size_flags_horizontal=Control.SIZE_EXPAND_FILL;columns.add_child(column)

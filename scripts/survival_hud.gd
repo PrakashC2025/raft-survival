@@ -214,6 +214,8 @@ func _begin_trip_skip() -> void:
 
 
 func _on_bag_full(amount: int) -> void:
+	if _box_hint<=Time.get_ticks_msec():
+		_box_hint=Time.get_ticks_msec()+90000;_show_toast("BAG FULL · BUILD A STORAGE BOX (BUILD > STORAGE) AND PUT ALL IN IT");return
 	_show_toast("BAG FULL" if amount >= 1 else "")
 
 
@@ -278,6 +280,7 @@ func reveal_chart() -> void:
 	await get_tree().create_timer(3.5,false).timeout
 	if is_inside_tree() and not _map_open and not gameplay_input_blocked() and not actor.get_node("RobotDirector").fighting(): toggle_map()
 
+var _box_hint:=0
 func toggle_map() -> void:
 	if is_instance_valid(_craft_menu):_close_crafting()
 	_close_vitals()
@@ -519,7 +522,7 @@ func claims_touch(pos: Vector2) -> bool:
 	var nova:=get_node_or_null("../NovaPanel")
 	if nova!=null and nova.button.has_point(pos):return true
 	var mic:=get_node_or_null("../NovaMic")
-	if mic!=null and mic.claims(pos):return true
+	if mic!=null and mic.button.has_point(pos):return true
 	if _rope_slot_rect.has_point(pos) or _more_rect.has_point(pos): return true
 	if _trip_skip_rect.has_point(pos):return true
 	var side:=_side_card()
@@ -1119,6 +1122,7 @@ func _handle_modal_pointer(event: InputEvent) -> void:
 		elif _map_course_rect.has_point(pointer):
 			_start_selected_course()
 		else:
+			_tap_mark(pointer)
 			var nearest:=maxf(24.0,_map_plot_radius*.16)
 			for marker in _map_markers:
 				var marker_pos: Vector2 = marker.get("pos", Vector2.ZERO)
@@ -1129,6 +1133,25 @@ func _handle_modal_pointer(event: InputEvent) -> void:
 					queue_redraw()
 	_consume_input()
 
+
+## A tap on the chart sets the survivor's mark there; a tap on the mark takes it
+## away. A tap on an island marks the island. The arrow in the world shows it.
+func _map_point(at: Vector3) -> Vector2:
+	var ship:=_get_raft();var zero:=ship.global_position if ship!=null else Vector3.ZERO
+	return _map_center+Vector2(at.x-zero.x,at.z-zero.z)/maxf(_map_range,1)*_map_plot_radius
+func _tap_mark(pointer: Vector2) -> void:
+	var actor:=_get_player();var mark:Node=actor.get_node_or_null("CanvasLayer/OwnMark") if actor!=null else null
+	if mark==null or not _map_area_rect.has_point(pointer):return
+	if mark.following() and _map_point(mark.target).distance_to(pointer)<maxf(26.0,_map_plot_radius*.09):
+		mark.drop();_show_toast("MARK REMOVED")
+	else:
+		var ship:=_get_raft();var zero:=ship.global_position if ship!=null else Vector3.ZERO
+		var off:=(pointer-_map_center)/maxf(_map_plot_radius,1)*_map_range;var spot:=Vector3(zero.x+off.x,1.5,zero.z+off.y);var best:=maxf(20.0,_map_plot_radius*.07)
+		for marker in _map_markers:
+			var away:=pointer.distance_to(marker.pos)
+			if away<best and is_instance_valid(marker.node):best=away;spot=marker.node.global_position+Vector3.UP*4.0
+		mark.put_mark(spot);_show_toast("MARKED · FOLLOW THE ORANGE ARROW")
+	actor.call("_queue_save");queue_redraw()
 
 func _has_home(island: Node3D) -> bool:
 	for home in get_tree().get_nodes_in_group("homestead"):
@@ -1758,6 +1781,8 @@ func _draw_map_overlay() -> void:
 		var chart_from:=map_player_centre()
 		var ship:=_get_raft();var zero:Vector3=ship.global_position if ship!=null else Vector3.ZERO
 		nova.draw_on_map(self,chart_from,_map_center+Vector2(nova.target.x-zero.x,nova.target.z-zero.z)/maxf(_map_range,1)*_map_plot_radius,_map_area_rect)
+	var own:=_get_player().get_node_or_null("CanvasLayer/OwnMark") if _get_player()!=null else null
+	if own!=null and own.following():own.draw_on_map(self,map_player_centre(),_map_point(own.target),_map_area_rect)
 	# Current raft marker stays at chart center as the world origin.
 	draw_circle(_map_center, 12.0, Color(0.26, 0.86, 0.95, 0.2))
 	draw_arc(_map_center, 10.0, 0.0, TAU, 28, Color(0.45, 0.92, 1.0, 0.96), 2.0, true)
@@ -1765,7 +1790,7 @@ func _draw_map_overlay() -> void:
 	draw_colored_polygon(player_arrow, Color(0.45, 0.92, 1.0, 0.96))
 
 	var detail_fs: int = int(clampf(sub_fs * 1.05, 12.0, 16.0))
-	var detail := "Your arrow shows where you face. Select a destination."
+	var detail := "Tap anywhere to put a mark. Tap the mark to remove it."
 	var hunt := _get_player().get_node_or_null("TreasureHunt") if _get_player() != null else null
 	if hunt != null and bool(hunt.call("has_treasure")):detail = str(hunt.call("objective"))
 	if _selected_island != null and is_instance_valid(_selected_island):

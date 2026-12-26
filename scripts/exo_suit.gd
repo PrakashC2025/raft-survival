@@ -168,8 +168,8 @@ func _physics_process(delta: float) -> void:
 		else: _jet.stop()
 	push = lerpf(push,clampf(player.velocity.length()/SONIC_SPEED,0,1)*.94+(.16 if jetting else 0.0) if flying else 0.0,1.0-exp(-5.0*delta))
 	if flying: _jet.volume_db = lerpf(-20.0,-7.0,push);_jet.pitch_scale = .82+.62*push
-	if on and _quiet>2.5: energy = minf(CAPACITY,energy+24.0*delta)
-	if on and flying and _quiet>1.2: energy = minf(CAPACITY,energy+2.0*delta)
+	if on and _quiet>2.5: energy = minf(CAPACITY,energy+40.0*delta)
+	if on and flying and _quiet>1.2: energy = minf(CAPACITY,energy+.12*delta)
 
 ## Swimming used to switch the jets off for good: the survivor floats just under
 ## the height that counts as "in the water", so no jump ever got clear of it.
@@ -249,7 +249,7 @@ func _steer(delta: float) -> void:
 	# player.gd takes gravity off afterwards: hold against it here.
 	player.velocity.y = move_toward(player.velocity.y,goal,26.0*delta)+float(player.GRAVITY)*delta
 	# Two minutes of ordinary flight, about one of full speed.
-	_use(((2.4 if jetting else 1.2)+2.2*rush)*delta)
+	_use(((.36 if jetting else .18)+.30*rush)*delta)   # a full battery flies for about five minutes at full speed
 	var local := player.global_basis.inverse()*player.velocity
 	var flat := Vector2(local.x,local.z)
 	rush = lerpf(rush,smoothstep(5.0,RUSH_SPEED*.85,flat.length()),1.0-exp(-4.0*delta))

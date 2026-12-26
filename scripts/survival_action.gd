@@ -706,10 +706,14 @@ func sample_pose() -> Dictionary:
 		var sights: Basis=(player.get("camera") as Camera3D).global_basis.orthonormalized()
 		var shoulder: Vector3=player.global_position+Vector3.UP*.30
 		var push: float=guns.kick*.05
-		var swap: float=sin(clampf(guns.reload_fraction(),0,1)*PI)
+		var hold: float=guns.reload_hold()
 		var pistol: bool=str(player.get("active_item"))=="Salvage Pistol"
 		var trigger_hand: Vector3=player.to_local(shoulder+sights*(Vector3(.13,-.02,-.50+push) if pistol else Vector3(.17,-.07,-.30+push)))
-		var support_hand: Vector3=player.to_local(shoulder+sights*((Vector3(.06,-.05,-.47+push) if pistol else Vector3(.07,-.05,-.62+push))+Vector3(-.10,-.24,.18)*swap))
+		var support_hand: Vector3=player.to_local(shoulder+sights*((Vector3(.06,-.05,-.47+push) if pistol else Vector3(.07,-.05,-.62+push))))
+		var model: Node3D=guns.model_in(_held)
+		if hold>0.0 and model!=null:
+			trigger_hand+=Vector3(-.04,.05,.05)*hold
+			support_hand=support_hand.lerp(player.to_local(model.to_global(guns.reload_hand(model)))+Vector3(0,-.02,0),hold)
 		return {"right":trigger_hand,"left":support_hand,"weight":1.0,"torso":Vector3.ZERO,"view_pos":Vector3.ZERO,"view_rot":Vector3.ZERO}
 	if kind.is_empty() and str(player.get("active_item"))=="Power Sword": return player.get_node("PowerSword").pose()
 	if kind.is_empty() and str(player.get("active_item"))=="Bow":

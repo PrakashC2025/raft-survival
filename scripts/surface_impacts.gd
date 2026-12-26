@@ -275,9 +275,27 @@ func prepare_pits() -> void:
 	pits = preload("res://scripts/blast_craters.gd").new()
 	add_child(pits)
 
+## A bush or tree that still stands holds its ground: no pit opens under it.
+func rooted(at: Vector3, size: float) -> bool:
+	for group in ["wild_plant","biome_resource","plant"]:
+		for plant in get_tree().get_nodes_in_group(group):
+			if not plant is Node3D or not (plant as Node3D).is_visible_in_tree() or plant is CollisionObject3D and plant.collision_layer==0: continue
+			var off: Vector3 = plant.global_position-at
+			if absf(off.y)<2.5 and Vector2(off.x,off.z).length()<size*.8+.25: return true
+	return false
+
+func plop(at: Vector3, size: float) -> void:
+	for step in 3: ring(at+Vector3(cos(step*2.1),0,sin(step*2.1))*.25*size,.2,.7*size)
+	sand(at+Vector3.UP*.05,Vector3.UP,900.0*size*size,Color(.72,.84,.86),false)
+
 func pit(at: Vector3, normal: Vector3, size: float) -> void:
 	prepare_pits()
+	for pool in get_tree().get_nodes_in_group("still_water"):
+		if pool.wet(at):                             # water closes again
+			plop(at,size);return
+	if rooted(at,size): sand(at,normal,1500.0*size*size,pits.SAND if at.y<1.7 else pits.EARTH,false);return
 	pits.dig(at,normal,size)
+	for garden in get_tree().get_nodes_in_group("low_plants"): garden.clear_plants(at,size*1.05+.15)
 	sand(at,normal,4200.0*size*size,pits.SAND if at.y<1.7 else pits.EARTH,false)
 
 # --------------------------------------------------------------------- wood

@@ -294,6 +294,35 @@ func transfer(from_box: bool,source: int,to_box: bool,destination: int) -> bool:
 	Inventory.slots=bag;storage.contents=chest;Inventory.call("_recompute");Inventory.changed.emit();storage.contents_changed.emit()
 	player.call("_queue_save");ui.refresh_storage();return true
 
+## Whole stacks at once: from the bag into the box or back. The quick bar stays
+## with the survivor. `same` moves only what the box already holds some of.
+func move_all(to_box: bool, same:=false) -> int:
+	if _blocked() or not menu_open or not _near(storage) or not storage.is_in_group("storage_box"):return 0
+	var bag: Array=Inventory.slots.duplicate(true);var chest: Array=storage.contents.duplicate(true)
+	var from: Array=bag if to_box else chest;var into: Array=chest if to_box else bag
+	var held:={};for entry in into:if not entry.is_empty():held[str(entry.item)]=true
+	var moved:=0;var order:=range(Inventory.BAG_START,into.size())+range(0,Inventory.BAG_START) if not to_box else range(into.size())
+	for index in range(Inventory.BAG_START if to_box else 0,from.size()):
+		var entry: Dictionary=from[index]
+		if entry.is_empty() or same and not held.has(str(entry.item)):continue
+		for pass_index in 2:
+			for spot in order:
+				if entry.is_empty():break
+				var target: Dictionary=into[spot]
+				if pass_index==0 and not target.is_empty() and str(target.item)==str(entry.item) and int(target.count)<Inventory.MAX_STACK:
+					var amount:=mini(int(entry.count),Inventory.MAX_STACK-int(target.count))
+					target.count=int(target.count)+amount;entry.count=int(entry.count)-amount;moved+=amount
+					if int(entry.count)==0:from[index]={};entry={}
+				elif pass_index==1 and target.is_empty():into[spot]=entry;moved+=int(entry.count);from[index]={};entry={}
+	if moved>0:
+		Inventory.slots=bag;storage.contents=chest;Inventory.call("_recompute");Inventory.changed.emit();storage.contents_changed.emit()
+		player.call("_queue_save");player.call("play_world_sfx",preload("res://audio/contact/cloth.wav"),-12.0)
+	var left:=0
+	for index in range(Inventory.BAG_START if to_box else 0,from.size()):
+		if not from[index].is_empty():left+=1
+	player.call("_hud_toast","NOTHING TO MOVE" if moved==0 and (same or left==0) else ("BOX FULL · BUILD ANOTHER STORAGE BOX" if to_box else "BAG FULL · THE REST STAYS IN THE BOX") if left>0 and not same else "MOVED %d ITEMS"%moved,2.5)
+	ui.refresh_storage();return moved
+
 func drop_items(items: Array,at: Vector3,species: String="") -> Node3D:
 	if not species.is_empty() and get_tree().get_nodes_in_group("animal_carcass").size()>=24:species=""
 	var bag: StaticBody3D=BOX.new() if species.is_empty() else preload("res://scripts/animal_carcass.gd").new()

@@ -81,7 +81,7 @@ func run() -> void:
 	check(unsure.id=="meant" and "VOLCANO" in unsure.note,"Not sure, she asks back")
 	check(talk.reply("yes",player).id=="isle_volcano","... and a yes is enough")
 	talk.reply("zu bim lo",player,"where is the volcano");check(talk.reply("no",player).lines==[talk.ONCE_MORE],"... and a no, too")
-	mic.on = true;mic.answer("what should i do now")
+	mic.on = true;mic._talk_until = 1e9;mic.answer("what should i do now")
 	check(player.get_node("CanvasLayer/CombatHUD").talking() and mic.note.length()>0,"A heard question is answered aloud");mic.end()
 	if OS.has_environment("NOVA_EARS_LIB"): await ears(mic,talk,progress)
 	print("NOVA TALK: %d checks, %d failures"%[checks,failures]);quit(1 if failures else 0)

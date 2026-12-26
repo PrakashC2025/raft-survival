@@ -10,7 +10,7 @@ const MODEL := "res://audio/ears/"
 const COPY := "user://ears/"
 const FILES := ["tokens.txt","model.onnx"]
 const RATE := 16000
-const PAUSE := .65                   # seconds of quiet after words: the sentence is over
+const PAUSE := .55                   # seconds of quiet after words: the sentence is over
 const PATIENCE := 6.5                # seconds without any voice
 const GLANCE := .8                   # a look at the words so far, this often
 const CLEAR := 2.5                   # misfit per sound up to which a known phrase was meant
@@ -18,6 +18,8 @@ const MAYBE := 4.0                   # ... up to which she asks "did you mean th
 const FAR := 7.0                     # ... up to which it is offered as a button
 const CLOSE := 1.2                   # ... if it is hardly worse than the best one
 const LONGEST := 13.0
+const THINKING := 2.0                # seconds the phone's own recogniser may take
+const SURE := .6                     # misfit up to which nobody else is asked
 const REST := 100.0                  # seconds until the model leaves memory
 var listening := false
 var loaded := false
@@ -26,6 +28,24 @@ var loudness := 0.0
 var known := {}                      # how a phrase may sound -> the phrase; set before listen()
 var guess := ""                      # the phrase she thinks of when she is not sure
 var near: PackedStringArray = []     # known phrases that sound like it, the nearest first
+var endless := false                 # the microphone stays open until it is muted
+var guard := false                   # NOVA speaks: only watch for somebody who breaks in
+var glance := GLANCE
+var voice := false                   # somebody is speaking right now
+var power := 0.0                     # loudest 20 ms since the last frame, for breaking in
+var misfit := 99.0                   # how badly the nearest known phrase fits, per sound
+var readings: PackedStringArray = [] # what the phone's own recogniser read, best first
+var _helper: Variant = null          # tools/nova_voice, only in the Android build
+var _helps := 0                      # 2 on the phone itself, 1 by its service, 0 no
+var _asked := -1.0                   # seconds since it was asked
+var _misses := 0
+var _pcm := PackedByteArray()
+var _burst := false
+var _voice := false
+var _power := 0.0
+var _misfit := 99.0
+var _still := 0.0
+var _own := false                    # the phone's microphone without its own speaker
 var raw := ""                        # the bare words, before they became a known phrase
 var _raw := ""
 var _near: PackedStringArray = []
@@ -68,21 +88,47 @@ func prepare() -> void:
 
 func listen(microphone: bool = true) -> void:
 	if not loaded or listening: return
-	_lock.lock();_turn += 1;_words = "";_hunch = "";_near = [];_raw = "";_final = false;_jobs = [[_turn,known,false,true]];_lock.unlock()
-	_shown = "";guess = "";near = [];raw = "";_long = 0.0;_ending = 0.0;loudness = 0.0;listening = true
+	_lock.lock();_turn += 1;_words = "";_hunch = "";_near = [];_raw = "";_final = false;_voice = false;_power = 0.0;_misfit = 99.0;_pcm = PackedByteArray();_burst = false;_jobs = [[_turn,known,false,true]];_lock.unlock()
+	_shown = "";guess = "";near = [];raw = "";readings = [];misfit = 99.0;_long = 0.0;_ending = 0.0;_asked = -1.0;loudness = 0.0;voice = false;listening = true
 	if microphone: _open_mic()
 
+## The class that tools/nova_voice puts into the Android build. Without it, or on
+## another system, everything works with Godot's microphone and her own ears.
+func _find_helper() -> void:
+	if _helper!=null or not OS.has_feature("android"): return
+	_helper = false
+	if not Engine.has_singleton("JavaClassWrapper"): return
+	var found: Variant = Engine.get_singleton("JavaClassWrapper").wrap("nova.ears.Voice")
+	if found==null or not found.has_java_method("understands"): return
+	_helper = found;_helps = int(found.understands())
+
 func _open_mic() -> void:
+	_find_helper()
+	if _helper is Object:
+		if _helper.isOpen(): _helper.take();return      # what came before belongs to nobody
+		_own = bool(_helper.open());_still = 0.0
+		if _own: return
 	if _capture==null:
 		var bus := AudioServer.bus_count;AudioServer.add_bus(bus);AudioServer.set_bus_name(bus,"Ears");AudioServer.set_bus_mute(bus,true)
 		_capture = AudioEffectCapture.new();_capture.buffer_length = 1.0;AudioServer.add_bus_effect(bus,_capture)
 		_mic = AudioStreamPlayer.new();_mic.stream = AudioStreamMicrophone.new();_mic.bus = "Ears";add_child(_mic)
-	_capture.clear_buffer();_mic.play()
+	_capture.clear_buffer()
+	if not _mic.playing: _mic.play()
+
+func _close_mic() -> void:
+	if _mic!=null: _mic.stop()
+	if _own and _helper is Object: _helper.close()
+	_own = false
 
 func stop() -> void:
-	listening = false
-	if _mic!=null: _mic.stop()
+	listening = false;voice = false;_asked = -1.0;_close_mic()
 	_lock.lock();_turn += 1;_jobs.clear();_jobs.append([_turn,PackedFloat32Array(),true,false]);_lock.unlock();_wake.post()
+
+func thinking() -> bool: return listening and _asked>=0.0
+
+## Somebody spoke while NOVA did: her part is over, and his first word counts.
+func break_in() -> void:
+	guard = false;_lock.lock();_burst = true;_lock.unlock()
 
 ## Raw samples at 16 kHz, for tests and for the microphone alike.
 func feed(samples: Variant, last: bool = false) -> void:
@@ -99,27 +145,51 @@ func _process(delta: float) -> void:
 			if _idle>REST: _leave()
 		return
 	_idle = 0.0
-	if _capture!=null and _mic.playing:
+	if _asked>=0.0: _wait_for_helper(delta);return
+	if _own:
+		var fresh: PackedByteArray = _helper.take()
+		_still = 0.0 if not fresh.is_empty() else _still+delta
+		if not fresh.is_empty(): feed(fresh)
+		elif _still>2.0:                          # this phone gives that microphone no sound
+			_close_mic();_helper = false;_helps = 0;_open_mic()
+	elif _capture!=null and _mic.playing:
 		var ready_now := _capture.get_frames_available()
 		if ready_now>=1024: feed(_capture.get_buffer(ready_now))
-	_lock.lock();var words := _words;var final := _final;guess = _hunch;near = _near;raw = _raw;_lock.unlock()
-	_long += delta
+	_lock.lock();var words := _words;var final := _final;guess = _hunch;near = _near;raw = _raw;voice = _voice;power = _power;_power = 0.0;misfit = _misfit;_lock.unlock()
+	_long = _long+delta if voice or not endless else 0.0
 	if words!=_shown: _shown = words;partly.emit(words)
 	if final or _ending>0.0 and _long-_ending>3.0: _finish(words);return
 	# The thread hears when a sentence ends; this clock is for a microphone that gives nothing.
-	if _ending<=0.0 and (words.is_empty() and _long>PATIENCE+2.0 or _long>LONGEST):
+	if _ending<=0.0 and (not endless and words.is_empty() and _long>PATIENCE+2.0 or _long>LONGEST):
 		_ending = _long
-		if _mic!=null: _mic.stop()
+		if not endless: _close_mic()
 		feed(PackedFloat32Array(),true)
 
 func _finish(words: String) -> void:
-	listening = false
-	if _mic!=null: _mic.stop()
-	heard.emit(words.strip_edges())
+	if not endless: _close_mic()
+	# Not sure? The phone's own recogniser hears the same sentence again.
+	if _helps>0 and misfit>SURE and _pcm.size()>6400:
+		_asked = 0.0;_shown = words;_helper.ask(_pcm,"\n".join(names_first()),_helps==2);return
+	listening = false;voice = false;heard.emit(words.strip_edges())
+
+func _wait_for_helper(delta: float) -> void:
+	_asked += delta;var told := str(_helper.told())
+	if told.is_empty() and _asked<THINKING: return
+	_asked = -1.0
+	if told.is_empty() or told.begins_with("?"):
+		# 7: it understood nothing, which is an answer. Anything else three times: leave it alone.
+		if told!="?7" and told!="?": _misses += 1
+		if _misses>=3:
+			_misses = 0;_helps = 1 if _helps==2 else 0
+	else: _misses = 0;readings = told.split("\n",false)
+	listening = false;voice = false;heard.emit((_shown if readings.is_empty() else readings[0]).strip_edges())
+
+## Names and things of this world, so the recogniser expects them.
+const NAMES := ["Nova","AEON","Mira","Reef Isle","Driftwood Cay","Far Cove","Volcano Isle","Winter Isle","Spring Isle","Temple Isle","raft","boss","robot","shark","crocodile","exo suit","rope gun","medkit","water purifier","where I go","what I do","how to kill"]
+func names_first() -> Array: return NAMES+Array(near)
 
 func _leave() -> void:
-	set_process(false);loaded = false;loading = false;listening = false
-	if _mic!=null: _mic.stop()
+	set_process(false);loaded = false;loading = false;listening = false;_close_mic()
 	if _thread!=null:
 		_quit = true;_wake.post();_thread.wait_to_finish();_thread = null
 func _exit_tree() -> void: _leave()
@@ -161,6 +231,9 @@ func _work() -> void:
 			if job[3]:
 				rest.clear();take.clear();spot = 0.0;seen = 0;quiet = 1.0;voiced = 0;first = -1;past = 0;looked = 0;same = 0;waited = 0;text = ""
 				if job[1]!=sounds: sounds = job[1];names = sounds.keys();list = "\n".join(names)
+			elif job[1] is PackedByteArray:
+				var bytes: PackedByteArray = job[1]
+				for at in range(0,bytes.size()-1,2): take.append(bytes.decode_s16(at)/32768.0)
 			elif job[1] is PackedVector2Array:
 				# Mean of the frames each 16 kHz sample covers: cheap and without whistles.
 				for frame: Vector2 in job[1]: rest.append((frame.x+frame.y)*.5)
@@ -172,10 +245,13 @@ func _work() -> void:
 			else: take.append_array(job[1])
 			if last: break
 		if turn!=_turn: continue
+		_lock.lock();var broke := _burst;_burst = false;_lock.unlock()
 		while seen+320<=take.size():                 # 20 ms at a time: is that a voice?
 			var power := 0.0
 			for index in range(seen,seen+320): power += take[index]*take[index]
 			power = sqrt(power/320.0);seen += 320;loudness = power*3.0
+			_lock.lock();_power = maxf(_power,power);_lock.unlock()
+			if guard: continue
 			if power<.00004: power = 0.0                 # a microphone that is only waking up
 			else: quiet = power if power<quiet else minf(quiet*1.02,.05)
 			if power>maxf(.0012,quiet*2.4):
@@ -185,14 +261,19 @@ func _work() -> void:
 			else:
 				voiced = maxi(0,voiced-1)
 				if voiced==0 and past==0: first = -1     # only a knock
+		if guard:                                    # keep only the last moment, in case he breaks in
+			if take.size()>RATE*7/10: take = take.slice(take.size()-RATE*7/10)
+			seen = take.size();continue
+		if broke: first = maxi(0,take.size()-RATE*6/10);past = maxi(1,take.size());voiced = 4;quiet = minf(quiet,.004)
 		var silent := float(seen-past)/RATE
+		_lock.lock();_voice = past>0;_lock.unlock()
 		if past==0:
-			if last or waited+seen>PATIENCE*RATE: _tell(turn,"","",true)
+			if last or not endless and waited+seen>PATIENCE*RATE: _tell(turn,"","",true)
 			elif first<0 and take.size()>RATE*2: waited += take.size()-RATE;take = take.slice(take.size()-RATE);seen = RATE
 			continue
 		# Look while she speaks, at the first breath, and at the end.
 		var ended := last or silent>PAUSE
-		if ended or silent>.28 and looked<past or seen-looked>GLANCE*RATE:
+		if ended or silent>.28 and looked<past or seen-looked>glance*RATE:
 			if looked<past or text.is_empty() or same==0:
 				var from := maxi(0,first-RATE*3/5);var to := mini(take.size(),past+RATE*3/5)
 				var now: String = mind.hear(take.slice(from,to),to-from).strip_edges()
@@ -201,19 +282,28 @@ func _work() -> void:
 			# A loud sea never falls silent: words that stay the same are a sentence too.
 			ended = ended or same>=2
 			if text.is_empty() and ended and not last: take.clear();seen = 0;first = -1;past = 0;looked = 0;voiced = 0;continue
-			var meant := text;var hunch := "";var others: PackedStringArray = []
+			var meant := text;var hunch := "";var others: PackedStringArray = [];var fits := 99.0
 			if not text.is_empty() and not list.is_empty() and (ended or silent>.28):
 				var row: PackedStringArray = mind.match(list).split(" ")
 				if row.size()>=3:
-					var misfit := -int(row[1])/10.0/maxi(3,int(row[-1]));var phrase: String = sounds[names[int(row[0])]]
-					if misfit<CLEAR: meant = phrase
-					elif misfit<MAYBE and " " in phrase: hunch = phrase
+					fits = -int(row[1])/10.0/maxi(3,int(row[-1]));var phrase: String = sounds[names[int(row[0])]]
+					if fits<CLEAR: meant = phrase
+					elif fits<MAYBE and " " in phrase: hunch = phrase
 					for at in range(0,row.size()-1,2):
 						var other: String = sounds[names[int(row[at])]]
 						var worse := -int(row[at+1])/10.0/maxi(3,int(row[-1]))
-						if worse<FAR and worse-misfit<CLOSE and not other in others: others.append(other)
+						if worse<FAR and worse-fits<CLOSE and not other in others: others.append(other)
+			if ended:
+				_lock.lock();_misfit = fits
+				if _helps>0 and fits>SURE: _pcm = _bytes(take.slice(maxi(0,first-RATE*3/5),mini(take.size(),past+RATE*3/10)))
+				_lock.unlock()
 			_tell(turn,meant,hunch,ended,others,text)
 	mind.close()
+
+static func _bytes(sound: PackedFloat32Array) -> PackedByteArray:
+	var out := PackedByteArray();out.resize(sound.size()*2)
+	for at in sound.size(): out.encode_s16(at*2,int(clampf(sound[at],-1.0,1.0)*32767.0))
+	return out
 
 func _tell(turn: int, words: String, hunch: String, final: bool, others: PackedStringArray = [], bare: String = "") -> void:
 	_lock.lock()

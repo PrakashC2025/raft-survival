@@ -61,6 +61,15 @@ func _ground(position_value: Vector3) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(
 		PhysicsRayQueryParameters3D.create(from, Vector3(from.x,-28,from.z), 1))
 
+## A pit has opened here: what grew on that ground is gone with it.
+func clear_plants(at: Vector3, reach: float) -> void:
+	if global_position.distance_to(at)>70.0: return
+	for batch in get_children():
+		if not batch.has_meta("spots"): continue
+		var here: Vector3 = (batch as Node3D).to_local(at);var spots: PackedVector3Array = batch.get_meta("spots")
+		for index in spots.size():
+			if Vector2(spots[index].x-here.x,spots[index].z-here.z).length_squared()<reach*reach: (batch as MultiMeshInstance3D).multimesh.set_instance_transform(index,Transform3D(Basis.from_scale(Vector3.ZERO),spots[index]))
+
 func _add_batch(label: String, mesh_value: Mesh, material_value: Material, transforms: Array[Transform3D], foliage: bool) -> void:
 	if transforms.is_empty(): return
 	var batch := MultiMeshInstance3D.new()
@@ -75,7 +84,8 @@ func _add_batch(label: String, mesh_value: Mesh, material_value: Material, trans
 	batch.visibility_range_end_margin = 12.0
 	batch.extra_cull_margin = 0.2
 	if foliage:
-		batch.add_to_group("island_landscape_foliage")
+		batch.add_to_group("island_landscape_foliage");batch.set_meta("spots",PackedVector3Array(transforms.map(func(one: Transform3D) -> Vector3: return one.origin)))
+		if not is_in_group("low_plants"): add_to_group("low_plants")
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if label.ends_with("1") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(batch)
 	var performance := get_tree().get_first_node_in_group("mobile_performance")

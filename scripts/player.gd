@@ -328,6 +328,7 @@ func _ready() -> void:
 	var assist:=preload("res://scripts/aim_assist.gd").new();assist.player=self;add_child(assist)
 	var task:=preload("res://scripts/main_task.gd").new();task.player=self;$CanvasLayer.add_child(task);$CanvasLayer.move_child(task,0)
 	var pointer:=preload("res://scripts/nova_pointer.gd").new();pointer.player=self;pointer.name="NovaPointer";$CanvasLayer.add_child(pointer);$CanvasLayer.move_child(pointer,0)
+	var own_mark:=preload("res://scripts/nova_pointer.gd").new();own_mark.player=self;own_mark.own=true;$CanvasLayer.add_child(own_mark);own_mark.name="OwnMark";$CanvasLayer.move_child(own_mark,0);own_mark.load_mark(Inventory.loaded_meta.get("own_mark"))
 	var director:=preload("res://scripts/robot_director.gd").new();director.name="RobotDirector";add_child(director)
 	var tapes:=preload("res://scripts/recordings.gd").new();tapes.name="Recordings";tapes.player=self;add_child(tapes);tapes.restore_state(Inventory.loaded_meta.get("recordings",{}))
 	$CanvasLayer.add_child(preload("res://scripts/nova_panel.gd").new())
@@ -2399,6 +2400,7 @@ func _write_save(slot: String, later := false) -> bool:
 	meta["ocean_salvage"] = get_node("OceanSalvage").call("save_state")
 	meta["raft_defense"] = get_node("RaftDefense").call("save_state")
 	meta["treasure_hunt"] = get_node("TreasureHunt").call("save_state")
+	meta["own_mark"] = get_node("CanvasLayer/OwnMark").call("save_mark")
 	meta["firearms"] = get_node("Firearms").call("save_state")
 	meta["exo_suit"] = get_node("ExoSuit").call("save_state")
 	meta["robot_army"] = get_node("RobotArmy").call("save_state")
@@ -3091,7 +3093,7 @@ func _update_hand_sway(_delta: float) -> void:
 			_hand_item.position+=action_pose.view_pos
 			_hand_item.rotation+=action_pose.view_rot
 	if active_item=="Power Sword": get_node("PowerSword").call("place_arm",_hand_item)
-	elif cam_mode==CAM_FPS: HAND_HOLD.live(_hand_item,_delta,_hand_time,maxf(kick,float(guns.get("kick")) if guns!=null else 0.0),camera)
+	elif cam_mode==CAM_FPS: HAND_HOLD.live(_hand_item,_delta,_hand_time,maxf(kick,float(guns.get("kick")) if guns!=null else 0.0),camera);if guns!=null: guns.call("pose_hand",_hand_item)
 	if _rope_launcher != null and is_instance_valid(_rope_launcher):
 		_rope_launcher.get_node("LoadedHook").visible = not rope_system.is_active()
 	if _third_person_launcher != null and is_instance_valid(_third_person_launcher):

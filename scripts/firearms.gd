@@ -6,9 +6,9 @@ const CONTACT := preload("res://scripts/contact_audio.gd")
 const VISUAL := preload("res://scripts/weapon_visual.gd")
 const HARM := preload("res://scripts/blast_harm.gd")
 const GUNS := {
-	"Salvage Pistol":{"damage":18.0,"wait":.24,"mag":12,"ammo":"Ammo Clip","reload":1.25,"hip":.016,"aim":.004,"kick":.55,"sound":"pistol","range":80.0,"mass":.008,"calibre":.0045,"speed":360.0},
-	"Scrap Rifle":{"damage":19.0,"wait":.115,"mag":30,"ammo":"Ammo Clip","reload":1.9,"hip":.026,"aim":.007,"kick":.36,"sound":"rifle","range":110.0,"mass":.0079,"calibre":.0039,"speed":715.0},
-	"Arc Cannon":{"damage":125.0,"wait":.95,"mag":5,"ammo":"Power Cell","reload":1.7,"hip":.008,"aim":.0,"kick":1.35,"sound":"arc","range":120.0,"splash":6.0},
+	"Salvage Pistol":{"damage":18.0,"wait":.24,"mag":12,"ammo":"Ammo Clip","reload":1.6,"hip":.016,"aim":.004,"kick":.55,"sound":"pistol","range":80.0,"mass":.008,"calibre":.0045,"speed":360.0},
+	"Scrap Rifle":{"damage":19.0,"wait":.115,"mag":30,"ammo":"Ammo Clip","reload":2.2,"hip":.026,"aim":.007,"kick":.36,"sound":"rifle","range":110.0,"mass":.0079,"calibre":.0039,"speed":715.0},
+	"Arc Cannon":{"damage":125.0,"wait":.95,"mag":5,"ammo":"Power Cell","reload":2.1,"hip":.008,"aim":.0,"kick":1.35,"sound":"arc","range":120.0,"splash":6.0},
 }
 const GRIP := {"Salvage Pistol":Vector3(.0,.005,-.045),"Scrap Rifle":Vector3(.0,.0,-.045),"Arc Cannon":Vector3(.0,.0,-.045)}
 var player: CharacterBody3D
@@ -149,6 +149,9 @@ func _physics_process(delta: float) -> void:
 	if trigger and not item.is_empty() and not blocked() and cooldown<=0.0 and not reloading():
 		if rounds(item)>0: fire()
 		else: _empty(item)
+	if _spent and cooldown<=0.0:
+		_spent = false
+		if not item.is_empty() and rounds(item)<=0 and reserve(item)>0: start_reload()
 	_pose_parts(item)
 
 func _play(bank: String, level: float) -> void:
@@ -247,6 +250,7 @@ func trace(ray: Dictionary, reach: float) -> Dictionary:
 static func reach_left(distance: float, reach: float) -> float:
 	return lerpf(1.0,.42,smoothstep(reach*.25,reach,distance))
 
+var _spent := false      # the last round has just gone: a fresh magazine follows by itself
 func fire() -> bool:
 	var item := gun()
 	if item.is_empty() or rounds(item)<=0 or cooldown>0.0: return false
@@ -254,6 +258,7 @@ func fire() -> bool:
 	loaded[item] = rounds(item)-1
 	cooldown = float(data.wait)
 	shots += 1
+	_spent = rounds(item)<=0
 	kick = minf(1.6,kick+float(data.kick))
 	bloom = minf(1.0,bloom+.16)
 	# A steady first shot goes exactly where the reticle is; only fast fire strays.
@@ -377,32 +382,102 @@ func _splash(at: Vector3, radius: float, damage: float, direct: Node, effects: N
 func view_position() -> Vector3:
 	var item := gun()
 	if item.is_empty(): return Vector3.ZERO
-	var tilt := sin(clampf(reload_fraction(),0,1)*PI) if reloading() else 0.0
+	var hold := reload_hold()
 	var sight: Vector3 = {"Salvage Pistol":Vector3(-.18,.170,.02),"Scrap Rifle":Vector3(-.18,.125,.10),"Arc Cannon":Vector3(-.13,.100,.06)}.get(item,Vector3.ZERO)
-	return sight*smoothstep(0,1,_aim_blend)*(1.0-tilt)*(1.0-_wall)+Vector3(-.02,-.05,.16)*_wall+Vector3(-.02,-.07,.03)*tilt+Vector3(0,.012,.055)*kick
+	var lift: Vector3 = {"Salvage Pistol":Vector3(-.10,.13,-.06),"Scrap Rifle":Vector3(-.10,.12,-.10),"Arc Cannon":Vector3(-.08,.12,-.12)}.get(item,Vector3.ZERO)
+	return sight*smoothstep(0,1,_aim_blend)*(1.0-hold)*(1.0-_wall)+Vector3(-.02,-.05,.16)*_wall+lift*hold+Vector3(0,.022,0)*_beat(SEAT,.07)+Vector3(0,0,.030)*_beat(RACK,.08)+Vector3(0,.012,.055)*kick
 
 func view_rotation() -> Vector3:
-	var tilt := sin(clampf(reload_fraction(),0,1)*PI) if reloading() else 0.0
+	var hold := reload_hold()
 	# Close to a wall the barrel swings up instead of poking through it.
-	return Vector3(kick*.10+tilt*.45+_wall*.95,0,-tilt*.55)
+	return Vector3(kick*.10+hold*.42+_beat(SEAT,.07)*.10+_beat(RACK,.08)*.12+_wall*.95*(1.0-hold),hold*.22,-hold*.42)
+
+# ------------------------------------------------------------------ reload
+## The whole change in one time line, 0 to 1: the hand takes the empty magazine,
+## pulls it out and lets it fall, brings a full one from the belt, pushes it
+## home and works the slide.
+const TAKE := .10
+const FALLS := .22
+const FRESH := .42
+const SEAT := .62
+const RACK := .82
+const BELT := Vector3(-.17,-.36,.20)
+var _dropped := false
+func reload_hold() -> float:
+	var t := reload_fraction()
+	return smoothstep(0.0,.12,t)*(1.0-smoothstep(.89,1.0,t)) if reloading() else 0.0
+func _beat(when: float, wide: float) -> float:
+	return maxf(0.0,1.0-absf(reload_fraction()-when)/wide) if reloading() else 0.0
+## How far the magazine is from its place in the gun.
+func magazine_off() -> Vector3:
+	var t := reload_fraction()
+	if not reloading() or t<TAKE or t>=SEAT: return Vector3.ZERO
+	if t<FALLS: return Vector3(-.01,-.20,.02)*pow((t-TAKE)/(FALLS-TAKE),2.0)
+	if t<FRESH: return BELT
+	var s := (t-FRESH)/(SEAT-FRESH)
+	return BELT.lerp(Vector3(-.01,-.16,.02),smoothstep(0,.62,s)) if s<.62 else Vector3(-.01,-.16,.02)*(1.0-smoothstep(.62,1.0,s))
+## Where the left hand works, in the space of the gun model; INF: on its grip.
+func reload_hand(model: Node3D) -> Vector3:
+	if not reloading(): return Vector3.INF
+	var t := reload_fraction();var well: Vector3 = (model.get_node("Magazine") as Node3D).get_meta("rest",Vector3.ZERO)
+	if t<FALLS: return well+magazine_off()
+	if t<FRESH: return well+Vector3(-.01,-.20,.02).lerp(BELT,smoothstep(FALLS,FRESH-.03,t))
+	if t<SEAT+.05: return well+magazine_off()
+	var slide: Vector3 = (model.get_node("Slide") as Node3D).get_meta("rest",Vector3.ZERO)+Vector3(-.02,.0,.02)
+	return (well.lerp(slide,smoothstep(SEAT+.05,RACK-.05,t)))+Vector3(0,0,.05)*_beat(RACK,.07)
+
+func model_in(holder: Node) -> Node3D:
+	return holder.find_child(str(player.get("active_item")).replace(" ","")+"Model",true,false) as Node3D if is_instance_valid(holder) else null
+
+## First person: the supporting hand leaves the gun for the magazine. The pistol
+## has no second hand at rest, so one comes up for the change.
+func pose_hand(holder: Node3D) -> void:
+	var item := gun();var hand := holder.get_node_or_null("SupportHand") as Node3D
+	if item.is_empty(): return
+	if hand==null:
+		if not reloading(): return
+		hand = preload("res://scripts/hand_hold.gd").support(holder,item)
+	if not hand.has_meta("home"): hand.set_meta("home",hand.transform)
+	var home: Transform3D = hand.get_meta("home");var model := model_in(holder);var pistol := item=="Salvage Pistol"
+	if not reloading() or model==null:
+		hand.transform = home;hand.visible = not pistol;return
+	var spot := holder.to_local(model.to_global(reload_hand(model)))
+	var grip := home*Vector3(0,-.050,-.180)      # the hollow of the palm
+	var t := reload_fraction();var blend := smoothstep(0.0,TAKE,t)*(1.0-smoothstep(RACK+.05,1.0,t))
+	hand.visible = true
+	hand.transform = Transform3D(home.basis,home.origin+(spot+Vector3(0,-.03,0)-grip)*blend+(Vector3(-.20,-.34,.16)*(1.0-blend) if pistol else Vector3.ZERO))
+
+## The empty one falls beside the survivor and stays a moment.
+func _drop_magazine(part: Node3D) -> void:
+	var fallen := part.duplicate() as Node3D
+	player.get_parent().add_child(fallen);fallen.global_transform = part.global_transform;fallen.visible = true
+	var from := fallen.global_position;var hit := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,from+Vector3.DOWN*4.0,1,[player.get_rid()]))
+	var ground: Vector3 = hit.position+Vector3.UP*.03 if not hit.is_empty() else from+Vector3.DOWN*4.0
+	var time := sqrt(2.0*maxf(.05,from.y-ground.y)/9.8);var turn := Vector3(randf_range(-3,3),randf_range(-3,3),PI*.5)
+	var fall := fallen.create_tween();fall.tween_method(func(t: float) -> void:
+		fallen.global_position = from.lerp(ground,t*t)+(player.global_basis.x*-.10)*t;fallen.rotation += turn*get_process_delta_time(),0.0,1.0,time)
+	fall.tween_callback(func() -> void: if not hit.is_empty(): player.call("play_world_sfx",CONTACT.pick("casing"),-16.0,ground))
+	fall.tween_interval(2.5);fall.tween_callback(fallen.queue_free)
 
 func _pose_parts(item: String) -> void:
 	if item.is_empty(): return
 	var t := reload_fraction()
-	var out := smoothstep(.10,.30,t)*(1.0-smoothstep(.50,.64,t)) if reloading() else 0.0
+	if not reloading(): _dropped = false
+	var away := reloading() and t>=FALLS and t<FRESH
 	var action := player.get_node_or_null("SurvivalAction")
 	for holder in [player.get("_hand_item"),action.get("_held") if action!=null else null]:
-		if not is_instance_valid(holder): continue
-		var model := holder.find_child(item.replace(" ","")+"Model",true,false) as Node3D
+		var model := model_in(holder)
 		if model==null: continue
 		var slide := model.get_node("Slide") as Node3D
 		var magazine_part := model.get_node("Magazine") as Node3D
 		for part in [slide,magazine_part]:
 			if not part.has_meta("rest"): part.set_meta("rest",part.position)
-		if item=="Arc Cannon": slide.rotation.z += get_physics_process_delta_time()*(1.5+kick*30.0)
-		else: slide.position = slide.get_meta("rest")+Vector3(0,0,.045 if rounds(item)==0 and not reloading() else clampf(kick*1.6,0,1)*.045)
-		magazine_part.position = magazine_part.get_meta("rest")+Vector3(0,-.22,.03)*out
-		magazine_part.visible = out<.92
+		var open := .045 if rounds(item)==0 and (not reloading() or t<RACK) else clampf(kick*1.6,0,1)*.045
+		if item=="Arc Cannon": slide.rotation.z += get_physics_process_delta_time()*(1.5+kick*30.0+14.0*_beat(RACK,.10))
+		else: slide.position = slide.get_meta("rest")+Vector3(0,0,maxf(open,.060*_beat(RACK,.07)))
+		magazine_part.position = magazine_part.get_meta("rest")+magazine_off()
+		if away and not _dropped and model.is_visible_in_tree(): _dropped = true;magazine_part.position = magazine_part.get_meta("rest")+Vector3(-.01,-.20,.02);_drop_magazine(magazine_part)
+		magazine_part.visible = not away
 
 # -------------------------------------------------------------------- save
 func save_state() -> Dictionary: return {"loaded":loaded.duplicate(),"spare":spare.duplicate()}

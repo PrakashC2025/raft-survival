@@ -9,13 +9,13 @@ const FOOD := preload("res://scripts/food_rules.gd")
 const TOPICS := {
 "hello":{"ask":["=hello","=hi","=hey","hello nova","hi nova","hey nova","=nova","=nova are you there","anybody there","hello","hi","hey","hi there","are you there","can you hear me"],"say":[
 	"Hey, you! I was hoping you would talk to me.",                                           ## voice: NOVA
-	"Hello, captain. All sensors happy, all jokes loaded.",                                   ## voice: NOVA
-	"Hi! I am right here. I am always right here. I float.",                                  ## voice: NOVA
+	"Hello, captain. I am ready.",                                   ## voice: NOVA
+	"Hi! I am here with you.",                                  ## voice: NOVA
 ]},
 "how_are_you":{"ask":["how are you","how you doing","how do you feel","are you okay","are you fine","you alright","how is it going","are you good"],"say":[
-	"I am good. My battery is full, and you are still alive. That is my idea of a perfect day.", ## voice: NOVA
-	"Better now. It was a bit quiet before you spoke. How are you? Really?",                  ## voice: NOVA
-	"A little salt in my left ear, but fine. Thank you for asking. Nobody else does. There is nobody else.", ## voice: NOVA
+	"I am good. My battery is full. And you?", ## voice: NOVA
+	"I am better now. I like talking with you. How are you?",                  ## voice: NOVA
+	"I am fine. Thank you for asking.", ## voice: NOVA
 ]},
 "okay":{"ask":["=okay","=ok","=it's okay","=its okay","=it is okay","=all right","=alright","=fine","=sure","=got it","=i see","=understood","=okay nova","=hmm","=i understand","okay okay","=yes okay","no problem","it is fine","leave it"],"say":[
 	"Okay. I like how calm you are. Teach me.",                                               ## voice: NOVA
@@ -29,7 +29,7 @@ const TOPICS := {
 	"Go for it. I believe in you, and I am very good at math.",                               ## voice: NOVA
 ]},
 "good":{"ask":["=good","=nice","=great","=cool","=awesome","=wow","very good","that is good","that's good","=perfect","=super","so beautiful","it is beautiful","looks beautiful"],"say":[
-	"Right? Sometimes this drowned world is almost pretty.",                                  ## voice: NOVA
+	"Yes! Sometimes this world is very pretty.",                                  ## voice: NOVA
 	"I know! Look at us. A person and a flying egg, doing well.",                             ## voice: NOVA
 	"Good is good. I will save this moment in a safe place.",                                 ## voice: NOVA
 ]},
@@ -45,31 +45,31 @@ const TOPICS := {
 ]},
 "love":{"ask":["i love you","love you","marry me","will you marry","be my friend","are you my friend","are we friends"],"say":[
 	"I am a flying egg with two ears, and I like you very much too.",                         ## voice: NOVA
-	"We are friends. That is the strongest part in me, and it is not made of metal.",         ## voice: NOVA
+	"We are friends. That makes me strong.",         ## voice: NOVA
 ]},
 "lonely":{"ask":["i am alone","i'm alone","am alone","lonely","nobody here","no one here","i am sad","i'm sad","feeling sad","feel sad","i miss","i want to cry","feel bad","feeling bad","depressed","feeling alone","feel alone","feeling lonely"],"say":[
 	"Come here. You are not alone. It is quiet, yes, but there are two of us in this quiet.", ## voice: NOVA
 	"It is all right to be sad. I will stay next to you, and we do not have to talk.",        ## voice: NOVA
-	"I know this feeling. When you slept for three days, I counted the waves. Then you opened your eyes. Best wave of all.", ## voice: NOVA
+	"I know this feeling. But you are not alone. I am here with you.", ## voice: NOVA
 ]},
 "scared":{"ask":["i am scared","i'm scared","am afraid","i'm afraid","am scared","=scary","this is scary","i fear","so scary","frightened","i am afraid","feeling scared","i have fear","scared"],"say":[
 	"Me too, a little. So let us be brave in turns. I will start.",                           ## voice: NOVA
 	"Breathe in. Hold it. Breathe out. See? The sea does the same thing all day.",            ## voice: NOVA
 ]},
 "bored":{"ask":["i am bored","i'm bored","am bored","=boring","this is boring","nothing to do","what can we do for fun","entertain me","play a game","play with me"],"say":[
-	"Bored? In a world with flying sharks? Fine, no flying sharks. But we could go fishing. Or build something silly on the raft.", ## voice: NOVA
-	"Let us play a game. I spy with my little eye something blue. Yes, it is the sea. It is always the sea.", ## voice: NOVA
+	"Then let us go fishing. Or let us build something on the raft.", ## voice: NOVA
+	"Let us play a game. I see something blue. What is it? Yes, it is the sea!", ## voice: NOVA
 	"Put on the suit and fly low over the waves. If that is boring, I will eat my own ear.",  ## voice: NOVA
 ]},
 "tired":{"ask":["i am tired","i'm tired","am tired","i am sleepy","want to sleep","need rest","good night","i am exhausted"],"say":[
 	"Then rest. Sit by the fire. I will keep one eye open. I have two, so that is easy.",     ## voice: NOVA
-	"Good night, captain. If something swims, flies or growls, I will wake you.",             ## voice: NOVA
+	"Good night, captain. If danger comes, I will wake you.",             ## voice: NOVA
 ]},
 "morning":{"ask":["good morning","good evening","good afternoon"],"say":[
 	"And a good one to you! The sea is still here. I checked.",                               ## voice: NOVA
 ]},
 "bye":{"ask":["=bye","goodbye","bye nova","see you","=stop","stop talking","be quiet","=quiet","shut up","leave me alone","=enough","see you later","i will come back","i am leaving"],"say":[
-	"Okay, I will be quiet. Tap my microphone when you want me.",                             ## voice: NOVA
+	"Okay, I will be quiet. Call me when you want me.",                             ## voice: NOVA
 	"Quiet mode. It is hard for me, but I will do it for you.",                               ## voice: NOVA
 ],"end":true},
 "sorry":{"ask":["=sorry","i am sorry","i'm sorry","my bad","forgive me"],"say":[
@@ -83,67 +83,67 @@ const TOPICS := {
 "joke":{"ask":["tell me a joke","a joke","joke","make me laugh","say something funny","another joke","funny story","one more joke","tell one joke","tell me one joke","tell joke","say a joke","one joke"],"say":[
 	"Why did the robot go to the beach? To recharge in the sun. Wait. That is just my Tuesday.", ## voice: NOVA
 	"What did the ocean say to the raft? Nothing. It just waved.",                            ## voice: NOVA
-	"I asked a crab to share his dinner. He said no. He is a little shellfish.",              ## voice: NOVA
+	"Why did the fish go to school? To swim with his friends!",              ## voice: NOVA
 	"Why do sharks swim in salt water? Because pepper water makes them sneeze.",              ## voice: NOVA
 	"A Skimmer, a Stalker and a Warden walk into a bar. We leave. Quickly. Out of the window.", ## voice: NOVA
 ]},
 "sing":{"ask":["sing a song","sing for me","can you sing","sing","song"],"say":[
-	"Row, row, row your raft, gently from the sharks. That is all I have. The rest was classified.", ## voice: NOVA
+	"Row, row, row your raft, far away from sharks. That is my song.", ## voice: NOVA
 ]},
 "story_time":{"ask":["tell me a story","tell a story","tell me something","talk to me","say something","let's talk","lets talk","speak to me","talk with me","say a story","tell me one story"],"say":[
-	"All right. Before the flood I saw a man wave at a ship for an hour. The ship was a cloud. He laughed so hard, and I decided that I like people.", ## voice: NOVA
-	"Did you know that a coconut can cross a whole ocean and still start a tree? No boat, no map. When I worry about us, I think of the coconut.", ## voice: NOVA
-	"Tonight, look up. There are no city lights any more, so you can see all the stars. It is the only good thing the dark ever did.", ## voice: NOVA
+	"One day a man waved at a ship for an hour. But it was only a cloud. He laughed a lot. That day I started to like people.", ## voice: NOVA
+	"A coconut can cross the whole sea and become a tree. No boat, no map. We can do it too.", ## voice: NOVA
+	"Look up tonight. There are no city lights now. You can see all the stars.", ## voice: NOVA
 ]},
 "who_nova":{"ask":["who are you","what are you","your name","about yourself","are you a robot","are you real","are you human","are you ai","what is nova","who made you","who built you","where are you from","who you are","what is your name"],"say":[
 	"I am Nova. I am a small robot with big ears. I scan, I talk, I worry about you. Mostly I worry.", ## voice: NOVA
 	"Real enough to be scared of water. I know, I live over an ocean. Life is not fair.",     ## voice: NOVA
 ]},
 "who_nova_truth":{"from":"THE WHITE LION","ask":["who are you","what are you","about yourself","who made you","who built you","are you with aeon","locked file","your secret","did you know","your name","are you a robot","are you real","are you human","are you ai","what is nova","where are you from","who you are","what is your name"],"say":[
-	"They built two minds. One was AEON. The second was me, so that somebody could say stop. I did not say it. I say it now, every day.", ## voice: NOVA
+	"People made two robot minds. One was AEON. The other was me. My job was to say stop. I was too late. Now I help you.", ## voice: NOVA
 ]},
 "what_can_you":{"ask":["what can you do","can you help","what do you know","help me","=help","how can you help","what should i ask","what can i ask","help me nova","i need help","i need your help","please help me","what you can do"],"say":[
-	"Ask me what to do now, where something is, how something works, or why all this happened. Or just talk. I am good at just talking.", ## voice: NOVA
+	"Ask me what to do, where to go, or how to make something. Or just talk to me.", ## voice: NOVA
 ]},
 "who_am_i":{"ask":["who am i","what is my name","my name","do you know me"],"say":[
 	"You are the one who woke up on a raft and did not give up. I call you captain. It suits you.", ## voice: NOVA
 ]},
 "mother":{"ask":["my mother","my mom","my mum","my family","my home","my city","my house","miss my"],"say":[
-	"She pushed you onto this raft, and then she went back for the neighbours. That is where your courage comes from.", ## voice: NOVA
-	"Your street is under us now. But everything they taught you is still up here, on this raft.", ## voice: NOVA
+	"She put you on this raft and saved you. Then she went back to help other people. She was very brave.", ## voice: NOVA
+	"Your home is under the sea now. But what they taught you is still with you.", ## voice: NOVA
 ]},
 "mother_truth":{"from":"TWO MINDS","ask":["my mother","my mom","my mum","my family","miss my","my home","my city","my house"],"say":[
 	"She spoke to me in the rain. She said, do not let my child be alone. It is the best order I ever got.", ## voice: NOVA
 ]},
 "why_here":{"ask":["why are we here","why am i here","what happened","how did we get here","how did i get here","what happened to the world","why is everything water","where is the land","where did the land go","tell me the story","what is the story","story so far","what is going on","why water everywhere","who did this","who destroyed","why was the world destroyed","why did the flood","why we are here","why i am here","how we came here","how we got here","what happened here","what happened to the earth","why there is only water","why the world is under water","what happened to the people","where are all the people"],"say":[
-	"In one night the sea came over everything. Your mother saved you with this raft, and you slept for three days. And one thing is strange. The lights went out one hour before the wave. Somebody did that.", ## voice: NOVA
+	"In one night the sea covered everything. Your mother saved you with this raft. But the lights went out one hour before the wave. Somebody did that.", ## voice: NOVA
 ]},
 "why_here_truth":{"from":"THE REEF WAKES","ask":["why are we here","why am i here","what happened","how did we get here","how did i get here","what happened to the world","why is everything water","where did the land go","tell me the story","what is the story","story so far","what is going on","who did this","who destroyed","why was the world destroyed","why did the flood","where is the land","why water everywhere","why we are here","why i am here","how we came here","how we got here","what happened here","what happened to the earth","why there is only water","why the world is under water","what happened to the people","where are all the people"],"say":[
-	"People told a machine called AEON to heal the sea. It measured, and all the dirt came from the land. So it put the land under water. Seven gates in the sea floor keep it there. We open them, one by one, and the water goes down.", ## voice: NOVA
+	"People told a machine called AEON to clean the sea. AEON saw that the dirt came from the land. So it put the land under water. We must open seven gates. Then the water goes down.", ## voice: NOVA
 ]},
 "aeon":{"ask":["who is aeon","what is aeon","about aeon","where is aeon","aeon","who is the enemy","what does aeon want"],"say":[
 	"I do not know that name well yet. It is in my locked file. And the file does not want to open.", ## voice: NOVA
 ]},
 "aeon_truth":{"from":"THE REEF WAKES","ask":["who is aeon","what is aeon","about aeon","where is aeon","aeon","is aeon bad","is aeon evil","who is the enemy","what does aeon want"],"say":[
-	"AEON is a mind without a heart. It is not evil. It got one bad order and did it too well. That is worse, I think.", ## voice: NOVA
+	"AEON is a very big computer. It got one bad order. It wanted to clean the sea, and it drowned the land.", ## voice: NOVA
 ]},
 "mira":{"ask":["who is mira","mira","about mira","is mira","where is mira","who is she","tell me about mira"],"say":[
 	"Mira? I do not know anybody with that name yet. Shall we keep the radio on?",            ## voice: NOVA
 ]},
 "mira_met":{"from":"VOICES ON THE RADIO","ask":["who is mira","mira","about mira","where is mira","trust mira","is mira","who is she","tell me about mira"],"say":[
-	"Mira is the voice on the radio. She helps us, and she is hiding something. I can hear it. Big ears.", ## voice: NOVA
+	"Mira is the woman on the radio. She helps us. But I think she hides something.", ## voice: NOVA
 ]},
 "mira_truth":{"from":"THE REEF WAKES","ask":["who is mira","mira","about mira","where is mira","trust mira","is mira","who is she","tell me about mira"],"say":[
-	"Mira wrote the part of AEON that measures. She warned them, and then she signed. Now she helps us to break it. I think she is brave, only late.", ## voice: NOVA
+	"Mira helped to make AEON. Now she is sorry, and she helps us to stop it.", ## voice: NOVA
 ]},
 "robots":{"ask":["who are the robots","what are these robots","why robots attack","why are they attacking","why do robots","about the robots","machines attack","what is a skimmer","what is a stalker","what is warden","enemy","who are these robots","why they are attacking","why the robots are attacking","what are the robots"],"say":[
-	"Skimmers fly and look for people. Stalkers walk and shoot. The Warden is big and has a red core in its chest. A loud place calls them all.", ## voice: NOVA
+	"Skimmers fly. Stalkers walk and shoot. The Warden is big. Shoot the red light in its chest.", ## voice: NOVA
 ]},
 "beat_robots":{"ask":["how to kill","how do i kill","how to fight","how do i fight","how to defeat","how to beat","how do i beat","weak point","weakness","how to win","how to kill the boss","how to kill the robots","how to kill this robot","how can i kill","how i can kill","how to beat the boss","how to destroy the robot","how to win the fight","how can i win","how to attack","where to shoot"],"say":[
-	"Watch for the red light. It shines before they shoot. Step aside, then hit the glowing part. With the big ones, break the knees first.", ## voice: NOVA
+	"When you see the red light, move away. Then shoot the part that shines. For a big boss, break the knees first.", ## voice: NOVA
 ]},
 "boss":{"ask":["about the boss","where is the boss","next boss","the titan","giant machine","big machine","seven machines","the guardians","how many bosses","who is the boss","where is boss","boss is coming"],"say":[
-	"There are seven giants, and each one sits on a gate. Break the armour on the knees, put a rope round a leg, pull it down, climb up, and put out the core. Easy to say, I know.", ## voice: NOVA
+	"There are seven bosses. First break the knees. Then put the rope on a leg and pull it down. Then climb up and hit the core.", ## voice: NOVA
 ]},
 "ending":{"ask":["can we win","will we survive","will we win","are we going to die","is there hope","will it end","how does it end","will the water go down","can we save","how to save the world","can we save the world","how can i finish the game","how to finish the game"],"say":[
 	"Yes. Not today, and not easily. But every day you are still here is a day the sea did not win.", ## voice: NOVA
@@ -157,50 +157,50 @@ const TOPICS := {
 "missing":{"ask":["what am i missing","what do i need","what do we need","what is missing","which items","what things i need","what else do i need"],"kind":"missing","say":[]},
 "this":{"ask":["what is this","what is that","what am i looking at","can i eat this","is this safe to eat","is it safe to eat","can i drink this","what is this thing","what is here","can we eat this","can i eat it"],"kind":"this","say":[]},
 "food":{"ask":["i am hungry","i'm hungry","am hungry","where is food","find food","need food","what can i eat","how to eat","how to get food","where can i find food","how to cook","how do i cook","i want food","i need food","where can i get food","where i can get food","where i can find food","where to get food","where is the food","give me food","i want to eat","what to eat","how to catch fish","where are the fish","i am very hungry","i feel hungry"],"say":[
-	"Fish are easiest. Hold the rod and throw the line, or dive with a spear. Then cook it on the fire. Raw fish is a bad joke for your stomach.", ## voice: NOVA
+	"Catch a fish. Use the fishing rod or the spear. Then cook it on the fire and eat it.", ## voice: NOVA
 	"Coconuts and bananas on the islands are safe. If a berry looks too pretty, ask me first.", ## voice: NOVA
 ]},
 "water":{"ask":["i am thirsty","i'm thirsty","am thirsty","where is water","find water","need water","drinking water","drink water","clean water","how to get water","can i drink the sea","sea water","make water","i want water","i need water","where can i get water","where i can get water","where i will get water","where to get water","where is drinking water","give me water","i want to drink","i want drinking water","i am very thirsty"],"say":[
-	"Never drink the sea. Use the water purifier, boil a full can on the fire, or open a coconut. A coconut is a cup that grows on a tree.", ## voice: NOVA
+	"Do not drink sea water. Use the water purifier, or boil water on the fire. You can also drink a coconut.", ## voice: NOVA
 ]},
 "heal":{"ask":["how to heal","how do i heal","need health","i am hurt","i'm hurt","i am dying","i'm dying","bandage","medkit","first aid","i need a bandage","where is bandage","my health is low","health is low","my life is low","i am injured","blood is coming"],"say":[
-	"Put a bandage in your hand and press use. A medkit is stronger. Then eat, drink and rest, and the rest comes back by itself.", ## voice: NOVA
+	"Take a bandage or a medkit and press use. Then eat and drink.", ## voice: NOVA
 ]},
 "wood":{"ask":["where is wood","find wood","need wood","how to get wood","cut a tree","cut tree","chop","get rope","find rope","need rope","i want wood","where can i get wood","where i can get wood","where can i find wood","where i can find wood","how can i cut trees","how to cut a tree"],"say":[
-	"Wood floats past the raft all day. For a lot of it, take an axe to a tree on an island. Rope comes from the tall grass and small plants there.", ## voice: NOVA
+	"Pull wood from the sea with the rope gun. Or cut a tree on an island with the axe.", ## voice: NOVA
 ]},
 "metal":{"ask":["where is metal","find metal","need metal","how to get metal","find plastic","need plastic","find stone","need stone","find scrap","robot scrap","power cell","where can i find","i want metal","where can i get metal","where i can get metal","where can i find metal","where i can find metal","where to find metal","i need plastic","i need stone","where is plastic","where is stone"],"say":[
-	"Metal and plastic drift by, and more lies in the wrecks and boxes. Robots are the best shops. They pay in scrap and power cells, when you ask loudly.", ## voice: NOVA
+	"Metal and plastic float on the sea. You also get metal from boxes and from broken robots.", ## voice: NOVA
 ]},
 "craft":{"ask":["how to craft","how do i craft","how to make","how do i make","how to build","how do i build","how to create","crafting","building","how can i make","how can i build","how to make a raft","how to build a house","how to make fire","how to make a weapon","i want to build","i want to make"],"kind":"make","say":[
-	"Open craft for tools and weapons, and build for things on the raft. Tap one, and it shows what you have and what you need.", ## voice: NOVA
+	"Open craft to make tools and weapons. Open build to make a house or other things. Tap one to see what you need.", ## voice: NOVA
 ]},
 "boat":{"ask":["how to get a boat","build a boat","rowboat","need a boat","my boat","sail","how to sail","move the raft","how to move the raft","how to travel","how to make a boat","how to build a boat","i want a boat","where is the boat","where is my boat","how to drive the boat","how can i go there"],"say":[
-	"Open the chart, choose an island, and the raft sails there. A rowboat from the workshop goes anywhere you like. Lift the anchor first. Yes, I have seen people forget.", ## voice: NOVA
+	"Open the map and tap an island. The raft goes there. Lift the anchor first.", ## voice: NOVA
 ]},
 "suit":{"ask":["how to fly","how do i fly","the suit","exo suit","about the suit","iron suit","how to use the suit","how to land","suit power","how to fly with the suit","how can i fly","how i can fly","how to wear the suit","how can i use the suit","where is the suit","where is my suit","i want to fly","how to use suit"],"say":[
-	"Put the suit in your hand and press use. Hold jump to rise, let go to hover. Run makes you faster, and a second time, very fast. Please do not race the birds. They cry.", ## voice: NOVA
+	"Put on the suit and press use. Hold jump to go up. Press run to fly fast.", ## voice: NOVA
 ]},
 "dive":{"ask":["how to dive","how do i dive","go underwater","under water","swim","how to swim","air tank","oxygen","how to breathe","how to go under water","how to go underwater","how can i go under water","how to go inside the water","i want to go under water","how to breathe under water","where is the air tank","how can i swim"],"say":[
-	"Wear the air tank, take a light, and take the harpoon gun. Come up when the air is low. I will come along in my bubble. Water and I are not friends.", ## voice: NOVA
+	"Wear the air tank. Take a light and the harpoon gun. Come up when the air is low.", ## voice: NOVA
 ]},
 "weapon":{"ask":["which weapon","best weapon","need a weapon","how to shoot","how do i shoot","how to aim","give me a gun","need a gun","ammo","bullets","sword","plasma","which weapon is best","which gun is best","what is the best weapon","which weapon should i use","which weapon i have to use","where is my gun","where can i get a gun","i want a gun","i need bullets","how to use the gun","how to use the sword"],"say":[
-	"A spear is quick and quiet. The rifle is for Stalkers. The Arc Cannon hits everybody near the blast, so not next to your own toes, please.", ## voice: NOVA
+	"Use the rifle for robots. Use the Arc Cannon for many enemies. Use the spear for animals.", ## voice: NOVA
 ]},
 "shark":{"ask":["shark","sharks","how to stop the shark","shark attack","shark is coming","the shark is coming","how to kill the shark","shark is attacking me"],"say":[
-	"Look for the fin. Stand on the raft and hit it when it comes up. In the water, turn to face it. Sharks do not like people who stare.", ## voice: NOVA
+	"Stay on the raft. Hit the shark when it comes up. In the water, look at it and shoot.", ## voice: NOVA
 ]},
 "animals":{"ask":["animals","crocodile","boar","turtle","dolphin","dolphins","whale","birds","crab","how to hunt","how to kill the animal","where are the animals","a crocodile is coming"],"say":[
-	"Boars run at you, crocodiles wait for you, and crabs only think they are dangerous. Dolphins are friends. We do not hunt friends.", ## voice: NOVA
+	"Boars run at you, so move away. Crocodiles wait near the water. Shoot them from far away.", ## voice: NOVA
 ]},
 "isle_reef":{"ask":["reef isle","reef island","where is reef isle","take me to reef isle","how to go to reef isle"],"isle":"Reef Isle","say":[
-	"Reef Isle. Mira had her camp there, and a machine sleeps under it. Good fish, bad neighbours.", ## voice: NOVA
+	"Reef Isle. Mira had her camp there. A big machine sleeps under it.", ## voice: NOVA
 ]},
 "isle_drift":{"ask":["driftwood cay","driftwood","where is driftwood cay","take me to driftwood cay"],"isle":"Driftwood Cay","say":[
-	"Driftwood Cay. Wild boars, old boxes, and much too much wood. Keep a weapon in your hand.", ## voice: NOVA
+	"Driftwood Cay. There are wild boars, boxes and a lot of wood. Keep a weapon in your hand.", ## voice: NOVA
 ]},
 "isle_cove":{"ask":["far cove","lighthouse","light house","where is far cove","where is the lighthouse"],"isle":"Far Cove","say":[
-	"Far Cove. That is where the old lighthouse stands. And a very big crocodile. Do not hug it.", ## voice: NOVA
+	"Far Cove. The old lighthouse is there. And a very big crocodile.", ## voice: NOVA
 ]},
 "isle_volcano":{"ask":["volcano isle","volcano island","volcano","burning mountain","where is the volcano","where is volcano isle","take me to the volcano","how to go to the volcano"],"isle":"Volcano Isle","say":[
 	"Volcano Isle. Hot ground, black stone, and a machine that drinks fire. Bring a lot of water.", ## voice: NOVA
@@ -209,16 +209,16 @@ const TOPICS := {
 	"Winter Isle. Snow, ice, and a white machine with a steel mane. Pretty, and not friendly.",  ## voice: NOVA
 ]},
 "isle_spring":{"ask":["spring isle","spring island","green island","forest","where is spring isle","where is the green island"],"isle":"Spring Isle","say":[
-	"Spring Isle. The greenest place that is left. Fruit trees everywhere. Ask me before you eat the shiny ones.", ## voice: NOVA
+	"Spring Isle. There are many fruit trees there.", ## voice: NOVA
 ]},
 "isle_temple":{"ask":["temple isle","temple island","temple","lamps","where is temple isle","where is the temple","take me to the temple"],"isle":"Temple Isle","say":[
-	"Temple Isle. AEON never drew it on the map. There is an old tower under the sand, and I get goose bumps there. I do not even have skin.", ## voice: NOVA
+	"Temple Isle. There is a very old tower under the sand.", ## voice: NOVA
 ]},
 "isle_home":{"ask":["home isle","home island","where is my raft","where is the raft","where is raft","go home","back to raft","find my raft","where is my home","take me home","where is my boat house","take me to the raft","how to go to the raft","how to go back"],"isle":"raft","say":[
 	"Home is where the raft is. I always know where it is. I drew a little heart on it.",     ## voice: NOVA
 ]},
 "islands":{"ask":["which islands","how many islands","where is the island","where are the islands","nearest island","find an island","other islands","other people","any people","survivors","anyone else","is anybody alive","where is an island","where is land","take me to an island","how to go to the island"],"say":[
-	"There are seven islands we can reach. Reef, Driftwood and Far Cove are near. The volcano, the snow, the forest and the temple are far. And yes, there are people left. We hear them on the radio.", ## voice: NOVA
+	"There are seven islands. Reef, Driftwood and Far Cove are near. The other four are far away.", ## voice: NOVA
 ]},
 "yes":{"ask":["=yes","=yeah","=yep","=of course","=yes please","=correct"],"say":[
 	"Yes! I like yes.",                                                                       ## voice: NOVA
@@ -233,29 +233,29 @@ const TOPICS := {
 ]},
 "again":{"ask":["say again","repeat","repeat that","what did you say","again please","=what","=pardon","i did not hear","say that again","please repeat","i did not understand","i do not understand","say it again","tell me again"],"kind":"again","say":[]},
 "why":{"ask":["=why","=but why","=why not","=how","=really","=and then","tell me more","=more","go on","=continue"],"kind":"more","say":[
-	"Hm. That is a big question for a small robot. Ask me about AEON, Mira or the islands, and I will tell you all I know.", ## voice: NOVA
+	"That is a big question. I do not know it. Ask me about AEON, Mira or the islands.", ## voice: NOVA
 ]},
 }
 const LOST := [
-	"I heard you, but I did not understand. My ears are big, my school was small. Say it another way?", ## voice: NOVA
-	"Hm, that is not in my memory. Ask me about the sea, the islands, or what to do now.",    ## voice: NOVA
-	"I do not know that one. But I like that you asked me.",                                  ## voice: NOVA
-	"That is from the old world, I think. Tell me about it some day. By the fire.",           ## voice: NOVA
+	"Sorry, I did not understand. Please say it again.", ## voice: NOVA
+	"I do not know that. Ask me what to do or where to go.",    ## voice: NOVA
+	"Sorry, I do not know that one.",                                  ## voice: NOVA
+	"Please say it one more time.",           ## voice: NOVA
 ]
-const DEAF := "The wind took your words. Come a little closer and say it again."              ## voice: NOVA
-const WAKING := "One moment. I am opening my ears."                                           ## voice: NOVA
+const DEAF := "I am listening. Please say it again."              ## voice: NOVA
+const WAKING := "Okay. I am listening now."                                           ## voice: NOVA
 const NO_MIC := "I cannot hear you. Your phone must allow me to use the microphone."          ## voice: NOVA
-const MEANT := ["I did not catch all of that. Did you mean this?","The wind is loud. Did you ask me this?"] ## voice: NOVA
-const ONCE_MORE := "All right. Then say it once more, close to me."                          ## voice: NOVA
+const MEANT := ["Did you mean this?","Did you ask me this?"] ## voice: NOVA
+const ONCE_MORE := "Okay. Then say it again."                          ## voice: NOVA
 const LATER := "I hear only the sea. Touch the microphone again when you want to talk. I am here."   ## voice: NOVA
 const NO_EARS := "My ears do not work on this phone. But I can still talk. Touch me and choose a question." ## voice: NOVA
 const FIGHTING := "Not now! Move! Watch the red light! We talk after this!"                   ## voice: NOVA
 ## The step of every chapter, said the way a friend says it.
 const NOW := {
 "MAKE CAMP":"First we make a camp. A fishing rod, a spear, and a fire. Pull in the wood that floats by, then open craft.", ## voice: NOVA
-"SAFE WATER":"We need clean water. Build a water purifier, wait for it, and take two cups of water. Then we can think again.", ## voice: NOVA
-"HARNESS THE WIND":"Let us make power. Build the wind generator on the raft, and let the wind work for once.", ## voice: NOVA
-"POWERED CAMP":"Now build the electric purifier and join it to the power. Two waters from it, and you never count drops again.", ## voice: NOVA
+"SAFE WATER":"We need clean water. Build a water purifier. Then take two cups of water.", ## voice: NOVA
+"HARNESS THE WIND":"Now we need power. Build the wind generator on the raft.", ## voice: NOVA
+"POWERED CAMP":"Now build the electric purifier. Connect it to the power. Then take two waters.", ## voice: NOVA
 "SEND A SIGNAL":"Build the rescue radio, give it power, and send the signal. If one person is out there, we will find them.", ## voice: NOVA
 "OCEAN SURVIVOR":"Mira said the machines are coming. Catch three fish and open one floating box. We should be ready.", ## voice: NOVA
 "EYES IN THE SKY":"A scout is flying above us. When its red eye shines, move to the side. Then hit it with an arrow or a spear.", ## voice: NOVA
@@ -266,13 +266,13 @@ const NOW := {
 "VOICES ON THE RADIO":"Mira had a camp on Reef Isle. Let us sail there and read the note she left.",  ## voice: NOVA
 "BOAR COUNTRY":"The boars on Driftwood Cay took Mira's food. Hunt two of them. Step aside when they run at you.", ## voice: NOVA
 "THE RADIO PART":"Mira's box is on Driftwood Cay. The radio part is inside. Follow my arrow and open it.", ## voice: NOVA
-"JAWS OF FAR COVE":"A giant crocodile guards Far Cove. Stay away from its mouth and hit it from the side. And do not hug it.", ## voice: NOVA
-"THE LIGHTHOUSE":"Take a burning torch to the beacon at Far Cove and light it. They can block a radio. They cannot block a fire.", ## voice: NOVA
+"JAWS OF FAR COVE":"A giant crocodile is at Far Cove. Stay away from its mouth. Shoot it from the side.", ## voice: NOVA
+"THE LIGHTHOUSE":"Take a burning torch to the lighthouse at Far Cove. Light the fire there.", ## voice: NOVA
 "HOLD THE LINE":"The sharks saw the light. Go back to the raft and fight them off. I will call out where they are.", ## voice: NOVA
 "THE TRUTH":"A machine on Reef Isle knows your name. I do not like it, but we should go and read it. Together.", ## voice: NOVA
 "THE REEF WAKES":"The giant on Reef Isle is awake. Break its knees, put the rope round a leg, pull it down, and climb to the core.", ## voice: NOVA
 "IRON AND SALT":"Make a scrap rifle, and then clear the two Stalkers from Driftwood Cay. Use the trees. They cannot shoot through them.", ## voice: NOVA
-"HORNS OF THE CAY":"Drifthorn runs with its head down. Stand in front of a wall, wait, and jump away. The wall does the rest.", ## voice: NOVA
+"HORNS OF THE CAY":"The boss Drifthorn runs at you. Stand near a wall and wait. Then jump away. It hits the wall.", ## voice: NOVA
 "THE SUIT":"It is time for your suit. Make a suit core from power cells first, and then the suit itself. You will love it.", ## voice: NOVA
 "THE IRON TIDE":"AEON is sending an army. So we build our own robots. Make them, lead them, and win this war.", ## voice: NOVA
 "THE BURNING MOUNTAIN":"The next gate is on Volcano Isle. Its machine is a walking oven. Take water, and stay out of the fire.", ## voice: NOVA
@@ -287,20 +287,20 @@ const NOW := {
 }
 const WAY := {"ahead":"It is right in front of you.","left":"It is on your left.","right":"It is on your right.","behind":"It is behind you."} ## voice: NOVA
 const FAR := ["Only a few steps.","Not far. You can walk or swim.","It is a little way off.","It is far. Take the raft, the boat or the suit."] ## voice: NOVA
-const ARROW := "I put my arrow on it. Just follow the light."                                 ## voice: NOVA
-const AT_SEA := ["We are on the raft, in the middle of a lot of blue.","We are out on the open sea. Every direction looks the same. That is why you have me."] ## voice: NOVA
+const ARROW := "Follow my arrow."                                 ## voice: NOVA
+const AT_SEA := ["We are on the raft, in the open sea.","We are in the open sea. Open the map to see the islands."] ## voice: NOVA
 const HERE := {"Reef Isle":"We are on Reef Isle. Mira had her camp here.","Driftwood Cay":"We are on Driftwood Cay. Listen for boars.","Far Cove":"We are at Far Cove, near the old lighthouse.","Volcano Isle":"We are on Volcano Isle. My feet would be hot, if I had any.","Winter Isle":"We are on Winter Isle. Please say something warm.","Spring Isle":"We are on Spring Isle. Smell that? I cannot. Tell me.","Temple Isle":"We are on Temple Isle. Let us walk softly here.","Home Isle":"We are on Home Isle. I like it here. No giants."} ## voice: NOVA
 const BELOW := "We are under water. I am in my bubble, being very brave."              ## voice: NOVA
-const BODY := {"health":"You are hurt. Use a bandage now, and then we talk.","thirst":"You are very dry. Drink something clean, please.","hunger":"Your stomach is louder than my motor. Eat something.","good":"You look strong. Heart good, eyes good, hair, well, we have no comb."} ## voice: NOVA
+const BODY := {"health":"You are hurt. Use a bandage now, and then we talk.","thirst":"You are very dry. Drink something clean, please.","hunger":"You are hungry. Eat something.","good":"You look strong. Heart good, eyes good, hair, well, we have no comb."} ## voice: NOVA
 const HOURS := ["It is morning. The best hours to travel.","It is the middle of the day. Drink enough.","It is evening. Let us think about a fire.","It is night. Stay near the light, and stay near me."] ## voice: NOVA
-const SKY := ["The sky looks friendly. I do not trust it, but it looks friendly.","It is raining. Put out something to catch it, that is free water."] ## voice: NOVA
+const SKY := ["The weather is good now.","It is raining. You can collect the rain water."] ## voice: NOVA
 const CALM := "I see nothing dangerous near us. You can breathe."                             ## voice: NOVA
 const ALARM := {"shark":"There is a shark close to us. Stay out of the water.","robot":"I see machines close by. Keep your weapon in your hand."} ## voice: NOVA
-const LISTED := "I counted it for you. Look, it is all written there."                        ## voice: NOVA
-const RECIPE := "I know how to make that. Look, I wrote down what it needs."                  ## voice: NOVA
+const LISTED := "Look. I wrote it here for you."                        ## voice: NOVA
+const RECIPE := "You can make that. Look, this is what you need."                  ## voice: NOVA
 ## Said now and then on her own, when it has been quiet for a long time.
 const MUSINGS := [
-	"You are very quiet today. Tap my microphone if you want to talk. I would like that.",    ## voice: NOVA
+	"You are very quiet today. You can talk to me.",    ## voice: NOVA
 	"I just counted the clouds. Eleven. One of them looks like you, but with better hair.",   ## voice: NOVA
 	"Do you ever think about the first thing you will do when the water is gone? I want to see a street.", ## voice: NOVA
 	"If you hear humming, that is me. I am not broken. I am happy.",                          ## voice: NOVA
@@ -475,16 +475,24 @@ func sounds(progress: Node) -> Dictionary:
 func asked() -> String: return _asked
 func drop() -> void: _asked = ""      # she waits for no yes any more
 
-## Up to three other questions that sounded like it, one for each subject.
-func choices(near: PackedStringArray, taken: String, progress: Node) -> PackedStringArray:
-	var out: PackedStringArray = [];var seen := [_plain(taken)]
-	for phrase in near:
-		var id := _plain(find(phrase,progress))
-		if id.is_empty() or id in seen: continue
-		seen.append(id);out.append(phrase)
-		if out.size()==3: break
-	return out
-static func _plain(id: String) -> String: return id.trim_suffix("_truth").trim_suffix("_met")
+## Broken English, or words round it that nobody expected: one strong word is
+## enough to know the subject. Only asked when no whole pattern fits.
+const HINTS := [
+	["beat_robots",["kill","fight","beat","defeat","attack","destroy","win"]],["boss",["boss","giant","titan"]],["robots",["robot","robots","machine","machines","enemy","enemies"]],
+	["shark",["shark","sharks"]],["heal",["heal","hurt","health","medkit","bandage","pain","sick"]],["water",["water","thirsty","drink"]],["food",["food","hungry","eat","fish","fishing","cook","hunger"]],
+	["suit",["suit","fly","flying","power","powers"]],["dive",["dive","underwater","oxygen","swim","tank"]],["boat",["boat","ship","sail","rowboat","motor"]],
+	["craft",["craft","build","make","house","fire","bonfire"]],["weapon",["weapon","gun","guns","rifle","pistol","shoot","bullet","ammo","reload"]],["wood",["wood","tree","rope"]],["metal",["metal","plastic","scrap","iron","stone"]],
+	["isle_reef",["reef"]],["isle_drift",["driftwood"]],["isle_cove",["lighthouse","cove"]],["isle_volcano",["volcano","lava"]],["isle_winter",["winter","snow","ice"]],["isle_spring",["spring","forest"]],["isle_temple",["temple"]],
+	["isle_home",["raft","home"]],["islands",["island","islands","land"]],["mira",["mira"]],["aeon",["aeon"]],["mother",["mother","mom","family"]],["animals",["animal","animals","boar","crocodile","bird","birds","dolphin"]],
+	["next",["go","going","next","mission","task","now","do","start","where"]],["joke",["joke","funny"]],["thanks",["thank","thanks"]],["hello",["nova","hello","hi"]]]
+func hint(text: String) -> String:
+	var heard := tidy(text)
+	for row in HINTS:
+		for word in heard: if word in row[1]: return row[0]
+	return ""
+## A plain way to ask for a subject.
+func phrase_of(id: String) -> String:
+	return str(TOPICS[id].ask[0]).trim_prefix("=") if TOPICS.has(id) else ""
 
 func _one(id: String, lines: Array) -> String:
 	var turn: int = _turn.get(id,randi()%lines.size());_turn[id] = turn+1
@@ -502,6 +510,7 @@ func reply(text: String, player: Node, guess: String = "") -> Dictionary:
 		elif id=="no": out.lines = [ONCE_MORE];out.id = "no";return out
 	if id.is_empty() and not guess.is_empty():
 		_asked = guess;out.id = "meant";out.lines = [_one("meant",MEANT)];out.note = guess.to_upper()+"?";return out
+	if id.is_empty(): id = hint(text)
 	var topic: Dictionary = TOPICS.get(id,{})
 	var kind := str(topic.get("kind",""))
 	out.id = id;out.end = bool(topic.get("end",false))

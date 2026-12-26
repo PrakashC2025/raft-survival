@@ -2,7 +2,7 @@ extends "res://scripts/cargo_crate.gd"
 signal contents_changed
 
 var contents: Array = []
-@export var capacity := 20
+@export var capacity := 24            # a whole bag without the quick bar
 @export var loot_bag := false
 var locked := false
 var floating := false            # a lost bag on the water rides the waves
