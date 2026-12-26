@@ -1,5 +1,6 @@
 extends Node3D
 const RULES := preload("res://scripts/food_rules.gd")
+const WATERS := ["Boiled Water Tumbler","Clean Water Can"]
 var job: Dictionary = {}
 var _label: Label3D
 var _can: Node3D
@@ -109,7 +110,7 @@ static func _loop_audio(kind: String) -> AudioStreamWAV:
 	return stream
 
 func _sync_cooking(cooking: bool) -> void:
-	var wet: bool=cooking and job.kind in ["boil","ready"]
+	var wet: bool=cooking and str(job.item) in WATERS
 	if _pan==null:
 		if not cooking:return
 		_make_cooking_visual()
@@ -118,7 +119,7 @@ func _sync_cooking(cooking: bool) -> void:
 		if old!=null:_meal.remove_child(old);old.queue_free()
 		var contents: Node3D=preload("res://scripts/survival_item_visual.gd").create("Ocean Water Tumbler" if str(job.item)=="Boiled Water Tumbler" else "Dirty Water Can") if wet else preload("res://scripts/meal_visual.gd").create(str(job.item),.247,0,true)
 		_whole.clear()
-		if job.kind=="cook" and str(job.item)=="Cooked Fish":
+		if str(job.item)=="Cooked Fish":
 			# Fish is fried whole, lying on its side in the pan.
 			contents.free();contents=Node3D.new()
 			var fish:=preload("res://scripts/survival_item_visual.gd").create("Fish");fish.scale=Vector3.ONE*.85;fish.position.y=.075;fish.rotation=Vector3(PI*.44,.5,0);contents.add_child(fish)
@@ -154,7 +155,7 @@ func _sync_cooking(cooking: bool) -> void:
 	_meal.rotation.x=toss*TAU if toss<1.0 else 0.0
 	for skin in _whole:skin.albedo_color=Color(1.05,1.0,.95).lerp(Color(.62,.36,.14),smoothstep(.1,1.0,progress))
 	if _slice_material!=null:_slice_material.set_shader_parameter("cooked",progress)
-	if not _cooking_active and job.kind!="ready":_label.text="LIGHT THE FIRE TO BOIL IT" if job.kind=="boil" else "FIRE OUT · "+str(job.item).to_upper()
+	if not _cooking_active and job.kind!="ready":_label.text="LIGHT THE FIRE TO BOIL IT" if job.kind=="boil" else "LIGHT THE FIRE TO COOK IT"
 	for index in _bubbles.size():
 		var bubble:=_bubbles[index];bubble.visible=_cooking_active and near
 		if not bubble.visible:continue
@@ -169,7 +170,7 @@ func begin_insertion(from: Vector3) -> void:
 func restore_job(data: Dictionary) -> void:
 	var kind:=str(data.get("kind",""));var item:=str(data.get("item",""))
 	var seconds: Variant=data.get("remaining",0)
-	if kind not in ["cook","filter","boil","ready"] or (kind=="cook" and not RULES.RECIPES.has(item)) or (kind=="filter" and item!="Clean Water Can") or (kind in ["boil","ready"] and item not in ["Boiled Water Tumbler","Clean Water Can"]):return
+	if kind not in ["cook","filter","boil","ready"] or (kind=="cook" and not RULES.RECIPES.has(item)) or (kind=="filter" and item!="Clean Water Can") or (kind=="boil" and item not in WATERS) or (kind=="ready" and item not in WATERS and not RULES.RECIPES.has(item)):return
 	if not (seconds is int or seconds is float) or not is_finite(float(seconds)):return
 	var duration:=5.0 if kind=="filter" else (8.0 if kind in ["boil","ready"] else float(RULES.RECIPES[item].seconds))
 	job={"kind":kind,"item":item,"remaining":clampf(float(seconds),0,duration),"duration":duration}

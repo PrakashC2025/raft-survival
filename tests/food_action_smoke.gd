@@ -103,7 +103,7 @@ func _run() -> void:
 	await shot("simmering-pan")
 	camera.global_position+=Vector3(40,0,0);job.call("_sync_visual")
 	check(not job._sizzle.playing,"Distant cooking stops its sound player")
-	job.call("advance",100.0)
+	job.call("advance",100.0);check(job.job.kind=="ready" and job._meal.visible,"The finished dish waits in the pan");service.call("take_boiled",fire)
 	check(job.job.is_empty() and int(inv.call("total","Cooked Potato"))==1 and not job._meal.visible,"Completion awards one dish and clears food visuals")
 	job.call("advance",100.0);check(int(inv.call("total","Cooked Potato"))==1,"Completion cannot duplicate food")
 	current_scene.get_node("OceanAmbience").call("stop_environment")

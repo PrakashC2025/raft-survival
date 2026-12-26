@@ -202,7 +202,7 @@ func _run() -> void:
 	check(started,"New survival recipe enters the existing station job; preview uses real touch/mouse GUI routing")
 	if not started:service.close_menu();current_scene.queue_free();await frames(15);quit(1);return
 	check(inv.call("total","Fish")==fish-1 and inv.call("total","Coconut")==coconut-1 and inv.call("total","Onion")==onion-1,"Cooking spends actual fish, coconut and onion exactly once")
-	var job:=fire.get_node("StationJob");job.call("advance",100.0);service.finish_station_job(job)
+	var job:=fire.get_node("StationJob");job.call("advance",100.0);service.finish_station_job(job);service.take_boiled(fire)
 	check(inv.call("has","Coconut Fish Stew",1) and not fire.burning,"Completed stew enters bag and turns off fire")
 	if preview:
 		var hud:=player.get_node("CanvasLayer/SurvivalHUD");hud.toggle_crafting();hud._craft_menu.select_item("Bonfire");await shot("craft")

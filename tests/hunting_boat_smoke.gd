@@ -156,7 +156,7 @@ func food_probe() -> void:
 	var fire: Node3D=load("res://scenes/cooking_setup.tscn").instantiate();current_scene.add_child(fire);fire.position=player.global_position+Vector3(0,-.7,-1.5);fire.set_process(false);fire.burning=true;fire.fuel=50
 	service.open_cooking(fire)
 	check(service.start_cooking("Cooked Meat"),"Hunted meat starts the ordinary fire cooking recipe")
-	var job:=fire.get_node("StationJob");job.set_process(false);job.advance(20);action.stop()
+	var job:=fire.get_node("StationJob");job.set_process(false);job.advance(20);action.stop();service.take_boiled(fire)
 	check(inv.has("Cooked Meat",1) and job.job.is_empty(),"The completed cooking job produces one safe cooked meat")
 	equip("Cooked Meat");root.get_node("Stats").health=70
 	check(service.use_item("Cooked Meat") and root.get_node("Stats").health==79,"Eating cooked meat restores health instead of draining it")

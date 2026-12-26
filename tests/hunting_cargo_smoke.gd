@@ -112,7 +112,7 @@ func meals_and_persistence() -> void:
 	player.global_position=raft.to_global(Vector3(0,1.1,1));player.is_swimming=false
 	var fire: Node3D=load("res://scenes/cooking_setup.tscn").instantiate();current_scene.add_child(fire);fire.global_position=player.global_position+Vector3(0,-.7,-1.5);fire.set_process(false);fire.burning=true;fire.fuel=100
 	service.open_cooking(fire);check(service.start_cooking("Cooked Meat"),"Prepared animal meat uses the real cooking-fire recipe")
-	var job:=fire.get_node("StationJob");job.set_process(false);job.advance(20);action.stop();await frames()
+	var job:=fire.get_node("StationJob");job.set_process(false);job.advance(20);action.stop();service.take_boiled(fire);await frames()
 	check(inv.total("Cooked Meat")==1,"The cooked carcass portion becomes safe cooked meat")
 	service.open_cooking(fire)
 	for unused in 120:

@@ -696,6 +696,9 @@ func _on_aim_pressed() -> void:
 	queue_redraw()
 
 var _more_open := false
+## In the hand for one purpose: beside them nothing about building is offered.
+const HAND_THINGS := ["Tumbler","Can","Water","Bandage","Medkit","Diving Tank","Life Vest","Cooking Foil","Banana Leaf","Battery"]
+var _plain := false
 func _sync_mode() -> void:
 	var p := _get_player()
 	var editing: bool = p != null and p.get("_editing") != null
@@ -752,8 +755,17 @@ func _sync_mode() -> void:
 		if away.driving!=null: can_blast=true;flying=true;fight=true;bow_equipped=false;can_reload=false;wheel=false;trigger2=false
 	var more := _more_left > 0.0 or bool(p.get("look_around")) if p != null else _more_left > 0.0
 	if more != _more_open: _more_open = more;_fight_state = []
+	# Only what belongs to the thing in his hand or the thing he looks at. The rest
+	# (moving a built piece, the build menu) waits behind the three dots.
+	var in_hand := str(p.get("active_item")) if p != null else ""
+	var plain: bool = in_hand in HAND_THINGS or preload("res://scripts/food_rules.gd").edible(in_hand)
+	var use_shown: bool = can_interact and use_caption not in ["GROWING","READY",""]
+	if mode == "normal" and not more:
+		if plain or use_shown or bow_equipped: can_edit = false
+		if plain: can_build = false
 	var fight_state := [flying,fight,wheel,trigger2,p.get_node("SuitPowers").chosen if can_blast else "",int(flying and p.get_node("ExoSuit").boosting)+int(flying and p.get_node("ExoSuit").sonic),p!=null and p.has_node("SurvivorMoves") and (p.get_node("SurvivorMoves").sitting or p.get_node("SurvivorMoves").seat_near()!=null),away!=null and away.driving!=null]
-	if not second_new and fight_state == _fight_state and can_reload == _btn_reload.visible and can_blast == _btn_blast.visible and mode == _mode and rope_busy == _rope_busy and swimming == _swimming \
+	var hand_new := plain != _plain;_plain = plain
+	if not second_new and not hand_new and fight_state == _fight_state and can_reload == _btn_reload.visible and can_blast == _btn_blast.visible and mode == _mode and rope_busy == _rope_busy and swimming == _swimming \
 			and can_edit == _can_edit and can_interact == _can_interact and can_climb == _can_climb and tree_climb == _tree_climb \
 			and moving == _moving and rope_equipped == _rope_equipped and bow_equipped == _bow_equipped and can_build == _can_build and use_caption == _use_caption and boating==_boating:
 		return
@@ -782,7 +794,7 @@ func _sync_mode() -> void:
 	_btn_jump.visible = normal and not boating
 	_btn_leave.visible = normal and boating and use_caption!="LEAVE BOAT"
 	_btn_run.visible = normal and (moving or flying) and not boating
-	_btn_sit.visible = normal and not _btn_run.visible and not fight and bool(fight_state[6])
+	_btn_sit.visible = normal and not _plain and not _btn_run.visible and not fight and bool(fight_state[6])
 	# The HAND button only appears when the center crosshair is actually over
 	# an interactable (debris / door / usable piece) — same logic as the E key.
 	_btn_use.visible = normal and can_interact and not (can_climb and not tree_climb) and use_caption not in ["GROWING","READY",""]
@@ -952,9 +964,9 @@ func _button_icon_kind(b: Button) -> String:
 		if _use_caption in ["OPEN","CLOSE"]:return "door"
 		if _use_caption in ["EAT","DRINK","TAKE WATER","COLLECT WATER","FILTER WATER","WATER"]:return "meal" if _use_caption=="EAT" else "water"
 		if _use_caption in ["PLANT","HARVEST","CLEAR"] or _use_caption.begins_with("COLLECT"):return "hand"
-		if _use_caption in ["COOK","COOKING","COOK / COLLECT"]:return "cook"
+		if _use_caption=="TAKE FOOD" or _use_caption.begins_with("COOK") or _use_caption.begins_with("BOILING"):return "cook"
 		if _use_caption.begins_with("LIGHT"):return "light"
-	if b == _btn_second:return "light" if _second_caption=="LIGHT FIRE" else "water"
+	if b == _btn_second:return "light" if _second_caption=="LIGHT FIRE" else ("meal" if _second_caption=="EAT" else "water")
 	if _use_caption=="PUT ON FIRE" and b == _btn_use:return "cook"
 	if b == _btn_build:
 		# The build toggle morphs with its mode: hammer = enter, X = exit/cancel.

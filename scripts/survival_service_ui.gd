@@ -23,7 +23,9 @@ var _popup_ages := PackedFloat32Array([2.0,2.0,2.0,2.0])
 var _popup_next := 0
 var _fire_status: Label
 var _fire_button: Button
-var _cook_category := "ALL"
+var _cook_category := "COOK NOW"
+var _water_card: Control
+var _nothing: Label
 var _cook_refresh := 0.0
 var _recipe_scroll: ScrollContainer
 var _recipe_touch := -1
@@ -136,20 +138,33 @@ func _filter_recipes(category: String) -> void:
 	if tabs!=null:
 		for index in tabs.get_tab_count():
 			if tabs.get_tab_title(index)==category and tabs.current_tab!=index:tabs.current_tab=index;break
-	for row in _rows:row.card.visible=category=="ALL" or RULES.category(row.dish)==category
+	_show_rows()
+## COOK NOW: only what the bag holds the food for; everything else has its own tab.
+func _in_bag(dish: String) -> bool:
+	for item in RULES.RECIPES[dish].ingredients:
+		if Inventory.carried(item)<int(RULES.RECIPES[dish].ingredients[item]):return false
+	return true
+func _show_rows() -> void:
+	var any:=false
+	for row in _rows:
+		row.card.visible=_cook_category=="ALL" or (_in_bag(row.dish) if _cook_category=="COOK NOW" else RULES.category(row.dish)==_cook_category)
+		any=any or row.card.visible
+	var wet:=Inventory.carried(service.boil_vessel())>0 if not service.boil_vessel().is_empty() else false
+	if is_instance_valid(_water_card):_water_card.visible=_cook_category=="ALL" or _cook_category=="COOK NOW" and wet
+	if is_instance_valid(_nothing):_nothing.visible=_cook_category=="COOK NOW" and not any and not wet
 func show_cooking() -> void:
 	_begin("CAMP KITCHEN","cook")
 	if not _cook_widgets.is_empty():
 		_rows=_cook_widgets.rows;_recipe_scroll=_cook_widgets.scroll
 		_boil_button=_cook_widgets.boil;_boil_hint=_cook_widgets.hint
 		_fire_status=_cook_widgets.status;_fire_button=_cook_widgets.fire
-		_filter_recipes("ALL");_refresh_cooking();return
-	_cook_category="ALL"
+		_filter_recipes("COOK NOW");_refresh_cooking();return
+	_cook_category="COOK NOW"
 	var fire_row:=HBoxContainer.new();fire_row.add_theme_constant_override("separation",10);_body.add_child(fire_row)
 	_fire_status=_note("",16,Color(.98,.74,.39));_fire_status.size_flags_horizontal=Control.SIZE_EXPAND_FILL;fire_row.add_child(_fire_status)
 	_fire_button=Button.new();_fire_button.custom_minimum_size=Vector2(126,44);_fire_button.pressed.connect(service.toggle_station_fire);fire_row.add_child(_fire_button)
 	var fuel:=Button.new();fuel.text="+ WOOD · 90s";fuel.custom_minimum_size=Vector2(130,44);fuel.pressed.connect(service.fuel_station);fire_row.add_child(fuel)
-	_body.add_child(_note("Cook what you catch and grow. Ingredients show HAVE / NEED. Fire stops when your meal is ready."))
+	_body.add_child(_note("Quicker: hold fish, meat or vegetables, look at the fire and tap COOK. When it is ready, tap TAKE FOOD."))
 	var categories:=TabBar.new();categories.name="RecipeCategories";categories.custom_minimum_size.y=42
 	categories.add_theme_font_size_override("font_size",15)
 	categories.add_theme_color_override("font_selected_color",Color(.97,.86,.63));categories.add_theme_color_override("font_unselected_color",Color(.64,.73,.69))
@@ -157,13 +172,14 @@ func show_cooking() -> void:
 		var tab:=_card_style(Color(.13,.24,.20) if selected else Color(.045,.08,.074),Color(.44,.49,.31) if selected else Color(.18,.26,.23),7)
 		tab.content_margin_left=16;tab.content_margin_right=16;tab.content_margin_top=10;tab.content_margin_bottom=10
 		categories.add_theme_stylebox_override("tab_selected" if selected else "tab_unselected",tab)
-	for category in ["ALL","GRILL","SOUPS & STEWS","FRUIT"]:categories.add_tab(category)
+	for category in ["COOK NOW","ALL","GRILL","SOUPS & STEWS","FRUIT"]:categories.add_tab(category)
 	categories.tab_changed.connect(func(index: int):_filter_recipes(categories.get_tab_title(index)));_body.add_child(categories)
 	var scroll:=ScrollContainer.new();scroll.name="RecipeScroll";scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;scroll.scroll_deadzone=10;_body.add_child(scroll)
 	_recipe_scroll=scroll
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	var list:=GridContainer.new();list.name="RecipeCards";list.columns=2 if get_viewport().get_visible_rect().size.x>=850 else 1;list.size_flags_horizontal=Control.SIZE_EXPAND_FILL;list.add_theme_constant_override("h_separation",12);list.add_theme_constant_override("v_separation",12);scroll.add_child(list)
-	var water_card:=PanelContainer.new();water_card.size_flags_horizontal=Control.SIZE_EXPAND_FILL;water_card.add_theme_stylebox_override("panel",_card_style(Color(.045,.12,.14),Color(.19,.35,.38)));list.add_child(water_card)
+	_nothing=_note("Nothing in your bag can be cooked yet. Catch a fish, or look under ALL.",18,Color(.97,.86,.63));_nothing.size_flags_horizontal=Control.SIZE_EXPAND_FILL;list.add_child(_nothing)
+	var water_card:=PanelContainer.new();_water_card=water_card;water_card.size_flags_horizontal=Control.SIZE_EXPAND_FILL;water_card.add_theme_stylebox_override("panel",_card_style(Color(.045,.12,.14),Color(.19,.35,.38)));list.add_child(water_card)
 	var water_body:=VBoxContainer.new();water_card.add_child(water_body)
 	var water_row:=HBoxContainer.new();water_body.add_child(water_row)
 	water_row.add_child(_recipe_art("Boiled Water Tumbler"))
@@ -188,11 +204,10 @@ func _build_cooking_recipes(list: GridContainer, rows: Array[Dictionary]) -> voi
 		var details:=VBoxContainer.new();details.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(details)
 		details.add_child(_note(dish,18,Color(.93,.94,.86)));details.add_child(_note("%s  •  %ds"%[RULES.category(dish),int(recipe.seconds)],13,Color(.87,.69,.40)))
 		details.add_child(_note("Food +%d   Water +%d   Health +%d"%[recipe.effects[0],recipe.effects[1],recipe.effects[2]]+("" if RULES.buff(dish).is_empty() else "   ·   "+RULES.buff_label(dish)),13,Color(.60,.82,.65)))
-		content.add_child(_note(RULES.method(dish)))
 		var ingredients:=RichTextLabel.new();ingredients.bbcode_enabled=true;ingredients.fit_content=true;ingredients.scroll_active=false;ingredients.add_theme_font_size_override("normal_font_size",14);ingredients.custom_minimum_size.y=24;content.add_child(ingredients)
 		var button:=Button.new();button.name="CookRecipe";button.text="COOK · %ds"%int(recipe.seconds);button.custom_minimum_size.y=48;button.pressed.connect(_cook_recipe.bind(dish));content.add_child(button)
 		button.disabled=true
-		card.visible=_cook_category=="ALL" or RULES.category(dish)==_cook_category
+		card.visible=false
 		var wrap_button:=Button.new();wrap_button.text="WRAP COOKED MEAL · 1 COOKING FOIL";wrap_button.custom_minimum_size.y=44;content.add_child(wrap_button)
 		wrap_button.pressed.connect(func():
 			if _recipe_dragging or Time.get_ticks_msec()<_recipe_suppress_until:return
@@ -200,7 +215,6 @@ func _build_cooking_recipes(list: GridContainer, rows: Array[Dictionary]) -> voi
 		var leaf_button := Button.new()
 		leaf_button.text = "SERVE ON BANANA LEAF · 1 LEAF + COOKED MEAL"
 		leaf_button.custom_minimum_size.y = 44
-		leaf_button.visible = not recipe.ingredients.has("Clean Water Can")
 		content.add_child(leaf_button)
 		leaf_button.pressed.connect(func():
 			if _recipe_dragging or Time.get_ticks_msec() < _recipe_suppress_until:return
@@ -212,6 +226,7 @@ func _build_cooking_recipes(list: GridContainer, rows: Array[Dictionary]) -> voi
 		if batch%2==0:
 			await get_tree().process_frame
 			if not is_inside_tree():return
+	_show_rows()
 	if _mode.is_empty():_overlay.hide();_overlay.position.x=0
 	cooking_prepared=true
 func _forward_recipe_swipes(control: Control) -> void:
@@ -247,6 +262,7 @@ func _cook_recipe(dish: String) -> void:
 func _boil_recipe() -> void:
 	if not _recipe_dragging and Time.get_ticks_msec()>=_recipe_suppress_until:service.start_boiling()
 func _refresh_cooking() -> void:
+	_show_rows()
 	if is_instance_valid(_fire_status) and is_instance_valid(service.station):
 		var seconds:=int(service.station.fuel)
 		_fire_status.text=("FIRE ON" if service.station.burning else "FIRE OFF")+"  •  FUEL %d:%02d"%[floori(seconds/60.0),seconds%60]
@@ -262,8 +278,13 @@ func _refresh_cooking_rows(rows: Array[Dictionary]) -> void:
 			text_value+="[color="+("#8dd49c" if have>=need else "#f28b7f")+"]"+item+"  %d / %d"%[have,need]+"[/color]   "
 		if row.ingredients.text!=text_value:row.ingredients.text=text_value
 		row.button.disabled=not service.can_cook(row.dish)
-		if row.has("leaf"):row.leaf.disabled = not Inventory.can_exchange({str(row.dish):1,"Banana Leaf":1},{"Leaf Plate "+str(row.dish):1})
-		if row.has("wrap"):row.wrap.disabled=not Inventory.can_exchange({str(row.dish):1,"Cooking Foil":1},{"Wrapped "+str(row.dish):1})
+		# Serving and wrapping are offered only with a cooked meal and the leaf or foil at hand.
+		if row.has("leaf"):
+			row.leaf.disabled = not Inventory.can_exchange({str(row.dish):1,"Banana Leaf":1},{"Leaf Plate "+str(row.dish):1})
+			row.leaf.visible = not row.leaf.disabled and Inventory.carried(row.dish)>0 and not RULES.RECIPES[row.dish].ingredients.has("Clean Water Can")
+		if row.has("wrap"):
+			row.wrap.disabled=not Inventory.can_exchange({str(row.dish):1,"Cooking Foil":1},{"Wrapped "+str(row.dish):1})
+			row.wrap.visible=not row.wrap.disabled and Inventory.carried(row.dish)>0
 func show_filter() -> void:
 	_begin("FILTER WATER CAN","filter")
 	var text_label:=Label.new();text_label.text="Insert one Dirty Water Can. Filtering takes 5 seconds.\nThe cleaned can returns to your bag; drink it or use it in cooking.";text_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;_body.add_child(text_label)

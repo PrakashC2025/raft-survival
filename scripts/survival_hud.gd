@@ -213,13 +213,35 @@ func _begin_trip_skip() -> void:
 	add_child(_trip_transition);queue_redraw()
 
 
+## Slots in use. The backpack shows them all the time; a refused pickup rings the alarm.
+func bag_used() -> int:
+	var used := 0
+	for index in Inventory.SLOT_COUNT: used += int(not Inventory.slot_empty(index))
+	return used
+const BAG_ALARM := 3.0
+var _bag_alarm := 0.0
+var _bag_rang := -9.0
+func bag_alarm() -> void:
+	var now := Time.get_ticks_msec()/1000.0
+	_bag_alarm = now+BAG_ALARM;queue_redraw()
+	if now-_bag_rang<1.2: return
+	_bag_rang = now
+	if OS.has_feature("mobile"): Input.vibrate_handheld(120,.6)
+	var actor := _get_player()
+	if actor!=null: actor.call("play_world_sfx",preload("res://audio/contact/cloth.wav"),-8.0)
+func bag_alarmed() -> bool: return Time.get_ticks_msec()/1000.0<_bag_alarm
+
 func _on_bag_full(amount: int) -> void:
+	if amount>0: bag_alarm()
 	if _box_hint<=Time.get_ticks_msec():
 		_box_hint=Time.get_ticks_msec()+90000;_show_toast("BAG FULL · BUILD A STORAGE BOX (BUILD > STORAGE) AND PUT ALL IN IT");return
 	_show_toast("BAG FULL" if amount >= 1 else "")
 
 
 func _show_toast(text: String, seconds: float=2.2) -> void:
+	if text.begins_with("BAG FULL"): bag_alarm()
+	# The red sign says a bare "BAG FULL" already.
+	if text=="BAG FULL": text = ""
 	_toast = text
 	_toast_until = Time.get_ticks_msec() / 1000.0 + seconds
 	queue_redraw()
@@ -490,6 +512,9 @@ func _process(delta: float) -> void:
 	_refresh_seconds = 0.0
 	_focus_label=_aimed_item_label()
 	_compute_layout()
+	if bag_alarmed() or _bag_alarm>0.0:
+		if not bag_alarmed(): _bag_alarm = 0.0
+		queue_redraw()
 	if _flash_active():
 		queue_redraw()  # re-draw the "SAVED ✓" chip while it is lit
 	var key := _build_cache_key()
@@ -1559,6 +1584,7 @@ func _draw() -> void:
 	if _toast != "" and _toast_rect.size.x > 0.0 and not gameplay_input_blocked():
 		_draw_toast()
 	if not _pickup_active.is_empty() and not gameplay_input_blocked():_draw_pickup()
+	if bag_alarmed() and not gameplay_input_blocked(): _draw_bag_alarm()
 	if _dragging and _drag_from >= 0:
 		_draw_drag_ghost()
 	if _paused:
@@ -1935,6 +1961,18 @@ func _draw_pickup() -> void:
 	_draw_text(item.to_upper(),rect.position+Vector2(62,25)*scale_factor,int(15*scale_factor),Color(1,1,1,fade))
 	_draw_text("COLLECTED  +%d"%int(_pickup_active.amount),rect.position+Vector2(62,47)*scale_factor,int(13*scale_factor),Color(0.6,0.95,0.72,fade))
 
+## Large and red in the middle of the view, for a pickup that did not fit.
+func _draw_bag_alarm() -> void:
+	var font := ThemeDB.fallback_font;var big := int(clampf(_vp.y*.042,20.0,40.0));var small := int(big*.58)
+	var head := "BAG FULL";var tail := "Open BAG and drop something, or use a storage box"
+	var wide := maxf(font.get_string_size(head,HORIZONTAL_ALIGNMENT_LEFT,-1,big).x,font.get_string_size(tail,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x)+big*1.6
+	var box := Rect2(Vector2((_vp.x-wide)*.5,_vp.y*.64),Vector2(wide,big+small+big*.95))
+	var beat := .75+.25*sin(Time.get_ticks_msec()*.012)
+	_draw_rounded(box,12,Color(.42,.03,.03,.90));_draw_rounded(box,12,Color(1,.32,.26,beat),false,2.5)
+	for row in [[head,big,box.position.y+big*1.15,Color(1,.93,.90)],[tail,small,box.position.y+big*1.35+small,Color(1,.80,.75)]]:
+		var at := Vector2(_vp.x*.5-font.get_string_size(row[0],HORIZONTAL_ALIGNMENT_LEFT,-1,row[1]).x*.5,row[2])
+		draw_string(font,at,row[0],HORIZONTAL_ALIGNMENT_LEFT,-1,row[1],row[3])
+
 func _draw_toast() -> void:
 	_draw_rounded(_toast_rect,12,Color(.025,.11,.16,.96))
 	_draw_rounded(_toast_rect,12,Color(.38,.78,.78,.65),false,1.0)
@@ -1979,9 +2017,16 @@ func _draw_bottom_bar() -> void:
 			Icons.backpack(self, _bag_rect.get_center() - Vector2(0, _slot * 0.08), _slot * 0.38, Color.WHITE)
 			var font := ThemeDB.fallback_font
 			var fs := int(clampf(_slot * 0.17, 9.0, 13.0))
-			var label := "BAG"
+			# How full it is, always: 30/30 in red says why nothing more goes in.
+			var used := bag_used();var room := Inventory.SLOT_COUNT-used
+			var tint := Color(.92,.88,.75) if room>3 else Color(1,.74,.25) if room>0 else Color(1,.36,.30)
+			if room<=3:
+				var beat := .55+.45*sin(Time.get_ticks_msec()*.012) if bag_alarmed() else .85
+				if room==0: _draw_rounded(_bag_rect,8,Color(.75,.06,.04,.30*beat))
+				_draw_rounded(_bag_rect.grow(2.0+(3.0*beat if bag_alarmed() else 0.0)),9,Color(tint,beat),false,3.0)
+			var label := "FULL" if room==0 else "BAG %d/%d"%[used,Inventory.SLOT_COUNT]
 			var tw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			draw_string(font, _bag_rect.get_center() + Vector2(-tw * 0.5, _slot * 0.38), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.92, 0.88, 0.75))
+			draw_string(font, _bag_rect.get_center() + Vector2(-tw * 0.5, _slot * 0.38), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tint)
 		_draw_hud_shortcut(_hud_craft_rect,"CRAFT",Color(.95,.85,.55))
 		_draw_hud_shortcut(_hud_map_rect,"MAP",Color(.65,.90,.98))
 		_draw_held_card()

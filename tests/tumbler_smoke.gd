@@ -77,7 +77,7 @@ func _run() -> void:
 	service.call("equip_owned","Boiled Water Tumbler");stats.call("load_state",{"health":70,"hunger":40,"thirst":10})
 	check(service.call("use_item","Boiled Water Tumbler") and stats.thirst==75 and stats.health==70,"Boiled water restores thirst without the raw-water penalty")
 	check(int(inv.call("total","Tumbler"))==1 and int(inv.call("total","Boiled Water Tumbler"))==0,"Drinking keeps the reusable empty tumbler")
-	var meal: Node3D=service.call("ensure_job",fire);fire.burning=true;fire.fuel=100;meal.call("restore_job",{"kind":"cook","item":"Cooked Potato","remaining":.1});meal.call("advance",1.0)
+	var meal: Node3D=service.call("ensure_job",fire);fire.burning=true;fire.fuel=100;meal.call("restore_job",{"kind":"cook","item":"Cooked Potato","remaining":.1});meal.call("advance",1.0);service.call("take_boiled",fire)
 	check(not fire.burning and int(inv.call("total","Cooked Potato"))==1,"Food completion also turns off its fire")
 	current_scene.get_node("OceanAmbience").call("stop_environment");current_scene.queue_free();await frames(20)
 	print("TUMBLER SMOKE: %d checks, %d failures"%[checks,failures]);quit(0 if failures==0 else 1)

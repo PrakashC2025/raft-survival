@@ -213,6 +213,7 @@ func _run() -> void:
 	var service:=player.get_node("SurvivalServices")
 	check(service.menu_open and service.start_cooking("Cooked Fish"), "Campfire opens recipes and starts selected fish cooking")
 	fire.get_node("StationJob").call("advance",12.1)
+	service.take_boiled(fire)
 	check(int(inv.call("total", "Cooked Fish")) == 1 and int(inv.call("total", "Fish")) == 1, "Cooking exchanges exactly one raw fish for a cooked meal")
 	var fire_state: Dictionary = fire.call("save_survival_state")
 	fire.fuel = 0

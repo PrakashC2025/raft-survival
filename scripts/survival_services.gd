@@ -301,23 +301,27 @@ func start_boiling() -> bool:
 ## The filled glass or can leaves his hand and stands on the fire, lit or not.
 func put_on_fire(target: Node3D,vessel: String="") -> bool:
 	if vessel.is_empty():vessel=str(player.active_item)
-	if _blocked() or busy() or not is_fire(target) or not BOILS.has(vessel):return false
+	var dish:=RULES.cooks_to(vessel)
+	if _blocked() or busy() or not is_fire(target) or not BOILS.has(vessel) and dish.is_empty():return false
 	var job:=ensure_job(target)
 	if not job.job.is_empty() or not Inventory.try_exchange({vessel:1},{}):return false
-	job.restore_job({"kind":"boil","item":BOILS[vessel],"remaining":8.0});focused_job=job;_job_label="BOILING WATER"
-	close_menu();player.call("play_action","fill",.9,target.global_position,vessel)
-	player.get_node("SurvivalAction").get("_label").text="PLACING WATER ON THE FIRE"
-	if not _station_ready(target):player.call("_hud_toast","THE WATER IS ON · NOW LIGHT THE FIRE",3.0)
+	if dish.is_empty():job.restore_job({"kind":"boil","item":BOILS[vessel],"remaining":8.0});_job_label="BOILING WATER"
+	else:job.restore_job({"kind":"cook","item":dish,"remaining":RULES.RECIPES[dish].seconds});_job_label=dish.to_upper()
+	focused_job=job;close_menu()
+	if dish.is_empty():player.call("play_action","fill",.9,target.global_position,vessel)
+	else:player.call("play_action","cook",1.4,target.global_position,dish)
+	player.get_node("SurvivalAction").get("_label").text="PLACING WATER ON THE FIRE" if dish.is_empty() else "PUTTING %s ON THE FIRE"%vessel.to_upper()
+	if not _station_ready(target):player.call("_hud_toast",("THE WATER IS ON" if dish.is_empty() else "THE FOOD IS ON")+" · NOW LIGHT THE FIRE",3.0)
 	player.call("_queue_save");return true
 ## Boiled, it waits on the fire until he takes it, and is then in his hand.
 func take_boiled(target: Node3D) -> bool:
 	var job:=target.get_node_or_null("StationJob")
 	if _blocked() or busy() or job==null or str(job.job.get("kind",""))!="ready":return false
 	var item:=str(job.job.item)
-	if not Inventory.try_exchange({},{item:1}):player.call("_hud_toast","BAG FULL · MAKE ROOM FOR THE WATER");return false
+	if not Inventory.try_exchange({},{item:1}):player.call("_hud_toast","BAG FULL · MAKE ROOM, THEN TAKE IT");return false
 	job.job.clear();job.call("_sync_visual");equip_owned(item)
 	player.call("play_action","grab",.7,target.global_position)
-	player.call("_hud_toast","CLEAN WATER IN YOUR HAND · DRINK");player.call("_queue_save");return true
+	player.call("_hud_toast","CLEAN WATER IN YOUR HAND · DRINK" if RULES.is_drink(item) else item.to_upper()+" IN YOUR HAND · EAT");player.call("_queue_save");return true
 func ensure_job(target: Node3D) -> Node3D:
 	var existing:=target.get_node_or_null("StationJob") as Node3D
 	if existing!=null:return existing
@@ -332,9 +336,10 @@ func finish_station_job(job: Node3D) -> void:
 	# Clear before inventory signals/save callbacks; completion can only award once.
 	job.job.clear();job.call("_sync_visual")
 	if heat_job and job.get_parent().has_method("extinguish"):job.get_parent().call("extinguish")
-	if boiled:
+	# Water and food alike wait on the fire until he takes them.
+	if heat_job:
 		job.restore_job({"kind":"ready","item":item,"remaining":0.0})
-		player.call("_hud_toast","THE WATER HAS BOILED · TAKE IT FROM THE FIRE",3.0)
+		player.call("_hud_toast","THE WATER HAS BOILED · TAKE IT FROM THE FIRE" if boiled else item.to_upper()+" IS READY · TAKE IT FROM THE FIRE",3.0)
 		player.call("play_world_sfx",preload("res://audio/action_ready.wav"),-13.0,job.global_position)
 		player.call("_queue_save");return
 	if Inventory.add(item,1)>0:drop_items([{"item":item,"count":1}],job.global_position+Vector3.UP*.35)

@@ -66,6 +66,14 @@ const RECIPES := {
 	"Coconut Fish Stew":{"ingredients":{"Fish":1,"Coconut":1,"Onion":1,"Clean Water Can":1},"seconds":22,"effects":[46,30,14]},
 	"Crab Tomato Broth":{"ingredients":{"Raw Crab":1,"Tomato":1,"Onion":1,"Clean Water Can":1},"seconds":20,"effects":[38,34,12]}
 }
+## What one piece of raw food becomes when it is simply put on a fire, or "".
+static var _alone := {}
+static func cooks_to(raw: String) -> String:
+	if _alone.is_empty():
+		for dish: String in RECIPES:
+			var need: Dictionary=RECIPES[dish].ingredients
+			if need.size()==1 and int(need.values()[0])==1 and not _alone.has(need.keys()[0]):_alone[need.keys()[0]]=dish
+	return str(_alone.get(raw,""))
 static func category(dish: String) -> String:
 	if dish in ["Banana Mash","Tropical Fruit Stew","Papaya Banana Mash","Strawberry Compote"]:return "FRUIT"
 	return "SOUPS & STEWS" if RECIPES[dish].ingredients.has("Clean Water Can") else "GRILL"
