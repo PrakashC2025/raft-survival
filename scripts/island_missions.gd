@@ -27,6 +27,11 @@ const ISLANDS := {
 	"Volcano Isle":["drill","race","samples"], "Winter Isle":["relay","beacon","cable"],
 	"Spring Isle":["samples","crate","squad"], "Temple Isle":["cable","relay","drill"],
 }
+const SIGNALS := [                    # one for every island: her voice for the hint
+	"I see a signal at Home Isle.","I see a signal at Reef Isle.","I see a signal at Driftwood Cay.","I see a signal at Far Cove.",       ## voice: NOVA
+	"I see a signal at Volcano Isle.","I see a signal at Winter Isle.","I see a signal at Spring Isle.","I see a signal at Temple Isle.", ## voice: NOVA
+]
+const GOOD_WORK := "Good work."                                                                          ## voice: NOVA
 const REST_HOURS := 24.0        # one game day
 const RETRY_HOURS := 1.5        # about a minute after a failure
 const STAY_LIMIT := 1200.0      # seconds: one game day of 20 minutes
@@ -629,7 +634,7 @@ func complete() -> void:
 	_give(loot,site)
 	hint = _pick_next(name)
 	_mark_hint()
-	if not hint.is_empty(): _say("Good work. I see a signal at %s."%hint)
+	if not hint.is_empty(): _say(GOOD_WORK+" I see a signal at %s."%hint)
 	_clear()
 	player.call("_queue_save")
 

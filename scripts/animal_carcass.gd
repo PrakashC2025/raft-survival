@@ -2,7 +2,6 @@ extends "res://scripts/storage_box.gd"
 ## One persistent hunted body owns its meat until preparation succeeds.
 var species:="Boar"
 var carried:=false
-var floating:=false
 var visual: Node3D
 var _sea: Node3D
 var _clock:=0.0

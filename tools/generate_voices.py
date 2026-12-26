@@ -73,6 +73,14 @@ def lines():
         if name == "island_missions.gd":
             for m in re.finditer(r'\b_say\(\s*' + STR + r'([^\n]{0,4})', code): add("NOVA", m[1], m[2])
             for m in re.finditer(r'"offer"\s*:\s*' + STR, code): add("NOVA", m[1])
+        # What she knows about the thing in the hand: the panel shows it, she reads it out.
+        if name == "wild_fruits.gd":
+            for m in re.finditer(r'"(?:clue|fact)"\s*:\s*' + STR, code): add("NOVA", m[1])
+        if name == "nova_lens.gd":
+            for m in re.finditer(r'\t"[^"]+":\["[^"]*","[^"]*","[^"]*",' + STR, code): add("NOVA", m[1])
+        if name == "item_guide.gd":
+            block = code[code.index("const PURPOSES"):]
+            for m in re.finditer(r'"[^"\n]+"\s*:\s*' + STR, block[:block.index("}")]): add("NOVA", m[1])
         # Marked by hand: a line that ends in  ## voice: WHO  has all its long texts spoken.
         for row in code.splitlines():
             m = re.search(r'## voice: ([A-Z ]+)$', row)

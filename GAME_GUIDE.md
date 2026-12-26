@@ -2185,6 +2185,14 @@ Machine labels are small (font 20, pixel size 0.0028) and sit just above the mac
 - **Settings > Bosses** is a test page that calls any boss on the island the survivor stands on.
 - **Boss bodies.** All six bosses use their own baked model (`models/armoury/boss_*`). Stonekeeper's blade uses the `blade` instance parameter of `titan_machine.gdshader`.
 
+## NOVA's voice and floating things (after 1.3.9)
+
+- **A line never shows without its voice.** `voice_box.gd` loads clips on a thread of its own. It used the engine's loader before, waited 2 s for it, and dropped the voice when an island kept that loader busy. Now the text waits for the voice (12 s at most) and stays until the voice ends.
+- **Lines made at run time are spoken whole:** `parts()` cuts a text into sentences and plays every clip it finds, longest first. A new wish of a boss or fleet needs its sentence in `WISHES` (`robot_director.gd`) or `SAID` (`robot_war.gd`). ASK NOVA reads out what it shows about a thing; numbers stay text.
+- **Answers go first.** `say(..., answer = true)` puts an answer before waiting story lines and also speaks in a boss fight. Two silences end a conversation with a spoken line. She stops listening while a story line plays.
+- After any new line run `tools/generate_voices.py`, then `--import`. Test: `tests/nova_voice_smoke.gd`.
+- **Everything afloat can be collected** (`scripts/floating_things.gd`): salvage, dropped things, hunted animals, loot bags, cargo cases, bottles, logs and memory chips. The rope gun marks, hooks and brings all of them; a swimmer within 3 m takes them with USE (cargo and bottles keep their own action). With a full bag the rest stays on the water. Things on a deck or beach are not fished. A new floating kind needs its group in `GROUPS` and a branch in `take()`. Test: `tests/floating_smoke.gd`.
+
 ## Twelve graphics rules (1.3.3)
 
 The owner's rules for every surface, old or new. New shaders include `shaders/surface_kit.gdshaderinc` (`relief`, `rim_light`, `caustic_web`, `night_glow`) so they follow them by default. Cost comes first: nothing here may stall a 4 GB phone, so several rules use a cheaper stand-in.

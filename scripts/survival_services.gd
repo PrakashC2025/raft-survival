@@ -312,6 +312,9 @@ func drop_items(items: Array,at: Vector3,species: String="") -> Node3D:
 		# In the air it falls, under water it rises: nothing jumps to its place.
 		if at.y<level-.3 or (ground.is_empty() and at.y>level+.4):bag.let_go(Vector3.ZERO)
 		if player.restoration_complete:bag.bleed()
+	else:
+		var below:=player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*.5,Vector3(at.x,level-.3,at.z),1))
+		bag.floating=below.is_empty() and at.y<level+1.5;bag.set_process(bag.floating)
 	_drops.append(bag)
 	return bag
 func on_death() -> void:

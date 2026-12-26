@@ -1475,8 +1475,13 @@ func _try_step_up() -> void:
 	global_position.y += rise
 	velocity.y = 0.0
 const FIRES := ["Bow","Spear","Salvage Pistol","Scrap Rifle","Arc Cannon","Power Sword","Harpoon Gun","Net Gun","Exo Suit"]
+const FLOATING := preload("res://scripts/floating_things.gd")
 func near_debris() -> Node3D:
 	if build_mode or is_instance_valid(boat_vehicle):return null
+	# In the water a hunted body, a bag or a log goes straight into the bag.
+	if is_swimming:
+		var body:=FLOATING.near(self,NEARBY_PICKUP_RANGE)
+		if body!=null:return body
 	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE and aim_collider.is_in_group("debris"):return aim_collider
 	# What the hand points at goes first; only free hands reach for the rest.
 	if not is_swimming and aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE and _usable_with(aim_collider,active_item):return null
@@ -1485,6 +1490,7 @@ func near_debris() -> Node3D:
 		if not piece is Node3D or piece.is_queued_for_deletion() or piece.get("collected")==true:continue
 		var apart:=global_position.distance_to(piece.global_position)
 		if apart<least:least=apart;best=piece
+	if best==null:best=FLOATING.near(self,NEARBY_PICKUP_RANGE)
 	return best
 
 func _handle_pickup() -> void:
@@ -1503,6 +1509,7 @@ func _handle_pickup() -> void:
 	if bottle_target!=null:get_node("TreasureHunt").start_open(bottle_target);return
 	if get_node("StoryMissions").aimed_prop()!=null:get_node("StoryMissions").use_prop();return
 	if is_instance_valid(boat_vehicle):_handle_boat_interaction();return
+	if is_swimming and near_debris()!=null:_collect_debris(near_debris());return
 	var bitten_deck:=get_node("RaftDefense").aimed_repair() as Node3D
 	if bitten_deck!=null:get_node("RaftDefense").start_repair(bitten_deck);return
 	if aim_valid and is_instance_valid(aim_collider) and aim_distance<=PICKUP_RANGE and aim_collider.is_in_group("animal_carcass"):
@@ -2032,6 +2039,8 @@ func _find_fitting_seed(planter: Planter) -> String:
 func _collect_debris(debris: Node3D) -> void:
 	if debris == null or not is_instance_valid(debris) or debris.get("collected") == true:
 		return
+	if not debris.is_in_group("debris"):
+		FLOATING.take(self,debris);return
 	var item_name: String = str(debris.get("item_name"))
 	if item_name.is_empty() or item_name == "null":
 		return
@@ -3124,7 +3133,7 @@ func interaction_caption() -> String:
 	if unlit_fire()!=null:return "LIGHT FIRE"
 	if is_swimming or active_item not in FIRES:
 		var close_by:=near_debris()
-		if close_by!=null:return "COLLECT "+str(close_by.get("item_name")).to_upper()
+		if close_by!=null:return "COLLECT "+FLOATING.label(close_by).to_upper()
 	if _climber.active or not _climber.in_reach().is_empty():return _climber.caption()
 	var side_caption:=str(get_node("IslandMissions").caption())
 	if not side_caption.is_empty():return side_caption

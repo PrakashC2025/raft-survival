@@ -217,9 +217,15 @@ func advance_recovery(delta: float) -> void:
 		return
 	pending.age = float(pending.age)+maxf(0.0,delta)
 	if float(pending.age)<DURATION:return
+	receive()
+
+## The case is here, by hand or on the rope: its goods go into the bag.
+func receive() -> bool:
+	if not is_instance_valid(cache) or not cache.available:return false
 	var kind: int = cache.cargo_kind
 	# The same all-or-nothing transaction is checked again at the contact frame.
-	if not Inventory.try_exchange({},REWARDS[kind]):cancel();player.call("_hud_toast","BAG FULL · CARGO KEPT");return
+	if not Inventory.try_exchange({},REWARDS[kind]):
+		cancel();player.call("_hud_toast","BAG FULL · CARGO KEPT · MAKE ROOM FOR "+manifest(kind),4.5);return false
 	cache.available = false
 	cache.collision_layer = 0
 	cache.hide()
@@ -237,6 +243,7 @@ func advance_recovery(delta: float) -> void:
 	player.get_node("SurvivalProgression").record("salvage_cache")
 	if first_chart:player.get_node("CanvasLayer/SurvivalHUD").reveal_chart()
 	player.call("_queue_save")
+	return true
 
 func journal_caption() -> String:
 	return "RECOVERY LOG %d/4 · %d CARGO RECOVERED"%[catalog.size(),recovered]

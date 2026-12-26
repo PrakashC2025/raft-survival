@@ -154,9 +154,13 @@ func _shape_up() -> void:
 ## Lies on the ground under both ends.
 var _deck: Node3D                    # the raft it lies on, and where on it
 var _on_deck := Transform3D.IDENTITY
+var _afloat := false
 func _physics_process(_delta: float) -> void:
 	if carried: return
 	if is_instance_valid(_deck): global_transform = (_deck.global_transform*_on_deck).orthonormalized()
+	elif _afloat:
+		var sea := get_tree().get_first_node_in_group("ocean")
+		if sea!=null: global_position.y = float(sea.call("get_height",global_position))-radius*.3
 	else: set_physics_process(false)
 
 func settle(centre: Vector3, along: Vector3) -> void:
@@ -169,10 +173,11 @@ func _ride(from: Vector3) -> void:
 	while under!=null and not under.is_in_group("raft"): under = under.get_parent()
 	_deck = under as Node3D
 	if _deck!=null: _on_deck = _deck.global_transform.affine_inverse()*global_transform
-	set_physics_process(_deck!=null)
+	set_physics_process(_deck!=null or _afloat)
 
 func _settle(centre: Vector3, along: Vector3) -> void:
 	var flat := Vector3(along.x,0,along.z).normalized()
+	_afloat = false
 	var ends: Array[Vector3] = []
 	for side in [1.0,-1.0]:
 		var at: Vector3 = centre+flat*length*.42*float(side)
@@ -189,7 +194,7 @@ func _settle(centre: Vector3, along: Vector3) -> void:
 	if sea==null: return
 	var level := float(sea.call("get_height",global_position))-radius*.3
 	if global_position.y>=level: return
-	global_position.y = level
+	global_position.y = level;_afloat = true
 	var effects := _effects()
 	if effects!=null: effects.surfaces.splash(global_position,Vector3.DOWN*6.0,.45)
 

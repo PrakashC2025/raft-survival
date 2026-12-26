@@ -165,6 +165,11 @@ func advance_open(delta: float) -> void:
 		return
 	pending.age = float(pending.age)+maxf(0.0,delta)
 	if float(pending.age)<OPEN_SECONDS:return
+	receive()
+
+## The bottle is in the hand, by reach or by rope: the note comes out.
+func receive() -> bool:
+	if not is_instance_valid(bottle) or not bottle.available:return false
 	pending.clear()
 	player.get_node("SurvivalAction").stop()
 	_discard_bottle()
@@ -173,6 +178,7 @@ func advance_open(delta: float) -> void:
 		player.call("_hud_toast","THE NOTE IS TOO WATER-STAINED TO READ",3.5)
 	serial += 1
 	player.call("_queue_save")
+	return true
 
 func _discard_bottle() -> void:
 	if not is_instance_valid(bottle):bottle = null;return

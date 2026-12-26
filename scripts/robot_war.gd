@@ -66,6 +66,7 @@ func spot() -> Vector3:
 func near() -> bool:
 	var isle := island()
 	return isle!=null and army.body_point().distance_to(isle.global_position)<float(isle.get_meta("arrival_radius",20.0))+30.0
+const SAID := ["Their fleet is close. Not yet.","Build one robot of your own.","Bring a gun or the exo suit.","Heal first."] ## voice: NOVA
 func lacks() -> PackedStringArray:
 	var out: PackedStringArray = []
 	if army.robots.is_empty(): out.append("BUILD ONE ROBOT OF YOUR OWN (CRAFT)")
@@ -181,7 +182,7 @@ func _process(delta: float) -> void:
 	if army.director().titan()!=null: return
 	var short := lacks()
 	if not short.is_empty():
-		if _told<=0.0: _told = 20.0;army.hud().say("NOVA","Their fleet is close. Not yet. "+_sentence(", ".join(short))+".")
+		if _told<=0.0: _told = 20.0;army.hud().say("NOVA","Their fleet is close. Not yet. "+preload("res://scripts/robot_director.gd").wishes(PackedStringArray(Array(short).map(func(wish: String) -> String: return wish.trim_suffix(" (CRAFT)")))))
 		return
 	_wait -= step
 	if _wait<=0.0:

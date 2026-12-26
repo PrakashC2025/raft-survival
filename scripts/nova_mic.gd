@@ -37,11 +37,12 @@ func _usable() -> bool:
 	var director := player.get_node_or_null("RobotDirector");var overlay := player.get_node_or_null("CanvasLayer/SurvivalHUD")
 	return director!=null and is_instance_valid(director.nova()) and Stats.health>0.0 and not player.build_mode and overlay!=null and not bool(overlay.call("gameplay_input_blocked"))
 
+func _speak(line: String) -> void: _hud().say("NOVA",line,0.0,true)
 func begin() -> void:
 	if not ears.allowed(): _asked = true;OS.request_permission("android.permission.RECORD_AUDIO");return
 	on = true;_silences = 0;words = "";note = "";_alone = 0.0
 	if ears.loaded: _open()
-	else: _hud().say("NOVA",TALK.WAKING);ears.prepare()
+	else: _speak(TALK.WAKING);ears.prepare()
 
 func end() -> void:
 	on = false;_wait_voice = false;words = "";_words_left = 0.0
@@ -57,25 +58,25 @@ func _open() -> void:
 
 func _failed(why: String) -> void:
 	end()
-	if why=="mic": _hud().say("NOVA",TALK.NO_MIC)
-	else: player.call("_hud_toast","VOICE TALK IS NOT AVAILABLE ON THIS DEVICE",3.0)
+	if why=="mic": _speak(TALK.NO_MIC)
+	else: _speak(TALK.NO_EARS)
 
 func answer(text: String) -> void:
 	_hush(0.0)
 	if not on: return
 	if text.is_empty():
 		_silences += 1
-		# Nothing said the first time: she asks once. After an answer, silence just ends it.
-		if _silences==1 and talk.said.is_empty(): _hud().say("NOVA",TALK.DEAF);_wait_voice = true
-		else: end()
+		# Nothing heard: she says so aloud, and before she stops listening she says that too.
+		if _silences==1: _speak(TALK.DEAF);_wait_voice = true
+		else: _speak(TALK.LATER);end()
 		return
 	words = text;_words_left = 5.0;_silences = 0
 	var director := player.get_node("RobotDirector")
 	if director.fighting() and director.robots().any(func(foe: Node3D) -> bool: return foe.global_position.distance_to(player.global_position)<30.0):
-		_hud().say("NOVA",TALK.FIGHTING);end();return
+		_speak(TALK.FIGHTING);end();return
 	var told := talk.reply(text,player,ears.guess)
 	note = str(told.note);_note_left = 4.0+note.length()*.07
-	for line in told.lines: _hud().say("NOVA",str(line))
+	for line in told.lines: _speak(str(line))
 	if not str(told.follow).is_empty(): player.get_node("CanvasLayer/NovaPointer").follow(told.follow)
 	var nova: Node = director.nova()
 	if nova!=null and told.id in ["joke","praise","love","good","will_do","hello"]: nova.celebrate(1.6)
@@ -99,6 +100,8 @@ func _process(delta: float) -> void:
 	if on and not usable: end()
 	if on and _wait_voice and ears.loaded and not _hud().talking() and not _hud().voices.speaking():
 		_wait_voice = false;_hush(HUSH);ears.known = talk.phrases(player.get_node("SurvivalProgression"));ears.listen()
+	# A story line comes in between: she must not listen to herself.
+	if on and ears.listening and _hud().voices.speaking(): ears.stop();_hush(0.0);_wait_voice = true
 	_muse(delta,usable)
 	if button!=before or on or _note_left>-.3 or _words_left>-.3: queue_redraw()
 

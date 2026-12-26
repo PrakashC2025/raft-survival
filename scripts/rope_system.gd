@@ -3,6 +3,7 @@ class_name RopeSystem
 
 const ROPE_VISUAL := preload("res://scripts/rope_launcher_visual.gd")
 const CONTACT_AUDIO := preload("res://scripts/contact_audio.gd")
+const FLOATING := preload("res://scripts/floating_things.gd")
 const MARKER := preload("res://scripts/rope_marker.gd")
 ## Aim assist: how far off the crosshair a floating item may be and still be
 ## taken, on top of the item's own apparent size. Touch screens get more.
@@ -74,7 +75,7 @@ var _hook_travelled: float = 0.0
 var _state_timer: float = 0.0
 
 ## Every piece captured by the current throw (one hook can scoop several).
-var _hooked_debris: Array[RigidBody3D] = []
+var _hooked_debris: Array[Node3D] = []
 var _collected: bool = false
 var _is_charging: bool = false
 var _charge_distance: float = 0.0
@@ -84,8 +85,8 @@ var _return_requested := false
 var _contact_audio: Array[AudioStreamPlayer3D]=[]
 var _contact_audio_index:=0
 ## The marked item while aiming, and the one the flying hook is steering onto.
-var aim_target: RigidBody3D
-var _flight_target: RigidBody3D
+var aim_target: Node3D
+var _flight_target: Node3D
 var _aim_hit := false
 var _assist_clock := 0.0
 var _marker: Control
@@ -240,16 +241,15 @@ func _sight_ray() -> Dictionary:
 # ============================================================
 # AIM ASSIST
 # ============================================================
-func _target_point(debris: RigidBody3D) -> Vector3:
-	var shape := debris.get_node_or_null("CollisionShape3D") as CollisionShape3D
+func _target_point(debris: Node3D) -> Vector3:
+	var shape := FLOATING.shape_of(debris)
 	return shape.global_position if shape != null else debris.global_position
 
 func _catchable(debris: Node) -> bool:
-	return debris is RigidBody3D and is_instance_valid(debris) and not debris.is_queued_for_deletion() \
-		and debris.get("collected") != true and debris.get("is_hooked") != true
+	return is_instance_valid(debris) and FLOATING.loose(debris)
 
 ## The floating item nearest the crosshair, if one is inside the tolerance.
-func find_target() -> RigidBody3D:
+func find_target() -> Node3D:
 	if camera == null or player == null:
 		return null
 	var ray := _sight_ray()
@@ -258,11 +258,9 @@ func find_target() -> RigidBody3D:
 	var touch := player.has_method("_mobile_ui_active") and bool(player.call("_mobile_ui_active"))
 	var tolerance := deg_to_rad(ASSIST_TOUCH if touch else ASSIST_DESKTOP)
 	var hand := _hand_pos()
-	var best: RigidBody3D
+	var best: Node3D
 	var best_score := 1.0
-	for node in get_tree().get_nodes_in_group("debris"):
-		if not _catchable(node):
-			continue
+	for node in FLOATING.all(get_tree()):
 		var at := _target_point(node)
 		var to := at - from
 		var distance := to.length()
@@ -272,7 +270,7 @@ func find_target() -> RigidBody3D:
 		# The marked item keeps the mark unless another is clearly closer.
 		if node == aim_target:
 			score *= 0.75
-		if score < best_score and _line_clear(from, at):
+		if score < best_score and FLOATING.afloat(node) and _line_clear(from, at):
 			best = node
 			best_score = score
 	return best
@@ -293,9 +291,9 @@ func _line_clear(from: Vector3, to: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 ## Where a drifting item will be in `seconds`, riding the waves.
-func _lead(debris: RigidBody3D, seconds: float) -> Vector3:
+func _lead(debris: Node3D, seconds: float) -> Vector3:
 	var now := _target_point(debris)
-	var drift := debris.linear_velocity
+	var drift := (debris as RigidBody3D).linear_velocity if debris is RigidBody3D else Vector3.ZERO
 	drift.y = 0.0
 	var later := now + drift * seconds
 	later.y += _get_ocean_y(later) - _get_ocean_y(now)
@@ -627,7 +625,7 @@ func _handle_reeling(delta: float) -> void:
 	# the catch trails behind it in the water — pieces come in one by one).
 	var i := 0
 	while i < _hooked_debris.size():
-		var d: RigidBody3D = _hooked_debris[i]
+		var d: Node3D = _hooked_debris[i]
 		if is_instance_valid(d) and hand.distance_to(d.global_position) <= collection_radius:
 			_collect_one(d)
 			_hooked_debris.remove_at(i)
@@ -731,20 +729,14 @@ func _throw_hook() -> void:
 func _check_debris(previous: Vector3 = Vector3.INF) -> void:
 	if not _hooked_debris.is_empty(): return
 	var start := _hook_world_pos if previous == Vector3.INF else previous
-	var nearest: RigidBody3D
+	var nearest: Node3D
 	var nearest_contact := Vector3.ZERO
 	var nearest_distance := INF
-	for d in get_tree().get_nodes_in_group("debris"):
-		if not (d is RigidBody3D) or not is_instance_valid(d):
-			continue
-		if d.get("collected") == true:
-			continue
-		if d.get("is_hooked") == true:
-			continue
-		if _seen_catches.has(d.get_instance_id()) or d.is_queued_for_deletion():
+	for d in FLOATING.all(get_tree()):
+		if _seen_catches.has(d.get_instance_id()) or d.global_position.distance_squared_to(_hook_world_pos) > 64.0:
 			continue
 		var contact := _debris_contact(d, start, _hook_world_pos)
-		if contact != Vector3.INF and start.distance_squared_to(contact) < nearest_distance:
+		if contact != Vector3.INF and start.distance_squared_to(contact) < nearest_distance and FLOATING.afloat(d):
 			nearest = d
 			nearest_contact = contact
 			nearest_distance = start.distance_squared_to(contact)
@@ -752,9 +744,9 @@ func _check_debris(previous: Vector3 = Vector3.INF) -> void:
 		_hook_world_pos = nearest_contact
 		_hook_debris(nearest)
 
-func _debris_contact(debris: RigidBody3D, start: Vector3, end: Vector3) -> Vector3:
-	var shape := debris.get_node_or_null("CollisionShape3D") as CollisionShape3D
-	if shape != null and shape.shape is BoxShape3D and not shape.disabled:
+func _debris_contact(debris: Node3D, start: Vector3, end: Vector3) -> Vector3:
+	var shape := FLOATING.shape_of(debris)
+	if shape != null and shape.shape is BoxShape3D:
 		var inverse := shape.global_transform.affine_inverse()
 		var a := inverse * start
 		var b := inverse * end
@@ -774,14 +766,14 @@ func _debris_contact(debris: RigidBody3D, start: Vector3, end: Vector3) -> Vecto
 				if low > high: return Vector3.INF
 		return start.lerp(end,low)
 	# Small test/custom pickups without a box still require real head contact.
-	var closest := Geometry3D.get_closest_point_to_segment(debris.global_position,start,end)
-	return closest if closest.distance_to(debris.global_position) <= debris_hook_radius else Vector3.INF
+	var middle := _target_point(debris)
+	var round_it := debris_hook_radius+((shape.shape as SphereShape3D).radius*.5 if shape != null and shape.shape is SphereShape3D else 0.0)
+	var closest := Geometry3D.get_closest_point_to_segment(middle,start,end)
+	return closest if closest.distance_to(middle) <= round_it else Vector3.INF
 
 
-func _hook_debris(debris: RigidBody3D) -> void:
-	debris.set("is_hooked", true)
-	debris.freeze = true
-	debris.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+func _hook_debris(debris: Node3D) -> void:
+	_hold(debris,true)
 	_hooked_debris.append(debris)
 	_catch_offset = debris.global_position - _hook_world_pos
 	_seen_catches[debris.get_instance_id()] = true
@@ -797,7 +789,7 @@ func _enter_hooked() -> void:
 func _place_captured_chain(delta: float = 0.0) -> void:
 	var n: int = _hooked_debris.size()
 	for i in n:
-		var d: RigidBody3D = _hooked_debris[i]
+		var d: Node3D = _hooked_debris[i]
 		if not is_instance_valid(d):
 			continue
 		var fb: float = 0.15
@@ -808,19 +800,37 @@ func _place_captured_chain(delta: float = 0.0) -> void:
 		var water_y := _get_ocean_y(pos) + fb
 		pos.y = maxf(pos.y,water_y) if _state == State.REELING else water_y
 		d.global_position = d.global_position.move_toward(pos,reel_speed * delta)
-		d.linear_velocity = Vector3.ZERO
-		d.angular_velocity = Vector3.ZERO
+		if d is RigidBody3D:
+			d.linear_velocity = Vector3.ZERO
+			d.angular_velocity = Vector3.ZERO
+
+
+## On the line a thing stops drifting and bobbing by itself; let go, it goes on.
+func _hold(d: Node3D, on: bool) -> void:
+	if d is RigidBody3D:
+		d.set("is_hooked", on)
+		d.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+		d.freeze = on
+	elif on:
+		d.set_meta("on_rope",[d.is_processing(),d.is_physics_processing()])
+		d.set_process(false);d.set_physics_process(false)
+	elif d.has_meta("on_rope"):
+		var was: Array = d.get_meta("on_rope");d.remove_meta("on_rope")
+		d.set_process(was[0]);d.set_physics_process(was[1])
 
 
 func _release_debris() -> void:
 	for d in _hooked_debris:
 		if is_instance_valid(d):
-			d.freeze = false
-			d.set("is_hooked", false)
+			_hold(d,false)
 	_hooked_debris.clear()
 
 
-func _collect_one(d: RigidBody3D) -> void:
+func _collect_one(d: Node3D) -> void:
+	if not d is RigidBody3D:
+		_hold(d,false)
+		if FLOATING.take(player,d): _collected = true
+		return
 	var item_name: String = str(d.get("item_name"))
 	if item_name.is_empty() or item_name == "null":
 		d.set("is_hooked", false)

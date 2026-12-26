@@ -247,6 +247,8 @@ const WAKING := "One moment. I am opening my ears."                             
 const NO_MIC := "I cannot hear you. Your phone must allow me to use the microphone."          ## voice: NOVA
 const MEANT := ["I did not catch all of that. Did you mean this?","The wind is loud. Did you ask me this?"] ## voice: NOVA
 const ONCE_MORE := "All right. Then say it once more, close to me."                          ## voice: NOVA
+const LATER := "I hear only the sea. Touch the microphone again when you want to talk. I am here."   ## voice: NOVA
+const NO_EARS := "My ears do not work on this phone. But I can still talk. Touch me and choose a question." ## voice: NOVA
 const FIGHTING := "Not now! Move! Watch the red light! We talk after this!"                   ## voice: NOVA
 ## The step of every chapter, said the way a friend says it.
 const NOW := {

@@ -193,7 +193,7 @@ func _run_story(delta: float) -> void:
 		var lacks := boss_lacks()
 		if not lacks.is_empty():
 			_story_wait = 14.0
-			if hud()!=null: hud().say("NOVA","Not yet. The Warden will crush you like this. "+", ".join(lacks).to_lower().capitalize()+".")
+			if hud()!=null: hud().say("NOVA","Not yet. The Warden will crush you like this. "+wishes(lacks))
 			return
 		if not player.get_node("SurvivalProgression").events.has("boss_supply"):
 			var supply := {"Ammo Clip":6,"Medkit":1,"Power Cell":1}
@@ -225,6 +225,10 @@ func titan() -> Node3D:
 		if not found.dying and not found.is_queued_for_deletion(): return found
 	return null
 
+## Each wish is a sentence of its own, so that NOVA has a voice for it.
+const WISHES := ["Something big is asleep here. Not yet.","Not yet. The Warden will crush you like this.","Bring a weapon.","Bring a rope for the hook.","Heal first.","Build the exo suit.","Put the exo suit on.","Bring a rifle.","Bring ammunition."] ## voice: NOVA
+static func wishes(lacks: PackedStringArray) -> String:
+	return " ".join(Array(lacks).map(func(wish: String) -> String: return wish.left(1)+wish.substr(1).to_lower()+"."))
 func titan_lacks() -> PackedStringArray:
 	var out: PackedStringArray = []
 	if not ["Spear","Bow","Axe","Salvage Pistol","Scrap Rifle","Power Sword","Arc Cannon"].any(func(item: String) -> bool: return Inventory.has(item,1)): out.append("BRING A WEAPON")
@@ -242,7 +246,7 @@ func _run_titan(kind: String, story: Node, delta: float) -> void:
 	var lacks := titan_lacks()
 	if not lacks.is_empty():
 		_story_wait = 14.0
-		if hud()!=null: hud().say("NOVA","Something big is asleep here. Not yet. "+", ".join(lacks).to_lower().capitalize()+".")
+		if hud()!=null: hud().say("NOVA","Something big is asleep here. Not yet. "+wishes(lacks))
 		return
 	var progress := player.get_node("SurvivalProgression")
 	var supply := {"Medkit":1,"Bandage":2,"Ammo Clip":3}

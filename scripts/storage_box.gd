@@ -5,6 +5,7 @@ var contents: Array = []
 @export var capacity := 20
 @export var loot_bag := false
 var locked := false
+var floating := false            # a lost bag on the water rides the waves
 var _lid_pivot: Node3D
 var _key: Node3D
 var _motion: Tween
@@ -67,6 +68,10 @@ func _make_bag() -> void:
 func interact_survival(actor: Node) -> void:
 	actor.get_node("SurvivalServices").call("open_storage",self)
 func interaction_caption() -> String: return "OPEN LOOT BAG" if loot_bag else ("UNLOCK STORAGE" if locked else "OPEN STORAGE")
+func _process(_delta: float) -> void:
+	if not loot_bag or not floating:set_process(false);return
+	var sea:=get_tree().get_first_node_in_group("ocean")
+	if sea!=null:global_position.y=float(sea.call("get_height",global_position))+.12
 func empty() -> bool:
 	for entry in contents:
 		if not entry.is_empty():return false

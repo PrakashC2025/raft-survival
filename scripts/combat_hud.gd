@@ -92,21 +92,27 @@ func downed(kind: String, loot: Dictionary) -> void:
 func warn(title: String, sub: String = "", seconds: float = 3.0) -> void:
 	_banner = title;_banner_sub = sub;_banner_left = seconds;_banner_time = seconds
 
-func say(who: String, text: String, seconds: float = 0.0) -> void:
-	if _lines.size()>9: return
-	# A spoken line lasts as long as its clip, which is loaded ahead of its turn.
-	var clip: String = voices.find(who,text) if voices.on() else ""
+## `answer`: she was asked. It goes before what still waits, and also in a boss fight.
+func say(who: String, text: String, seconds: float = 0.0, answer: bool = false) -> void:
+	if _lines.size()>9 and not answer: return
+	# A spoken line lasts as long as its clips, which are loaded ahead of its turn.
+	var clips: PackedStringArray = voices.parts(who,text) if voices.on() else PackedStringArray()
+	var clip: String = "" if clips.is_empty() else clips[0]
 	var read := 1.9+text.length()*.056
 	if not clip.is_empty():
 		voices.prepare(clip)
-		read = voices.length(clip)+.45 if clip==(who+"|"+text.strip_edges()).sha1_text().left(12) else maxf(read,voices.length(clip)+.45)
-	_lines.append({"who":who,"text":text,"time":maxf(seconds,read) if not clip.is_empty() else (seconds if seconds>0.0 else read),"clip":clip,"spoken":false})
+		read = voices.long(clips)+.45
+	var at := _lines.size()
+	if answer:
+		at = 0
+		while at<_lines.size() and (bool(_lines[at].spoken) or bool(_lines[at].answer)): at += 1
+	_lines.insert(at,{"answer":answer,"clips":clips,"who":who,"text":text,"time":maxf(seconds,read) if not clip.is_empty() else (seconds if seconds>0.0 else read),"clip":clip,"spoken":false})
 	if _lines.size()==1: _line_age = 0.0;_chirp()
 
 ## Speech starts with the first moment its line is really on the screen.
 func _speak_line() -> void:
 	if _lines[0].get("spoken",true): return
-	_lines[0].spoken = true;voices.speak(_lines[0].who,str(_lines[0].clip))
+	_lines[0].spoken = true;voices.speak_all(_lines[0].who,_lines[0].clips)
 func mouth(who: String) -> float: return voices.mouth_of(who)
 
 ## The machines about, looked up ten times a second, and whether each can be seen:
@@ -167,6 +173,7 @@ func _draw_over(foe: Node3D, camera: Camera3D, unit: float) -> void:
 		if big: _text(str(foe.spec().name) if giant else "THE WARDEN",spot-Vector2(0,high+6*unit),int(13*unit),Color(1,.95,.88,.95*bar.shown),.5)
 		return
 
+func _held() -> bool: return _quiet and not bool(_lines[0].answer)
 func talking() -> bool: return not _lines.is_empty()
 func _chirp() -> void:
 	if is_instance_valid(player): player.call("play_world_sfx",CONTACT.pick("radio_open"),-16.0)
@@ -199,10 +206,11 @@ func _process(delta: float) -> void:
 	var director := player.get_node_or_null("RobotDirector")
 	_watch(director,delta)
 	# The radio keeps quiet in a boss fight; what was not said yet comes after it.
-	if not _lines.is_empty() and not _quiet and (not _blocked() or player.get_node("Cinematics").busy() or (bool(_lines[0].get("spoken",false)) and voices.speaking() and not get_tree().paused)):
+	if not _lines.is_empty() and not _held() and (not _blocked() or player.get_node("Cinematics").busy() or (bool(_lines[0].get("spoken",false)) and voices.speaking() and not get_tree().paused)):
 		_speak_line()
-		_line_age += delta
-		if _line_age>float(_lines[0].time):
+		# The text comes with the voice, never before it, and never ends before it.
+		if not (voices.waiting() and _line_age>.05): _line_age += delta
+		if _line_age>float(_lines[0].time) and not (voices.speaking() and _line_age<float(_lines[0].time)+4.0):
 			_lines.pop_front();_line_age = 0.0
 			if not _lines.is_empty(): _chirp()
 	var suit := player.get_node_or_null("ExoSuit")
@@ -550,7 +558,7 @@ func _draw_feed(unit: float) -> void:
 		y += 38*unit
 
 func _draw_radio(unit: float) -> void:
-	if _lines.is_empty() or _quiet: return
+	if _lines.is_empty() or _held(): return
 	var line := _lines[0]
 	var tint: Color = VOICES.get(line.who,Color.WHITE)
 	var shown := smoothstep(0,.22,_line_age)*smoothstep(0,.25,float(line.time)-_line_age)
