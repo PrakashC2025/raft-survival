@@ -85,7 +85,7 @@ func use_item(item: String) -> bool:
 		return true
 	if item in ["Can","Tumbler"]:
 		var at:=ocean_point()
-		if not at.is_finite():player.call("_hud_toast","AIM AT REACHABLE OCEAN WATER");return false
+		if not at.is_finite():player.call("_hud_toast","GO TO THE EDGE OF THE RAFT OR THE SHORE TO FILL IT");return false
 		_start_action("fill",2.0,item)
 		player.call("play_action","fill",2.0,at)
 		return true
@@ -142,10 +142,38 @@ func advance_action(seconds: float) -> void:
 		var filled:="Ocean Water Tumbler" if vessel=="Tumbler" else "Dirty Water Can"
 		if Inventory.try_exchange({vessel:1},{filled:1}):
 			equip_owned(filled)
-			player.call("_hud_toast","OCEAN WATER · DRINK RAW OR BOIL AT A FIRE" if vessel=="Tumbler" else "DIRTY SEAWATER · FILTER BEFORE DRINKING")
+			player.call("_hud_toast","OCEAN WATER · DRINK RAW OR BOIL AT A FIRE" if vessel=="Tumbler" else "SEAWATER · BOIL AT A FIRE OR FILTER IT")
 	player.call("_queue_save")
 
+## Where the cup or can would dip: the water under the crosshair, or else open
+## water within arm's reach. In third person the camera stands metres behind, so
+## the crosshair alone hardly ever finds the sea.
 func ocean_point() -> Vector3:
+	var aimed:=_aimed_ocean()
+	return aimed if aimed.is_finite() else _ocean_beside()
+const DIP_REACH := [1.1,1.8,2.6]
+func _ocean_beside() -> Vector3:
+	var none:=Vector3(INF,INF,INF)
+	var ocean:=get_tree().get_first_node_in_group("ocean")
+	if ocean==null:return none
+	var space:=player.get_world_3d().direct_space_state
+	var chest:=player.global_position+Vector3.UP*.35
+	var ahead:=-(player.get_node("CamPivot/SpringArm3D/Camera3D") as Camera3D).global_basis.z;ahead.y=0
+	ahead=ahead.normalized() if ahead.length()>.01 else Vector3.FORWARD
+	for turn in [0.0,.6,-.6,1.3,-1.3,2.2,-2.2,PI]:
+		var way: Vector3=ahead.rotated(Vector3.UP,turn)
+		for reach in DIP_REACH:
+			var over:=chest+way*float(reach)
+			var level:=float(ocean.call("get_height",over))
+			if chest.y-level>2.6 or chest.y-level<-1.2:continue
+			over.y=maxf(chest.y,level+.1)
+			var out:=PhysicsRayQueryParameters3D.create(chest,over,1,[player.get_rid()])
+			if not space.intersect_ray(out).is_empty():break      # a wall is in the way
+			var at:=Vector3(over.x,level,over.z)
+			var down:=PhysicsRayQueryParameters3D.create(over,at+Vector3.DOWN*.06,1,[player.get_rid()])
+			if space.intersect_ray(down).is_empty():return at
+	return none
+func _aimed_ocean() -> Vector3:
 	var camera:=player.get_node("CamPivot/SpringArm3D/Camera3D") as Camera3D
 	var ocean:=get_tree().get_first_node_in_group("ocean")
 	if ocean==null:return Vector3(INF,INF,INF)
@@ -248,17 +276,27 @@ func start_filtering() -> bool:
 	close_menu();player.call("play_action","install",.8,target.global_position);player.call("_queue_save")
 	return true
 
+## Filled vessels that can stand on the fire, and what comes off it.
+const BOILS := {"Ocean Water Tumbler":"Boiled Water Tumbler","Dirty Water Can":"Clean Water Can"}
+func boil_vessel() -> String:
+	var held:=str(player.active_item)
+	if BOILS.has(held) and Inventory.has(held,1):return held
+	for item in BOILS:
+		if Inventory.has(item,1):return item
+	return ""
 func can_boil() -> bool:
-	if _blocked() or busy() or not _station_ready(station) or not Inventory.has("Ocean Water Tumbler",1):return false
+	if _blocked() or busy() or not _station_ready(station) or boil_vessel().is_empty():return false
 	var existing:=station.get_node_or_null("StationJob")
 	return existing==null or existing.job.is_empty()
 
 func start_boiling() -> bool:
-	if not can_boil() or not Inventory.try_exchange({"Ocean Water Tumbler":1},{}):return false
+	if not can_boil():return false
+	var vessel:=boil_vessel()
+	if not Inventory.try_exchange({vessel:1},{}):return false
 	var target:=station;var job:=ensure_job(target)
-	job.restore_job({"kind":"boil","item":"Boiled Water Tumbler","remaining":8.0});focused_job=job;_job_label="BOILING WATER"
-	close_menu();player.call("play_action","fill",.9,target.global_position,"Ocean Water Tumbler")
-	player.get_node("SurvivalAction").get("_label").text="PLACING TUMBLER"
+	job.restore_job({"kind":"boil","item":BOILS[vessel],"remaining":8.0});focused_job=job;_job_label="BOILING WATER"
+	close_menu();player.call("play_action","fill",.9,target.global_position,vessel)
+	player.get_node("SurvivalAction").get("_label").text="PLACING WATER ON THE FIRE"
 	player.call("_queue_save");return true
 func ensure_job(target: Node3D) -> Node3D:
 	var existing:=target.get_node_or_null("StationJob") as Node3D

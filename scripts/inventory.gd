@@ -52,9 +52,9 @@ const PLENTY := 9999
 var unlimited := bool(ProjectSettings.get_setting("game/testing/unlimited",false))
 var unlock_all := bool(ProjectSettings.get_setting("game/testing/unlock_all",false))
 var testing_gear := 0
-const TESTING_GEAR_REVISION := 1
+const TESTING_GEAR_REVISION := 2
 const TESTING_GEAR := {"Axe":1,"Pickaxe":1,"Spear":1,"Salvage Pistol":1,"Scrap Rifle":1,"Arc Cannon":1,"Exo Suit":1,"Power Sword":1,"Harpoon Gun":1,"Net Gun":1,
-	"Shovel":1,"Bow":1,"Fishing Rod":1,"Diving Tank":1,"Medkit":3,"Bandage":5,"Boiled Water Tumbler":1,"Cooked Fish":5}
+	"Shovel":1,"Bow":1,"Fishing Rod":1,"Diving Tank":1,"Medkit":3,"Bandage":5,"Boiled Water Tumbler":1,"Cooked Fish":5,"Tumbler":1,"Can":1}
 
 ## True for a supply that never runs out in the current testing set-up.
 func endless(item: String) -> bool: return unlimited and canonical_item(item) in SUPPLIES
@@ -182,8 +182,9 @@ func grant_testing_resources() -> void:
 		return
 	if unlock_all and testing_gear<TESTING_GEAR_REVISION:
 		# Every weapon and tool once per save, as far as the bag has room.
+		var gear: Array = TESTING_GEAR.keys() if testing_gear<1 else ["Tumbler","Can"]
 		testing_gear = TESTING_GEAR_REVISION
-		for item in TESTING_GEAR:
+		for item in gear:
 			if total(item)<1 and can_store(item,TESTING_GEAR[item]): add(item,TESTING_GEAR[item])
 	if unlimited: return     # supplies need no bag space at all
 	# Separate migration flag grants soil to existing saves without refilling wood etc.

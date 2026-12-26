@@ -1904,7 +1904,7 @@ func boat_consumption_active() -> bool:
 	return (_action!=null and _action.kind in ["eat","drink","bandage","board_boat","leave_boat"]) or get_node("OceanSalvage").busy()
 
 func can_use_item_in_boat() -> bool:
-	return Inventory.has(active_item,1) and (FOOD_RULES.edible(active_item) or active_item in ["Medkit","Bandage"])
+	return Inventory.has(active_item,1) and (FOOD_RULES.edible(active_item) or active_item in ["Medkit","Bandage"] or active_item in ["Can","Tumbler"])
 
 func _handle_boat_interaction() -> void:
 	if not is_instance_valid(boat_vehicle):return
@@ -3147,7 +3147,7 @@ func interaction_caption() -> String:
 	if get_node("TreasureHunt").aimed_bottle()!=null:return "OPEN BOTTLE"
 	if get_node("StoryMissions").aimed_prop()!=null:return get_node("StoryMissions").caption()
 	if is_instance_valid(boat_vehicle):
-		if can_use_item_in_boat():return "DRINK" if FOOD_RULES.is_drink(active_item) else ("EAT" if FOOD_RULES.edible(active_item) else "HEAL")
+		if can_use_item_in_boat():return "COLLECT WATER" if active_item in ["Can","Tumbler"] else "DRINK" if FOOD_RULES.is_drink(active_item) else ("EAT" if FOOD_RULES.edible(active_item) else "HEAL")
 		return "LEAVE BOAT"
 	if active_item in ["Harpoon Gun","Net Gun"]:return str(get_node("SeaWeapons").call("caption"))
 	if get_node("RaftDefense").aimed_repair()!=null:return "REPAIR RAFT"

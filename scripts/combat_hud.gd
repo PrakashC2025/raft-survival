@@ -164,6 +164,23 @@ static func _over(foe: Node3D) -> Vector3:
 	if foe.has_method("bar_at"): return foe.bar_at()
 	return foe.chest()+Vector3.UP*{"Skimmer":.62,"Stalker":.95}.get(foe.species,1.75)
 
+## An eye that fills: how sure a machine is that somebody is there.
+func _draw_doubt(senses: RefCounted, at: Vector2, unit: float) -> void:
+	var tint := HOT if senses.mind in ["sure","search"] else Color(1,.62,.18) if senses.mind=="check" else Color(1,.92,.45)
+	var round := 11.0*unit
+	draw_circle(at,round,Color(0,.03,.05,.55))
+	draw_arc(at,round,0,TAU,20,Color(1,1,1,.22),1.6*unit,true)
+	if senses.doubt>.02: draw_arc(at,round,-PI*.5,-PI*.5+TAU*senses.doubt,20,tint,3.0*unit,true)
+	var font := get_theme_default_font();var px := int(15*unit)
+	var sign := "!" if senses.mind=="sure" else "?" if senses.doubt>.1 else "–"
+	draw_string(font,at+Vector2(-font.get_string_size(sign,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x*.5,px*.36),sign,HORIZONTAL_ALIGNMENT_LEFT,-1,px,tint)
+	if senses.line_left<=0.0: return
+	px = int(13*unit)
+	var span := font.get_string_size(senses.line,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	var from := at+Vector2(-span*.5,-round-6*unit);var shown := minf(1.0,senses.line_left*2.5)
+	draw_string_outline(font,from,senses.line,HORIZONTAL_ALIGNMENT_LEFT,-1,px,int(4*unit),Color(0,0,0,.6*shown))
+	draw_string(font,from,senses.line,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(tint,shown))
+
 ## A thin bar over a machine's head; the bosses carry their name as well.
 func _draw_over(foe: Node3D, camera: Camera3D, unit: float) -> void:
 	for bar in _bars:
@@ -408,6 +425,10 @@ func _draw_robots(centre: Vector2, unit: float) -> void:
 		var spot := camera.unproject_position(at)
 		var behind := camera.is_position_behind(at)
 		var inside := not behind and Rect2(Vector2.ZERO,size).grow(-30*unit).has_point(spot)
+		var senses: RefCounted = robot.get("senses")
+		if senses!=null and not robot.watching and (senses.unaware() or senses.line_left>0.0):
+			if inside: _draw_doubt(senses,spot-Vector2(0,20*unit),unit)
+			if senses.unaware(): continue
 		if inside:
 			if robot.species=="Warden": continue
 			var alert: bool = robot.charging()

@@ -76,6 +76,7 @@ func spawn(kind: String, at: Vector3, home: Vector3 = Vector3.INF) -> Node3D:
 	robot.player = player
 	robot.director = self
 	robot.home = home if home.is_finite() else at
+	robot.on_guard = home.is_finite()
 	get_tree().current_scene.add_child(robot)
 	robot.global_position = at
 	robot.look_at(Vector3(player.global_position.x,at.y,player.global_position.z),Vector3.UP)

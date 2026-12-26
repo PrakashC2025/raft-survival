@@ -2,7 +2,12 @@
 
 Last updated: **2026-12-23**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
 
-## After version 1.4.0 (2026-12-26, not exported yet)
+## Version 1.4.1 (2026-12-26)
+
+**Sea water by cup and can.** `survival_services.gd ocean_point()` takes the water under the crosshair or, failing that, open water within 2.6 m of the survivor (`_ocean_beside()`), so COLLECT WATER shows at the raft's edge, on a shore, in a boat and in third person. A filled tumbler or can held to a burning fire boils at once (BOIL WATER, 8 s; `BOILS`): Ocean Water Tumbler → Boiled Water Tumbler, Dirty Water Can → Clean Water Can. The testing gear (revision 2) adds one empty tumbler and one can.
+
+**Machines that can lose him.** `robot_senses.gd` holds what a Skimmer or Stalker knows: `calm` (patrol), `doubt`, `check`, `sure`, `search`. Sight is a cone of 24 m blocked by anything solid; steps are heard to 8.5 m, running to 17 m, shots to 45 m; creeping with the stick half pushed, standing and sitting are silent. Sound alone never makes it sure. Out of sight for 3 s it searches the last place it saw or heard him (`last`), never his real place. Stalkers with a post (`on_guard`) start calm and return to it; raiders and the Warden come knowing. A hit on an unaware machine does 1.6 times the damage, and a machine that notices tells others within 22 m. `combat_hud.gd _draw_doubt()` shows a filling eye and its thought. Test: `stealth_smoke`.
+
 
 **NOVA listens and talks.** Once the microphone is on it stays on; a tap mutes it. It hides under the open map and stays while building. She stops when he speaks, joins a sentence that goes on after a pause (`nova_mic.gd` JOIN) and answers when it is whole (`nova_ears.gd` PAUSE/BREATH/GOES_ON). The language is found by itself: Tamil script or Tamil in Latin letters gets a Tamil answer, English an English one (`nova_tamil.gd`, `nova_talk.gd`). Tamil is recognised by the phone's own recogniser through `tools/nova_voice` (Android 13 or newer; it may use the maker's online service, so the sound of a sentence can leave the phone) and spoken by the phone's text-to-speech; without a Tamil voice the answer is only shown. The Java part cannot be run on a desktop and needs `template_nova.apk` rebuilt before an export. She does not say the same line twice in a row for a thing that goes on.
 

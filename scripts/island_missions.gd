@@ -808,7 +808,7 @@ func send_party() -> bool:
 		var at := find_spot(on,randi()%97,.9,18.0,player.global_position,18.0,28.0)
 		if at.is_finite():
 			var walker: Node3D = director().spawn("Stalker",at,at)
-			if walker!=null: walker.roam = 22.0
+			if walker!=null: walker.roam = 22.0;walker.senses.told(player.global_position)   # they come for him
 	_warn("SEARCH PARTY","FIGHT OR FIND COVER")
 	director().next_raid = maxf(director().next_raid,300.0)
 	stay = 0.0

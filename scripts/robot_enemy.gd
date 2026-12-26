@@ -20,6 +20,7 @@ var player: CharacterBody3D
 var director: Node
 var home := Vector3.ZERO        # islanders stay near this spot
 var roam := 9.0
+var on_guard := false           # stands on its post and has not noticed him
 ## When set, the machine never leaves this box (guards of a room).
 var cage := AABB()
 var accuracy := 1.0             # 1 = fair; the first scout shoots wide
@@ -27,6 +28,7 @@ var state := "approach"
 var dying := false
 var leaving := false
 var watching := false            # AEON's eye: follows and looks, fights only when hit
+var senses: RefCounted          # what it knows; the Warden always knows
 var _model: Node3D
 var _age := 0.0
 var _clock := 0.0
@@ -88,6 +90,9 @@ func _ready() -> void:
 	add_child(_model)
 	for part in _model.find_children("*","MeshInstance3D",true,false): _parts.append(part)
 	_glows = _parts
+	if species!="Warden":
+		senses = preload("res://scripts/robot_senses.gd").new()
+		senses.setup(self,on_guard and species=="Stalker")
 	_orbit = randf()*TAU
 	_orbit_way = 1.0 if randf()<.5 else -1.0
 	_rest = randf_range(1.6,2.8)
@@ -123,6 +128,10 @@ func take_hit(amount: float, at: Vector3, _source: Node = null) -> bool:
 	if dying or amount<=0.0 or not is_finite(amount): return false
 	var critical := at.distance_to(core_point())<=float(CRIT_REACH[species]) and at!=chest()
 	var where := "core" if critical else zone(at)
+	# Struck from hiding: it was not braced for that.
+	if senses!=null:
+		if senses.mind in ["calm","doubt"]: amount *= 1.6
+		if not watching: senses.notice()
 	amount *= float(ZONES[where])*(1.0+.4*MOON.eclipse)   # sunlight is their power
 	if where=="leg":
 		# Enough hits on the legs and a walker limps for the rest of the fight.
@@ -192,6 +201,7 @@ func _physics_process(delta: float) -> void:
 	_model.position = global_basis.orthonormalized().inverse()*_jolt*_flash*_flash
 	_slide(delta)
 	if stunned>0.0: _buckle(delta);return
+	if senses!=null and not watching: senses.step(delta)
 	match species:
 		"Skimmer": _fly(delta)
 		"Stalker": _stalk(delta)
@@ -207,17 +217,22 @@ func _face(target: Vector3, delta: float, rate: float) -> void:
 	if Vector2(to.x,to.z).length()<.05: return
 	rotation.y = lerp_angle(rotation.y,atan2(-to.x,-to.z),1.0-exp(-rate*delta))
 
+## Where it believes the survivor is: out of sight, the place it saw him last.
+func mark() -> Vector3:
+	if senses==null or watching or leaving or senses.seeing or not senses.last.is_finite(): return player.global_position
+	return senses.goal() if senses.unaware() else senses.last
 func target_point() -> Vector3:
-	return player.global_position+Vector3.UP*.25
+	return (senses.looks_at() if senses!=null and senses.unaware() and not watching else mark())+Vector3.UP*.25
 
 func _sees_player() -> bool:
 	if Stats.health<=0.0 or bool(player.get("is_swimming")) and player.global_position.y<_sea(player.global_position)-1.0: return false
-	var query := PhysicsRayQueryParameters3D.create(optic(),target_point(),1,[player.get_rid()])
+	var query := PhysicsRayQueryParameters3D.create(optic(),player.global_position+Vector3.UP*.25,1,[player.get_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 ## Shared rhythm: rest, charge with a warning, then a short burst.
 func _attack(delta: float) -> void:
 	if watching or (is_instance_valid(director) and director.scene_playing()): _clock = 0.0;return
+	if senses!=null and senses.unaware() and state not in ["charge","burst"]: _clock = 0.0;return
 	match state:
 		"charge":
 			if _clock>=float(spec().charge):
@@ -232,7 +247,7 @@ func _attack(delta: float) -> void:
 					_rest = randf_range(rest[0],rest[1])*(1.0+.6*MOON.eclipse)
 		_:
 			if _clock>=_rest and Stats.health>0.0 and global_position.distance_to(player.global_position)<32.0:
-				if _sees_player():
+				if _sees_player() and (senses==null or senses.seeing):
 					state = "charge";_clock = 0.0
 					player.call("play_world_sfx",CONTACT.pick("robot_charge"),-3.0 if species!="Warden" else 2.0,optic())
 				else: _clock = _rest-.4
@@ -274,7 +289,7 @@ func _fly(delta: float) -> void:
 		# A scout that only looks hangs almost still in front of him.
 		if watching: _orbit -= delta*.30*_orbit_way
 		var radius := (8.0 if watching else 10.5)+sin(_age*.6+_orbit)*(.6 if watching else 2.0)
-		goal = player.global_position+Vector3(cos(_orbit)*radius,3.6+sin(_age*.9)*.9,sin(_orbit)*radius)
+		goal = mark()+Vector3(cos(_orbit)*radius,3.6+sin(_age*.9)*.9,sin(_orbit)*radius)
 		goal.y = maxf(goal.y,_sea(goal)+2.4)
 	var to := goal-global_position
 	var cruise := float(spec().speed)*(1.0-.45*MOON.eclipse)*(2.2 if to.length()>20.0 else 1.0)
@@ -287,7 +302,7 @@ func _fly(delta: float) -> void:
 	var ray := PhysicsRayQueryParameters3D.create(global_position,global_position+velocity*.45,1,[player.get_rid()])
 	if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): velocity.y += delta*26.0
 	_glide(velocity*delta)
-	_face(player.global_position if not leaving else goal,delta,5.0)
+	_face(target_point() if not leaving else goal,delta,5.0)
 	var local := global_basis.orthonormalized().inverse()*velocity
 	var pitch := clampf(local.z*.045,-.35,.35)
 	if state!="move" and state!="approach": pitch -= clampf((global_position.y-player.global_position.y)*.05,0,.4)
@@ -305,19 +320,19 @@ func _ground(at: Vector3) -> float:
 	if hit.is_empty() or Vector3(hit.normal).y<.55: return -INF
 	return Vector3(hit.position).y
 
-func _walk_to(goal: Vector3, delta: float, stop: float) -> float:
+func _walk_to(goal: Vector3, delta: float, stop: float, pace: float = 1.0) -> float:
 	var to := goal-global_position
 	to.y = 0
 	var speed := 0.0
 	if to.length()>stop and state in ["move","approach"]:
-		var next := global_position+to.normalized()*float(spec().speed)*(1.0-.45*MOON.eclipse)*(1.0-.45*_leg_harm)*delta
+		var next := global_position+to.normalized()*float(spec().speed)*(1.0-.45*MOON.eclipse)*(1.0-.45*_leg_harm)*pace*delta
 		var ground := _ground(next)
 		var sea := _sea(next)
 		var chest_at := chest()
 		var ahead := PhysicsRayQueryParameters3D.create(chest_at,chest_at+to.normalized()*(float(spec().size.z)*.5+.55),1,[player.get_rid()])
 		var open := get_world_3d().direct_space_state.intersect_ray(ahead).is_empty()
 		if open and ground>-INF and ground>sea-.35 and absf(ground-global_position.y)<1.1 and Vector2(next.x-home.x,next.z-home.z).length()<=roam:
-			speed = float(spec().speed)
+			speed = float(spec().speed)*pace
 			velocity = to.normalized()*speed
 			global_position = Vector3(next.x,lerpf(global_position.y,ground,1.0-exp(-9.0*delta)),next.z)
 		else: _orbit += delta*1.6*_orbit_way
@@ -327,10 +342,12 @@ func _walk_to(goal: Vector3, delta: float, stop: float) -> float:
 
 func _stalk(delta: float) -> void:
 	_orbit += delta*.16*_orbit_way
-	var near := global_position.distance_to(player.global_position)
-	var goal := player.global_position+Vector3(cos(_orbit),0,sin(_orbit))*8.0 if near<38.0 else home
-	var speed := _walk_to(goal,delta,.8)
-	_face(player.global_position if near<38.0 else goal,delta,2.4)
+	var spot := mark()
+	var near := global_position.distance_to(spot)
+	var hunting: bool = senses.unaware()
+	var goal: Vector3 = senses.goal() if hunting else spot+Vector3(cos(_orbit),0,sin(_orbit))*8.0 if near<38.0 else home
+	var speed := _walk_to(goal,delta,.8,.45 if senses.mind=="calm" else .8 if hunting else 1.0)
+	_face(target_point() if hunting else spot if near<38.0 else goal,delta,2.4)
 	var body := _model.get_node("Body") as Node3D
 	body.position.y = 1.02+sin(_gait*2.0)*.025*signf(speed)+sin(_age*1.7)*.012
 	body.rotation.z = sin(_gait)*.03

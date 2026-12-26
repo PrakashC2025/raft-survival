@@ -168,9 +168,9 @@ func show_cooking() -> void:
 	var water_row:=HBoxContainer.new();water_body.add_child(water_row)
 	water_row.add_child(_recipe_art("Boiled Water Tumbler"))
 	var water_details:=VBoxContainer.new();water_details.size_flags_horizontal=Control.SIZE_EXPAND_FILL;water_row.add_child(water_details)
-	water_details.add_child(_note("Boil drinking water",18,Color(.91,.95,.90)));water_details.add_child(_note("8 SECONDS  •  WATER +65"))
+	water_details.add_child(_note("Boil drinking water",18,Color(.91,.95,.90)));water_details.add_child(_note("8 SECONDS  •  CUP +65  •  CAN +100"))
 	_boil_hint=_note("");water_details.add_child(_boil_hint)
-	water_body.add_child(_note("Heat the filled metal tumbler; keep the cup after drinking."))
+	water_body.add_child(_note("Fill a tumbler or can at the sea, then boil it here. You keep the vessel."))
 	_boil_button=Button.new();_boil_button.text="BOIL WATER";_boil_button.custom_minimum_size.y=48;_boil_button.pressed.connect(_boil_recipe);water_body.add_child(_boil_button)
 	_forward_recipe_swipes(list)
 	_cook_body=_body
@@ -252,7 +252,7 @@ func _refresh_cooking() -> void:
 		_fire_status.text=("FIRE ON" if service.station.burning else "FIRE OFF")+"  •  FUEL %d:%02d"%[floori(seconds/60.0),seconds%60]
 		_fire_button.text="PUT OUT FIRE" if service.station.burning else "LIGHT FIRE"
 	if is_instance_valid(_boil_button):
-		_boil_button.disabled=not service.can_boil();_boil_hint.text="Ocean Water Tumbler  %d / 1"%Inventory.total("Ocean Water Tumbler")
+		_boil_button.disabled=not service.can_boil();_boil_hint.text=("READY: "+service.boil_vessel()) if not service.boil_vessel().is_empty() else "NEEDS A TUMBLER OR CAN FILLED FROM THE SEA"
 	_refresh_cooking_rows(_rows)
 func _refresh_cooking_rows(rows: Array[Dictionary]) -> void:
 	for row in rows:

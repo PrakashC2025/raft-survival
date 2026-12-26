@@ -115,7 +115,7 @@ func _sync_cooking(cooking: bool) -> void:
 	if cooking and _meal_item!=str(job.item):
 		var old:=_meal.get_node_or_null("SlicedMeal")
 		if old!=null:_meal.remove_child(old);old.queue_free()
-		var contents: Node3D=preload("res://scripts/survival_item_visual.gd").create("Ocean Water Tumbler") if job.kind=="boil" else preload("res://scripts/meal_visual.gd").create(str(job.item),.247,0,true)
+		var contents: Node3D=preload("res://scripts/survival_item_visual.gd").create("Ocean Water Tumbler" if str(job.item)=="Boiled Water Tumbler" else "Dirty Water Can") if job.kind=="boil" else preload("res://scripts/meal_visual.gd").create(str(job.item),.247,0,true)
 		_whole.clear()
 		if job.kind=="cook" and str(job.item)=="Cooked Fish":
 			# Fish is fried whole, lying on its side in the pan.
@@ -168,7 +168,7 @@ func begin_insertion(from: Vector3) -> void:
 func restore_job(data: Dictionary) -> void:
 	var kind:=str(data.get("kind",""));var item:=str(data.get("item",""))
 	var seconds: Variant=data.get("remaining",0)
-	if kind not in ["cook","filter","boil"] or (kind=="cook" and not RULES.RECIPES.has(item)) or (kind=="filter" and item!="Clean Water Can") or (kind=="boil" and item!="Boiled Water Tumbler"):return
+	if kind not in ["cook","filter","boil"] or (kind=="cook" and not RULES.RECIPES.has(item)) or (kind=="filter" and item!="Clean Water Can") or (kind=="boil" and item not in ["Boiled Water Tumbler","Clean Water Can"]):return
 	if not (seconds is int or seconds is float) or not is_finite(float(seconds)):return
 	var duration:=5.0 if kind=="filter" else (8.0 if kind=="boil" else float(RULES.RECIPES[item].seconds))
 	job={"kind":kind,"item":item,"remaining":clampf(float(seconds),0,duration),"duration":duration}

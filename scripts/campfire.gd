@@ -103,7 +103,10 @@ func interact_survival(player: Node) -> void:
 		player.get_node("FireActions").start("snuff_fire" if burning else "ignite_fire",self)
 		return
 	if burning and fuel>0 and item!="Wood":
-		player.get_node("SurvivalServices").call("open_cooking",self)
+		var services:=player.get_node("SurvivalServices")
+		services.call("open_cooking",self)
+		# Filled at the sea and held to the fire: straight onto it.
+		if services.BOILS.has(item):services.call("start_boiling")
 		return
 	if exposed_to_rain():
 		player.call("_hud_toast", "FIRE IS WET · BUILD A ROOF")
@@ -157,6 +160,7 @@ func interaction_caption() -> String:
 	var player:=get_tree().get_first_node_in_group("player")
 	if not burning or fuel<=0:return "LIGHT FIRE"
 	if player!=null and player.active_item=="Stone":return "PUT OUT FIRE"
+	if player!=null and player.get_node("SurvivalServices").BOILS.has(player.active_item):return "BOIL WATER"
 	return "ADD FIREWOOD" if player!=null and player.active_item=="Wood" else "COOK / FIRE"
 
 func restore_survival_state(data: Dictionary) -> void:
