@@ -8,16 +8,21 @@ signal heard(text: String)          # one finished sentence, "" for silence
 signal failed(why: String)          # "mic" or "model"
 const MODEL := "res://audio/ears/"
 const COPY := "user://ears/"
-const FILES := ["tokens.txt","decoder.onnx","joiner.onnx","encoder.onnx"]
+const FILES := ["tokens.txt","model.onnx"]
 const RATE := 16000
-const SETTLED := 1.0                 # seconds without a new word: the sentence is over
-const PATIENCE := 6.5                # seconds without any word
+const PAUSE := .65                   # seconds of quiet after words: the sentence is over
+const PATIENCE := 6.5                # seconds without any voice
+const GLANCE := .8                   # a look at the words so far, this often
+const CLEAR := 2.5                   # misfit per sound up to which a known phrase was meant
+const MAYBE := 4.0                   # ... up to which she asks "did you mean this?"
 const LONGEST := 13.0
 const REST := 100.0                  # seconds until the model leaves memory
 var listening := false
 var loaded := false
 var loading := false
 var loudness := 0.0
+var known := {}                      # how a phrase may sound -> the phrase; set before listen()
+var guess := ""                      # the phrase she thinks of when she is not sure
 var _mind: Variant = null
 var _thread: Thread
 var _lock := Mutex.new()
@@ -26,21 +31,21 @@ var _quit := false
 var _jobs: Array = []                # [samples, last], filled here, emptied by the thread
 var _words := ""                     # filled by the thread
 var _final := false
+var _hunch := ""
 var _load_state := 0                 # 1 ready, -1 failed
 var _capture: AudioEffectCapture
 var _mic: AudioStreamPlayer
 var _shown := ""
-var _still := 0.0
 var _long := 0.0
 var _idle := 0.0
 var _ending := 0.0
 var _turn := 0                       # a cancelled sentence never answers a later one
 
-static func possible() -> bool: return ClassDB.class_exists("NovaEars") and FileAccess.file_exists(MODEL+FILES[3])
+static func possible() -> bool: return ClassDB.class_exists("NovaEars") and FileAccess.file_exists(MODEL+FILES[1])
 
 static func library() -> String:
-	if OS.has_feature("android"): return "libsherpa-onnx-c-api.so"
-	return OS.get_environment("NOVA_EARS_LIB") if OS.has_environment("NOVA_EARS_LIB") else "libsherpa-onnx-c-api.so"
+	if OS.has_feature("android"): return "libonnxruntime.so"
+	return OS.get_environment("NOVA_EARS_LIB") if OS.has_environment("NOVA_EARS_LIB") else "libonnxruntime.so"
 
 func _ready() -> void: set_process(false)
 
@@ -57,8 +62,8 @@ func prepare() -> void:
 
 func listen(microphone: bool = true) -> void:
 	if not loaded or listening: return
-	_lock.lock();_turn += 1;_words = "";_final = false;_jobs = [[_turn,PackedFloat32Array(),false,true]];_lock.unlock()
-	_shown = "";_still = 0.0;_long = 0.0;_ending = 0.0;loudness = 0.0;listening = true
+	_lock.lock();_turn += 1;_words = "";_hunch = "";_final = false;_jobs = [[_turn,known,false,true]];_lock.unlock()
+	_shown = "";guess = "";_long = 0.0;_ending = 0.0;loudness = 0.0;listening = true
 	if microphone: _open_mic()
 
 func _open_mic() -> void:
@@ -91,15 +96,15 @@ func _process(delta: float) -> void:
 	if _capture!=null and _mic.playing:
 		var ready_now := _capture.get_frames_available()
 		if ready_now>=1024: feed(_capture.get_buffer(ready_now))
-	_lock.lock();var words := _words;var final := _final;_lock.unlock()
+	_lock.lock();var words := _words;var final := _final;guess = _hunch;_lock.unlock()
 	_long += delta
-	if words!=_shown: _shown = words;_still = 0.0;partly.emit(words)
-	else: _still += delta
-	if final or _ending>0.0 and _long-_ending>2.5: _finish(words);return
-	if _ending<=0.0 and (not words.strip_edges().is_empty() and _still>SETTLED or words.strip_edges().is_empty() and _long>PATIENCE or _long>LONGEST):
+	if words!=_shown: _shown = words;partly.emit(words)
+	if final or _ending>0.0 and _long-_ending>3.0: _finish(words);return
+	# The thread hears when a sentence ends; this clock is for a microphone that gives nothing.
+	if _ending<=0.0 and (words.is_empty() and _long>PATIENCE+2.0 or _long>LONGEST):
 		_ending = _long
 		if _mic!=null: _mic.stop()
-		var tail := PackedFloat32Array();tail.resize(RATE*3/5);feed(tail,true)
+		feed(PackedFloat32Array(),true)
 
 func _finish(words: String) -> void:
 	listening = false
@@ -131,30 +136,76 @@ static func _unpack() -> bool:
 
 func _work() -> void:
 	var mind: Variant = ClassDB.instantiate("NovaEars")
-	if not _unpack() or not mind.load_model(library(),ProjectSettings.globalize_path(COPY),2): _load_state = -1;return
+	for old in ["encoder.onnx","decoder.onnx","joiner.onnx"]:      # the ears of 1.3.9
+		if FileAccess.file_exists(COPY+old): DirAccess.remove_absolute(COPY+old)
+	if not _unpack() or not mind.load_model(library(),ProjectSettings.globalize_path(COPY),FileAccess.get_file_as_string(MODEL+FILES[0]),2): _load_state = -1;return
 	_load_state = 1
-	var rate := AudioServer.get_mix_rate()      # the capture effect hears the bus, not the device
-	var step := rate/RATE;var spot := 0.0;var rest := PackedFloat32Array()
+	var step := AudioServer.get_mix_rate()/RATE      # the capture effect hears the bus, not the device
+	var spot := 0.0;var rest := PackedFloat32Array();var take := PackedFloat32Array()
+	var sounds := {};var list := "";var names := []
+	var seen := 0;var quiet := 1.0;var voiced := 0;var first := -1;var past := 0;var looked := 0;var same := 0;var waited := 0;var text := ""
 	while true:
 		_wake.wait()
 		if _quit: break
-		while true:
-			_lock.lock();var job: Array = _jobs.pop_front() if not _jobs.is_empty() else [];var turn := _turn;_lock.unlock()
+		var last := false;var turn := 0
+		while true:                                  # everything that came in since the last look
+			_lock.lock();var job: Array = _jobs.pop_front() if not _jobs.is_empty() else [];_lock.unlock()
 			if job.is_empty(): break
-			var samples := PackedFloat32Array()
-			if job[3]: samples.resize(RATE*3/2);rest.clear();spot = 0.0      # a moment of quiet, or the first word is lost
+			turn = job[0];last = job[2]
+			if job[3]:
+				rest.clear();take.clear();spot = 0.0;seen = 0;quiet = 1.0;voiced = 0;first = -1;past = 0;looked = 0;same = 0;waited = 0;text = ""
+				if job[1]!=sounds: sounds = job[1];names = sounds.keys();list = "\n".join(names)
 			elif job[1] is PackedVector2Array:
-				var loud := 0.0
 				# Mean of the frames each 16 kHz sample covers: cheap and without whistles.
 				for frame: Vector2 in job[1]: rest.append((frame.x+frame.y)*.5)
 				while spot+step<=rest.size():
-					var sum := 0.0;var first := int(spot);var past := maxi(first+1,int(spot+step))
-					for index in range(first,past): sum += rest[index]
-					sum /= past-first;samples.append(sum);loud = maxf(loud,absf(sum));spot += step
-				rest = rest.slice(int(spot));spot -= int(spot);loudness = loud
-			else: samples = job[1]
-			var words: String = mind.hear(samples,samples.size(),1 if job[2] else 0)
-			_lock.lock()
-			if job[0]==_turn and turn==_turn: _words = words.strip_edges().to_lower();_final = bool(job[2])
-			_lock.unlock()
+					var sum := 0.0;var from := int(spot);var to := maxi(from+1,int(spot+step))
+					for index in range(from,to): sum += rest[index]
+					take.append(sum/(to-from));spot += step
+				rest = rest.slice(int(spot));spot -= int(spot)
+			else: take.append_array(job[1])
+			if last: break
+		if turn!=_turn: continue
+		while seen+320<=take.size():                 # 20 ms at a time: is that a voice?
+			var power := 0.0
+			for index in range(seen,seen+320): power += take[index]*take[index]
+			power = sqrt(power/320.0);seen += 320;loudness = power*3.0
+			if power<.00004: power = 0.0                 # a microphone that is only waking up
+			else: quiet = power if power<quiet else minf(quiet*1.02,.05)
+			if power>maxf(.0012,quiet*2.4):
+				voiced += 1
+				if first<0: first = seen-320
+				if voiced>3: past = seen
+			else:
+				voiced = maxi(0,voiced-1)
+				if voiced==0 and past==0: first = -1     # only a knock
+		var silent := float(seen-past)/RATE
+		if past==0:
+			if last or waited+seen>PATIENCE*RATE: _tell(turn,"","",true)
+			elif first<0 and take.size()>RATE*2: waited += take.size()-RATE;take = take.slice(take.size()-RATE);seen = RATE
+			continue
+		# Look while she speaks, at the first breath, and at the end.
+		var ended := last or silent>PAUSE
+		if ended or silent>.28 and looked<past or seen-looked>GLANCE*RATE:
+			if looked<past or text.is_empty() or same==0:
+				var from := maxi(0,first-RATE*3/5);var to := mini(take.size(),past+RATE*3/5)
+				var now: String = mind.hear(take.slice(from,to),to-from).strip_edges()
+				same = same+1 if now==text and not now.is_empty() else 0
+				text = now;looked = seen
+			# A loud sea never falls silent: words that stay the same are a sentence too.
+			ended = ended or same>=2
+			if text.is_empty() and ended and not last: take.clear();seen = 0;first = -1;past = 0;looked = 0;voiced = 0;continue
+			var meant := text;var hunch := ""
+			if not text.is_empty() and not list.is_empty() and (ended or silent>.28):
+				var row: PackedStringArray = mind.match(list).split(" ")
+				if row.size()>=3:
+					var misfit := -int(row[1])/10.0/maxi(3,int(row[-1]));var phrase: String = sounds[names[int(row[0])]]
+					if misfit<CLEAR: meant = phrase
+					elif misfit<MAYBE and " " in phrase: hunch = phrase
+			_tell(turn,meant,hunch,ended)
 	mind.close()
+
+func _tell(turn: int, words: String, hunch: String, final: bool) -> void:
+	_lock.lock()
+	if turn==_turn and not _final: _words = words;_hunch = hunch;_final = final
+	_lock.unlock()

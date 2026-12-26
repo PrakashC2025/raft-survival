@@ -12,6 +12,5 @@ android.arm64 = "libnova_ears.android.so"
 [dependencies]
 
 android.arm64 = {
-	"libsherpa-onnx-c-api.so" : "",
 	"libonnxruntime.so" : ""
 }

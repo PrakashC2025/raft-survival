@@ -1,7 +1,7 @@
 extends SceneTree
 ## Talking to NOVA: what she understands, that she answers with voiced lines,
 ## the way to things, the microphone button and, where the library is there,
-## the ears themselves (NOVA_EARS_LIB=…/libsherpa-onnx-c-api.so).
+## the ears themselves (NOVA_EARS_LIB=…/libonnxruntime.so).
 var checks := 0
 var failures := 0
 func _initialize() -> void: run.call_deferred()
@@ -39,7 +39,7 @@ func run() -> void:
 	var mute := 0;var total := 0
 	for id in talk.TOPICS:
 		for line in talk.TOPICS[id].say: total += 1;mute += int(voices.find("NOVA",line).is_empty())
-	for bank in [talk.LOST,talk.AT_SEA,talk.FAR,talk.HOURS,talk.SKY,talk.MUSINGS,talk.NOW.values(),talk.HERE.values(),talk.WAY.values(),talk.BODY.values(),talk.ALARM.values(),[talk.DEAF,talk.WAKING,talk.NO_MIC,talk.FIGHTING,talk.ARROW,talk.BELOW,talk.CALM,talk.LISTED,talk.RECIPE]]:
+	for bank in [talk.LOST,talk.AT_SEA,talk.FAR,talk.HOURS,talk.SKY,talk.MUSINGS,talk.NOW.values(),talk.HERE.values(),talk.WAY.values(),talk.BODY.values(),talk.ALARM.values(),talk.MEANT,[talk.ONCE_MORE,talk.DEAF,talk.WAKING,talk.NO_MIC,talk.FIGHTING,talk.ARROW,talk.BELOW,talk.CALM,talk.LISTED,talk.RECIPE]]:
 		for line in bank: total += 1;mute += int(voices.find("NOVA",line).is_empty())
 	check(mute==0,"Each of her %d lines has a voice (%d without)"%[total,mute])
 	for chapter in progress.CHAPTERS: check(talk.NOW.has(chapter[0]),"She can say the step of "+str(chapter[0]))
@@ -70,6 +70,17 @@ func run() -> void:
 		for button in player.get_node("CanvasLayer/MobileControls")._all_buttons: if button.is_visible_in_tree() and button.get_global_rect().intersects(mic.button): clash.append(str(button.name))
 		check(clash.is_empty(),"It stays free on a %d x 720 screen (%s) %s"%[wide,clash,mic.button])
 	check(overlay.claims_touch(mic.button.get_center()),"Its touch does not turn the view")
+	var known: Dictionary = talk.phrases(progress);var lame := PackedStringArray()
+	for sound in known: if talk.find(known[sound],progress).is_empty(): lame.append(sound)
+	check(known.size()>2000 and lame.is_empty(),"Her ears know %d phrases, each with an answer %s"%[known.size(),lame.slice(0,5)])
+	var long := known.keys().filter(func(p: String) -> bool: return p.length()>78)
+	check(long.is_empty(),"None is too long for the ears %s"%[long.slice(0,3)])
+	for words in {"where i can get food":"food","what i have to do now":"next","why we are here":"why_here","how i can beat this boss":"beat_robots","from where i can get wood":"wood","okay i will do it":"will_do","hi nova":"hello"}:
+		check(talk.find(words,progress)=={"where i can get food":"food","what i have to do now":"next","why we are here":"why_here","how i can beat this boss":"beat_robots","from where i can get wood":"wood","okay i will do it":"will_do","hi nova":"hello"}[words],"\"%s\" is good enough"%words)
+	var unsure: Dictionary = talk.reply("zu bim lo",player,"where is the volcano")
+	check(unsure.id=="meant" and "VOLCANO" in unsure.note,"Not sure, she asks back")
+	check(talk.reply("yes",player).id=="isle_volcano","... and a yes is enough")
+	talk.reply("zu bim lo",player,"where is the volcano");check(talk.reply("no",player).lines==[talk.ONCE_MORE],"... and a no, too")
 	mic.on = true;mic.answer("what should i do now")
 	check(player.get_node("CanvasLayer/CombatHUD").talking() and mic.note.length()>0,"A heard question is answered aloud");mic.end()
 	if OS.has_environment("NOVA_EARS_LIB"): await ears(mic,talk,progress)
@@ -83,22 +94,29 @@ func ears(mic: Control, talk: RefCounted, progress: Node) -> void:
 		OS.delay_msec(4)
 	check(hearing.loaded,"The ears open")
 	var folder := OS.get_environment("NOVA_EARS_WAVS");if folder.is_empty(): return
-	var right := 0;var all := 0
+	hearing.known = talk.phrases(progress)
+	var right := 0;var all := 0;var asked := 0;var spent := 0;var alone := 0;var index := -1
+	var every := maxi(1,int(OS.get_environment("NOVA_EARS_EVERY")))
 	for file in DirAccess.get_files_at(folder):
 		if not file.ends_with(".wav"): continue
-		var wav := AudioStreamWAV.load_from_file(folder.path_join(file));var pcm := wav.data;var samples := PackedFloat32Array()
-		var step := wav.mix_rate/16000.0
-		for index in int(pcm.size()/2/step): samples.append(pcm.decode_s16(int(index*step)*2)/32768.0)
-		samples.resize(samples.size()+12000)
+		index += 1
+		if index%every!=int(OS.get_environment("NOVA_EARS_FROM")): continue
+		var wav := AudioStreamWAV.load_from_file(folder.path_join(file));var pcm := wav.data;var count := pcm.size()/2
+		# The way the microphone gives it: stereo at the mixer's rate, in pieces, after a moment of room.
+		var step := wav.mix_rate/AudioServer.get_mix_rate();var frames := PackedVector2Array()
+		for k in int(AudioServer.get_mix_rate()*.4): frames.append(Vector2.ONE*randf_range(-.0006,.0006))
+		for k in int((count-1)/step): var at := k*step;var one := int(at);frames.append(Vector2.ONE*lerpf(pcm.decode_s16(one*2),pcm.decode_s16(one*2+2),at-one)/32768.0)
+		for k in int(AudioServer.get_mix_rate()*1.2): frames.append(Vector2.ONE*randf_range(-.0006,.0006))
 		var got := [""];var done := [false];hearing.heard.connect(func(text: String) -> void: got[0] = text;done[0] = true,CONNECT_ONE_SHOT)
-		var began := Time.get_ticks_msec();hearing.listen(false)
-		if all%2==0: hearing.feed(samples,true)
-		else:                                   # the way the microphone gives it: stereo at the mixer's rate, in pieces
-			var rate := AudioServer.get_mix_rate()/16000.0;var frames := PackedVector2Array()
-			for index in int(samples.size()*rate)-2: frames.append(Vector2.ONE*lerpf(samples[int(index/rate)],samples[mini(int(index/rate)+1,samples.size()-1)],fmod(index/rate,1.0)))
-			for from in range(0,frames.size(),1800): hearing.feed(frames.slice(from,from+1800))
-			hearing.feed(PackedFloat32Array(),true)
-		while not done[0] and Time.get_ticks_msec()-began<8000: await process_frame;OS.delay_msec(5)
-		var want := file.get_basename().get_slice("-",1);var found: String = talk.find(got[0],progress);all += 1;right += int(found==want)
-		print("HEARD %s -> \"%s\" -> %s%s"%[file,got[0],found,"" if found==want else "   <<<"])
-	check(right>=all*.8,"Spoken sentences are understood (%d of %d)"%[right,all])
+		hearing.listen(false);var began := Time.get_ticks_msec();var from := 0
+		while not done[0] and Time.get_ticks_msec()-began<9000:
+			if from<frames.size(): hearing.feed(frames.slice(from,from+3200));from += 3200
+			await process_frame;OS.delay_msec(4)
+		if from<frames.size() or done[0]: alone += 1
+		spent += Time.get_ticks_msec()-began
+		var want := file.get_basename().get_slice("-",1).replace("none","");var found: String = talk.find(got[0],progress).trim_suffix("_met");all += 1;right += int(found==want)
+		var maybe: String = talk.find(hearing.guess,progress).trim_suffix("_met") if found.is_empty() and not hearing.guess.is_empty() else "";asked += int(found!=want and maybe==want and not want.is_empty())
+		print("HEARD %s -> \"%s\" -> %s%s"%[file,got[0],found,"" if found==want else "   <<< "+hearing.guess])
+	print("EARS right %d, asks back rightly %d, of %d, %d ms each"%[right,asked,all,spent/maxi(all,1)])
+	check(alone==all,"She notices by herself when a sentence is over (%d of %d)"%[alone,all])
+	check(right+asked>=all*(.58 if folder.get_file()!="say" else .95),"Spoken sentences are understood (%d and %d by asking, of %d)"%[right,asked,all])

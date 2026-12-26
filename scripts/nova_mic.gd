@@ -73,7 +73,7 @@ func answer(text: String) -> void:
 	var director := player.get_node("RobotDirector")
 	if director.fighting() and director.robots().any(func(foe: Node3D) -> bool: return foe.global_position.distance_to(player.global_position)<30.0):
 		_hud().say("NOVA",TALK.FIGHTING);end();return
-	var told := talk.reply(text,player)
+	var told := talk.reply(text,player,ears.guess)
 	note = str(told.note);_note_left = 4.0+note.length()*.07
 	for line in told.lines: _hud().say("NOVA",str(line))
 	if not str(told.follow).is_empty(): player.get_node("CanvasLayer/NovaPointer").follow(told.follow)
@@ -98,7 +98,7 @@ func _process(delta: float) -> void:
 		button = Rect2(at-Vector2(side,side)*.5,Vector2(side,side))
 	if on and not usable: end()
 	if on and _wait_voice and ears.loaded and not _hud().talking() and not _hud().voices.speaking():
-		_wait_voice = false;_hush(HUSH);ears.listen()
+		_wait_voice = false;_hush(HUSH);ears.known = talk.phrases(player.get_node("SurvivalProgression"));ears.listen()
 	_muse(delta,usable)
 	if button!=before or on or _note_left>-.3 or _words_left>-.3: queue_redraw()
 

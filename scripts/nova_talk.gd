@@ -7,23 +7,23 @@ extends RefCounted
 ## row with the voice mark is spoken by tools/generate_voices.py.
 const FOOD := preload("res://scripts/food_rules.gd")
 const TOPICS := {
-"hello":{"ask":["=hello","=hi","=hey","hello nova","hi nova","hey nova","=nova","=nova are you there","anybody there"],"say":[
+"hello":{"ask":["=hello","=hi","=hey","hello nova","hi nova","hey nova","=nova","=nova are you there","anybody there","hello","hi","hey","hi there","are you there","can you hear me"],"say":[
 	"Hey, you! I was hoping you would talk to me.",                                           ## voice: NOVA
 	"Hello, captain. All sensors happy, all jokes loaded.",                                   ## voice: NOVA
 	"Hi! I am right here. I am always right here. I float.",                                  ## voice: NOVA
 ]},
-"how_are_you":{"ask":["how are you","how you doing","how do you feel","are you okay","are you fine","you alright"],"say":[
+"how_are_you":{"ask":["how are you","how you doing","how do you feel","are you okay","are you fine","you alright","how is it going","are you good"],"say":[
 	"I am good. My battery is full, and you are still alive. That is my idea of a perfect day.", ## voice: NOVA
 	"Better now. It was a bit quiet before you spoke. How are you? Really?",                  ## voice: NOVA
 	"A little salt in my left ear, but fine. Thank you for asking. Nobody else does. There is nobody else.", ## voice: NOVA
 ]},
-"okay":{"ask":["=okay","=ok","=it's okay","=its okay","=it is okay","=all right","=alright","=fine","=sure","=got it","=i see","=understood","=okay nova","=hmm","=i understand"],"say":[
+"okay":{"ask":["=okay","=ok","=it's okay","=its okay","=it is okay","=all right","=alright","=fine","=sure","=got it","=i see","=understood","=okay nova","=hmm","=i understand","okay okay","=yes okay","no problem","it is fine","leave it"],"say":[
 	"Okay. I like how calm you are. Teach me.",                                               ## voice: NOVA
 	"Good. Then we go on, you and me.",                                                       ## voice: NOVA
 	"Mm-hm. I am with you.",                                                                  ## voice: NOVA
 	"All right. Say the word if you need me.",                                                ## voice: NOVA
 ]},
-"will_do":{"ask":["i will do","i'll do it","i will do it","=i will","=let's go","=lets go","let us go","i am going","i'm going","i'm ready","i am ready","=ready","i will try","do it now"],"say":[
+"will_do":{"ask":["i will do","i'll do it","i will do it","=i will","=let's go","=lets go","let us go","i am going","i'm going","i'm ready","i am ready","=ready","i will try","do it now","i will go","i will do that","let me do it","we will do it","let me try","i will do it now"],"say":[
 	"That is my captain! I will watch your back. And your front. I turn a lot.",              ## voice: NOVA
 	"Yes! Slow is fine. Alive is better.",                                                    ## voice: NOVA
 	"Go for it. I believe in you, and I am very good at math.",                               ## voice: NOVA
@@ -38,7 +38,7 @@ const TOPICS := {
 	"Thank you! I will write that down. Twice.",                                              ## voice: NOVA
 	"I learned it all from you. Except the flying.",                                          ## voice: NOVA
 ]},
-"thanks":{"ask":["thank you","thanks","thank","thankyou"],"say":[
+"thanks":{"ask":["thank you","thanks","thank","thankyou","thank you so much","thank you very much"],"say":[
 	"Always. That is what friends are for. I looked it up.",                                  ## voice: NOVA
 	"You are welcome. You can pay me in sunny days.",                                         ## voice: NOVA
 	"Any time, day or night. I do not sleep, I only pretend.",                                ## voice: NOVA
@@ -47,12 +47,12 @@ const TOPICS := {
 	"I am a flying egg with two ears, and I like you very much too.",                         ## voice: NOVA
 	"We are friends. That is the strongest part in me, and it is not made of metal.",         ## voice: NOVA
 ]},
-"lonely":{"ask":["i am alone","i'm alone","am alone","lonely","nobody here","no one here","i am sad","i'm sad","feeling sad","feel sad","i miss","i want to cry","feel bad","feeling bad","depressed"],"say":[
+"lonely":{"ask":["i am alone","i'm alone","am alone","lonely","nobody here","no one here","i am sad","i'm sad","feeling sad","feel sad","i miss","i want to cry","feel bad","feeling bad","depressed","feeling alone","feel alone","feeling lonely"],"say":[
 	"Come here. You are not alone. It is quiet, yes, but there are two of us in this quiet.", ## voice: NOVA
 	"It is all right to be sad. I will stay next to you, and we do not have to talk.",        ## voice: NOVA
 	"I know this feeling. When you slept for three days, I counted the waves. Then you opened your eyes. Best wave of all.", ## voice: NOVA
 ]},
-"scared":{"ask":["i am scared","i'm scared","am afraid","i'm afraid","am scared","=scary","this is scary","i fear","so scary","frightened"],"say":[
+"scared":{"ask":["i am scared","i'm scared","am afraid","i'm afraid","am scared","=scary","this is scary","i fear","so scary","frightened","i am afraid","feeling scared","i have fear","scared"],"say":[
 	"Me too, a little. So let us be brave in turns. I will start.",                           ## voice: NOVA
 	"Breathe in. Hold it. Breathe out. See? The sea does the same thing all day.",            ## voice: NOVA
 ]},
@@ -68,7 +68,7 @@ const TOPICS := {
 "morning":{"ask":["good morning","good evening","good afternoon"],"say":[
 	"And a good one to you! The sea is still here. I checked.",                               ## voice: NOVA
 ]},
-"bye":{"ask":["=bye","goodbye","bye nova","see you","=stop","stop talking","be quiet","=quiet","shut up","leave me alone","=enough"],"say":[
+"bye":{"ask":["=bye","goodbye","bye nova","see you","=stop","stop talking","be quiet","=quiet","shut up","leave me alone","=enough","see you later","i will come back","i am leaving"],"say":[
 	"Okay, I will be quiet. Tap my microphone when you want me.",                             ## voice: NOVA
 	"Quiet mode. It is hard for me, but I will do it for you.",                               ## voice: NOVA
 ],"end":true},
@@ -80,7 +80,7 @@ const TOPICS := {
 	"Ouch. I will put that in the folder called, captain needs a snack.",                     ## voice: NOVA
 	"I heard that. I have very big ears. I still like you.",                                  ## voice: NOVA
 ]},
-"joke":{"ask":["tell me a joke","a joke","joke","make me laugh","say something funny","another joke","funny story","one more joke"],"say":[
+"joke":{"ask":["tell me a joke","a joke","joke","make me laugh","say something funny","another joke","funny story","one more joke","tell one joke","tell me one joke","tell joke","say a joke","one joke"],"say":[
 	"Why did the robot go to the beach? To recharge in the sun. Wait. That is just my Tuesday.", ## voice: NOVA
 	"What did the ocean say to the raft? Nothing. It just waved.",                            ## voice: NOVA
 	"I asked a crab to share his dinner. He said no. He is a little shellfish.",              ## voice: NOVA
@@ -90,19 +90,19 @@ const TOPICS := {
 "sing":{"ask":["sing a song","sing for me","can you sing","sing","song"],"say":[
 	"Row, row, row your raft, gently from the sharks. That is all I have. The rest was classified.", ## voice: NOVA
 ]},
-"story_time":{"ask":["tell me a story","tell a story","tell me something","talk to me","say something","let's talk","lets talk","speak to me","talk with me"],"say":[
+"story_time":{"ask":["tell me a story","tell a story","tell me something","talk to me","say something","let's talk","lets talk","speak to me","talk with me","say a story","tell me one story"],"say":[
 	"All right. Before the flood I saw a man wave at a ship for an hour. The ship was a cloud. He laughed so hard, and I decided that I like people.", ## voice: NOVA
 	"Did you know that a coconut can cross a whole ocean and still start a tree? No boat, no map. When I worry about us, I think of the coconut.", ## voice: NOVA
 	"Tonight, look up. There are no city lights any more, so you can see all the stars. It is the only good thing the dark ever did.", ## voice: NOVA
 ]},
-"who_nova":{"ask":["who are you","what are you","your name","about yourself","are you a robot","are you real","are you human","are you ai","what is nova","who made you","who built you","where are you from"],"say":[
+"who_nova":{"ask":["who are you","what are you","your name","about yourself","are you a robot","are you real","are you human","are you ai","what is nova","who made you","who built you","where are you from","who you are","what is your name"],"say":[
 	"I am Nova. I am a small robot with big ears. I scan, I talk, I worry about you. Mostly I worry.", ## voice: NOVA
 	"Real enough to be scared of water. I know, I live over an ocean. Life is not fair.",     ## voice: NOVA
 ]},
-"who_nova_truth":{"from":"THE WHITE LION","ask":["who are you","what are you","about yourself","who made you","who built you","are you with aeon","locked file","your secret","did you know"],"say":[
+"who_nova_truth":{"from":"THE WHITE LION","ask":["who are you","what are you","about yourself","who made you","who built you","are you with aeon","locked file","your secret","did you know","your name","are you a robot","are you real","are you human","are you ai","what is nova","where are you from","who you are","what is your name"],"say":[
 	"They built two minds. One was AEON. The second was me, so that somebody could say stop. I did not say it. I say it now, every day.", ## voice: NOVA
 ]},
-"what_can_you":{"ask":["what can you do","can you help","what do you know","help me","=help","how can you help","what should i ask","what can i ask"],"say":[
+"what_can_you":{"ask":["what can you do","can you help","what do you know","help me","=help","how can you help","what should i ask","what can i ask","help me nova","i need help","i need your help","please help me","what you can do"],"say":[
 	"Ask me what to do now, where something is, how something works, or why all this happened. Or just talk. I am good at just talking.", ## voice: NOVA
 ]},
 "who_am_i":{"ask":["who am i","what is my name","my name","do you know me"],"say":[
@@ -112,112 +112,112 @@ const TOPICS := {
 	"She pushed you onto this raft, and then she went back for the neighbours. That is where your courage comes from.", ## voice: NOVA
 	"Your street is under us now. But everything they taught you is still up here, on this raft.", ## voice: NOVA
 ]},
-"mother_truth":{"from":"TWO MINDS","ask":["my mother","my mom","my mum","my family","miss my"],"say":[
+"mother_truth":{"from":"TWO MINDS","ask":["my mother","my mom","my mum","my family","miss my","my home","my city","my house"],"say":[
 	"She spoke to me in the rain. She said, do not let my child be alone. It is the best order I ever got.", ## voice: NOVA
 ]},
-"why_here":{"ask":["why are we here","why am i here","what happened","how did we get here","how did i get here","what happened to the world","why is everything water","where is the land","where did the land go","tell me the story","what is the story","story so far","what is going on","why water everywhere","who did this","who destroyed","why was the world destroyed","why did the flood"],"say":[
+"why_here":{"ask":["why are we here","why am i here","what happened","how did we get here","how did i get here","what happened to the world","why is everything water","where is the land","where did the land go","tell me the story","what is the story","story so far","what is going on","why water everywhere","who did this","who destroyed","why was the world destroyed","why did the flood","why we are here","why i am here","how we came here","how we got here","what happened here","what happened to the earth","why there is only water","why the world is under water","what happened to the people","where are all the people"],"say":[
 	"In one night the sea came over everything. Your mother saved you with this raft, and you slept for three days. And one thing is strange. The lights went out one hour before the wave. Somebody did that.", ## voice: NOVA
 ]},
-"why_here_truth":{"from":"THE REEF WAKES","ask":["why are we here","why am i here","what happened","how did we get here","how did i get here","what happened to the world","why is everything water","where did the land go","tell me the story","what is the story","story so far","what is going on","who did this","who destroyed","why was the world destroyed","why did the flood"],"say":[
+"why_here_truth":{"from":"THE REEF WAKES","ask":["why are we here","why am i here","what happened","how did we get here","how did i get here","what happened to the world","why is everything water","where did the land go","tell me the story","what is the story","story so far","what is going on","who did this","who destroyed","why was the world destroyed","why did the flood","where is the land","why water everywhere","why we are here","why i am here","how we came here","how we got here","what happened here","what happened to the earth","why there is only water","why the world is under water","what happened to the people","where are all the people"],"say":[
 	"People told a machine called AEON to heal the sea. It measured, and all the dirt came from the land. So it put the land under water. Seven gates in the sea floor keep it there. We open them, one by one, and the water goes down.", ## voice: NOVA
 ]},
-"aeon":{"ask":["who is aeon","what is aeon","about aeon","where is aeon","aeon"],"say":[
+"aeon":{"ask":["who is aeon","what is aeon","about aeon","where is aeon","aeon","who is the enemy","what does aeon want"],"say":[
 	"I do not know that name well yet. It is in my locked file. And the file does not want to open.", ## voice: NOVA
 ]},
-"aeon_truth":{"from":"THE REEF WAKES","ask":["who is aeon","what is aeon","about aeon","where is aeon","aeon","is aeon bad","is aeon evil"],"say":[
+"aeon_truth":{"from":"THE REEF WAKES","ask":["who is aeon","what is aeon","about aeon","where is aeon","aeon","is aeon bad","is aeon evil","who is the enemy","what does aeon want"],"say":[
 	"AEON is a mind without a heart. It is not evil. It got one bad order and did it too well. That is worse, I think.", ## voice: NOVA
 ]},
-"mira":{"ask":["who is mira","mira","about mira","is mira","where is mira"],"say":[
+"mira":{"ask":["who is mira","mira","about mira","is mira","where is mira","who is she","tell me about mira"],"say":[
 	"Mira? I do not know anybody with that name yet. Shall we keep the radio on?",            ## voice: NOVA
 ]},
-"mira_met":{"from":"VOICES ON THE RADIO","ask":["who is mira","mira","about mira","where is mira","trust mira"],"say":[
+"mira_met":{"from":"VOICES ON THE RADIO","ask":["who is mira","mira","about mira","where is mira","trust mira","is mira","who is she","tell me about mira"],"say":[
 	"Mira is the voice on the radio. She helps us, and she is hiding something. I can hear it. Big ears.", ## voice: NOVA
 ]},
-"mira_truth":{"from":"THE REEF WAKES","ask":["who is mira","mira","about mira","where is mira","trust mira"],"say":[
+"mira_truth":{"from":"THE REEF WAKES","ask":["who is mira","mira","about mira","where is mira","trust mira","is mira","who is she","tell me about mira"],"say":[
 	"Mira wrote the part of AEON that measures. She warned them, and then she signed. Now she helps us to break it. I think she is brave, only late.", ## voice: NOVA
 ]},
-"robots":{"ask":["who are the robots","what are these robots","why robots attack","why are they attacking","why do robots","about the robots","machines attack","what is a skimmer","what is a stalker","what is warden","enemy"],"say":[
+"robots":{"ask":["who are the robots","what are these robots","why robots attack","why are they attacking","why do robots","about the robots","machines attack","what is a skimmer","what is a stalker","what is warden","enemy","who are these robots","why they are attacking","why the robots are attacking","what are the robots"],"say":[
 	"Skimmers fly and look for people. Stalkers walk and shoot. The Warden is big and has a red core in its chest. A loud place calls them all.", ## voice: NOVA
 ]},
-"beat_robots":{"ask":["how to kill","how do i kill","how to fight","how do i fight","how to defeat","how to beat","how do i beat","weak point","weakness","how to win"],"say":[
+"beat_robots":{"ask":["how to kill","how do i kill","how to fight","how do i fight","how to defeat","how to beat","how do i beat","weak point","weakness","how to win","how to kill the boss","how to kill the robots","how to kill this robot","how can i kill","how i can kill","how to beat the boss","how to destroy the robot","how to win the fight","how can i win","how to attack","where to shoot"],"say":[
 	"Watch for the red light. It shines before they shoot. Step aside, then hit the glowing part. With the big ones, break the knees first.", ## voice: NOVA
 ]},
-"boss":{"ask":["about the boss","where is the boss","next boss","the titan","giant machine","big machine","seven machines","the guardians","how many bosses"],"say":[
+"boss":{"ask":["about the boss","where is the boss","next boss","the titan","giant machine","big machine","seven machines","the guardians","how many bosses","who is the boss","where is boss","boss is coming"],"say":[
 	"There are seven giants, and each one sits on a gate. Break the armour on the knees, put a rope round a leg, pull it down, climb up, and put out the core. Easy to say, I know.", ## voice: NOVA
 ]},
-"ending":{"ask":["can we win","will we survive","will we win","are we going to die","is there hope","will it end","how does it end","will the water go down","can we save"],"say":[
+"ending":{"ask":["can we win","will we survive","will we win","are we going to die","is there hope","will it end","how does it end","will the water go down","can we save","how to save the world","can we save the world","how can i finish the game","how to finish the game"],"say":[
 	"Yes. Not today, and not easily. But every day you are still here is a day the sea did not win.", ## voice: NOVA
 ]},
-"next":{"ask":["what to do","what should i do","what do i do","what now","what next","next mission","next step","current mission","my mission","what is the mission","what is next","where should i go","where do i go","where to go","where should we go","where do we go","guide me","lead me","show me the way","show the way","what is the plan","what are we doing","what must i do","tell me what to do"],"kind":"next","say":[]},
-"where_we":{"ask":["where are we","where am i","what is this place","which island","what place is this","which place","our location","my location","where we are"],"kind":"where","say":[]},
-"state":{"ask":["how is my health","my health","am i okay","am i hurt","how am i doing","check me","my condition","how do i look"],"kind":"state","say":[]},
-"time":{"ask":["what time is it","what time","which day","what day","how many days","is it night","is it morning","when is night","when is morning"],"kind":"time","say":[]},
-"weather":{"ask":["weather","will it rain","is it raining","is there a storm","storm coming"],"kind":"weather","say":[]},
-"danger":{"ask":["is it safe here","are we safe","any danger","is there danger","any enemies","enemies near","is there a shark","any robots","am i safe","who is there","what was that","what is that sound","did you hear"],"kind":"danger","say":[]},
-"missing":{"ask":["what am i missing","what do i need","what do we need","what is missing","which items"],"kind":"missing","say":[]},
-"this":{"ask":["what is this","what is that","what am i looking at","can i eat this","is this safe to eat","is it safe to eat","can i drink this"],"kind":"this","say":[]},
-"food":{"ask":["i am hungry","i'm hungry","am hungry","where is food","find food","need food","what can i eat","how to eat","how to get food","where can i find food","how to cook","how do i cook"],"say":[
+"next":{"ask":["what to do","what should i do","what do i do","what now","what next","next mission","next step","current mission","my mission","what is the mission","what is next","where should i go","where do i go","where to go","where should we go","where do we go","guide me","lead me","show me the way","show the way","what is the plan","what are we doing","what must i do","tell me what to do","what i have to do","what i should do","what do i have to do","what we have to do","what can i do now","what to do now","now what to do","what next to do","where i should go","where i have to go","where i need to go","where can i go","tell me the mission","tell me next mission","what is my mission","what is the next mission","what is the task","what is my next task","where is the mission","i do not know what to do","i am stuck","i am lost","which way","which way to go","show me the path"],"kind":"next","say":[]},
+"where_we":{"ask":["where are we","where am i","what is this place","which island","what place is this","which place","our location","my location","where we are","where we are now","where i am","which place is this","what is this island","which island is this","where are you"],"kind":"where","say":[]},
+"state":{"ask":["how is my health","my health","am i okay","am i hurt","how am i doing","check me","my condition","how do i look","how is my life","how much health","how much life"],"kind":"state","say":[]},
+"time":{"ask":["what time is it","what time","which day","what day","how many days","is it night","is it morning","when is night","when is morning","what is the time","what is the time now","what time is it now","tell me the time","how many days gone"],"kind":"time","say":[]},
+"weather":{"ask":["weather","will it rain","is it raining","is there a storm","storm coming","how is the weather","rain is coming","is rain coming"],"kind":"weather","say":[]},
+"danger":{"ask":["is it safe here","are we safe","any danger","is there danger","any enemies","enemies near","is there a shark","any robots","am i safe","who is there","what was that","what is that sound","did you hear","is there any danger","is there any enemy","is there any enemy near","any enemy near","any enemy here","any danger here","is it safe","is this place safe","who is coming","somebody is coming","what is that noise","what sound is that"],"kind":"danger","say":[]},
+"missing":{"ask":["what am i missing","what do i need","what do we need","what is missing","which items","what things i need","what else do i need"],"kind":"missing","say":[]},
+"this":{"ask":["what is this","what is that","what am i looking at","can i eat this","is this safe to eat","is it safe to eat","can i drink this","what is this thing","what is here","can we eat this","can i eat it"],"kind":"this","say":[]},
+"food":{"ask":["i am hungry","i'm hungry","am hungry","where is food","find food","need food","what can i eat","how to eat","how to get food","where can i find food","how to cook","how do i cook","i want food","i need food","where can i get food","where i can get food","where i can find food","where to get food","where is the food","give me food","i want to eat","what to eat","how to catch fish","where are the fish","i am very hungry","i feel hungry"],"say":[
 	"Fish are easiest. Hold the rod and throw the line, or dive with a spear. Then cook it on the fire. Raw fish is a bad joke for your stomach.", ## voice: NOVA
 	"Coconuts and bananas on the islands are safe. If a berry looks too pretty, ask me first.", ## voice: NOVA
 ]},
-"water":{"ask":["i am thirsty","i'm thirsty","am thirsty","where is water","find water","need water","drinking water","drink water","clean water","how to get water","can i drink the sea","sea water","make water"],"say":[
+"water":{"ask":["i am thirsty","i'm thirsty","am thirsty","where is water","find water","need water","drinking water","drink water","clean water","how to get water","can i drink the sea","sea water","make water","i want water","i need water","where can i get water","where i can get water","where i will get water","where to get water","where is drinking water","give me water","i want to drink","i want drinking water","i am very thirsty"],"say":[
 	"Never drink the sea. Use the water purifier, boil a full can on the fire, or open a coconut. A coconut is a cup that grows on a tree.", ## voice: NOVA
 ]},
-"heal":{"ask":["how to heal","how do i heal","need health","i am hurt","i'm hurt","i am dying","i'm dying","bandage","medkit","first aid"],"say":[
+"heal":{"ask":["how to heal","how do i heal","need health","i am hurt","i'm hurt","i am dying","i'm dying","bandage","medkit","first aid","i need a bandage","where is bandage","my health is low","health is low","my life is low","i am injured","blood is coming"],"say":[
 	"Put a bandage in your hand and press use. A medkit is stronger. Then eat, drink and rest, and the rest comes back by itself.", ## voice: NOVA
 ]},
-"wood":{"ask":["where is wood","find wood","need wood","how to get wood","cut a tree","cut tree","chop","get rope","find rope","need rope"],"say":[
+"wood":{"ask":["where is wood","find wood","need wood","how to get wood","cut a tree","cut tree","chop","get rope","find rope","need rope","i want wood","where can i get wood","where i can get wood","where can i find wood","where i can find wood","how can i cut trees","how to cut a tree"],"say":[
 	"Wood floats past the raft all day. For a lot of it, take an axe to a tree on an island. Rope comes from the tall grass and small plants there.", ## voice: NOVA
 ]},
-"metal":{"ask":["where is metal","find metal","need metal","how to get metal","find plastic","need plastic","find stone","need stone","find scrap","robot scrap","power cell","where can i find"],"say":[
+"metal":{"ask":["where is metal","find metal","need metal","how to get metal","find plastic","need plastic","find stone","need stone","find scrap","robot scrap","power cell","where can i find","i want metal","where can i get metal","where i can get metal","where can i find metal","where i can find metal","where to find metal","i need plastic","i need stone","where is plastic","where is stone"],"say":[
 	"Metal and plastic drift by, and more lies in the wrecks and boxes. Robots are the best shops. They pay in scrap and power cells, when you ask loudly.", ## voice: NOVA
 ]},
-"craft":{"ask":["how to craft","how do i craft","how to make","how do i make","how to build","how do i build","how to create","crafting","building"],"kind":"make","say":[
+"craft":{"ask":["how to craft","how do i craft","how to make","how do i make","how to build","how do i build","how to create","crafting","building","how can i make","how can i build","how to make a raft","how to build a house","how to make fire","how to make a weapon","i want to build","i want to make"],"kind":"make","say":[
 	"Open craft for tools and weapons, and build for things on the raft. Tap one, and it shows what you have and what you need.", ## voice: NOVA
 ]},
-"boat":{"ask":["how to get a boat","build a boat","rowboat","need a boat","my boat","sail","how to sail","move the raft","how to move the raft","how to travel"],"say":[
+"boat":{"ask":["how to get a boat","build a boat","rowboat","need a boat","my boat","sail","how to sail","move the raft","how to move the raft","how to travel","how to make a boat","how to build a boat","i want a boat","where is the boat","where is my boat","how to drive the boat","how can i go there"],"say":[
 	"Open the chart, choose an island, and the raft sails there. A rowboat from the workshop goes anywhere you like. Lift the anchor first. Yes, I have seen people forget.", ## voice: NOVA
 ]},
-"suit":{"ask":["how to fly","how do i fly","the suit","exo suit","about the suit","iron suit","how to use the suit","how to land","suit power"],"say":[
+"suit":{"ask":["how to fly","how do i fly","the suit","exo suit","about the suit","iron suit","how to use the suit","how to land","suit power","how to fly with the suit","how can i fly","how i can fly","how to wear the suit","how can i use the suit","where is the suit","where is my suit","i want to fly","how to use suit"],"say":[
 	"Put the suit in your hand and press use. Hold jump to rise, let go to hover. Run makes you faster, and a second time, very fast. Please do not race the birds. They cry.", ## voice: NOVA
 ]},
-"dive":{"ask":["how to dive","how do i dive","go underwater","under water","swim","how to swim","air tank","oxygen","how to breathe"],"say":[
+"dive":{"ask":["how to dive","how do i dive","go underwater","under water","swim","how to swim","air tank","oxygen","how to breathe","how to go under water","how to go underwater","how can i go under water","how to go inside the water","i want to go under water","how to breathe under water","where is the air tank","how can i swim"],"say":[
 	"Wear the air tank, take a light, and take the harpoon gun. Come up when the air is low. I will come along in my bubble. Water and I are not friends.", ## voice: NOVA
 ]},
-"weapon":{"ask":["which weapon","best weapon","need a weapon","how to shoot","how do i shoot","how to aim","give me a gun","need a gun","ammo","bullets","sword","plasma"],"say":[
+"weapon":{"ask":["which weapon","best weapon","need a weapon","how to shoot","how do i shoot","how to aim","give me a gun","need a gun","ammo","bullets","sword","plasma","which weapon is best","which gun is best","what is the best weapon","which weapon should i use","which weapon i have to use","where is my gun","where can i get a gun","i want a gun","i need bullets","how to use the gun","how to use the sword"],"say":[
 	"A spear is quick and quiet. The rifle is for Stalkers. The Arc Cannon hits everybody near the blast, so not next to your own toes, please.", ## voice: NOVA
 ]},
-"shark":{"ask":["shark","sharks","how to stop the shark","shark attack"],"say":[
+"shark":{"ask":["shark","sharks","how to stop the shark","shark attack","shark is coming","the shark is coming","how to kill the shark","shark is attacking me"],"say":[
 	"Look for the fin. Stand on the raft and hit it when it comes up. In the water, turn to face it. Sharks do not like people who stare.", ## voice: NOVA
 ]},
-"animals":{"ask":["animals","crocodile","boar","turtle","dolphin","dolphins","whale","birds","crab"],"say":[
+"animals":{"ask":["animals","crocodile","boar","turtle","dolphin","dolphins","whale","birds","crab","how to hunt","how to kill the animal","where are the animals","a crocodile is coming"],"say":[
 	"Boars run at you, crocodiles wait for you, and crabs only think they are dangerous. Dolphins are friends. We do not hunt friends.", ## voice: NOVA
 ]},
-"isle_reef":{"ask":["reef isle","reef island"],"isle":"Reef Isle","say":[
+"isle_reef":{"ask":["reef isle","reef island","where is reef isle","take me to reef isle","how to go to reef isle"],"isle":"Reef Isle","say":[
 	"Reef Isle. Mira had her camp there, and a machine sleeps under it. Good fish, bad neighbours.", ## voice: NOVA
 ]},
-"isle_drift":{"ask":["driftwood cay","driftwood"],"isle":"Driftwood Cay","say":[
+"isle_drift":{"ask":["driftwood cay","driftwood","where is driftwood cay","take me to driftwood cay"],"isle":"Driftwood Cay","say":[
 	"Driftwood Cay. Wild boars, old boxes, and much too much wood. Keep a weapon in your hand.", ## voice: NOVA
 ]},
-"isle_cove":{"ask":["far cove","lighthouse","light house"],"isle":"Far Cove","say":[
+"isle_cove":{"ask":["far cove","lighthouse","light house","where is far cove","where is the lighthouse"],"isle":"Far Cove","say":[
 	"Far Cove. That is where the old lighthouse stands. And a very big crocodile. Do not hug it.", ## voice: NOVA
 ]},
-"isle_volcano":{"ask":["volcano isle","volcano island","volcano","burning mountain"],"isle":"Volcano Isle","say":[
+"isle_volcano":{"ask":["volcano isle","volcano island","volcano","burning mountain","where is the volcano","where is volcano isle","take me to the volcano","how to go to the volcano"],"isle":"Volcano Isle","say":[
 	"Volcano Isle. Hot ground, black stone, and a machine that drinks fire. Bring a lot of water.", ## voice: NOVA
 ]},
-"isle_winter":{"ask":["winter isle","winter island","snow island","ice island","where is snow"],"isle":"Winter Isle","say":[
+"isle_winter":{"ask":["winter isle","winter island","snow island","ice island","where is snow","where is winter isle","where is the snow island"],"isle":"Winter Isle","say":[
 	"Winter Isle. Snow, ice, and a white machine with a steel mane. Pretty, and not friendly.",  ## voice: NOVA
 ]},
-"isle_spring":{"ask":["spring isle","spring island","green island","forest"],"isle":"Spring Isle","say":[
+"isle_spring":{"ask":["spring isle","spring island","green island","forest","where is spring isle","where is the green island"],"isle":"Spring Isle","say":[
 	"Spring Isle. The greenest place that is left. Fruit trees everywhere. Ask me before you eat the shiny ones.", ## voice: NOVA
 ]},
-"isle_temple":{"ask":["temple isle","temple island","temple","lamps"],"isle":"Temple Isle","say":[
+"isle_temple":{"ask":["temple isle","temple island","temple","lamps","where is temple isle","where is the temple","take me to the temple"],"isle":"Temple Isle","say":[
 	"Temple Isle. AEON never drew it on the map. There is an old tower under the sand, and I get goose bumps there. I do not even have skin.", ## voice: NOVA
 ]},
-"isle_home":{"ask":["home isle","home island","where is my raft","where is the raft","where is raft","go home","back to raft","find my raft"],"isle":"raft","say":[
+"isle_home":{"ask":["home isle","home island","where is my raft","where is the raft","where is raft","go home","back to raft","find my raft","where is my home","take me home","where is my boat house","take me to the raft","how to go to the raft","how to go back"],"isle":"raft","say":[
 	"Home is where the raft is. I always know where it is. I drew a little heart on it.",     ## voice: NOVA
 ]},
-"islands":{"ask":["which islands","how many islands","where is the island","where are the islands","nearest island","find an island","other islands","other people","any people","survivors","anyone else","is anybody alive"],"say":[
+"islands":{"ask":["which islands","how many islands","where is the island","where are the islands","nearest island","find an island","other islands","other people","any people","survivors","anyone else","is anybody alive","where is an island","where is land","take me to an island","how to go to the island"],"say":[
 	"There are seven islands we can reach. Reef, Driftwood and Far Cove are near. The volcano, the snow, the forest and the temple are far. And yes, there are people left. We hear them on the radio.", ## voice: NOVA
 ]},
 "yes":{"ask":["=yes","=yeah","=yep","=of course","=yes please","=correct"],"say":[
@@ -228,10 +228,10 @@ const TOPICS := {
 	"That is fine. No hurry. The sea is not going anywhere. Sadly.",                          ## voice: NOVA
 	"Okay. We wait. I am good at waiting. I once waited three days for you.",                 ## voice: NOVA
 ]},
-"fine_me":{"ask":["i am fine","i'm fine","i am good","i'm good","i am okay","i'm okay","i am happy","i'm happy","feeling good"],"say":[
+"fine_me":{"ask":["i am fine","i'm fine","i am good","i'm good","i am okay","i'm okay","i am happy","i'm happy","feeling good","i am fine too","i am good too"],"say":[
 	"That makes me happy. A real kind of happy, with extra lights.",                          ## voice: NOVA
 ]},
-"again":{"ask":["say again","repeat","repeat that","what did you say","again please","=what","=pardon","i did not hear","say that again"],"kind":"again","say":[]},
+"again":{"ask":["say again","repeat","repeat that","what did you say","again please","=what","=pardon","i did not hear","say that again","please repeat","i did not understand","i do not understand","say it again","tell me again"],"kind":"again","say":[]},
 "why":{"ask":["=why","=but why","=why not","=how","=really","=and then","tell me more","=more","go on","=continue"],"kind":"more","say":[
 	"Hm. That is a big question for a small robot. Ask me about AEON, Mira or the islands, and I will tell you all I know.", ## voice: NOVA
 ]},
@@ -245,6 +245,8 @@ const LOST := [
 const DEAF := "The wind took your words. Come a little closer and say it again."              ## voice: NOVA
 const WAKING := "One moment. I am opening my ears."                                           ## voice: NOVA
 const NO_MIC := "I cannot hear you. Your phone must allow me to use the microphone."          ## voice: NOVA
+const MEANT := ["I did not catch all of that. Did you mean this?","The wind is loud. Did you ask me this?"] ## voice: NOVA
+const ONCE_MORE := "All right. Then say it once more, close to me."                          ## voice: NOVA
 const FIGHTING := "Not now! Move! Watch the red light! We talk after this!"                   ## voice: NOVA
 ## The step of every chapter, said the way a friend says it.
 const NOW := {
@@ -311,6 +313,7 @@ var last := ""                  # topic of the answer before
 var said: Array = []            # its lines, for "say that again"
 var _turn := {}                 # topic -> how often it was used
 var _lost := 0
+var _asked := ""                # the phrase of an open "did you mean this?"
 
 static func tidy(text: String) -> PackedStringArray:
 	var out := PackedStringArray()
@@ -364,6 +367,7 @@ func _open(topic: Dictionary, progress: Node) -> bool:
 	return false
 
 func find(text: String, progress: Node) -> String:
+	if _meant.has(text): return _meant[text]
 	var words := tidy(text);var best := "";var top := .55
 	for id in TOPICS:
 		var topic: Dictionary = TOPICS[id]
@@ -374,15 +378,89 @@ func find(text: String, progress: Node) -> String:
 			if value>0.0 and value+bonus>top: top = value+bonus;best = id
 	return best
 
+## The ways people build a question, right or a little wrong, and what it is about.
+const WAYS := [
+	["i need |i want |where is |where can i find |where i can find |where can i get |where i can get |from where i can get |where to get |how to get |how can i get |give me |find ",
+		{"food":"food","fish":"food","something to eat":"food","water":"water","drinking water":"water","clean water":"water","wood":"wood","rope":"wood","metal":"metal","plastic":"metal","stone":"metal","scrap":"metal","a bandage":"heal","medicine":"heal","a gun":"weapon","a weapon":"weapon","bullets":"weapon","a boat":"boat","the boat":"boat","the suit":"suit","my suit":"suit","the air tank":"dive","an air tank":"dive"}],
+	["where is |take me to |how to go to |how can i go to |i want to go to |show me |let us go to ",
+		{"reef isle":"isle_reef","driftwood cay":"isle_drift","far cove":"isle_cove","the lighthouse":"isle_cove","the volcano":"isle_volcano","volcano isle":"isle_volcano","winter isle":"isle_winter","the snow island":"isle_winter","spring isle":"isle_spring","temple isle":"isle_temple","the temple":"isle_temple","my raft":"isle_home","the raft":"isle_home","my home":"isle_home","the boss":"boss","the mission":"next","an island":"islands"}],
+	["who is |what is |tell me about |tell me who is |do you know |where is |what is this ",{"mira":"mira","aeon":"aeon"}],
+	["who is |what is |tell me about ",{"the boss":"boss","nova":"who_nova"}],
+	["how to |how do i |how can i |how i can |how can we ",
+		{"kill the boss":"beat_robots","beat the boss":"beat_robots","beat this boss":"beat_robots","kill this boss":"beat_robots","kill the robot":"beat_robots","kill the robots":"beat_robots","kill these robots":"beat_robots","kill this robot":"beat_robots","fight the boss":"beat_robots","fight the robots":"beat_robots","win this fight":"beat_robots","win":"beat_robots","kill the shark":"shark","kill the animal":"animals",
+		"fly":"suit","use the suit":"suit","use the exo suit":"suit","wear the suit":"suit","fly with the suit":"suit","fly the suit":"suit","swim":"dive","dive":"dive","go under water":"dive","breathe under water":"dive","shoot":"weapon","aim":"weapon","use the gun":"weapon","use the sword":"weapon",
+		"make a boat":"boat","build a boat":"boat","make a house":"craft","build a house":"craft","make fire":"craft","make a fire":"craft","make a weapon":"craft","craft":"craft","build":"craft","cook":"food","catch fish":"food","eat":"food","go back":"isle_home","go home":"isle_home","go back to my raft":"isle_home","move the raft":"boat","heal":"heal","cut a tree":"wood","cut trees":"wood","save the world":"ending","finish the game":"ending"}],
+	["what |which ",{"weapon should i use":"weapon","gun should i use":"weapon","weapon i should use":"weapon","gun i should use":"weapon","weapon is best":"weapon","gun is best":"weapon"}],
+	["what |tell me what |now what |okay what ",{"we should do":"next","we should do now":"next","i should do next":"next","i should do now":"next","should i do":"next","i should do":"next","can i do":"next","to do":"next","to do next":"next","to do now":"next","should i do now":"next","should i do next":"next","i have to do":"next","i have to do now":"next","do i do now":"next","we have to do":"next","is my mission":"next","is the next mission":"next","is my next mission":"next"}],
+	["where |now where ",{"should i go":"next","i should go":"next","to go":"next","to go now":"next","do i go now":"next","should we go":"next","we have to go":"next","we have to go now":"next","i have to go":"next"}],
+	["is there any |any |is there |do you see any ",{"robots are there":"danger","enemies are there":"danger","robots near me":"danger","danger":"danger","danger here":"danger","danger near me":"danger","enemy":"danger","enemy here":"danger","enemy near me":"danger","robots near":"danger","shark near me":"danger"}],
+	["why the world is |why is the world |why everything is |why is everything ",{"under water":"why_here","full of water":"why_here","water":"why_here","destroyed":"why_here"}],
+	["tell |tell me |say |give me |one more |tell me some |nova tell me ",{"a joke":"joke","one joke":"joke","joke":"joke","a story":"story_time","one story":"story_time","a funny joke":"joke","a funny story":"story_time"}],
+	["i am |i feel |i am so |i am very |i feel very |i am feeling |i feel so |now i am ",{"hungry":"food","thirsty":"water","lonely":"lonely","alone":"lonely","all alone here":"lonely","lonely here":"lonely","alone here":"lonely","sad":"lonely","scared":"scared","afraid":"scared","tired":"tired","sleepy":"tired","bored":"bored","hurt":"heal","happy":"fine_me","good":"fine_me","fine":"fine_me"}],
+	["okay |yes |okay nova |yes nova ",{"i will do":"will_do","i will do it":"will_do","i will go":"will_do","i will do that":"will_do","let us go":"will_do","thank you":"thanks","bye":"bye","i am going":"will_do","fine":"okay","good":"good"}],
+	["nova |okay nova ",{"what should i do":"next","where are you":"where_we","where are we":"where_we","help me":"what_can_you","who are you":"who_nova","who made you":"who_nova","how are you":"how_are_you","come here":"hello","listen":"hello"}],
+	["where |where the |where is the ",{"food is":"food","water is":"water","wood is":"wood","metal is":"metal","raft is":"isle_home","my raft is":"isle_home","temple is":"isle_temple","temple is there":"isle_temple","volcano is":"isle_volcano","boss is":"boss","shark is":"shark"}],
+	["the |my |this ",{"raft is where":"isle_home","boss is where":"boss","boss is very strong":"beat_robots","boss is strong":"beat_robots","robots are coming":"danger","shark is near":"shark"}],
+	["i want to |i would like to |can i |can we ",{"make a house":"craft","build a house":"craft","make a boat":"boat","build a boat":"boat","fly":"suit","go home":"isle_home","fight the boss":"beat_robots","kill the boss":"beat_robots","go under water":"dive","sleep":"tired","cook":"food","make something":"craft"}],
+	["how to |how i can |how can i |how do i ",{"kill him":"beat_robots","kill it":"beat_robots","beat him":"beat_robots","win against the boss":"beat_robots","fly in the sky":"suit"}],
+	["how is |is |hope ",{"everything":"how_are_you","everything okay":"how_are_you","everything fine":"how_are_you"}],
+	["mira ",{"is who":"mira"}],
+	["aeon ",{"is who":"aeon","is what":"aeon"}],
+	["hi nova |hello nova |hey nova ",{"how are you":"how_are_you","good morning":"morning","good to see you":"hello","are you there":"hello","what should i do":"next"}],
+]
+## How her ears may write a name.
+const SOUNDS := {"aeon":["eon","ion","a on","e on"],"mira":["meera","mirror"],"nova":["noah","know va"],"isle":["island","aisle"],"cay":["key"]}
+const SOCIAL := ["hello","how_are_you","okay","will_do","good","praise","thanks","love","tired","morning","bye","sorry","yes","no","fine_me"]
+var _meant := {}                # phrase -> topic, for what the ears matched
+
+## Everything she can be asked right now, as it may sound -> as it is meant.
+## Her ears look for the one that comes nearest to what was said.
+var _known := {}
+var _known_for := -1
+func phrases(progress: Node) -> Dictionary:
+	if _known_for==int(progress.level): return _known
+	var out := {};_meant = {};_known = out;_known_for = int(progress.level)
+	for id: String in TOPICS:
+		if not _open(TOPICS[id],progress): continue
+		for pattern: String in TOPICS[id].ask:
+			var phrase := pattern.trim_prefix("=");_meant[phrase] = id
+			if id in SOCIAL and not "nova" in phrase: _meant[phrase+" nova"] = id
+	for way in WAYS:
+		for start: String in way[0].split("|"):
+			for rest: String in way[1]:
+				var id: String = way[1][rest]
+				for later in ["_truth","_met"]:
+					if TOPICS.has(id+later) and _open(TOPICS[id+later],progress): id += later;break
+				if not _meant.has(start+rest): _meant[start+rest] = id
+	for list in [Inventory.ITEM_RECIPES,Inventory.RECIPES]:
+		for item in list:
+			var spoken := str(item).capitalize().to_lower()
+			for start in ["how to make ","how to make a ","how can i make a ","i want to make a "]:
+				if not _meant.has(start+spoken): _meant[start+spoken] = "craft"
+	for phrase: String in _meant:
+		out[phrase] = phrase;var words := phrase.split(" ")
+		for word: String in SOUNDS:
+			if word in words:
+				for sound: String in SOUNDS[word]: out.get_or_add(phrase.replace(word,sound),phrase)
+	return out
+
 func _one(id: String, lines: Array) -> String:
 	var turn: int = _turn.get(id,randi()%lines.size());_turn[id] = turn+1
 	return str(lines[turn%lines.size()])
 
-func reply(text: String, player: Node) -> Dictionary:
+## `guess` is what the ears think of when they are not sure.
+func reply(text: String, player: Node, guess: String = "") -> Dictionary:
 	var progress := player.get_node("SurvivalProgression");var director := player.get_node_or_null("RobotDirector")
 	var out := {"id":"","lines":[],"follow":"","note":"","end":false}
 	if text.strip_edges().is_empty(): out.lines = [DEAF];return out
-	var id := find(text,progress);var topic: Dictionary = TOPICS.get(id,{})
+	var id := find(text,progress)
+	if not _asked.is_empty():
+		var open := _asked;_asked = ""
+		if id in ["yes","okay"]: text = open;id = find(open,progress)
+		elif id=="no": out.lines = [ONCE_MORE];out.id = "no";return out
+	if id.is_empty() and not guess.is_empty():
+		_asked = guess;out.id = "meant";out.lines = [_one("meant",MEANT)];out.note = guess.to_upper()+"?";return out
+	var topic: Dictionary = TOPICS.get(id,{})
 	var kind := str(topic.get("kind",""))
 	out.id = id;out.end = bool(topic.get("end",false))
 	match kind:
