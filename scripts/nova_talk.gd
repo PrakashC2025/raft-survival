@@ -104,7 +104,7 @@ const TOPICS := {
 "morning":{"ask":["good morning","good evening","good afternoon"],"say":[
 	"And a good one to you! The sea is still here. I checked.",                               ## voice: NOVA
 ]},
-"bye":{"ask":["=bye","goodbye","bye nova","see you","=stop","stop talking","be quiet","=quiet","shut up","leave me alone","=enough","see you later","i will come back","i am leaving"],"say":[
+"bye":{"ask":["=bye","goodbye","bye nova","okay bye i am going","okay bye i am going now","bye i am going","see you","=stop","stop talking","be quiet","=quiet","shut up","leave me alone","=enough","see you later","i will come back","i am leaving"],"say":[
 	"Okay, I will be quiet. Call me when you want me.",                             ## voice: NOVA
 	"Quiet mode. It is hard for me, but I will do it for you.",                               ## voice: NOVA
 ],"end":true},
@@ -205,7 +205,7 @@ const TOPICS := {
 "wood":{"ask":["where is wood","find wood","need wood","how to get wood","cut a tree","cut tree","chop","get rope","find rope","need rope","i want wood","where can i get wood","where i can get wood","where can i find wood","where i can find wood","how can i cut trees","how to cut a tree"],"say":[
 	"Pull wood from the sea with the rope gun. Or cut a tree on an island with the axe.", ## voice: NOVA
 ]},
-"metal":{"ask":["where is metal","find metal","need metal","how to get metal","find plastic","need plastic","find stone","need stone","find scrap","robot scrap","power cell","where can i find","i want metal","where can i get metal","where i can get metal","where can i find metal","where i can find metal","where to find metal","i need plastic","i need stone","where is plastic","where is stone"],"say":[
+"metal":{"ask":["where is metal","find metal","need metal","how to get metal","find plastic","need plastic","find stone","need stone","find scrap","robot scrap","power cell","i want metal","where can i get metal","where i can get metal","where can i find metal","where i can find metal","where to find metal","i need plastic","i need stone","where is plastic","where is stone"],"say":[
 	"Metal and plastic float on the sea. You also get metal from boxes and from broken robots.", ## voice: NOVA
 ]},
 "craft":{"ask":["how to craft","how do i craft","how to make","how do i make","how to build","how do i build","how to create","crafting","building","how can i make","how can i build","how to make a raft","how to build a house","how to make fire","how to make a weapon","i want to build","i want to make"],"kind":"make","say":[
@@ -409,6 +409,7 @@ func _open(topic: Dictionary, progress: Node) -> bool:
 	return false
 
 func find(text: String, progress: Node) -> String:
+	if _known_for!=int(progress.level): phrases(progress)       # a new chapter, new answers
 	if _meant.has(text): return _meant[text]
 	if TAMIL.script(text) or TAMIL.spoken(text): return TAMIL.find(text)
 	var words := tidy(text);var best := "";var top := .55
@@ -419,7 +420,16 @@ func find(text: String, progress: Node) -> String:
 		for pattern in topic.ask:
 			var value := fit(words,pattern)
 			if value>0.0 and value+bonus>top: top = value+bonus;best = id
-	return best
+	return best if best!="" else _last_part(text,progress)
+
+## "This boss is too strong, how do I win": the end of a long sentence is often
+## the whole question. At least three words, and exactly one she knows.
+func _last_part(text: String, progress: Node) -> String:
+	var words := text.to_lower().split(" ",false)
+	for from in range(1,words.size()-2):
+		var part := " ".join(words.slice(from))
+		if _meant.has(part): return _meant[part]
+	return ""
 
 ## The ways people build a question, right or a little wrong, and what it is about.
 const WAYS := [
@@ -449,6 +459,30 @@ const WAYS := [
 	["how is |is |hope ",{"everything":"how_are_you","everything okay":"how_are_you","everything fine":"how_are_you"}],
 	["mira ",{"is who":"mira"}],
 	["aeon ",{"is who":"aeon","is what":"aeon"}],
+	["where do i find |where do i get |where do we find |how do i get |how do i find |i have no |we have no |i need more |we need |can i get |is there any |there is no |do we have ",
+		{"food":"food","fish":"food","water":"water","clean water":"water","wood":"wood","rope":"wood","metal":"metal","plastic":"metal","stone":"metal","a bandage":"heal","medicine":"heal","a weapon":"weapon","bullets":"weapon"}],
+	["where is the nearest |take me to the nearest |show me the nearest |which is the nearest |find me an |where can i find an |is there an ",{"island":"islands","island near":"islands","island near here":"islands"}],
+	["take me |bring me |i want to go |let us go |how do i go |how do i get |go |can we go ",{"back to my raft":"isle_home","back to the raft":"isle_home","back home":"isle_home","home":"isle_home","back":"isle_home","to an island":"islands"}],
+	["is it |will it |it is |is it going to |is it about to ",{"raining":"weather","rain":"weather","rain today":"weather","rain tonight":"weather","rain soon":"weather","rain now":"weather","storm":"weather","be sunny":"weather"}],
+	["is there a |is a |there is a ",{"storm":"weather","storm coming":"weather"}],
+	["how is the |what is the |tell me the ",{"weather":"weather","weather today":"weather","weather now":"weather","weather like":"weather","time":"time","time now":"time"}],
+	["which |what |tell me which ",{"weapon is the best":"weapon","gun is the best":"weapon","weapon is good":"weapon","weapon is good for robots":"weapon","weapon do i need":"weapon","weapon do i use":"weapon","gun do i use":"weapon","is the best weapon":"weapon","is the best gun":"weapon"}],
+	["my |the |why is my ",{"bag is full":"bag_full","bag is full now":"bag_full","bag is so heavy":"bag_full","backpack is full":"bag_full","bag has no space":"bag_full","bag has no room":"bag_full"}],
+	["how was |what was |tell me about |tell me how was |do you remember ",{"life before the flood":"before","life before the water":"before","the world before the flood":"before","the world before":"before","life before":"before","the old world":"before"}],
+	["there is a |i see a |a |there are |i can see a |help there is a ",{"shark":"shark","shark here":"shark","shark near me":"shark","shark near us":"shark","shark what do i do":"shark","shark what should i do":"shark","crocodile":"animals","crocodile here":"animals","robot here":"danger","robots here":"danger","robot what do i do":"beat_robots"}],
+	["a shark is |the shark is ",{"following me":"shark","following us":"shark","biting me":"shark","biting the raft":"shark","here":"shark","behind me":"shark"}],
+	["i am hungry |i am very hungry ",{"what can i eat":"food","where can i find food":"food","what do i do":"food","give me food":"food"}],
+	["i am thirsty |i am very thirsty ",{"what can i drink":"water","where can i find water":"water","what do i do":"water","give me water":"water"}],
+	["i am hurt |i am dying |i am bleeding ",{"what do i do":"heal","help me":"heal","what should i do":"heal"}],
+	["how do i |how can i |how to |can you help me |teach me to |show me how to ",{"boil the water":"boil","boil sea water":"boil","make clean water":"boil","clean the water":"boil","cook this fish":"cook","cook this":"cook","cook the meat":"cook","light the fire":"cook","use the fire":"cook","beat the robots":"beat_robots","fight robots":"beat_robots","kill robots":"beat_robots","stop the robots":"beat_robots","fish":"food","get food":"food","get water":"water","get wood":"wood","get metal":"metal","get rope":"wood","sail the raft":"boat","move my raft":"boat","reach the island":"boat","fly in the suit":"suit","get out of the water":"dive","get more air":"dive","get better":"heal","get healthy":"heal","build a raft":"craft","build something":"craft","empty my bag":"bag_full","sleep":"tired"}],
+	["what are you |what you are ",{"doing now":"doing","doing here":"doing","doing right now":"doing","thinking":"doing","thinking about":"doing","looking at":"doing"}],
+	["how are you |are you |hey are you ",{"doing":"how_are_you","doing today":"how_are_you","feeling":"how_are_you","feeling today":"how_are_you","feeling now":"how_are_you","feeling okay":"how_are_you","feeling good":"how_are_you","all right":"how_are_you"}],
+	["please |quickly |i want you to ",{"bring my suit":"call_suit","bring the suit":"call_suit","call my suit":"call_suit","send my suit":"call_suit"}],
+	["bring |send |call |get ",{"my suit here":"call_suit","my suit to me":"call_suit","me my suit":"call_suit","me the suit":"call_suit","the suit here":"call_suit","my armor":"call_suit"}],
+	["tell |tell me |can you tell |can you tell me |i want to hear |do you know |another ",{"another joke":"joke","any joke":"joke","any jokes":"joke","another story":"story_time","a good story":"story_time","one more story":"story_time","me a joke":"joke","me a story":"story_time"}],
+	["thanks |thank you ",{"a lot":"thanks","a lot nova":"thanks","so much nova":"thanks","my friend":"thanks","for your help":"thanks","for helping me":"thanks"}],
+	["where |tell me where |so where ",{"do i have to go":"next","i have to go now":"next","i should go now":"next","should i go now":"next","should i go next":"next","do we go next":"next","do i go next":"next"}],
+	["what is |tell me ",{"our mission":"next","our next mission":"next","the plan":"next","our plan":"next","my next task":"next","my task":"next","the next step":"next","your name":"who_nova","happening":"why_here","happening here":"why_here"}],
 	["hi nova |hello nova |hey nova ",{"how are you":"how_are_you","good morning":"morning","good to see you":"hello","are you there":"hello","what should i do":"next"}],
 ]
 ## How her ears may write a name.

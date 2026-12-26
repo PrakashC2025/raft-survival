@@ -43,6 +43,7 @@ func run() -> void:
 		for line in bank: total += 1;mute += int(voices.find("NOVA",line).is_empty())
 	check(mute==0,"Each of her %d lines has a voice (%d without)"%[total,mute])
 	for chapter in progress.CHAPTERS: check(talk.NOW.has(chapter[0]),"She can say the step of "+str(chapter[0]))
+	var ears_script: GDScript = load("res://scripts/nova_ears.gd")
 	var empty := 0
 	for id in talk.TOPICS:
 		var told: Dictionary = talk.reply(str(talk.TOPICS[id].ask[0]).trim_prefix("="),player)
@@ -53,6 +54,12 @@ func run() -> void:
 	check(talk.reply("another joke",player).lines!=one,"The next joke is another one")
 	var recipe: Dictionary = talk.reply("how do i make a spear",player)
 	check("Spear" in recipe.note and "/" in recipe.note,"A recipe is written down (%s)"%recipe.note)
+	check(talk.find("this boss is too strong how do i win",progress)=="beat_robots","The end of a long sentence is the question")
+	check(talk.find("i am thirsty where can i find water",progress)=="water","Thirsty is about water, not about metal")
+	check(talk.find("the train leaves at half past seven",progress)=="","Other talk is no question for her")
+	var names := ["what is this","what is this aeon"]
+	check(ears_script._longer(PackedStringArray(["0","-10","1","-30","9"]),names)[0]=="1","The phrase that explains more of the sentence wins")
+	check(ears_script._longer(PackedStringArray(["0","-10","1","-190","9"]),names)[0]=="0","But not when it fits much worse")
 	var level: int = progress.level;progress.level = 19
 	check(talk.find("who is aeon",progress)=="aeon_truth" and talk.find("why are we here",progress)=="why_here_truth","After the truth she tells the truth")
 	progress.level = level;check(talk.find("who is aeon",progress)=="aeon","Before it she gives nothing away")

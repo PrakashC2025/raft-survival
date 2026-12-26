@@ -317,8 +317,9 @@ func _work() -> void:
 			_lock.lock();_power = maxf(_power,power);_lock.unlock()
 			if guard: continue
 			if power<.00004: power = 0.0                 # a microphone that is only waking up
-			else: quiet = power if power<quiet else minf(quiet*1.02,.05)
-			if power>maxf(.0012,quiet*2.4):
+			else: quiet = power if power<quiet else minf(quiet*(1.004 if past>0 else 1.02),.05)     # his own voice is not the noise of the sea
+			# Once he speaks, softer syllables belong to it too.
+			if power>maxf(.0012,quiet*(1.8 if past>0 else 2.4)):
 				voiced += 1
 				if first<0: first = seen-320
 				if voiced>3: past = seen
@@ -339,7 +340,9 @@ func _work() -> void:
 		var ended := last or silent>patience
 		if ended or silent>.28 and looked<past or seen-looked>glance*(1.8 if folder==TAMIL else 1.0)*RATE*maxf(1.0,(seen-first)/float(RATE*5)):
 			if looked<past or text.is_empty() or same==0:
-				var from := maxi(0,first-RATE*3/5);var to := mini(take.size(),past+RATE*3/5)
+				# Only a little room round the voice: much silence beside a noisy
+				# voice shifts the measure that her ears take of the sound.
+				var from := maxi(0,first-RATE/5);var to := mini(take.size(),past+RATE*3/10)
 				var now: String = mind.hear(take.slice(from,to),to-from).strip_edges()
 				same = same+1 if now==text and not now.is_empty() else 0
 				text = now;looked = seen
@@ -349,15 +352,19 @@ func _work() -> void:
 			var meant := text;var hunch := "";var others: PackedStringArray = [];var fits := 99.0
 			if not text.is_empty() and not list.is_empty() and (ended or silent>.28):
 				var row: PackedStringArray = mind.match(list).split(" ")
+				if folder==ENGLISH: row = _longer(row,names)
 				if row.size()>=3:
 					fits = -int(row[1])/10.0/maxi(3,int(row[-1]));var phrase: String = sounds[names[int(row[0])]]
-					if fits<CLEAR: meant = phrase
+					# One small word found in a longer sentence is not what he said.
+					var crumb := folder==ENGLISH and not " " in phrase and fits>SURE and text.split(" ",false).size()>2
+					if crumb: fits = maxf(fits,MAYBE)
+					elif fits<CLEAR: meant = phrase
 					elif fits<MAYBE and " " in phrase: hunch = phrase
 					for at in range(0,row.size()-1,2):
 						var other: String = sounds[names[int(row[at])]]
 						var worse := -int(row[at+1])/10.0/maxi(3,int(row[-1]))
 						if worse<FAR and worse-fits<CLOSE and not other in others: others.append(other)
-				patience = GOES_ON if _open_end(text) else PAUSE if fits<SURE*2.0 else BREATH
+				patience = GOES_ON if _open_end(text) else PAUSE if fits<SURE*2.0 and " " in meant else BREATH
 			if ended:
 				_lock.lock();_misfit = fits
 				if _helps>0 and fits>SURE*.5: _pcm = _bytes(take.slice(maxi(0,first-RATE*3/5),mini(take.size(),past+RATE*3/10)))
@@ -368,6 +375,17 @@ func _work() -> void:
 static func _open_end(text: String) -> bool:
 	var words := text.to_lower().split(" ",false)
 	return words.size()>1 and words[-1] in ["and","but","so","then","because","or","if","like","um","uh","the","a","my","to","with","also","of","for","is","apuram","ana","அப்புறம்","ஆனா","அதனால","அப்போ","மற்றும்","இல்லனா"]
+
+## Of phrases that fit about as well, the one that explains more of the sentence:
+## "what is this aeon" and not only "what is this". Every letter is worth a little.
+const LETTER := 5                    # in the tenths that match() gives
+static func _longer(row: PackedStringArray, names: Array) -> PackedStringArray:
+	var pairs := []
+	for at in range(0,row.size()-1,2): pairs.append([int(row[at+1])+LETTER*str(names[int(row[at])]).length(),row[at],row[at+1]])
+	pairs.sort_custom(func(a: Array, b: Array) -> bool: return a[0]>b[0])
+	var out := PackedStringArray()
+	for pair: Array in pairs: out.append(pair[1]);out.append(pair[2])
+	out.append(row[-1]);return out
 
 static func _bytes(sound: PackedFloat32Array) -> PackedByteArray:
 	var out := PackedByteArray();out.resize(sound.size()*2)
