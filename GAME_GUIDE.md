@@ -2,7 +2,9 @@
 
 Last updated: **2026-12-23**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
 
-## After 1.4.4: lighter frames
+## Version 1.4.5 (2026-12-26): food is eaten up, lighter frames
+
+**Food runs out** (`inventory.gd _kept()`). With `testing/unlimited` on, food was on the list of things that are never used up, so the count stayed. It is off that list: eating, cooking and planting take from the bag. Building supplies, ammunition, bandages, medkits, repair kits, batteries and torches stay endless while testing.
 
 Same looks and fights, less work for the phone:
 

@@ -22,8 +22,15 @@ func _run() -> void:
 	for item in inv.ITEM_RECIPES: if not inv.can_afford_item(item): check(false,item+" can be made: "+str(inv.ITEM_RECIPES[item]))
 	check(inv.craft("Foundation") and inv.has("Wood",500),"Building spends nothing")
 	var fish: int = inv.total("Cooked Fish")
-	inv.remove("Cooked Fish",1)
-	check(fish>0 and inv.total("Cooked Fish")==fish,"Food in the bag is not used up")
+	check(fish>1 and inv.try_exchange({"Cooked Fish":1},{}) and inv.total("Cooked Fish")==fish-1,"One eaten is one less, also while testing")
+	inv.remove("Cooked Fish",fish-1)
+	check(not inv.has("Cooked Fish",1),"and the last one is gone")
+	var rules := load("res://scripts/food_rules.gd")
+	for food in rules.RECIPES.keys()+rules.RAW.keys():
+		inv.add(food,1);var held: int = inv.total(food)
+		if held<1: check(false,food+" fits the bag");continue
+		inv.try_exchange({food:1},{})
+		if inv.total(food)!=held-1: check(false,food+" is used up when eaten")
 	var clear := 0
 	for index in inv.SLOT_COUNT: if inv.slot_empty(index): clear += 1
 	check(clear>=8,"The gear leaves room in the bag (%d free)"%clear)

@@ -41,7 +41,7 @@ var loaded_meta: Dictionary = {}
 var collected_island_pickups: Dictionary = {}
 
 ## Testing defaults, both switched in one place: project.godot, section [game].
-##   testing/unlimited   supplies never run out and need not be carried
+##   testing/unlimited   supplies never run out and need not be carried; food is eaten up
 ##   testing/unlock_all  every weapon, suit, machine and recipe is open at once
 ## Set both to false before the release build.
 const SUPPLIES := ["Wood","Rope","Plastic","Barrel","Stone","Metal","Soil","Sand","Clay","Sponge","Screw","Wire","Motor","Battery",
@@ -59,8 +59,7 @@ const TESTING_GEAR := {"Axe":1,"Pickaxe":1,"Spear":1,"Salvage Pistol":1,"Scrap R
 ## True for a supply that never runs out in the current testing set-up.
 func endless(item: String) -> bool: return unlimited and canonical_item(item) in SUPPLIES
 func _kept(item: String) -> bool:
-	return unlimited and (item in SUPPLIES or item in REFILLED or (FOODS.edible(item) and not item.contains("Can") and not item.contains("Tumbler")))
-const FOODS := preload("res://scripts/food_rules.gd")
+	return unlimited and (item in SUPPLIES or item in REFILLED)     # food is eaten up, even while testing
 
 # Test/debug toggle. When true, crafting never consumes resources (handy for
 # trying out the building system). Flip it with the debug key in Player.
