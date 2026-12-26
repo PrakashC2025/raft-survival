@@ -93,8 +93,10 @@ func _prepare() -> void:
 ## The first three passes must finish even on a slow phone: above the water,
 ## under it, and under it beside a lamp, because NOVA switches her light on the
 ## moment he is in the sea. Cutting them left the first dive to build everything
-## it saw in one go. Only the lamp passes above water give way to the limit.
-func _limit(pass_index: int) -> float: return longest*4.0 if pass_index<3 else longest
+## it saw in one go. The first lamp above water counts as well: every shot and
+## blast lights the land, so without it the first shot of a fight stood still.
+## Only the pass with two lamps gives way to the limit.
+func _limit(pass_index: int) -> float: return longest*4.0 if pass_index<4 else longest
 
 func run(owner_player: Node3D) -> void:
 	player = owner_player
@@ -129,6 +131,17 @@ func run(owner_player: Node3D) -> void:
 			_made.append(made);collect(made,things)
 		if not is_inside_tree(): return
 		await get_tree().process_frame
+	# What a killed animal leaves, and the words over it: a blast makes them in
+	# the middle of a fight.
+	var remains: GDScript = load("res://scripts/animal_carcass.gd")
+	for kind in remains.LIE:
+		var body: Node = remains.make_visual(kind)
+		_made.append(body);collect(body,things)
+		await get_tree().process_frame
+		if not is_inside_tree(): return
+	for far in [0.0,8.0]:
+		var words := Label3D.new();words.text = "ABC 012";words.font_size = 26;words.pixel_size = .0006;words.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		words.visibility_range_end = far;things.append(words)
 	shown = things.size()
 	_camera.make_current()
 	var sea := get_tree().get_first_node_in_group("ocean")
