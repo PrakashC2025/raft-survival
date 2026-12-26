@@ -116,7 +116,9 @@ func burst(kind: String, hit: Dictionary, at: Vector3, size: float) -> void:
 			if by!=null: preload("res://scripts/blast_harm.gd").apply(by,at+Vector3.DOWN*1.2,4.2*size,70.0*size)
 			_stun_fish(at,2.6+1.6*size)
 		"ground":
-			effects.surfaces.pit(at,normal,1.5*size)
+			effects.surfaces.pit(at,normal,2.3*size)
+			effects.rubble().clods(at,normal,7+int(4.0*size),5.2*sqrt(size),at.y<1.7)
+			effects.ring(at+normal*.12,.5,5.5*size,.42,Color(1,.72,.42,.55))
 			effects.explosion(at+normal*.5,1.9*size)
 			effects.dust(at,2.0*size)
 			var turn := randf()*TAU
@@ -159,7 +161,7 @@ func _pit_below(hit: Dictionary, at: Vector3, size: float) -> void:
 	if ground.is_empty() or not guns._is_sand(ground): return
 	if node!=null and node.is_in_group("campfire"):
 		burn_grass(ground.position,2.0*size);effects.scorch(ground.position,ground.normal,ground.collider,3.0*size);return
-	effects.surfaces.pit(ground.position,ground.normal,1.25*size)
+	effects.surfaces.pit(ground.position,ground.normal,1.6*size)
 	burn_grass(ground.position,2.2*size)
 
 ## Plasma is fire: bonfires and wall torches near the hit start to burn.

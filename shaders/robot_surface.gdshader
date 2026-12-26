@@ -40,5 +40,5 @@ void fragment() {
     SPECULAR = 0.5;
     NORMAL = relief(VERTEX, NORMAL, chips * 0.6 - bare, 0.0012);
     AO = 1.0 - 0.35 * smoothstep(0.35, 0.85, grime) * wear;
-    EMISSION = vec3(1.0, 0.75, 0.5) * hit_flash * 0.9 + rim_light(NORMAL, VIEW, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, 0.30);
+    EMISSION = vec3(1.0, 0.95, 0.88) * hit_flash * hit_flash * 2.2 + rim_light(NORMAL, VIEW, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, 0.30);
 }

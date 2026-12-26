@@ -57,7 +57,7 @@ func can_open() -> bool:
 	if player.get_node("RobotArmy").remote.driving!=null: return false
 	var hud := player.get_node_or_null("CanvasLayer/SurvivalHUD")
 	if hud!=null and bool(hud.call("gameplay_input_blocked")): return false
-	return player.get_node("ExoSuit").active() or not owned().is_empty()
+	return Inventory.has("Exo Suit",1) or not owned().is_empty()
 
 func show_wheel(finger: int = -1, walking: int = -1) -> bool:
 	if open or not can_open(): return false
@@ -65,13 +65,17 @@ func show_wheel(finger: int = -1, walking: int = -1) -> bool:
 	var weapons := for_place()
 	weapons.append("")
 	if player.has_node("SurvivorMoves") and player.get_node("SurvivorMoves").can_sit() and not player.get_node("RobotDirector").fighting(): weapons.append("Sit")
-	var suit: bool = player.get_node("ExoSuit").active()
+	var armour := player.get_node("ExoSuit")
+	if Inventory.has("Exo Suit",1) and not armour.pieces.busy():
+		weapons.append("@suit")
+		weapons.append("@hands")
+	var suit: bool = armour.armed()
 	# Angles run clockwise from the top of each half.
 	var from := -PI*.5
 	var span := PI if suit else TAU
 	for index in weapons.size():
 		var item: String = weapons[index]
-		entries.append({"kind":"weapon","id":item,"label":SHORT.get(item,item.to_upper()),"note":NOTES.get(item,""),"from":from+span*index/weapons.size(),"to":from+span*(index+1)/weapons.size()})
+		entries.append({"kind":"weapon","id":item,"label":_suit_word(item) if item.begins_with("@") else SHORT.get(item,item.to_upper()),"note":NOTES.get(item,""),"from":from+span*index/weapons.size(),"to":from+span*(index+1)/weapons.size()})
 	if suit:
 		var powers: Dictionary = player.get_node("SuitPowers").POWERS
 		var order: Array = player.get_node("SuitPowers").ORDER
@@ -94,9 +98,16 @@ func close(choose: bool) -> void:
 		var entry := entries[pick]
 		if entry.kind=="power": player.get_node("SuitPowers").choose(entry.id)
 		elif str(entry.id).is_empty(): put_away()
+		elif str(entry.id)=="@suit": player.get_node("ExoSuit").toggle()
+		elif str(entry.id)=="@hands": player.get_node("ExoSuit").hands_only()
 		elif str(entry.id)=="Sit": player.get_node("SurvivorMoves").toggle_sit(player.get_node("SurvivorMoves").seat_near()==null)
 		elif str(player.active_item)!=entry.id: player.get_node("SurvivalServices").call("equip_owned",entry.id)
 	queue_redraw()
+
+func _suit_word(id: String) -> String:
+	var armour := player.get_node("ExoSuit")
+	if id=="@suit": return armour.caption()
+	return "HANDS OFF" if armour.pieces.hands_on() and not armour.worn else "HANDS ONLY"
 
 ## Empty hands: choose an empty quick slot if there is one.
 func put_away() -> void:
@@ -201,7 +212,8 @@ func _draw() -> void:
 		var ink := Color(1,1,1,ease_in)
 		if entry.kind=="power": power_icon(self,entry.id,spot-Vector2(0,outer*.035),outer*.085,Color(tint,ease_in))
 		elif str(entry.id).is_empty(): Icons.hand(self,spot-Vector2(0,outer*.035),outer*.07,3.0,ink)
-		else: Icons.item_icon(self,entry.id,spot-Vector2(0,outer*.035),outer*.12)
+		elif str(entry.id)=="@hands": power_icon(self,"Palm Blast",spot-Vector2(0,outer*.035),outer*.075,ink)
+		else: Icons.item_icon(self,"Exo Suit" if str(entry.id)=="@suit" else entry.id,spot-Vector2(0,outer*.035),outer*.12)
 		_write(entry.label,spot+Vector2(0,outer*.115),px,Color(1,1,1,ease_in) if hot or now else Color(.86,.93,.95,.92*ease_in))
 	draw_circle(_centre(),inner*.93,Color(.02,.05,.065,.92*ease_in))
 	draw_arc(_centre(),inner*.93,0,TAU,64,Color(1,1,1,.18*ease_in),1.5,true)
@@ -229,6 +241,17 @@ static func power_icon(canvas: CanvasItem, power: String, c: Vector2, r: float, 
 				canvas.draw_line(at+Vector2(0,r*.45),at+Vector2(0,-r*.35),ink,w*1.9,true)
 				canvas.draw_colored_polygon(PackedVector2Array([at+Vector2(-r*.17,-r*.35),at+Vector2(r*.17,-r*.35),at+Vector2(0,-r*.80)]),ink)
 				canvas.draw_line(at+Vector2(0,r*.58),at+Vector2(0,r*.88),Color(ink,ink.a*.55),w,true)
+		"Twin Beams":
+			for side in [-1.0,1.0]:
+				canvas.draw_circle(c+Vector2(-r*.75,side*r*.42),r*.20,ink)
+				canvas.draw_line(c+Vector2(-r*.5,side*r*.38),c+Vector2(r*.98,side*r*.06),ink,w*1.3,true)
+		"Flame":
+			var tongue := PackedVector2Array()
+			for step in 25:
+				var turn := TAU*step/24.0;var up := (1.0-cos(turn))*.5
+				tongue.append(c+Vector2(sin(turn)*r*.62*(1.0-up*.55)+sin(up*5.0)*r*.14,r*.80-up*r*1.75))
+			canvas.draw_polyline(tongue,ink,w,true)
+			canvas.draw_circle(c+Vector2(0,r*.38),r*.22,ink)
 		"Chest Beam":
 			canvas.draw_arc(c-Vector2(r*.55,0),r*.34,0,TAU,24,ink,w,true)
 			canvas.draw_circle(c-Vector2(r*.55,0),r*.14,ink)

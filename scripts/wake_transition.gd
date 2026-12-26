@@ -6,12 +6,14 @@ const ARRIVAL: Texture2D = preload("res://video/intro_arrival.jpg")
 const WORK := preload("res://scripts/frame_work_budget.gd")
 var arrival_texture: Texture2D
 var resuming := false
-var _image: TextureRect
+const VOYAGE := preload("res://scripts/voyage_screen.gd")
+var _image: Control
 var _background: ColorRect
 var _black: ColorRect
 var _status: Label
 var _bar: ProgressBar
 var _shown := 0.02
+var _fps := 0
 var _began := 0
 var _met_player := 0
 ## Longest real time spent waiting, in seconds after the player exists. Hands and
@@ -43,14 +45,10 @@ func _ready() -> void:
 	_background.color = Color.BLACK
 	add_child(_background)
 	_background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_image = TextureRect.new()
-	# A skipped film's own texture dies with its player on some phones and leaves
-	# an empty screen, so only a still picture is ever carried across.
-	_image.texture = arrival_texture if arrival_texture is CompressedTexture2D else ARRIVAL
-	_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	# The same moving picture as on the menu's side (voyage_screen.gd).
+	_image = VOYAGE.new();_image.progress = FROM
+	_image.title = _message()
 	add_child(_image)
-	_image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_black = ColorRect.new()
 	_black.color = Color(0.01, 0.04, 0.07, 0)
 	add_child(_black)
@@ -76,7 +74,11 @@ func _ready() -> void:
 	_bar.offset_bottom = -36
 	_bar.value = 2
 	add_child(_bar)
+	_status.hide();_bar.hide()
 	WORK.covered = true
+	# Preparation goes by frames: twice as many of them, half the wait.
+	_fps = Engine.max_fps
+	if _fps>0: Engine.max_fps = maxi(_fps,60)
 	_began = Time.get_ticks_msec()
 	_waves = AudioStreamPlayer.new()
 	_waves.stream = preload("res://audio/water/ocean_waves.ogg")
@@ -88,7 +90,15 @@ func _input(_event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _message() -> String:
-	return ("Restoring your raft" if resuming else "Waking on the ocean") + ".".repeat(1 + int((Time.get_ticks_msec() - _began) / 500) % 3)
+	return "RESTORING YOUR RAFT" if resuming else "WAKING ON THE OCEAN"
+
+const FROM := .45                     # the menu's own loading fills the bar up to here
+## What he is waiting for, in plain words.
+func _doing(done: float) -> String:
+	if done<.2: return "Tying the raft together"
+	if done<.42: return "Raising the islands"
+	if done<.55: return "Filling the sea with life"
+	return "Lighting the sun and the water" if done<.85 else "Almost there"
 
 ## Share of the preparation that is done, for the bar.
 func _prepared() -> float:
@@ -110,6 +120,7 @@ func _process(delta: float) -> void:
 		_shown = maxf(_shown + minf(delta, 0.25) * 0.004, move_toward(_shown, _prepared(), minf(delta, 0.25) * 0.5))
 		_bar.value = minf(_shown, 0.99) * 100
 		_status.text = "%s   %d%%" % [_message(), int(_bar.value)]
+		_image.progress = lerpf(FROM,1.0,_shown);_image.stage = _doing(_shown)
 	if _player == null:
 		_player = get_tree().get_first_node_in_group("player")
 		if _player == null: return
@@ -235,5 +246,6 @@ func _release_player() -> void:
 func _exit_tree() -> void:
 	get_tree().root.disable_3d = false
 	WORK.covered = false
+	Engine.max_fps = _fps
 	_release_player()
 	if is_instance_valid(_waves): _waves.stop()

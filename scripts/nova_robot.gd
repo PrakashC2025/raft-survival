@@ -187,7 +187,7 @@ func _face(delta: float) -> void:
 func _armed() -> bool: return director._reached("THE DROWNED ISLANDS")
 func _shoot(delta: float) -> void:
 	_wait -= delta
-	if _wait>0.0 or carried or not is_instance_valid(_focus) or not _focus.is_in_group("robot") or not _armed() or player.is_swimming or director._blocked(): return
+	if _wait>0.0 or carried or not is_instance_valid(_focus) or not _focus.is_in_group("robot") or _focus.get("watching")==true or not _armed() or player.is_swimming or director._blocked(): return
 	_wait = 1.5
 	var from: Vector3 = visual.body.global_transform*Vector3(0,-.09,-.15);var to: Vector3 = _focus.chest()
 	if not player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,to,1,[player.get_rid()])).is_empty(): return

@@ -6,7 +6,7 @@ func _ready() -> void:
 	player=get_parent() as CharacterBody3D
 	process_mode=Node.PROCESS_MODE_ALWAYS
 ## The suit's hot palm lights a fire at once: no stones, and rain does not matter.
-func _suited() -> bool:return player.get_node("ExoSuit").active()
+func _suited() -> bool:return player.get_node("ExoSuit").armed()
 func busy() -> bool:return not pending.is_empty()
 func start(kind: String,target: Node3D=null) -> bool:
 	var service:=player.get_node("SurvivalServices")

@@ -333,7 +333,7 @@ func _ready() -> void:
 	var tapes:=preload("res://scripts/recordings.gd").new();tapes.name="Recordings";tapes.player=self;add_child(tapes);tapes.restore_state(Inventory.loaded_meta.get("recordings",{}))
 	$CanvasLayer.add_child(preload("res://scripts/nova_panel.gd").new())
 	$CanvasLayer.add_child(preload("res://scripts/nova_mic.gd").new())
-	$CanvasLayer.add_child(preload("res://scripts/nova_radar.gd").new());$CanvasLayer.add_child(preload("res://scripts/data_cores.gd").new());add_child(preload("res://scripts/quiet_music.gd").new())
+	$CanvasLayer.add_child(preload("res://scripts/nova_radar.gd").new());$CanvasLayer.add_child(preload("res://scripts/data_cores.gd").new());$CanvasLayer.add_child(preload("res://scripts/scout_case.gd").new());add_child(preload("res://scripts/quiet_music.gd").new())
 	add_child(preload("res://scripts/robot_workshop.gd").new())
 	var robot_army:=preload("res://scripts/robot_army.gd").new();robot_army.name="RobotArmy";add_child(robot_army)
 	var army_bar:=preload("res://scripts/army_bar.gd").new();army_bar.player=self;$CanvasLayer.add_child(army_bar);$CanvasLayer.move_child(army_bar,0)
@@ -1351,6 +1351,7 @@ func movement_owns_hands() -> bool:
 	return rope_system == null or not rope_system.is_active()
 
 func _get_movement_direction(input_dir: Vector2) -> Vector3:
+	if get_node("ExoSuit").pieces.leads(): return Vector3.ZERO
 	var forward := -global_transform.basis.z
 	forward.y = 0.0
 	forward = forward.normalized()
@@ -1501,6 +1502,7 @@ func _handle_pickup() -> void:
 	if get_node("SurvivorMoves").carrying():get_node("SurvivorMoves").put_down();return
 	if get_node("RobotDirector").finish():return
 	if not _rider.caption().is_empty() or _rider.active:_rider.use();return
+	if get_node("ExoSuit").aimed():get_node("ExoSuit").toggle();return
 	if unlit_fire()!=null:unlit_fire().call("interact_survival",self);return
 	if _climber.active or not _climber.in_reach().is_empty():_climber.use();return
 	if get_node("IslandMissions").use():return
@@ -2409,6 +2411,7 @@ func _write_save(slot: String, later := false) -> bool:
 	meta["sea_tasks"] = get_node("SeaTasks").call("save_state")
 	meta["robots"] = get_node("RobotDirector").call("save_state")
 	meta["recordings"] = get_node("Recordings").save_state()
+	meta["scout_case"] = get_node("CanvasLayer/ScoutCase").save_state()
 	meta["island_missions"] = get_node("IslandMissions").call("save_state")
 	meta["secret_lab"] = get_node("SecretLab").save_state()
 	meta["guard"] = get_node("RobotWorkshop").call("save_state")
@@ -3126,6 +3129,7 @@ func _fire_is_out(fire: Node) -> bool:return not bool(fire.get("burning")) or fl
 
 
 func interaction_caption() -> String:
+	if get_node("ExoSuit").aimed():return "GET IN"
 	var machines := get_node_or_null("RobotDirector")
 	if machines != null and machines.call("finishable") != null:
 		return "FINISH"
@@ -3185,7 +3189,7 @@ func interaction_caption() -> String:
 	if active_item.begins_with("Guard "):return get_node("RobotWorkshop").caption(active_item)
 	if active_item == "Power Sword": return "" if is_swimming else "SWING"
 	if active_item == "Exo Suit":
-		return "TAKE OFF" if get_node("ExoSuit").worn else "SUIT UP"
+		return get_node("ExoSuit").caption()
 	if _is_sand_surface_hit():
 		if PlantDB.crop_for_item(active_item)!="":return "PLANT"
 		return "DIG BY HAND"
@@ -3228,6 +3232,7 @@ func can_interact_now() -> bool:
 		return true
 	if not _rider.caption().is_empty():return true
 	if is_instance_valid(get_node("HuntingCargo").held) or get_node("SurvivorMoves").carrying():return true
+	if get_node("ExoSuit").aimed():return true
 	if unlit_fire()!=null:return true
 	if (is_swimming or active_item not in FIRES) and near_debris()!=null:return true
 	if _climber.active:return _climber.caption()!=""

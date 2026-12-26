@@ -161,6 +161,7 @@ func _fight(delta: float) -> void:
 	if boss==null: return
 	var target: Node3D = null;var best := 30.0
 	for robot in boss.robots():
+		if robot.get("watching")==true: continue
 		var far: float = robot.chest().distance_to(global_position)
 		if robot.has_method("is_titan") and not (robot.phase=="armour" and not robot.knees_broken()) and not (robot.phase=="core" and robot.hatch>0.0): continue
 		if far<best: best = far;target = robot

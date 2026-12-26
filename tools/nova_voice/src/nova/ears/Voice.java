@@ -87,20 +87,24 @@ public final class Voice {
 	}
 
 	/** One sentence, and words that are likely in it, one a line. */
-	public static void ask(final byte[] sound, final String words, final boolean phoneOnly) {
+	public static void ask(final byte[] sound, final String words, final String language, final boolean phoneOnly) {
 		final int mine = ++turn;
 		told = "";
 		new Handler(Looper.getMainLooper()).post(new Runnable() { public void run() {
-			try { begin(mine, sound, words, phoneOnly); } catch (Throwable t) { say(mine, "?" + t); }
+			try { begin(mine, sound, words, language, phoneOnly && !missing.contains(language)); } catch (Throwable t) { say(mine, "?" + t); }
 		} });
 	}
 
-	private static void begin(final int mine, final byte[] sound, String words, boolean phoneOnly) throws Exception {
+	/** Languages this phone has not loaded: its usual service hears them meanwhile. */
+	private static final Set<String> missing = Collections.synchronizedSet(new HashSet<String>());
+
+	private static void begin(final int mine, final byte[] sound, final String words, final String language, final boolean phoneOnly) throws Exception {
 		int wish = phoneOnly ? 0 : 1;
 		if (mind != null && kind != wish) { mind.destroy(); mind = null; }
 		if (mind == null) mind = phoneOnly ? SpeechRecognizer.createOnDeviceSpeechRecognizer(app()) : SpeechRecognizer.createSpeechRecognizer(app());
 		else mind.cancel();
 		kind = wish;
+		final Intent want = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
 		mind.setRecognitionListener(new RecognitionListener() {
 			public void onReadyForSpeech(Bundle b) { }
 			public void onBeginningOfSpeech() { }
@@ -109,7 +113,14 @@ public final class Voice {
 			public void onEndOfSpeech() { }
 			public void onPartialResults(Bundle b) { }
 			public void onEvent(int i, Bundle b) { }
-			public void onError(int code) { say(mine, "?" + code); }
+			public void onError(int code) {
+				// 12, 13: not on this phone yet. It is fetched for later, and asked for elsewhere now.
+				if (phoneOnly && (code == 12 || code == 13) && missing.add(language)) {
+					try { Intent get = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH); get.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language); mind.triggerModelDownload(get); } catch (Throwable t) { }
+					try { if (SpeechRecognizer.isRecognitionAvailable(app())) { begin(mine, sound, words, language, false); return; } } catch (Throwable t) { }
+				}
+				say(mine, "?" + code);
+			}
 			public void onResults(Bundle b) {
 				ArrayList<String> all = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
 				StringBuilder out = new StringBuilder();
@@ -118,11 +129,10 @@ public final class Voice {
 			}
 		});
 		final ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
-		Intent want = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
 		want.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-		want.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
+		want.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
 		want.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
-		want.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+		want.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, phoneOnly || !missing.contains(language));
 		want.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, new ArrayList<String>(Arrays.asList(words.split("\n"))));
 		want.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, pipe[0]);
 		want.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1);

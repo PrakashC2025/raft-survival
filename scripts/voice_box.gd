@@ -97,19 +97,41 @@ func _follow() -> void:
 	_env = str(index()[key][1]);_want = key;_wait = 0.0;prepare(key)
 	if not _rest.is_empty(): prepare(_rest[0])
 
+## A line without a recording (her Tamil) is read by the phone's own voice.
+var _aloud := -1.0                   # seconds since the phone was asked
+static var _throat := {}             # language -> voice, "" for none
+static func throat(language: String = "ta") -> String:
+	if not _throat.has(language):
+		if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH) or not OS.has_feature("android"): return ""
+		var found := DisplayServer.tts_get_voices_for_language(language)
+		if found.is_empty(): return ""       # its voices come a moment after the start
+		var best := found[0]
+		for name in found: if not "network" in name: best = name;break
+		_throat[language] = best
+	return _throat[language]
+func read(speaker: String, text: String) -> bool:
+	stop()
+	if not on() or throat().is_empty(): return false
+	who = speaker;_aloud = 0.0
+	DisplayServer.tts_speak(text,throat(),int(clampf(GameSettings.volume*130.0,0,100)),1.15,1.08)
+	return true
+func _reading() -> bool: return _aloud>=0.0
+
 func say(speaker: String, text: String) -> float:
 	var keys := parts(speaker,text);speak_all(speaker,keys);return long(keys) if on() else 0.0
 
 func stop() -> void:
 	_want = "";_env = "";_rest.clear()
+	if _aloud>=0.0: _aloud = -1.0;DisplayServer.tts_stop()
 	if _player!=null: _player.stop()
 
 ## The voice of the line is still being fetched: the text waits for it.
 func waiting() -> bool: return not _want.is_empty()
-func speaking() -> bool: return not _want.is_empty() or not _rest.is_empty() or (_player!=null and _player.playing)
+func speaking() -> bool: return _reading() or not _want.is_empty() or not _rest.is_empty() or (_player!=null and _player.playing)
 func at() -> float: return _player.get_playback_position() if _player.playing else 0.0
 ## 0..1, how loud the voice is in this moment.
 func mouth() -> float:
+	if _aloud>.25: return absf(sin(_aloud*9.0)*sin(_aloud*5.3+1.0))
 	if _env.is_empty() or not _player.playing: return 0.0
 	var spot := _player.get_playback_position()*FPS;var step := int(spot)
 	if step>=_env.length(): return 0.0
@@ -118,6 +140,9 @@ func mouth() -> float:
 func mouth_of(speaker: String) -> float: return mouth() if who==speaker else 0.0
 
 func _process(delta: float) -> void:
+	if _aloud>=0.0:
+		_aloud += delta
+		if _aloud>.7 and not DisplayServer.tts_is_speaking() or _aloud>25.0: _aloud = -1.0
 	if not _asked.is_empty():
 		_lock.lock();var made := _made;_made = {};_lock.unlock()
 		for key in made:
@@ -136,7 +161,7 @@ func _process(delta: float) -> void:
 		elif _wait>12.0: _want = "";_env = ""
 	elif not _rest.is_empty() and not _player.playing: _follow()
 	if _player.playing and not on(): stop()
-	var goal := minf(hush,DUCK if _player.playing else 0.0)
+	var goal := minf(hush,DUCK if _player.playing or _reading() else 0.0)
 	if _duck==goal: return
 	_duck = move_toward(_duck,goal,delta*(26.0 if goal<_duck else 12.0))
 	_level()

@@ -20,7 +20,7 @@ func _ready() -> void: name = "AimAssist"
 
 func _touch() -> bool: return bool(player.call("_mobile_ui_active"))
 func armed() -> bool:
-	return not player.get_node("Firearms").gun().is_empty() or player.get_node("ExoSuit").active()
+	return not player.get_node("Firearms").gun().is_empty() or player.get_node("ExoSuit").armed()
 func shooting() -> bool:
 	var guns := player.get_node("Firearms");var powers := player.get_node("SuitPowers")
 	return guns.trigger or (guns.aiming() and not guns.gun().is_empty()) or powers.trigger or powers.beam_left>0.0

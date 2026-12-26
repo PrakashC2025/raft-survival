@@ -196,10 +196,17 @@ func update(step: float) -> void:
 	_describe()
 
 # ------------------------------------------------------------------- offers
+## What the caught scout knew (scout_case.gd): this island has this job next.
+var wanted := {}
+func want(name: String, job: String) -> void:
+	if not ISLANDS.has(name): return
+	wanted = {name:job};rest.erase(name);hint = name;_mark_hint()
+
 ## The island's next job in turn that the survivor can take now, or "".
 func next_kind(name: String) -> String:
 	var list: Array = ISLANDS.get(name,[])
 	var fighting := combat_allowed()
+	if wanted.has(name) and fighting: return wanted[name]
 	for offset in list.size():
 		var found: String = list[(int(turn.get(name,0))+offset)%list.size()]
 		if fighting or not MISSIONS[found].combat: return found
@@ -625,7 +632,9 @@ func complete() -> void:
 	if kind=="beacon" and integrity>=75.0: loot["Power Cell"] = 1
 	done[name] = int(done.get(name,0))+1
 	var list: Array = ISLANDS[name]
-	turn[name] = (list.find(kind)+1)%list.size()
+	if list.has(kind): turn[name] = (list.find(kind)+1)%list.size()
+	if wanted.get(name,"")==kind:
+		wanted.erase(name);player.get_node("CanvasLayer/ScoutCase").relay_down.call_deferred(name)
 	rest[name] = now()+REST_HOURS
 	stay = 0.0
 	_warned = false
@@ -876,7 +885,7 @@ func save_state() -> Dictionary:
 	if not _restored:
 		var loaded: Variant = Inventory.loaded_meta.get("island_missions",{})
 		return loaded.duplicate(true) if loaded is Dictionary else {}
-	return {"turn":turn.duplicate(),"rest":rest.duplicate(),"done":done.duplicate(),"stay":stay,"island":_stay_island,"spill":spill.duplicate(true),"hint":hint}
+	return {"wanted":wanted.duplicate(),"turn":turn.duplicate(),"rest":rest.duplicate(),"done":done.duplicate(),"stay":stay,"island":_stay_island,"spill":spill.duplicate(true),"hint":hint}
 
 static func _number(value: Variant, fallback: float, low: float, high: float) -> float:
 	return clampf(float(value),low,high) if (value is int or value is float) and is_finite(float(value)) else fallback
@@ -890,9 +899,11 @@ static func _table(value: Variant, high: float) -> Dictionary:
 
 func restore_state(data: Variant) -> void:
 	_clear()
-	turn = {};rest = {};done = {};spill = {};hint = "";stay = 0.0;_stay_island = "";_warned = false
+	wanted = {};turn = {};rest = {};done = {};spill = {};hint = "";stay = 0.0;_stay_island = "";_warned = false
 	if is_instance_valid(_spill_node): _spill_node.queue_free();_spill_node = null
 	if not data is Dictionary: return
+	if data.get("wanted") is Dictionary:
+		for name in data["wanted"]: if ISLANDS.has(str(name)) and MISSIONS.has(str(data["wanted"][name])): wanted[str(name)] = str(data["wanted"][name])
 	turn = _table(data.get("turn"),100.0)
 	rest = _table(data.get("rest"),100000000.0)
 	done = _table(data.get("done"),100000.0)

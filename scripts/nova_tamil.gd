@@ -1,0 +1,340 @@
+extends RefCounted
+## NOVA's Tamil: the everyday mix of Tamil and English, in Tamil letters or in
+## English ones. Every word becomes a rough sound ("தண்ணி", "thanni", "tanni" are
+## one), a topic is found by the sounds in it, and she answers in the same mix.
+## No recordings and no model: the phone's own recogniser and its own voice.
+
+## How a topic of nova_talk.gd is asked for. All words of a pattern must be heard.
+const ASK := {
+"hello":["=vanakkam","=vanakam nova","=hai","=hello","=hello nova","=nova","dei nova","kekutha","ketkutha","irukiya nova"],
+"how_are_you":["eppadi iruka","epdi iruke","epdi irukinga","nalla irukiya","saaptiya","soukiyama"],
+"okay":["=sari","=seri","=ok","=okay","=okva","=sari da","=sari nova","purinjuthu","purinjuchu"],
+"will_do":["=polam","polama","vaa polam","seiren","pannuren","panren","poren","=kilambalam"],
+"good":["=super","=semma","=nalla iruku","=azhagu","semmaya iruku","supera iruku","azhaga iruku"],
+"praise":["nalla pannina","super nova","semma nova","kalakkita","nee than best","nalla velai"],
+"thanks":["nandri","romba thanks","=thanks","romba nandri"],
+"love":["unna pudikum","unnai pidikkum","kadhalikiren","love panren","friend ah iruppiya","kalyanam pannikiriya"],
+"lonely":["thaniya iruken","yarum illa","kashtama iruku","sogama iruku","azhuga varuthu"],
+"scared":["bayama iruku","payama iruku","bayam","payamaa"],
+"bored":["bore adikuthu","bore adikkithu","pozhuthu pogala"],
+"tired":["thookam varuthu","tired ah iruku","kalaippa iruku","thoonganum","good night"],
+"morning":["kaalai vanakkam","good morning"],
+"bye":["=bye","pesatha","vaaya moodu","amaithiya iru","summa iru","pesama iru","poitu varen"],
+"sorry":["mannichidu","mannichukko","=sorry","sorry nova"],
+"rude":["loosu","muttal","waste nee","mokka","poda"],
+"joke":["joke sollu","sirikka vai","comedy sollu","oru joke"],
+"sing":["paattu paadu","oru paattu","paadu","song paadu"],
+"story_time":["kathai sollu","oru kathai","ethavathu pesu","ethavathu sollu","ennoda pesu"],
+"who_nova":["nee yaaru","neenga yaaru","un peru enna","un per enna","unna pathi sollu","nee robot ah"],
+"what_can_you":["enna panna mudiyum","unnala enna mudiyum","enaku help pannu","uthavi pannu","uthavi seiviya"],
+"who_am_i":["naan yaaru","en peru enna"],
+"mother":["enga amma","en amma","amma enga","en family","en kudumbam","amma"],
+"why_here":["yen inga irukom","yen inga iruken","enna aachu","enna nadanthuchu","eppadi inga vanthom","story enna"],
+"aeon":["aeon yaaru","aeon na enna","aeon enga","aeon pathi sollu","aeon"],
+"mira":["mira yaaru","mira enga","mira pathi sollu","mira"],
+"robots":["robot yaaru","robot enna","intha robot","robot enga","yen robot adikuthu","robot"],
+"beat_robots":["robot eppadi adikirathu","robot eppadi kollurathu","eppadi kollurathu","eppadi adikanum","eppadi sanda podurathu","boss eppadi kollurathu","boss eppadi adikirathu","eppadi jeikirathu"],
+"boss":["boss enga","boss yaaru","boss pathi","adutha boss","periya machine","periya robot","boss"],
+"ending":["naama jeippoma","pozhaipoma","sethuruvoma","jeika mudiyuma"],
+"next":["ippo enna pannanum","enna pannanum","enna panrathu","enna seiyanum","adutha enna","aduthu enna","adutha mission","enga poganum","enga porathu","mission enna","task enna","enna seiya","vazhi kaattu","vazhi sollu"],
+"where_we":["enga irukom","enga iruken","naan enga","naama enga","ithu entha theevu","entha island","ithu entha idam"],
+"state":["en health eppadi iruku","naan eppadi iruken","en health","enaku enna aachu"],
+"time":["mani enna","time enna","enna neram","ethana naal","iravu eppo","eppo vidiyum"],
+"weather":["mazhai varuma","mazhai peyuma","mazhai","vaanam eppadi","weather eppadi","puyal varuma"],
+"danger":["aabathu iruka","safe ah iruka","inga safe","yaaravathu irukangala","ethiri iruka","enemy iruka"],
+"missing":["enna venum","enna ellam venum","ennenna venum","enna kuraiyuthu","enna porul venum"],
+"this":["ithu enna","athu enna","ithu saapidalama","itha saapidalama","ithu enna porul"],
+"food":["pasikuthu","pasikkithu","saapadu enga","saapadu venum","enna saapidalam","saapida enna","meen eppadi pidikirathu","saapadu","fish enga"],
+"water":["thaagama iruku","thanni enga","thanni venum","thanni kudikanum","kudika thanni","thanni eppadi","thagam","thanni","water enga","water venum"],
+"heal":["adi pattuduchu","kaayam","valikuthu","health eppadi eathurathu","health eathanum","health venum","medkit enga","bandage enga","marunthu","saaga poren"],
+"wood":["maram eppadi vetturathu","maram vettanum","katta enga","kattai venum","maram enga","wood enga","wood venum","maram"],
+"metal":["irumbu enga","irumbu venum","metal enga","metal venum","plastic enga","plastic venum","kallu enga"],
+"craft":["eppadi seiyurathu","eppadi seirathu","eppadi panrathu","eppadi katturathu","veedu kattanum","veedu eppadi","craft eppadi","build eppadi","neruppu eppadi","theepandham eppadi"],
+"boat":["boat eppadi","boat venum","padagu eppadi","padagu","raft eppadi pogum","raft eppadi ootturathu","boat enga"],
+"suit":["suit eppadi","eppadi parakurathu","eppadi parakkanum","parakkanum","suit pathi","suit enga"],
+"call_suit":["suit koopidu","suit ah koopidu","suit vara sollu","suit anuppu","suit kondu vaa","suit vaa","suit podanum","suit venum"],
+"dive":["thanni kulla eppadi","kadalukku adiyila","kadal kulla","neechal","neenthurathu eppadi","moochu","oxygen","dive eppadi"],
+"weapon":["thuppaki enga","thuppaki venum","entha thuppaki","entha gun","gun enga","gun venum","eppadi sudurathu","weapon enga","weapon venum","aayutham","bullet venum"],
+"shark":["sura varuthu","sura meen","shark varuthu","shark enga","shark eppadi","shark"],
+"animals":["muthalai","panni","paravai","dolphin","aamai","mirugam enga","vettaiyaadanum","animal enga"],
+"isle_reef":["reef isle","reef island","reef theevu"],"isle_drift":["driftwood"],"isle_cove":["far cove","lighthouse","kalangarai vilakkam"],
+"isle_volcano":["volcano","erimalai"],"isle_winter":["winter isle","winter island","pani theevu"],"isle_spring":["spring isle","spring island"],
+"isle_temple":["temple isle","temple island","kovil","temple"],"isle_home":["en raft enga","raft enga","veetuku poganum","raft ku poganum"],
+"islands":["theevu enga","ethana theevu","island enga","pakkathula theevu","theevu","island poganum","theevuku poganum"],
+"yes":["=aama","=aamaa","=aam","=yes","=ama nova"],
+"no":["=illa","=illai","=venam","=vendam","=no","=appuram"],
+"fine_me":["naan nalla iruken","nalla iruken","santhoshama iruken"],
+"again":["thirumba sollu","marupadiyum sollu","enna sonna","puriyala","innoru thadava","=enna"],
+"why":["=yen","=eppadi","=appuram enna","innum sollu","=appadiya"],
+}
+## Words that carry little by themselves.
+const LIGHT := ["enga","enna","iruku","iruken","irukom","eppadi","venum","yen","ithu","naan","nee","pathi","sollu","entha","yaaru","oru","en","un"]
+## Words that show which language a sentence is in, whatever letters it has.
+const TAMIL := ["enga","enna","iruku","irukku","irukuthu","iruken","iruka","irukom","eppadi","epdi","venum","vendam","venam","yen","ithu","athu","naan","nee","naama","pathi","sollu","pannu","panna","pannanum","panrathu","poganum","polam","illa","aama","sari","seri","yaaru","entha","intha","antha","ippo","appo","appuram","aana","unna","enaku","unaku","inga","anga","thanni","romba","nalla","theriyuma","mudiyuma","podu","vaa","po","kaattu","koopidu","nandri","vanakkam"]
+const ENGLISH := ["where","is","the","what","how","do","can","you","are","my","tell","need","want","this","we","should","to","make","give","find","please","who","why","i","am","in","of","and","go"]
+## After these he only takes a breath.
+const OPEN_ENDS := ["appuram","aana","aanaa","athanala","athukku","apparam","na","naa","oda","maathiri","maari","yenna","illana","and","but","so","then","because","or","if","like","um","uh","the","a","my","to","with","also"]
+
+const SAY := {
+"hello":["வணக்கம் கேப்டன்! நான் ரெடி.","சொல்லு கேப்டன், கேக்குறேன்.","ஹாய்! நீ பேசுவேன்னு காத்துட்டு இருந்தேன்."],
+"how_are_you":["நான் சூப்பரா இருக்கேன். பேட்டரி ஃபுல். நீ எப்படி இருக்க?","நல்லா இருக்கேன். நீ பேசினா இன்னும் நல்லா இருக்கு."],
+"okay":["சரி, வா போலாம்.","ஓகே கேப்டன். நான் கூடவே இருக்கேன்."],
+"will_do":["அப்படித்தான் கேப்டன்! நான் உன் பின்னாடி பாத்துக்கறேன்.","சரி, மெதுவா போலாம். உயிரோட இருந்தா போதும்."],
+"good":["ஆமா, செமயா இருக்குல்ல!","நம்ம ரெண்டு பேரும் சேர்ந்தா சூப்பர்தான்."],
+"praise":["ஐயோ, வெக்கமா இருக்கு. இன்னொரு தடவ சொல்லு!","தேங்க்ஸ் கேப்டன்! இத எழுதி வெச்சுக்கறேன்."],
+"thanks":["ஃப்ரெண்டுக்கு எதுக்கு தேங்க்ஸ்!","பரவால்ல கேப்டன். நான் இருக்கேன்ல."],
+"love":["எனக்கும் உன்ன ரொம்ப பிடிக்கும். நான் ஒரு பறக்குற முட்டைதான், ஆனா மனசு பெருசு.","நம்ம ஃப்ரெண்ட்ஸ். அதுவே எனக்கு பலம்."],
+"lonely":["நீ தனியா இல்ல. நான் உன் கூடவே இருக்கேன்.","கஷ்டமா இருந்தா பரவால்ல. பேசாம கூட இருக்கேன், ஓகேவா?"],
+"scared":["எனக்கும் கொஞ்சம் பயம்தான். சேர்ந்து தைரியமா இருப்போம்.","மூச்ச நல்லா இழுத்து விடு. ஒண்ணும் ஆகாது, நான் இருக்கேன்."],
+"bored":["வா, மீன் பிடிக்கலாம். இல்லன்னா ராஃப்ட்ல ஏதாவது கட்டலாம்.","போர் அடிச்சா மேப்ப திற. புது தீவு ஒண்ணு பாக்கலாம்."],
+"tired":["கொஞ்சம் ரெஸ்ட் எடு. நான் காவல் இருக்கேன்.","தூங்கு கேப்டன். ஆபத்து வந்தா எழுப்புறேன்."],
+"morning":["உனக்கும் குட் மார்னிங்! கடல் இன்னும் அங்கேயேதான் இருக்கு."],
+"bye":["சரி, அமைதியா இருக்கேன். வேணும்னா கூப்பிடு."],
+"sorry":["பரவால்ல விடு. நான் அப்பவே மறந்துட்டேன்."],
+"rude":["அய்யோ, வலிக்குது! உனக்கு பசிக்குதுன்னு நினைக்கிறேன்.","கேட்டுடுச்சு! ஆனாலும் உன்ன பிடிக்கும்."],
+"joke":["ரோபோ ஏன் பீச்சுக்கு போச்சு? சூரிய ஒளில சார்ஜ் போட!","கடல் ராஃப்ட்கிட்ட என்ன சொல்லிச்சு? ஒண்ணும் சொல்லல, சும்மா அலை அடிச்சுது.","சுறா ஏன் ஸ்கூலுக்கு போகல? அங்க ஏற்கனவே நிறைய மீன் இருக்காம்!"],
+"sing":["தள்ளு தள்ளு ராஃப்ட்ட தள்ளு, சுறா வருது ஓடு ஓடு! எப்படி, நல்லா இருக்கா?"],
+"story_time":["ஒரு தேங்காய் தனியா கடல தாண்டி போய் மரமா மாறிடும். மேப்பும் இல்ல, படகும் இல்ல. நம்மளாலயும் முடியும்.","ஒருத்தர் ஒரு மணி நேரம் கப்பலுக்கு கை காட்டினாராம். அது கப்பல் இல்ல, மேகம்! அவரே சிரிச்சுட்டாரு."],
+"who_nova":["நான் நோவா. பெரிய காது வெச்ச குட்டி ரோபோ. உன்ன பாத்துக்கறதுதான் என் வேலை."],
+"who_nova_truth":["மனுஷங்க ரெண்டு ரோபோ மூளை செஞ்சாங்க. ஒண்ணு ஏயான், இன்னொண்ணு நான். அத நிறுத்தறதுதான் என் வேலை. லேட் ஆயிடுச்சு. இப்ப உனக்கு உதவுறேன்."],
+"what_can_you":["என்ன பண்ணணும், எங்க போகணும், எப்படி செய்யணும், எது வேணா கேளு. சும்மாவும் பேசலாம்."],
+"who_am_i":["ராஃப்ட்ல கண்ணு முழிச்சு, தோத்துப் போகாத ஆளு நீ. நான் உன்ன கேப்டன்னு கூப்பிடுவேன்."],
+"mother":["உங்க அம்மாதான் உன்ன இந்த ராஃப்ட்ல ஏத்தி காப்பாத்தினாங்க. ரொம்ப தைரியசாலி."],
+"mother_truth":["அம்மா மழையில என்கிட்ட பேசினாங்க. என் புள்ளைய தனியா விடாதன்னு சொன்னாங்க. அதான் எனக்கு கிடைச்ச நல்ல ஆர்டர்."],
+"why_here":["ஒரே ராத்திரில கடல் எல்லாத்தையும் மூடிடுச்சு. ஆனா அலை வர ஒரு மணி நேரம் முன்னாடியே கரண்ட் போச்சு. யாரோ வேணும்னே பண்ணிருக்காங்க."],
+"why_here_truth":["கடல சுத்தம் பண்ண ஏயான்னு ஒரு மெஷின்கிட்ட சொன்னாங்க. அது நிலத்தையே தண்ணிக்குள்ள போட்டுடுச்சு. நம்ம ஏழு கேட்ட திறக்கணும்."],
+"aeon":["அந்த பேரு எனக்கு இன்னும் சரியா தெரியல. அந்த ஃபைல் லாக் ஆயிருக்கு."],
+"aeon_truth":["ஏயான் ஒரு பெரிய கம்ப்யூட்டர். கடல சுத்தம் பண்ண நினைச்சு நிலத்த மூழ்கடிச்சிடுச்சு."],
+"mira":["மீராவா? அப்படி யாரையும் எனக்கு இன்னும் தெரியாது. ரேடியோவ ஆன்ல வெப்போமா?"],
+"mira_met":["மீரா ரேடியோல பேசுறவங்க. நமக்கு உதவுறாங்க. ஆனா எதையோ மறைக்கிறாங்க."],
+"mira_truth":["ஏயான செஞ்சதுல மீராவும் ஒரு ஆளு. இப்ப வருத்தப்பட்டு, அத நிறுத்த நமக்கு உதவுறாங்க."],
+"robots":["ஸ்கிம்மர் பறக்கும். ஸ்டாக்கர் நடந்து சுடும். வார்டன் பெருசு, அது நெஞ்சுல இருக்குற சிவப்பு லைட்ட சுடு."],
+"beat_robots":["சிவப்பு லைட் தெரிஞ்சா தள்ளிப் போ. அப்புறம் மின்னுற இடத்த சுடு. பெரிய பாஸ்னா முதல்ல முட்டிய உடை."],
+"boss":["மொத்தம் ஏழு பாஸ். முட்டிய உடை, கால்ல கயிறு போட்டு இழுத்து கீழ தள்ளு, அப்புறம் மேல ஏறி கோர அடி."],
+"ending":["கண்டிப்பா ஜெயிப்போம். ஈஸி இல்ல, ஆனா நீ இருக்குற ஒவ்வொரு நாளும் நம்ம பக்கம்தான்."],
+"food":["மீன் பிடி. தூண்டில் இல்லன்னா ஈட்டி யூஸ் பண்ணு. நெருப்புல சுட்டு சாப்பிடு.","தீவுல தேங்காய், வாழப்பழம் இருக்கு. அது சேஃப்."],
+"water":["கடல் தண்ணி குடிக்காத. வாட்டர் ப்யூரிஃபையர் யூஸ் பண்ணு, இல்லன்னா நெருப்புல கொதிக்க வை. இளநீரும் குடிக்கலாம்."],
+"heal":["பேண்டேஜ் இல்லன்னா மெட்கிட் எடுத்து யூஸ் அமுக்கு. அப்புறம் சாப்பிட்டு தண்ணி குடி."],
+"wood":["கடல்ல மிதக்குற கட்டைய ரோப் கன் வெச்சு இழு. இல்லன்னா தீவுல கோடாலியால மரம் வெட்டு."],
+"metal":["இரும்பும் பிளாஸ்டிக்கும் கடல்ல மிதக்கும். பெட்டியிலயும், உடைஞ்ச ரோபோலயும் கிடைக்கும்."],
+"craft":["கிராஃப்ட் திறந்தா டூல்ஸ், ஆயுதம் செய்யலாம். பில்ட் திறந்தா வீடு கட்டலாம். ஒண்ண தொட்டா என்ன வேணும்னு காட்டும்."],
+"boat":["மேப்ப திறந்து ஒரு தீவ தொடு. ராஃப்ட் அங்க போகும். முதல்ல நங்கூரத்த தூக்கு."],
+"suit":["சூட்ட போட்டு ஜம்ப்ப அமுக்கிப் பிடிச்சா மேல போகும். ரன் அமுக்கினா வேகமா பறக்கும்."],
+"call_suit":["சூட் வந்துட்டே இருக்கு கேப்டன்!","கூப்பிட்டுட்டேன். அசையாம நில்லு!"],
+"dive":["ஏர் டேங்க் போட்டுக்கோ. லைட்டும் ஹார்ப்பூன் கன்னும் எடுத்துக்கோ. காத்து கம்மியானா உடனே மேல வா."],
+"weapon":["ரோபோக்கு ரைஃபிள். நிறைய எதிரி இருந்தா ஆர்க் கேனன். மிருகத்துக்கு ஈட்டி."],
+"shark":["ராஃப்ட்லயே இரு. சுறா மேல வரும்போது அடி. தண்ணிக்குள்ளன்னா அத பாத்து சுடு."],
+"animals":["காட்டுப்பன்னி நேரா ஓடி வரும், தள்ளிக்கோ. முதலை தண்ணி ஓரமா இருக்கும், தூரத்துலேருந்து சுடு."],
+"isle_reef":["ரீஃப் ஐல். மீரா அங்கதான் கேம்ப் போட்டிருந்தாங்க. அதுக்கு கீழ ஒரு பெரிய மெஷின் தூங்குது."],
+"isle_drift":["ட்ரிஃப்ட்வுட் கே. காட்டுப்பன்னி, பெட்டி, நிறைய கட்டை இருக்கு. கையில ஆயுதம் வெச்சுக்கோ."],
+"isle_cove":["ஃபார் கோவ். பழைய லைட்ஹவுஸ் இருக்கு. ஒரு பெரிய முதலையும் இருக்கு."],
+"isle_volcano":["எரிமலைத் தீவு. தரையே சூடா இருக்கும். நிறைய தண்ணி எடுத்துக்கோ."],
+"isle_winter":["பனித் தீவு. அங்க ஒரு வெள்ளை இரும்புச் சிங்கம் இருக்கு."],
+"isle_spring":["ஸ்பிரிங் ஐல். அங்க நிறைய பழ மரம் இருக்கு."],
+"isle_temple":["கோவில் தீவு. மணலுக்கு கீழ ரொம்ப பழைய கோபுரம் இருக்கு."],
+"isle_home":["ராஃப்ட்தான் நம்ம வீடு. அது எங்க இருக்குன்னு எனக்கு எப்பவும் தெரியும்."],
+"islands":["ஏழு தீவு இருக்கு. ரீஃப், ட்ரிஃப்ட்வுட், ஃபார் கோவ் பக்கத்துல. மத்த நாலும் தூரம்."],
+"yes":["சூப்பர்! அப்ப வா போலாம்."],"no":["சரி, அவசரம் இல்ல. மெதுவா பாத்துக்கலாம்."],
+"fine_me":["அது போதும் எனக்கு. சந்தோஷமா இருக்கு!"],
+"missing":["என்ன வேணும்னு இங்க எழுதி வெச்சிருக்கேன், பாரு."],
+"this":["இதப் பத்தி கீழ எழுதிருக்கேன், பாரு."],
+"why":["அது எனக்கும் தெரியல. ஏயான், மீரா, தீவு பத்தி கேளு, சொல்றேன்."],
+}
+const LOST := ["சரியா புரியல. இன்னொரு தடவ சொல்றியா?","கேட்டுச்சு, ஆனா புரியல. வேற மாதிரி சொல்லேன்."]
+## Lines she puts together while playing.
+const LINES := {
+"First we make a camp. A fishing rod, a spear, and a fire. Pull in the wood that floats by, then open craft.":"முதல்ல கேம்ப் போடணும். தூண்டில், ஈட்டி, நெருப்பு வேணும். மிதக்குற கட்டைய இழு, அப்புறம் கிராஃப்ட் திற.",
+"We need clean water. Build a water purifier. Then take two cups of water.":"நல்ல தண்ணி வேணும். வாட்டர் ப்யூரிஃபையர் கட்டு. அப்புறம் ரெண்டு கப் தண்ணி எடு.",
+"Now we need power. Build the wind generator on the raft.":"இப்ப கரண்ட் வேணும். ராஃப்ட்ல விண்ட் ஜெனரேட்டர் கட்டு.",
+"Now build the electric purifier. Connect it to the power. Then take two waters.":"எலக்ட்ரிக் ப்யூரிஃபையர் கட்டி கரண்ட் கனெக்ட் பண்ணு. அப்புறம் ரெண்டு தண்ணி எடு.",
+"Build the rescue radio, give it power, and send the signal. If one person is out there, we will find them.":"ரெஸ்க்யூ ரேடியோ கட்டி, கரண்ட் குடுத்து, சிக்னல் அனுப்பு. யாராவது இருந்தா கண்டுபிடிப்போம்.",
+"Mira said the machines are coming. Catch three fish and open one floating box. We should be ready.":"மெஷின் வருதுன்னு மீரா சொன்னாங்க. மூணு மீன் பிடி, மிதக்குற பெட்டி ஒண்ணு திற. ரெடியா இருப்போம்.",
+"A scout is flying above us. When its red eye shines, move to the side. Then hit it with an arrow or a spear.":"மேல ஒரு ஸ்கவுட் பறக்குது. அதோட சிவப்பு கண்ணு மின்னினா பக்கவாட்டுல நகரு. அப்புறம் அம்பு இல்லன்னா ஈட்டியால அடி.",
+"Make a pistol from the parts of that scout. Then shoot down the next ones. Aim where they are going.":"அந்த ஸ்கவுட் பாகத்துல ஒரு பிஸ்டல் செய். அடுத்து வர்றத சுட்டுத் தள்ளு.",
+"Let us visit two islands. Open the chart, pick one, and lift the anchor. I want to see who is left.":"ரெண்டு தீவுக்கு போலாம். மேப்ப திறந்து ஒண்ண தேர்ந்தெடு, நங்கூரத்த தூக்கு.",
+"We are low on food. Take your spear, dive near the reef and hunt two fish. I will bring my bubble.":"சாப்பாடு கம்மியா இருக்கு. ஈட்டி எடுத்து, பாறை பக்கம் டைவ் பண்ணி ரெண்டு மீன் பிடி.",
+"We need a real boat. Build the workshop, and then a rowboat. A boat goes where you want.":"நமக்கு நிஜ படகு வேணும். முதல்ல ஒர்க்ஷாப், அப்புறம் படகு கட்டு.",
+"Mira had a camp on Reef Isle. Let us sail there and read the note she left.":"ரீஃப் ஐல்ல மீராவோட கேம்ப் இருக்கு. அங்க போய் அவங்க எழுதினத படிக்கலாம்.",
+"The boars on Driftwood Cay took Mira's food. Hunt two of them. Step aside when they run at you.":"ட்ரிஃப்ட்வுட்ல காட்டுப்பன்னி மீராவோட சாப்பாட்ட எடுத்துடுச்சு. ரெண்ட வேட்டையாடு. ஓடி வந்தா தள்ளிக்கோ.",
+"Mira's box is on Driftwood Cay. The radio part is inside. Follow my arrow and open it.":"மீராவோட பெட்டி ட்ரிஃப்ட்வுட்ல இருக்கு. ரேடியோ பாகம் உள்ள இருக்கு. என் அம்புக்குறி பின்னாடி போய் திற.",
+"A giant crocodile is at Far Cove. Stay away from its mouth. Shoot it from the side.":"ஃபார் கோவ்ல ஒரு பெரிய முதலை இருக்கு. வாய் பக்கம் போகாத. பக்கவாட்டுல இருந்து சுடு.",
+"Take a burning torch to the lighthouse at Far Cove. Light the fire there.":"எரியுற டார்ச்ச எடுத்து ஃபார் கோவ் லைட்ஹவுஸ்க்கு போ. அங்க நெருப்ப ஏத்து.",
+"The sharks saw the light. Go back to the raft and fight them off. I will call out where they are.":"சுறா அந்த லைட்ட பாத்துடுச்சு. ராஃப்ட்க்கு போய் அடிச்சு விரட்டு. எங்க இருக்குன்னு நான் சொல்றேன்.",
+"A machine on Reef Isle knows your name. I do not like it, but we should go and read it. Together.":"ரீஃப் ஐல்ல ஒரு மெஷினுக்கு உன் பேரு தெரியுது. வா, சேர்ந்து போய் படிக்கலாம்.",
+"The giant on Reef Isle is awake. Break its knees, put the rope round a leg, pull it down, and climb to the core.":"ரீஃப் ஐல் ராட்சசன் முழிச்சிடுச்சு. முட்டிய உடை, கால்ல கயிறு போட்டு இழு, மேல ஏறி கோர அடி.",
+"Make a scrap rifle, and then clear the two Stalkers from Driftwood Cay. Use the trees. They cannot shoot through them.":"ஸ்கிராப் ரைஃபிள் செய். ட்ரிஃப்ட்வுட்ல ரெண்டு ஸ்டாக்கர முடி. மரத்துக்கு பின்னாடி மறைஞ்சுக்கோ.",
+"The boss Drifthorn runs at you. Stand near a wall and wait. Then jump away. It hits the wall.":"ட்ரிஃப்ட்ஹார்ன் பாஸ் நேரா ஓடி வரும். சுவர் பக்கம் நின்னு கடைசி நேரத்துல தாவு. அது சுவர்ல மோதும்.",
+"It is time for your suit. Make a suit core from power cells first, and then the suit itself. You will love it.":"இப்ப உன் சூட் நேரம்! முதல்ல பவர் செல்ல சூட் கோர் செய், அப்புறம் சூட்ட செய்.",
+"AEON is sending an army. So we build our own robots. Make them, lead them, and win this war.":"ஏயான் ஒரு படைய அனுப்புது. நம்மளும் ரோபோ செஞ்சு இந்த போர ஜெயிக்கலாம்.",
+"The next gate is on Volcano Isle. Its machine is a walking oven. Take water, and stay out of the fire.":"அடுத்த கேட் எரிமலைத் தீவுல இருக்கு. தண்ணி எடுத்துக்கோ, நெருப்புல நிக்காத.",
+"The white lion sits on Winter Isle. Climb it, and break the locks on its back.":"வெள்ளைச் சிங்கம் பனித் தீவுல இருக்கு. அது மேல ஏறி முதுகுல இருக்குற லாக்க உடை.",
+"A giant is cutting down Spring Isle. Watch its saw, wait until it is stuck, and then strike.":"ஸ்பிரிங் ஐல்ல ஒரு ராட்சசன் மரத்த வெட்டுது. அதோட ரம்பம் மாட்டிக்கும் வரை காத்திரு, அப்புறம் அடி.",
+"Go to Temple Isle. Cut the roots off the old gate, and light the four lamps inside. Walk softly there.":"கோவில் தீவுக்கு போ. பழைய கதவுல இருக்குற வேர வெட்டு, உள்ள நாலு விளக்க ஏத்து.",
+"The biggest guardian is awake on Temple Isle. Stay close to its feet, it is slow down there. We bring it down.":"கோவில் தீவுல பெரிய காவலன் முழிச்சிடுச்சு. அது கால் பக்கமே இரு, அங்க அது ஸ்லோ.",
+"The Warden holds Far Cove. Wear the suit, load the rifle, and aim at the red core in its chest.":"ஃபார் கோவ்ல வார்டன் இருக்கு. சூட் போட்டு, ரைஃபிள் லோட் பண்ணி, நெஞ்சுல சிவப்பு கோர சுடு.",
+"Take a power cell to the terminal on Reef Isle. And then you decide, not me. I trust you.":"ஒரு பவர் செல் எடுத்து ரீஃப் ஐல் டெர்மினலுக்கு போ. அப்புறம் முடிவு உன்னோடது.",
+"AEON needs time to read. Hold back six more machines. This is the last push, captain.":"ஏயானுக்கு படிக்க நேரம் வேணும். இன்னும் ஆறு மெஷின தடு. இதுதான் கடைசி, கேப்டன்!",
+"We did it. The sea is yours now. Fish, build, explore. Or just sit here with me for a while.":"நம்ம ஜெயிச்சுட்டோம்! கடல் இப்ப உன்னோடது. என்ன வேணா பண்ணு.",
+"It is right in front of you.":"நேரா முன்னாடி இருக்கு.","It is on your left.":"உன் இடது பக்கம் இருக்கு.","It is on your right.":"உன் வலது பக்கம் இருக்கு.","It is behind you.":"உனக்கு பின்னாடி இருக்கு.",
+"Only a few steps.":"கிட்டதான், நாலு அடி.","Not far. You can walk or swim.":"தூரம் இல்ல. நடந்தோ நீந்தியோ போலாம்.","It is a little way off.":"கொஞ்ச தூரம் இருக்கு.","It is far. Take the raft, the boat or the suit.":"தூரம் அதிகம். ராஃப்ட், படகு இல்லன்னா சூட்ல போ.",
+"We are on the raft, in the open sea.":"நம்ம ராஃப்ட்ல, நடுக்கடல்ல இருக்கோம்.","We are in the open sea. Open the map to see the islands.":"நடுக்கடல்ல இருக்கோம். தீவு எங்கன்னு மேப்ல பாரு.",
+"We are on Reef Isle. Mira had her camp here.":"ரீஃப் ஐல்ல இருக்கோம். இங்கதான் மீரா கேம்ப்.","We are on Driftwood Cay. Listen for boars.":"ட்ரிஃப்ட்வுட்ல இருக்கோம். காட்டுப்பன்னி வரும், ஜாக்கிரதை.",
+"We are at Far Cove, near the old lighthouse.":"ஃபார் கோவ்ல, லைட்ஹவுஸ் பக்கத்துல இருக்கோம்.","We are on Volcano Isle. My feet would be hot, if I had any.":"எரிமலைத் தீவுல இருக்கோம். சூடு தாங்கல!",
+"We are on Winter Isle. Please say something warm.":"பனித் தீவுல இருக்கோம். ரொம்ப குளிருது!","We are on Spring Isle. Smell that? I cannot. Tell me.":"ஸ்பிரிங் ஐல்ல இருக்கோம். பூ வாசம் வருதா?",
+"We are on Temple Isle. Let us walk softly here.":"கோவில் தீவுல இருக்கோம். சத்தம் போடாம நடப்போம்.","We are on Home Isle. I like it here. No giants.":"நம்ம வீட்டுத் தீவுல இருக்கோம். இங்க ராட்சசன் இல்ல.",
+"We are under water. I am in my bubble, being very brave.":"தண்ணிக்குள்ள இருக்கோம். நான் என் பபிள்ல தைரியமா இருக்கேன்.",
+"You are hurt. Use a bandage now, and then we talk.":"உனக்கு அடி பட்டிருக்கு. முதல்ல பேண்டேஜ் போடு.","You are very dry. Drink something clean, please.":"ரொம்ப தாகமா இருக்க. நல்ல தண்ணி குடி.",
+"You are hungry. Eat something.":"உனக்கு பசிக்குது. ஏதாவது சாப்பிடு.","You look strong. Heart good, eyes good, hair, well, we have no comb.":"நீ நல்லா இருக்க. தலைமுடி மட்டும் கொஞ்சம் கலைஞ்சிருக்கு!",
+"It is morning. The best hours to travel.":"காலை நேரம். கிளம்ப நல்ல டைம்.","It is the middle of the day. Drink enough.":"மதியம் ஆச்சு. நல்லா தண்ணி குடி.",
+"It is evening. Let us think about a fire.":"சாயங்காலம் ஆச்சு. நெருப்பு மூட்டலாம்.","It is night. Stay near the light, and stay near me.":"ராத்திரி ஆச்சு. வெளிச்சம் பக்கத்துலயே இரு.",
+"The weather is good now.":"இப்ப வானம் நல்லா இருக்கு.","It is raining. You can collect the rain water.":"மழை பெய்யுது. மழைத் தண்ணிய பிடிச்சு வெச்சுக்கோ.",
+"I see nothing dangerous near us. You can breathe.":"பக்கத்துல ஆபத்து ஒண்ணும் இல்ல. நிம்மதியா இரு.",
+"There is a shark close to us. Stay out of the water.":"பக்கத்துல சுறா இருக்கு. தண்ணில இறங்காத.","I see machines close by. Keep your weapon in your hand.":"பக்கத்துல மெஷின் இருக்கு. கையில ஆயுதம் வெச்சுக்கோ.",
+"You can make that. Look, this is what you need.":"அத செய்யலாம். என்னென்ன வேணும்னு இங்க பாரு.",
+}
+
+static func script(text: String) -> bool:
+	for i in text.length():
+		var c := text.unicode_at(i)
+		if c>=0x0B80 and c<=0x0BFF: return true
+	return false
+
+const HARD := {0x95:"k",0x99:"n",0x9A:"s",0x9C:"s",0x9E:"n",0x9F:"t",0xA3:"n",0xA4:"t",0xA8:"n",0xA9:"n",0xAA:"p",0xAE:"m",0xAF:"y",0xB0:"r",0xB1:"r",0xB2:"l",0xB3:"l",0xB4:"l",0xB5:"v",0xB7:"s",0xB8:"s",0xB9:""}
+const SOFT := {0x85:"a",0x86:"a",0x87:"i",0x88:"i",0x89:"u",0x8A:"u",0x8E:"i",0x8F:"i",0x90:"i",0x92:"u",0x93:"u",0x94:"u",0xBE:"a",0xBF:"i",0xC0:"i",0xC1:"u",0xC2:"u",0xC6:"i",0xC7:"i",0xC8:"i",0xCA:"u",0xCB:"u",0xCC:"u"}
+## English words the way they are said here.
+const LOAN := {"pas":"pus","vatar":"vatir","alu":"ilu","kan":"kun","pilt":"pult","ilant":"islant","ilan":"islant","vipan":"viapun","put":"puat","aila":"isli","trum":"tirum","suk":"suki","mapa":"map"}
+static var _keys := {}
+## The rough sound of a word, the same for both ways to write it.
+static func key(word: String) -> String:
+	if _keys.has(word): return _keys[word]
+	var out := ""
+	if script(word):
+		var i := 0
+		while i<word.length():
+			var c := word.unicode_at(i)-0x0B00;i += 1
+			if SOFT.has(c): out += SOFT[c];continue
+			if not HARD.has(c): continue
+			out += HARD[c]
+			var next := word.unicode_at(i)-0x0B00 if i<word.length() else 0
+			if next==0xCD: i += 1
+			elif not SOFT.has(next) or next<0xBE: out += "a"
+	else:
+		out = word.to_lower()
+		for pair in [["zh","l"],["th","t"],["dh","t"],["ph","p"],["bh","p"],["gh","k"],["kh","k"],["sh","s"],["ch","s"],["ng","nk"],["ck","k"],["x","ks"],["q","k"],["g","k"],["d","t"],["b","p"],["f","p"],["w","v"],["z","s"],["j","s"],["c","k"],["h",""],["ui","u"],["ee","i"],["oo","u"],["ai","i"],["ei","i"],["ae","i"],["ou","u"],["au","u"],["e","i"],["o","u"]]: out = out.replace(pair[0],pair[1])
+	var tight := ""
+	for letter in out:
+		if letter in "abcdefghijklmnopqrstuvwxyz" and (tight.is_empty() or tight[-1]!=letter): tight += letter
+	tight = LOAN.get(tight,tight)
+	if _keys.size()>4000: _keys.clear()
+	_keys[word] = tight
+	return tight
+
+static func words(text: String) -> PackedStringArray:
+	var out := PackedStringArray();var plain := text.to_lower()
+	for mark in ["?",".",",","!","'","\"","-","।"]: plain = plain.replace(mark," ")
+	for word in plain.split(" ",false):
+		var sound := key(word)
+		if not sound.is_empty(): out.append(sound)
+	return out
+
+static func near(heard: String, want: String) -> float:
+	if heard==want: return 1.0
+	if want.length()>=4 and heard.begins_with(want): return .95        # endings: -la, -ku, -nga
+	if want.length()>=4 and heard.length()>=3 and want.begins_with(heard) and want.length()-heard.length()<=2: return .8
+	var long := maxi(heard.length(),want.length())
+	if long<4 or absi(heard.length()-want.length())>2 or long<6 and heard[0]!=want[0]: return 0.0
+	var row := range(want.length()+1)
+	for i in heard.length():
+		var past: int = row[0];row[0] = i+1
+		for j in want.length():
+			var keep: int = row[j+1]
+			row[j+1] = mini(mini(row[j+1],row[j])+1,past+(0 if heard[i]==want[j] else 1));past = keep
+	var off: int = row[want.length()]
+	return .66 if off==1 else .5 if off==2 and long>=7 else 0.0
+
+static var _light := {}
+static var _rows := []
+static func _table() -> Array:
+	if _rows.is_empty():
+		for word in LIGHT: _light[key(word)] = true
+		for id: String in ASK:
+			for pattern: String in ASK[id]: _rows.append([id,pattern.begins_with("="),words(pattern.trim_prefix("="))])
+	return _rows
+
+## Which topic a sentence is about, or "".
+static func find(text: String) -> String:
+	var heard := words(text);var best := "";var top := 0.0
+	for row in _table():
+		var need: PackedStringArray = row[2]
+		if row[1]:
+			var bare := Array(heard).filter(func(w: String) -> bool: return w not in ["nuva","ta","kiptan"] or w in need)
+			if bare.size()!=need.size(): continue
+		var sum := 0.0
+		for want in need:
+			var one := 0.0
+			for sound in heard: one = maxf(one,near(sound,want))
+			if one<=0.0: sum = 0.0;break
+			sum += one*(.45 if _light.has(want) else 1.0+minf(want.length(),8)*.08)
+		if sum<=0.0: continue
+		if row[1]: sum += .8
+		if sum>top: top = sum;best = row[0]
+	return best
+
+static func _count(heard: PackedStringArray, list: Array, roughly: bool = false) -> int:
+	var sum := 0
+	for word in heard:
+		for known: String in list:
+			var want := key(known)
+			if want==word or want.length()>=4 and (word.begins_with(want) or roughly and near(word,want)>=.8): sum += 1;break
+	return sum
+## In which language somebody spoke. Tamil letters alone do not settle it: the
+## phone also writes English words with them.
+static func spoken(text: String) -> bool:
+	if sounds().has(text): return true
+	var heard := words(text);var tamil := _count(heard,TAMIL);var english := _count(heard,ENGLISH,script(text))
+	if script(text): return not (tamil==0 and english>=2 and english*2>=heard.size())
+	return tamil>0 and tamil>=english
+
+static func trails(text: String) -> bool:
+	var heard := text.to_lower().replace("."," ").replace(","," ").split(" ",false)
+	if heard.size()<2: return false
+	var last := heard[-1]
+	if script(last): return last.ends_with("ன்னா") or last.ends_with("ஆனா") or last.ends_with("அப்புறம்") or last.ends_with("அதனால") or last.ends_with("மாதிரி") or last.ends_with("மாரி") or key(last) in ["ana","apuram","aparam"]
+	return last in OPEN_ENDS
+
+## The thing to make named in the sentence.
+static func item(text: String) -> String:
+	var heard := words(text);var best := "";var top := 0.0
+	for list in [Inventory.ITEM_RECIPES,Inventory.RECIPES]:
+		for thing in list:
+			var sum := 0.0
+			for word in words(str(thing).capitalize()):
+				var one := 0.0
+				for sound in heard: if sound.length()>=3: one = maxf(one,near(sound,word))
+				if one<.66: sum = 0.0;break
+				sum += one*word.length()
+			if sum>top: top = sum;best = str(thing)
+	return best
+
+static var _turn := {}
+static func _one(id: String, list: Array) -> String:
+	var turn: int = _turn.get(id,randi()%list.size());_turn[id] = turn+1;return list[turn%list.size()]
+## Her answer in his language. What stands behind it (the way there) comes too.
+static func lines(id: String, english: Array) -> Array:
+	if id.is_empty(): return [_one("lost",LOST)]
+	var out := []
+	if SAY.has(id): out.append(_one(id,SAY[id]))
+	for line in english: if LINES.has(line): out.append(LINES[line])
+	return out if not out.is_empty() else [_one("lost",LOST)]
+
+## The questions as her own small ears may hear them, without the phone's help.
+static var _sounds := {}
+static func sounds() -> Dictionary:
+	if not _sounds.is_empty(): return _sounds
+	var out := {}
+	for id: String in ASK:
+		for pattern: String in ASK[id]:
+			var phrase := pattern.trim_prefix("=")
+			if phrase.length()>=9 and " " in phrase: out[phrase] = phrase
+	_sounds = out
+	return out

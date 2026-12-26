@@ -3,6 +3,7 @@ extends Control
 ## numbers, machine health, off-screen threats, damage direction, suit power,
 ## boss bar and the radio panel that carries the story. It never takes input
 ## and redraws only while something on it is moving.
+const TAMIL := preload("res://scripts/nova_tamil.gd")
 const UI := preload("res://scripts/ui_surface.gd")
 const CONTACT := preload("res://scripts/contact_audio.gd")
 const CYAN := Color(.36,.88,1.0)
@@ -105,7 +106,7 @@ func say(who: String, text: String, seconds: float = 0.0, answer: bool = false) 
 	# A spoken line lasts as long as its clips, which are loaded ahead of its turn.
 	var clips: PackedStringArray = voices.parts(who,text) if voices.on() else PackedStringArray()
 	var clip: String = "" if clips.is_empty() else clips[0]
-	var read := 1.9+text.length()*.056
+	var read := 1.9+text.length()*(.082 if TAMIL.script(text) else .056)
 	if not clip.is_empty():
 		voices.prepare(clip)
 		read = voices.long(clips)+.45
@@ -119,7 +120,9 @@ func say(who: String, text: String, seconds: float = 0.0, answer: bool = false) 
 ## Speech starts with the first moment its line is really on the screen.
 func _speak_line() -> void:
 	if _lines[0].get("spoken",true): return
-	_lines[0].spoken = true;voices.speak_all(_lines[0].who,_lines[0].clips)
+	_lines[0].spoken = true
+	if _lines[0].clips.is_empty() and TAMIL.script(_lines[0].text): voices.read(_lines[0].who,_lines[0].text)
+	else: voices.speak_all(_lines[0].who,_lines[0].clips)
 func mouth(who: String) -> float: return voices.mouth_of(who)
 
 ## The machines about, looked up ten times a second, and whether each can be seen:
@@ -226,7 +229,7 @@ func _process(delta: float) -> void:
 	var director := player.get_node_or_null("RobotDirector")
 	_watch(director,delta)
 	# The radio keeps quiet in a boss fight; what was not said yet comes after it.
-	if not _lines.is_empty() and not _held() and (not _blocked() or player.get_node("Cinematics").busy() or (bool(_lines[0].get("spoken",false)) and voices.speaking() and not get_tree().paused)):
+	if not _lines.is_empty() and not _held() and not get_tree().root.has_node("WakeHandoff") and (not _blocked() or player.get_node("Cinematics").busy() or (bool(_lines[0].get("spoken",false)) and voices.speaking() and not get_tree().paused)):
 		_speak_line()
 		# The text comes with the voice, never before it, and never ends before it.
 		if not (voices.waiting() and _line_age>.05): _line_age += delta

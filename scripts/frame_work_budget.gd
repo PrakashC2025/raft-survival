@@ -7,7 +7,7 @@ const MAX_MICROSECONDS := 2000
 const GLOBAL_MAX_MICROSECONDS := 2800
 ## While the loading picture covers the screen the same work may take more of
 ## each frame, so nothing is left to finish during the first minutes of play.
-const COVERED := 5
+const COVERED := 8
 static var covered := false
 static var _frame := -1
 static var _frame_started := 0

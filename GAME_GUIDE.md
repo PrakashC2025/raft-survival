@@ -2,6 +2,28 @@
 
 Last updated: **2026-12-23**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
 
+## After version 1.4.0 (2026-12-26, not exported yet)
+
+**NOVA listens and talks.** Once the microphone is on it stays on; a tap mutes it. It hides under the open map and stays while building. She stops when he speaks, joins a sentence that goes on after a pause (`nova_mic.gd` JOIN) and answers when it is whole (`nova_ears.gd` PAUSE/BREATH/GOES_ON). The language is found by itself: Tamil script or Tamil in Latin letters gets a Tamil answer, English an English one (`nova_tamil.gd`, `nova_talk.gd`). Tamil is recognised by the phone's own recogniser through `tools/nova_voice` (Android 13 or newer; it may use the maker's online service, so the sound of a sentence can leave the phone) and spoken by the phone's text-to-speech; without a Tamil voice the answer is only shown. The Java part cannot be run on a desktop and needs `template_nova.apk` rebuilt before an export. She does not say the same line twice in a row for a thing that goes on.
+
+**Finding the way.** A mark on the map (tap, tap again to remove) puts an arrow on the screen until he arrives; NOVA's arrow stays too.
+
+**Exo Suit pieces** (`suit_pieces.gd`, baked by `tools/split_suit.gd` to `models/armoury/suit_pieces.res`). Called, 18 pieces fly in, each on its own flame, hang open round him (`HOVER`, `ASIDE`) and shut in rows from the boots to the helmet (`ROWS`). Taken off, it opens at the back, he steps out and it stands there; near it he gets in again. Only the hands may be called. The arc sits in his own chest; without the suit he falls like anyone.
+
+**Suit powers.** `Palm Blast, Wrist Guns, Twin Beams, Flame, Missiles, Chest Beam, Shockwave`. Twin Beams (held) dig and burn a line, Flame (held, 11 m, not under water) burns what is in front and lights grass; both work with the hands alone. The Chest Beam draws breath for `CHARGE` seconds, then leaves with a pressure bubble. `power_fx.gd` holds a fixed set of nodes for all of it. Blasts on open ground blow wider pits with cracks round them and throw lumps of earth (`rubble.gd clods`); roots, pools and buildings are still spared.
+
+**Blows** (`power_sword.gd`, `robot_enemy.gd shove/pop`). A white flash of a few frames, a whack on the contact frame, splinters along the cut, knockback of the enemy (a scout far, a Warden hardly) and a little of him, a small shake and a stop of .06 to .095 s. Killed by a blade a machine swells and bursts; a Warden falls as before. Rapid guns get no stop.
+
+**Scouts and the case** (`scout_case.gd`, saved as `scout_case`; relays in `island_missions` as `wanted`). A drone or scout comes to look and does not shoot. Caught, NOVA shows in a hologram where it came from and what stands there, with a button that marks the way. Shot down or let go, AEON is warned, looks for him and sends a party after a while; taking down the relay on that island ends the hunt.
+
+**Remote control.** See `remote_control.gd` and `remote_screen.gd`: a robot or the empty suit is steered from the handheld's live screen, or from its own eyes; the choice is remembered.
+
+**Loading** (`voyage_screen.gd`, `wake_transition.gd`, `main_menu.gd`). A moving picture stays until the world is ready; film, story and NOVA's voice begin only after it. A second thread reads the files that are not scripts.
+
+**Phone controls.** The stick opens under the thumb anywhere low on the left. Pushed far forward, or with one tap on RUN, he keeps running until it is let go. LOOK, VIEW and HELP wait behind MORE. A touch just beside a button counts as that button. `Auto aim (target lock)` is in Settings.
+
+**Also new:** a storage box takes a whole bag; flight power lasts longer; health lost glows red, health gained green; trees break at the trunk and leave a rooted stump (stumps are not kept after loading); fruit is picked one by one within reach; birds scatter; dolphins can be hit and collected.
+
 ## Version 1.4.0
 
 ### Radar and music

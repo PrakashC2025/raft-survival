@@ -6,6 +6,7 @@ extends Control
 ## of a fight is not an order. Works without internet.
 const TALK := preload("res://scripts/nova_talk.gd")
 const EARS := preload("res://scripts/nova_ears.gd")
+const TAMIL := preload("res://scripts/nova_tamil.gd")
 const HUSH := -16.0                  # the game grows quiet while somebody speaks
 const NEAR_TALK := 30.0              # seconds after an answer in which every word is for her
 const BREAK := .16                   # seconds of a voice over hers until she stops
@@ -39,6 +40,11 @@ func _ready() -> void:
 	player = get_parent().get_parent() as CharacterBody3D
 	ears = EARS.new();ears.name = "Ears";add_child(ears)
 	ears.endless = true
+	ears.judge = func(list: PackedStringArray) -> bool:
+		var progress := player.get_node("SurvivalProgression")
+		for reading in list: if not talk.find(reading,progress).is_empty(): return true
+		return false
+	if OS.get_locale_language()=="ta": ears.tongue = "ta-IN"
 	ears.partly.connect(func(text: String) -> void: if near_talk(): words = text;_words_left = 4.0)
 	ears.heard.connect(answer);ears.failed.connect(_failed)
 	get_tree().on_request_permissions_result.connect(func(which: String, given: bool) -> void:
@@ -95,11 +101,33 @@ func _meant(text: String) -> String:
 	if near_talk() and ears.misfit<EARS.MAYBE and not ears.near.is_empty(): return ears.near[0]
 	return text
 
+## He speaks, takes a breath and goes on: what he said before belongs to it.
+const JOIN := 1.7                    # seconds she waits after "and ..."
+const REGRET := 2.6                  # breaking in this soon means he was not done
+var _held := ""
+var _held_left := 0.0
+var _before := {}                    # the last question: text, id, first line, when
+
 func answer(text: String) -> void:
 	_hush(0.0);_hud().hold = false
 	if not on or text.is_empty() and ears.readings.is_empty(): return
+	var best := _meant(text)
+	if not _held.is_empty(): best = _held+" "+best;_held = "";ears.readings = PackedStringArray([best])
+	if near_talk() and TAMIL.trails(best) and _held_left<=0.0:
+		_held = best;_held_left = JOIN;words = best+" ...";_words_left = JOIN+1.0;return
+	_held_left = 0.0;_answer(best,text)
+
+func _answer(meant: String, text: String) -> void:
 	var progress := player.get_node("SurvivalProgression")
-	var meant := _meant(text);var id: String = talk.find(meant,progress)
+	var id: String = talk.find(meant,progress)
+	# He broke in at once: he had only taken a breath. Both halves are one sentence,
+	# or two questions, and then both get their answer.
+	var hasty: bool = _broke>float(_before.get("at",-99.0)) and _broke-float(_before.get("at",-99.0))<REGRET
+	var too := ""
+	if hasty and id.is_empty():
+		var whole: String = str(_before.text)+" "+meant
+		if not talk.find(whole,progress).is_empty(): meant = whole;id = talk.find(whole,progress)
+	elif hasty and id not in talk.SOCIAL and id not in ["bye","again","why"] and str(_before.id) not in talk.SOCIAL and _before.id!=id: too = str(_before.line)
 	if id.is_empty(): id = talk.hint(meant)
 	var said_all: String = (text+" "+ears.raw+" "+" ".join(ears.readings)).to_lower()
 	# Her own voice out of the speaker is not an answer.
@@ -107,7 +135,7 @@ func answer(text: String) -> void:
 	if not near_talk() and not "nova" in said_all:
 		var clear: bool = " " in meant and not id.is_empty() and (ears.misfit<1.5 or not ears.readings.is_empty())
 		if not clear: words = "";return
-	words = text;_words_left = 5.0
+	words = meant if TAMIL.script(meant) or text.is_empty() or not ears.readings.is_empty() else text;_words_left = 5.0
 	if id.is_empty():
 		_lost += 1
 		if _lost>2: _talk_until = 0.0;return       # it is not meant for her
@@ -117,8 +145,11 @@ func answer(text: String) -> void:
 		if not ears.readings.is_empty() and ears.misfit>EARS.SURE: talk.learn(ears.raw,talk.phrase_of(id),progress)
 	var director := player.get_node("RobotDirector");var told: Dictionary = talk.reply(meant,player)
 	note = str(told.note);_note_left = 4.0+note.length()*.07;_her_words = " ".join(told.lines).to_lower()
+	_before = {"text":meant,"id":str(told.id),"line":str(told.lines[0]) if not told.lines.is_empty() else "","at":_clock}
 	_hud().hush_answers()
+	if not too.is_empty(): _speak(too)
 	for line in told.lines: _speak(str(line))
+	if told.id=="call_suit": player.get_node("ExoSuit").call_suit()
 	if not str(told.follow).is_empty(): player.get_node("CanvasLayer/NovaPointer").follow(told.follow)
 	var nova: Node = director.nova()
 	if nova!=null and told.id in ["joke","praise","love","good","will_do","hello"]: nova.celebrate(1.6)
@@ -153,6 +184,9 @@ func _process(delta: float) -> void:
 	if button!=before or on or _note_left>-.3 or _words_left>-.3: queue_redraw()
 
 func _listen(delta: float) -> void:
+	if _held_left>0.0 and not ears.voice and not ears.thinking():
+		_held_left -= delta
+		if _held_left<=0.0: var whole := _held;_held = "";ears.readings = [];_answer(whole,whole)
 	var hud := _hud();var speaking: bool = hud.voices.speaking()
 	if not ears.loaded: return
 	if not ears.listening: ears.known = talk.sounds(player.get_node("SurvivalProgression"));ears.guard = speaking;ears.listen()

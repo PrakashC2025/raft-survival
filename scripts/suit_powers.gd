@@ -4,10 +4,13 @@ extends Node
 ## shoulders or chest, and stops at walls and at the sea like any other shot.
 const CONTACT := preload("res://scripts/contact_audio.gd")
 const HARM := preload("res://scripts/blast_harm.gd")
-const ORDER := ["Palm Blast","Wrist Guns","Missiles","Chest Beam","Shockwave"]
+const HAND_POWERS := ["Palm Blast","Wrist Guns","Twin Beams","Flame"]    # work with only the suit's hands on
+const ORDER := ["Palm Blast","Wrist Guns","Twin Beams","Flame","Missiles","Chest Beam","Shockwave"]
 const POWERS := {
 	"Palm Blast":{"damage":65.0,"cost":5.0,"wait":.40,"range":220.0,"splash":5.0,"note":"65 damage from each palm, less to all within 5 m"},
 	"Wrist Guns":{"damage":20.0,"cost":.8,"wait":.095,"range":180.0,"note":"20 a round, both hands"},
+	"Twin Beams":{"damage":17.0,"cost":1.3,"wait":.1,"range":160.0,"note":"Hold: 170 a second, burns a line where it goes"},
+	"Flame":{"damage":11.0,"cost":.9,"wait":.1,"range":11.0,"note":"Hold: 110 a second to all in front, 11 m"},
 	"Missiles":{"damage":75.0,"cost":24.0,"wait":2.8,"range":220.0,"splash":6.0,"note":"4 homing, 75 each, less to all within 6 m"},
 	"Chest Beam":{"damage":32.0,"cost":34.0,"wait":4.0,"range":140.0,"note":"320 over one second"},
 	"Shockwave":{"damage":80.0,"cost":35.0,"wait":1.2,"range":9.0,"note":"80 to all within 9 m"},
@@ -48,11 +51,18 @@ func prepare() -> void:
 	_effects().plasma();_effects().rubble();_effects().cuts()
 	if _effects().surfaces!=null: _effects().surfaces.prepare_pits()
 	preload("res://scripts/blood_mark.gd").prepare(_effects())
+	_fx()
 	while bolts.size()<4: bolts.append(_new_bolt())
 	_show_beam(Vector3.ZERO,Vector3.UP);_beam.visible = false
 	while _missiles.size()<4:
 		_missiles.append(_new_missile())
 		_missiles[-1].node.visible = false
+
+var _show_fx: Node3D
+func _fx() -> Node3D:
+	if _show_fx==null and _effects()!=null:
+		_show_fx = preload("res://scripts/power_fx.gd").new();add_child(_show_fx);_show_fx.build(self,_effects())
+	return _show_fx
 
 func _effects() -> Node:
 	var director := player.get_node_or_null("RobotDirector")
@@ -66,20 +76,22 @@ func choose(power: String) -> void:
 	player.call("_queue_save")
 
 func can_fire() -> bool:
-	return suit.active() and not suit._blocked() and hindrance().is_empty() and wait<=0.0 and beam_left<=0.0 and suit.energy>=float(POWERS[chosen].cost) \
+	return suit.armed() and not suit._blocked() and hindrance().is_empty() and wait<=0.0 and beam_left<=0.0 and _charging<=0.0 and suit.energy>=float(POWERS[chosen].cost) \
 		and suit.energy>0.0
 
 ## Why the weapon cannot fire now, in words the survivor can act on.
 func hindrance() -> String:
+	if not suit.active() and chosen not in HAND_POWERS: return "THIS NEEDS THE WHOLE SUIT"
 	if player.build_mode: return "PUT THE BUILD PLAN AWAY TO FIRE"
 	if is_instance_valid(player.get_node("HuntingCargo").held): return "HANDS FULL · PUT DOWN WHAT YOU CARRY"
 	if chosen=="Missiles" and _under(): return "MISSILES ONLY START ABOVE THE WATER"
+	if chosen=="Flame" and _under(): return "FIRE DOES NOT BURN UNDER WATER"
 	return ""
 
 func _under() -> bool: return player.is_swimming and suit._depth()>.9
 
 func press() -> void:
-	if not suit.active(): return
+	if not suit.armed(): return
 	trigger = true
 	if not hindrance().is_empty(): player.call("_hud_toast",hindrance(),1.8);trigger = false;return
 	if chosen=="Shockwave": suit.blast();trigger = false
@@ -120,6 +132,10 @@ func _physics_process(delta: float) -> void:
 	_fly_missiles(delta)
 	_fly_bolts(delta)
 	_launch(delta)
+	if _charging>0.0:
+		_charging -= delta
+		if not suit.armed() or suit._blocked(): _charging = 0.0
+		elif _charging<=0.0: _loose_beam()
 	if beam_left>0.0: _run_beam(delta)
 	if trigger and can_fire(): fire()
 
@@ -139,10 +155,13 @@ func fire() -> bool:
 	match chosen:
 		"Palm Blast": _palm(data)
 		"Wrist Guns": _wrist(data)
+		"Twin Beams": _twin(data)
+		"Flame": _flame(data)
 		"Missiles": _salvo = [0.0,.09,.18,.27]
 		"Chest Beam":
-			beam_left = BEAM_TIME;_beam_step = 0.0
-			player.call("play_world_sfx",CONTACT.pick("arc"),0.0)
+			# First it draws breath, then the beam leaves with a pressure wave.
+			_charging = CHARGE
+			if _fx()!=null: _fx().gather(CHARGE)
 			player.call("play_world_sfx",CONTACT.pick("robot_charge"),-6.0)
 	var director := player.get_node_or_null("RobotDirector")
 	if director!=null: director.noise()
@@ -332,9 +351,63 @@ func _wrist(data: Dictionary) -> void:
 			effects.sparks(shot.end,shot.hit.normal,7 if metal else 4,Color.WHITE)
 			if not metal and not _dig(shot.hit,.34) and not shot.hit.collider.has_method("take_blast"): effects.scorch(shot.end,shot.hit.normal,shot.hit.collider)
 
+const CHARGE := .38
+var _charging := 0.0
+func _loose_beam() -> void:
+	beam_left = BEAM_TIME;_beam_step = 0.0
+	player.call("play_world_sfx",CONTACT.pick("arc"),0.0);_tremble(50)
+	var director := player.get_node_or_null("RobotDirector")
+	if director!=null: director.shake(.5)
+	if _fx()!=null: _fx().bubble(_chest(),3.4,.42)
+	if suit.flying: player.velocity += (player.camera as Camera3D).global_basis.z*3.0
+
+## Both palms held out: two steady beams that dig and burn a line.
+var _ticks := 0
+func _twin(data: Dictionary) -> void:
+	_ticks += 1
+	_arm[1.0] = .4
+	if suit.hands_free(): _arm[-1.0] = .4
+	var shot := _trace(float(data.range));var effects := _effects()
+	if _fx()!=null: _fx().beams([shot.end,shot.end])
+	if _ticks%3==1: player.call("play_world_sfx",CONTACT.pick("arc"),-13.0)
+	if effects!=null and (shot.get("wet",false) or not shot.hit.is_empty()):
+		var out: Vector3 = shot.hit.get("normal",Vector3.UP)
+		effects.sparks(shot.end,out,10,Color(.8,.93,1))
+		if _ticks%2==0: effects.flare_light(shot.end,COLOR,3.6,.16)
+		if shot.get("wet",false): effects.surfaces.splash(shot.end,Vector3.DOWN*8.0,.22,false)
+		elif _dig(shot.hit,.55):
+			if _ticks%3==0: effects.dust(shot.end,.9);effects.plasma().ignite(shot.end,.55)
+		elif not shot.hit.collider.has_method("take_blast"):
+			effects.scorch(shot.end,out,shot.hit.collider,1.1)
+			if _ticks%4==0: effects.explosion(shot.end+out*.1,.34)
+	if not shot.hit.is_empty(): strike(shot.hit.collider,float(data.damage),shot.end,shot.hit.normal)
+
+## A jet of fire from the palm. It catches everything in front, grass too.
+func _flame(data: Dictionary) -> void:
+	_ticks += 1
+	var side := -1.0 if not suit.hands_free() else 1.0
+	_arm[side] = .4
+	var from := palm(side);var reach := float(data.range)
+	var shot := _trace(reach);var way: Vector3 = (shot.end-from).normalized();var effects := _effects()
+	if _fx()!=null: _fx().flame(from,way)
+	if _ticks%3==1: player.call("play_world_sfx",CONTACT.pick("thruster"),-9.0)
+	if effects!=null:
+		if _ticks%2==0: effects.flare_light(from+way*2.5,HOT,5.0,.2)
+		if _ticks%4==0 and not shot.hit.is_empty() and not shot.get("wet",false):
+			if shot.hit.normal.y>.6: effects.plasma().ignite(shot.end,.8);effects.plasma().burn_grass(shot.end,1.4)
+			effects.plasma()._set_alight(shot.end,1.3)
+	var burnt := {}
+	if not shot.hit.is_empty(): strike(shot.hit.collider,float(data.damage),shot.end,shot.hit.normal);burnt[shot.hit.collider] = true
+	for group in ["robot","huntable_animal"]:
+		for node in get_tree().get_nodes_in_group(group):
+			if burnt.has(node) or not node is Node3D: continue
+			var at := _middle(node) if node.has_method("chest") else (node as Node3D).global_position+Vector3.UP*.3
+			var off := at-from
+			if off.length()<reach and way.angle_to(off)<.26 and player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,at,1,[player.get_rid()])).is_empty(): strike(node,float(data.damage),at,-way)
+
 func _run_beam(delta: float) -> void:
 	beam_left -= delta
-	if beam_left<=0.0 or not suit.active() or suit._blocked():
+	if beam_left<=0.0 or not suit.armed() or suit._blocked():
 		beam_left = 0.0
 		if is_instance_valid(_beam): _beam.visible = false
 		return
@@ -358,20 +431,27 @@ func _run_beam(delta: float) -> void:
 
 func _show_beam(from: Vector3, to: Vector3) -> void:
 	if not is_instance_valid(_beam):
-		var tube := CylinderMesh.new()
-		tube.top_radius = 1.0;tube.bottom_radius = 1.0;tube.height = 1.0;tube.radial_segments = 12;tube.rings = 1;tube.cap_top = false;tube.cap_bottom = false
-		_beam = MeshInstance3D.new();_beam.mesh = tube
+		_beam = MeshInstance3D.new();_beam.mesh = _tube_mesh()
 		_beam.material_override = preload("res://scripts/combat_effects.gd").paint("fx_beam")
 		_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_beam.top_level = true;add_child(_beam)
+	_lay_tube(_beam,from,to,.27*(1.0+.16*sin(beam_left*31.0))*smoothstep(0.0,.10,beam_left)*smoothstep(0.0,.08,BEAM_TIME-beam_left))
+
+static var _tube: CylinderMesh
+static func _tube_mesh() -> CylinderMesh:
+	if _tube==null:
+		_tube = CylinderMesh.new()
+		_tube.top_radius = 1.0;_tube.bottom_radius = 1.0;_tube.height = 1.0;_tube.radial_segments = 12;_tube.rings = 1;_tube.cap_top = false;_tube.cap_bottom = false
+	return _tube
+
+static func _lay_tube(tube: MeshInstance3D, from: Vector3, to: Vector3, wide: float) -> void:
 	var length := from.distance_to(to)
-	_beam.visible = length>.3
-	if not _beam.visible: return
+	tube.visible = length>.3
+	if not tube.visible: return
 	var up := (to-from)/length
 	var side := up.cross(Vector3.UP if absf(up.y)<.97 else Vector3.RIGHT).normalized()
-	_beam.set_instance_shader_parameter("far",length)
-	var wide := .15*(1.0+.16*sin(beam_left*31.0))*smoothstep(0.0,.10,beam_left)*smoothstep(0.0,.08,BEAM_TIME-beam_left)
-	_beam.global_transform = Transform3D(Basis(side*maxf(wide,.002),up*length,side.cross(up)*maxf(wide,.002)),(from+to)*.5)
+	tube.set_instance_shader_parameter("far",length)
+	tube.global_transform = Transform3D(Basis(side*maxf(wide,.002),up*length,side.cross(up)*maxf(wide,.002)),(from+to)*.5)
 
 # ----------------------------------------------------------------- missiles
 func _targets() -> Array:
@@ -397,7 +477,7 @@ func _launch(delta: float) -> void:
 		_salvo[index] -= delta
 		if _salvo[index]>0.0: continue
 		_salvo.remove_at(index)
-		if not suit.active(): continue
+		if not suit.armed(): continue
 		var targets := _targets()
 		var number := 3-_salvo.size()
 		var side := 1.0 if number%2==0 else -1.0

@@ -69,16 +69,74 @@ func hands_free() -> bool:
 	if is_instance_valid(player.get_node("HuntingCargo").held) or player.get_node("SurvivorMoves").carrying(): return false
 	return str(player.get("active_item")) not in WEAPONS
 
+## The hands alone also fire (palms and wrists); armour and flight need it all.
+func armed() -> bool: return active() or (Inventory.has(ITEM,1) and pieces.hands_on())
+
+## With no screen to show it on, the suit is simply on or off.
+var staged := DisplayServer.get_name()!="headless"
+var pieces := preload("res://scripts/suit_pieces.gd").new()
+
+## The suit button: climb out, climb in when it stands here, or call it.
 func toggle() -> void:
-	if not Inventory.has(ITEM,1): return
-	worn = not worn
+	if not Inventory.has(ITEM,1) or pieces.busy(): return
+	_build()
+	if worn: _take_off()
+	elif pieces.near() and staged: pieces.step_in()
+	else: call_suit()
+
+func call_suit() -> void:
+	if worn or not Inventory.has(ITEM,1) or pieces.busy(): return
+	_build()
+	if pieces.rig==null or not staged: pieces.snap(true);locked();return
+	player.call("_hud_toast","THE SUIT COMES TO YOU",1.6)
+	pieces.send(pieces.ORDER,true)
+
+## Only the two hands: palm blast and wrist guns without the armour.
+func hands_only() -> void:
+	if not Inventory.has(ITEM,1) or pieces.busy(): return
+	_build()
+	if pieces.rig==null: return
+	var on: bool = pieces.hands_on() and not worn
 	if worn:
-		_build()
-		player.call("play_world_sfx",CONTACT.pick("suit_on"),-4.0)
-		player.call("play_action","install",1.1)
-		player.call("_hud_toast","EXO SUIT ONLINE · HOLD JUMP TO FLY · RUN FOR FULL SPEED · POWER FIRES FROM YOUR HANDS",4.0)
-	else: player.call("_hud_toast","EXO SUIT OFF",2.0)
+		worn = false;flying = false;_dress(false);pieces.snap(true)
+		if staged: pieces.send(pieces.ORDER.filter(func(piece: String) -> bool: return piece not in pieces.HANDS),false)
+		else: pieces.snap(false,true);settled()
+	elif staged: pieces.send(pieces.HANDS,not on)
+	else: pieces.snap(false,not on);settled()
+	var powers := player.get_node("SuitPowers")
+	if not on and powers.chosen not in powers.HAND_POWERS: powers.choose("Palm Blast")
+
+func _take_off() -> void:
+	worn = false;flying = false;jetting = false
+	var land: bool = player.is_on_floor() and not player.is_swimming
+	_dress(false)
+	if pieces.rig==null: settled();return
+	pieces.snap(true)
+	if land and pieces.park(player.global_transform):
+		if staged: pieces.step_out()
+		else: pieces.snap(false);pieces._solid(true);stepped_out()
+	elif staged: pieces.send(pieces.ORDER,false)
+	else: pieces.snap(false);settled()
+
+## Called by the pieces when the last one has closed.
+func locked() -> void:
+	worn = true;_dress(true)
+	if pieces.rig!=null: pieces.snap(true)
+	player.call("play_world_sfx",CONTACT.pick("suit_on"),-4.0)
+	player.call("_hud_toast","EXO SUIT ONLINE · HOLD JUMP TO FLY · RUN FOR FULL SPEED · POWER FIRES FROM YOUR HANDS",4.0)
 	player.call("_queue_save")
+func stepped_out() -> void:
+	player.call("_hud_toast","THE SUIT WAITS HERE · CALL IT FROM ANYWHERE",2.6);player.call("_queue_save")
+func settled() -> void:
+	player.call("_hud_toast","SUIT HANDS ON · PALM BLAST AND WRIST GUNS" if pieces.hands_on() else "EXO SUIT OFF",2.0);player.call("_queue_save")
+
+func caption() -> String:
+	if pieces.busy(): return ""
+	if worn: return "TAKE OFF"
+	if pieces.near(): return "GET IN"
+	return "CALL SUIT" if pieces.out else "SUIT UP"
+func aimed() -> bool:
+	return pieces.out and not pieces.busy() and is_instance_valid(player.aim_collider) and player.aim_collider==pieces.solid and pieces.near()
 
 ## Bites hardly get through the armour, even with a flat battery.
 func bite(damage: float) -> float:
@@ -117,6 +175,7 @@ func blast() -> bool:
 		director.effects.flare_light(at,Color(1,.6,.28),7.0,.3)
 		director.effects.ring(at+Vector3.UP*.4,.2,BLAST_REACH*.7,.35,Color(.55,.8,1,.5))
 		director.effects.clear_bolts(at,BLAST_REACH)
+		if player.get_node("SuitPowers")._fx()!=null: player.get_node("SuitPowers")._fx().bubble(at,BLAST_REACH,.55)
 		director.shake(.5)
 	for robot in get_tree().get_nodes_in_group("robot"):
 		if robot.dying: continue
@@ -149,6 +208,7 @@ func _physics_process(delta: float) -> void:
 	_quiet += delta
 	var on := active()
 	if worn and not on and bool(player.restoration_complete): worn = false
+	if pieces.rig!=null and not Inventory.has(ITEM,1) and (pieces.out or pieces.hands_on()): pieces.snap(false);pieces.put_away()
 	if on and not is_instance_valid(_body) and ARMOURY.has("suit"): _build()
 	if on!=_dressed: _dress(on)
 	clock += delta
@@ -168,7 +228,7 @@ func _physics_process(delta: float) -> void:
 		else: _jet.stop()
 	push = lerpf(push,clampf(player.velocity.length()/SONIC_SPEED,0,1)*.94+(.16 if jetting else 0.0) if flying else 0.0,1.0-exp(-5.0*delta))
 	if flying: _jet.volume_db = lerpf(-20.0,-7.0,push);_jet.pitch_scale = .82+.62*push
-	if on and _quiet>2.5: energy = minf(CAPACITY,energy+40.0*delta)
+	if (on or armed()) and _quiet>2.5: energy = minf(CAPACITY,energy+40.0*delta)
 	if on and flying and _quiet>1.2: energy = minf(CAPACITY,energy+.12*delta)
 
 ## Swimming used to switch the jets off for good: the survivor floats just under
@@ -268,6 +328,8 @@ func _build() -> void:
 	_body = ARMOURY.wear(_rig)
 	if _body==null: return
 	_body.visible = false
+	add_child(pieces);pieces.build(self,_rig)
+	if worn: pieces.snap(true)
 	if wake==null: wake = preload("res://scripts/suit_wake.gd").new();wake.suit = self;wake.player = player;player.add_child.call_deferred(wake)
 	var flame := _cone()
 	_back = Node3D.new()
@@ -361,7 +423,7 @@ var chest_at := Vector3.INF
 var head_way := Vector3.UP
 func _follow() -> void:
 	if not is_instance_valid(_back): return
-	if not worn:
+	if not worn and not armed():
 		if _back.visible: _back.visible = false;_run_shed(false)
 		return
 	for side in [1.0,-1.0]:
@@ -417,18 +479,18 @@ func _process(_delta: float) -> void:
 	var hand: Node3D = player.get("_hand_item")
 	if not is_instance_valid(hand): return
 	var spare := hand.get_node_or_null("HeldSuit") as Node3D
-	if spare!=null: spare.visible = not worn
+	if spare!=null: spare.visible = not worn and not pieces.busy() and not pieces.out and not pieces.hands_on()
 	_left_palm()
 	var holder := hand.get_node_or_null("HumanHand") as Node3D
 	if holder==null: return
 	if not is_instance_valid(_gauntlet) or _gauntlet.get_parent()!=holder:
-		if not active(): return
+		if not armed(): return
 		_gauntlet = ARMOURY.node(holder,"gauntlet","Gauntlet",Vector3(0,0,.05),"Gauntlet")
 		_gauntlet.set_meta("first_person_hand",true)
 		_gloved = false
-	_gauntlet.visible = active()
-	if _gloved!=active():
-		_gloved = active()
+	_gauntlet.visible = armed()
+	if _gloved!=armed():
+		_gloved = armed()
 		_glove(holder,_gloved)
 
 var _gloved := false
@@ -444,7 +506,7 @@ static func _glove(hand: Node3D, on: bool) -> void:
 
 ## First person: the free left hand comes up to fire.
 func _left_palm() -> void:
-	var weight: float = player.get_node("SuitPowers").arm_weight(-1.0) if active() and int(player.cam_mode)==0 else 0.0
+	var weight: float = player.get_node("SuitPowers").arm_weight(-1.0) if armed() and int(player.cam_mode)==0 else 0.0
 	if weight<=0.0:
 		if is_instance_valid(_left): _left.visible = false
 		return
@@ -459,6 +521,9 @@ func _left_palm() -> void:
 	var kick: float = player.get_node("SuitPowers").recoil(-1.0)
 	_left.position = Vector3(-.36,-.62,-.40).lerp(Vector3(-.24,-.21,-.60+.07*kick),smoothstep(0,1,weight))
 	_left.rotation = Vector3(.18+.25*kick,-.12,.10)
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_PREDELETE and is_instance_valid(pieces) and not pieces.is_inside_tree(): pieces.free()
 
 func save_state() -> Dictionary: return {"worn":worn,"energy":energy}
 func restore_state(data: Variant) -> void:

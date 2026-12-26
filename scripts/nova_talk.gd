@@ -6,6 +6,7 @@ extends RefCounted
 ## wins; one that starts with "=" must be the whole sentence. Everything on a
 ## row with the voice mark is spoken by tools/generate_voices.py.
 const FOOD := preload("res://scripts/food_rules.gd")
+const TAMIL := preload("res://scripts/nova_tamil.gd")
 const TOPICS := {
 "hello":{"ask":["=hello","=hi","=hey","hello nova","hi nova","hey nova","=nova","=nova are you there","anybody there","hello","hi","hey","hi there","are you there","can you hear me"],"say":[
 	"Hey, you! I was hoping you would talk to me.",                                           ## voice: NOVA
@@ -180,6 +181,10 @@ const TOPICS := {
 ]},
 "suit":{"ask":["how to fly","how do i fly","the suit","exo suit","about the suit","iron suit","how to use the suit","how to land","suit power","how to fly with the suit","how can i fly","how i can fly","how to wear the suit","how can i use the suit","where is the suit","where is my suit","i want to fly","how to use suit"],"say":[
 	"Put on the suit and press use. Hold jump to go up. Press run to fly fast.", ## voice: NOVA
+]},
+"call_suit":{"ask":["call the suit","call my suit","bring my suit","bring the suit","send the suit","suit come here","suit come to me","suit up","i need my suit","put on my suit"],"say":[
+	"Your suit is on its way.",                                       ## voice: NOVA
+	"Stand still. Here it comes.",                                    ## voice: NOVA
 ]},
 "dive":{"ask":["how to dive","how do i dive","go underwater","under water","swim","how to swim","air tank","oxygen","how to breathe","how to go under water","how to go underwater","how can i go under water","how to go inside the water","i want to go under water","how to breathe under water","where is the air tank","how can i swim"],"say":[
 	"Wear the air tank. Take a light and the harpoon gun. Come up when the air is low.", ## voice: NOVA
@@ -370,6 +375,7 @@ func _open(topic: Dictionary, progress: Node) -> bool:
 
 func find(text: String, progress: Node) -> String:
 	if _meant.has(text): return _meant[text]
+	if TAMIL.script(text) or TAMIL.spoken(text): return TAMIL.find(text)
 	var words := tidy(text);var best := "";var top := .55
 	for id in TOPICS:
 		var topic: Dictionary = TOPICS[id]
@@ -444,6 +450,7 @@ func phrases(progress: Node) -> Dictionary:
 		for word: String in SOUNDS:
 			if word in words:
 				for sound: String in SOUNDS[word]: out.get_or_add(phrase.replace(word,sound),phrase)
+	for phrase: String in TAMIL.sounds(): out.get_or_add(phrase,phrase)
 	return out
 
 ## What she misheard and he put right, with a tap or a "yes". It is one more way
@@ -499,11 +506,16 @@ func _one(id: String, lines: Array) -> String:
 	return str(lines[turn%lines.size()])
 
 ## `guess` is what the ears think of when they are not sure.
+## Answers in the language he spoke, without a switch for it.
 func reply(text: String, player: Node, guess: String = "") -> Dictionary:
+	return _reply(text,player,guess,TAMIL.spoken(text))
+func _reply(text: String, player: Node, guess: String, tamil: bool) -> Dictionary:
 	var progress := player.get_node("SurvivalProgression");var director := player.get_node_or_null("RobotDirector")
 	var out := {"id":"","lines":[],"follow":"","note":"","end":false}
 	if text.strip_edges().is_empty(): out.lines = [DEAF];return out
 	var id := find(text,progress)
+	if tamil:
+		for later in ["_truth","_met"]: if TOPICS.has(id+later) and _open(TOPICS[id+later],progress): id += later;break
 	if not _asked.is_empty():
 		var open := _asked;_asked = ""
 		if id in ["yes","okay"]: text = open;id = find(open,progress);out.agreed = true
@@ -554,7 +566,7 @@ func reply(text: String, player: Node, guess: String = "") -> Dictionary:
 			if id.is_empty(): out.lines = [LOST[_lost%LOST.size()]];_lost += 1
 			else: out.lines = [_one(id,topic.say)]
 	if kind=="make" or id in ["metal","wood","weapon","boat"]:
-		var item := _item(text)
+		var item := TAMIL.item(text) if tamil else _item(text)
 		if not item.is_empty():
 			out.lines = [RECIPE];var cost: Dictionary = Inventory.craft_cost(item) if Inventory.ITEM_RECIPES.has(item) else Inventory.recipe_cost(item)
 			var parts := PackedStringArray()
@@ -563,6 +575,7 @@ func reply(text: String, player: Node, guess: String = "") -> Dictionary:
 	if topic.has("isle"):
 		var spot := _place(player,str(topic.isle))
 		if spot!=null and spot!=_isle(player): out.lines.append_array(_way(player,spot.global_position))
+	if tamil and kind!="again": out.lines = TAMIL.lines(out.id,out.lines)
 	if kind!="again": last = out.id;said = out.lines.duplicate()
 	return out
 

@@ -30,8 +30,8 @@ static func _mesh() -> ArrayMesh:
 	if _shape!=null: return _shape
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings := [[0.0,.035,1.0],[.66,.035,1.0],[.66,.035,0.0],[.78,.13,0.0],[.90,.055,0.0],[1.0,.02,0.0]]
-	for band in [0,2,3,4]:
+	var rings := [[0.0,.035,1.0],[.66,.035,1.0],[.66,.035,0.0],[.78,.13,0.0],[.90,.055,0.0],[1.0,.02,0.0],[1.55,.012,0.0]]
+	for band in [0,2,3,4,5]:
 		for step in 32:
 			var a := Vector2.from_angle(TAU*step/32.0);var b := Vector2.from_angle(TAU*(step+1)/32.0)
 			var inner: Array = rings[band];var outer: Array = rings[band+1]
@@ -62,7 +62,7 @@ func dig(at: Vector3, normal: Vector3, size: float) -> Dictionary:
 	var pick := {}
 	for pit in pits:
 		if pit.age<STAYS+CLOSES and (pit.node as Node3D).global_position.distance_to(at)<maxf(pit.size,size)*.75:
-			pit.size = minf(maxf(pit.size,size)+size*.10,2.6)
+			pit.size = minf(maxf(pit.size,size)+size*.10,maxf(5.2 if size>1.5 else 2.6,size))
 			pit.age = 0.0
 			_place(pit,(pit.node as Node3D).global_position,normal)
 			return pit

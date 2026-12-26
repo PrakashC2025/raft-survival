@@ -355,14 +355,17 @@ func _save_sub(slot: String) -> String:
 func _process(delta: float) -> void:
 	_t += delta
 	_poll_game_load()
-	# Heavy script compilation must finish before the film's playback clock starts.
-	if _story_pending and not _warming_scripts and _busy:
+	# The film starts when everything is loaded: its picture and its voices run
+	# together then, and the game follows it at once. Until then the voyage
+	# screen moves.
+	if _story_pending and _packed_game != null and _busy:
 		_start_story()
 	if is_instance_valid(_intro): _intro.set("progress",_load_progress)
+	_show_voyage()
 	# The tap came in before the background load finished -> go now.
 	if _waiting_to_enter:
 		_wait_seconds += delta
-		if _packed_game != null:
+		if _packed_game != null and not _story_pending:
 			_waiting_to_enter = false
 			_swap_scene(_packed_game)
 			return
@@ -488,13 +491,29 @@ func _activate(btn_idx: int) -> void:
 	_selected_id = action_id
 	if action_id == "new" and DisplayServer.get_name() != "headless":
 		_story_pending = true
-		if not _warming_scripts: _start_story()
+		if _packed_game != null: _start_story()
 	if _packed_game == null and not _load_requested:
 		_request_game_load()
 	if _busy:
 		_enter_game()
 	queue_redraw()
 
+
+const VOYAGE := preload("res://scripts/voyage_screen.gd")
+var _voyage: Control
+## Over the whole menu from the tap until the film or the world takes over.
+func _show_voyage() -> void:
+	var wanted := _busy and _waiting_to_enter and _error.is_empty() and not is_instance_valid(_intro)
+	if wanted and _voyage == null:
+		_voyage = VOYAGE.new();_voyage.z_index = 50
+		_voyage.title = {"continue":"RESTORING YOUR RAFT","quick":"RESTORING YOUR RAFT"}.get(_selected_id,"PREPARING YOUR VOYAGE")
+		add_child(_voyage)
+		var back := Button.new();back.name = "Back";back.text = "BACK";back.position = Vector2(18,18);back.size = Vector2(120,48);back.mouse_filter = Control.MOUSE_FILTER_STOP
+		back.pressed.connect(_cancel_loading);_voyage.add_child(back)
+	elif not wanted and _voyage != null: _voyage.queue_free();_voyage = null
+	if _voyage != null:
+		_voyage.progress = _load_progress*.45
+		_voyage.stage = "Waking the machines" if _load_progress<.3 else "Drawing the islands" if _load_progress<.6 else "Filling the sea"
 
 func _start_story() -> void:
 	_story_pending = false
@@ -648,7 +667,16 @@ func _request_game_load() -> void:
 			_prepare_paths.append("res://textures/ui/food/"+str(dish).to_lower().replace(" ","_")+".png")
 	for dish in ["Tumbler","Ocean Water Tumbler","Boiled Water Tumbler","Diving Tank"]:
 		_prepare_paths.append("res://textures/ui/food/"+str(dish).to_lower().replace(" ","_")+".png")
+	# Pictures, models and sounds need no script: a second worker fetches them
+	# while the first one compiles.
+	var side: Array = _prepare_paths.filter(func(path: Variant) -> bool: return not str(path).get_extension() in ["gd","tscn"])
+	_prepare_paths = _prepare_paths.filter(func(path: Variant) -> bool: return str(path).get_extension() in ["gd","tscn"])
+	_side_worker = Thread.new()
+	if _side_worker.start(_load_resource_worker.bind(side)) != OK: _side_worker = null;_prepare_paths = side + _prepare_paths
 	_start_resource_load(str(_prepare_paths[0]))
+
+var _side_worker: Thread
+var _leaving := false                # the menu closes: both workers stop after their file
 
 
 func _start_resource_load(path: String) -> void:
@@ -667,6 +695,7 @@ func _load_resource_worker(paths: Array) -> Dictionary:
 	var resources: Array[Resource] = []
 	var timings: Array = []
 	for path: String in paths:
+		if _leaving: break
 		var started := Time.get_ticks_msec()
 		var resource := ResourceLoader.load(path)
 		if resource == null: return {"resources": resources, "failed": path, "timings": timings}
@@ -684,7 +713,7 @@ func _load_resource_worker(paths: Array) -> Dictionary:
 func _poll_game_load() -> void:
 	if not _load_requested or _packed_game != null or _load_worker == null:
 		return
-	if _load_worker.is_alive():
+	if _load_worker.is_alive() or (not _warming_scripts and _side_worker != null and _side_worker.is_alive()):
 		return
 	# Join only after completion; this never blocks a normal render frame.
 	var result: Dictionary = _load_worker.wait_to_finish()
@@ -706,6 +735,11 @@ func _poll_game_load() -> void:
 			_warming_scripts = false
 			_start_resource_load(GAME_SCENE)
 		return
+	if _side_worker != null:
+		var other: Dictionary = _side_worker.wait_to_finish();_side_worker = null
+		if not str(other.failed).is_empty():
+			_fail("COULD NOT PREPARE GAME FILES · " + str(other.failed));return
+		_warm_resources.append_array(other.resources)
 	var prepared: Resource = resources[0]
 	if prepared is PackedScene:
 		preload("res://scripts/prop_warmup.gd").warm_written()
@@ -719,9 +753,12 @@ func _poll_game_load() -> void:
 func _exit_tree() -> void:
 	# Closing the menu/program mid-load must join its owned thread before the
 	# script is freed. Cancel Loading keeps it alive to finish in the lobby.
+	_leaving = true
 	if _load_worker != null and _load_worker.is_started():
 		_load_worker.wait_to_finish()
 	_load_worker = null
+	if _side_worker != null and _side_worker.is_started(): _side_worker.wait_to_finish()
+	_side_worker = null
 
 
 # ============================================================

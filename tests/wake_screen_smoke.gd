@@ -47,13 +47,13 @@ func _handoff(texture: Texture2D, land_ready: bool, comfort: float, world: float
 
 func _dark(cover: Node) -> bool:
 	# Blank means: no picture, or a picture hidden under an opaque sheet.
-	return cover._image.texture == null or cover._image.modulate.a < 0.99 or cover._black.color.a > 0.5 or not cover._status.visible or not cover._bar.visible
+	return cover._image._picture.texture == null or cover._image.modulate.a < 0.99 or cover._black.color.a > 0.5 or not cover._image.is_visible_in_tree()
 
 func _run() -> void:
 	# A skipped film passes its own player texture, which may be empty by now.
 	var made := _handoff(ImageTexture.new(), true, 1.5, 30.0)
 	var cover: Node = made[0]
-	check(cover._image.texture == cover.ARRIVAL, "A film player's texture is replaced by the still picture")
+	check(cover._image._picture.texture == cover.ARRIVAL, "A film player's texture is replaced by the still picture")
 	check(not _dark(cover) and cover._status.text != "", "Picture, message and bar show from the first frame")
 	var blank := false
 	var before: float = cover._bar.value

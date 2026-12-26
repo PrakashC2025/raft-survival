@@ -144,6 +144,22 @@ func take_hit(amount: float, at: Vector3, _source: Node = null) -> bool:
 	if health<=0.0: _die()
 	return critical
 
+## A blade throws it back: a scout far, a walker a step, the Warden hardly.
+var _shove := Vector3.ZERO
+func shove(way: Vector3, force: float) -> void:
+	_shove += (way*Vector3(1,0,1)).normalized()*force*{"Skimmer":1.0,"Stalker":.62,"Warden":.12}[species]
+func _slide(delta: float) -> void:
+	if _shove.length_squared()<.01: _shove = Vector3.ZERO;return
+	var step := _shove*delta;_shove *= exp(-7.5*delta)
+	if species=="Skimmer": _glide(step);return
+	var next := global_position+step;var ground := _ground(next)
+	if ground>-INF and absf(ground-global_position.y)<.9 and ground>_sea(next)-.3: _glide(step);global_position.y = lerpf(global_position.y,ground,.5)
+	else: _shove = Vector3.ZERO
+
+## Killed by a blade it swells for a moment and bursts.
+var popping := 0.0
+func pop() -> void: if dying and species!="Warden": popping = .11
+
 func _die() -> void:
 	dying = true
 	_age = 0.0
@@ -165,10 +181,16 @@ func _physics_process(delta: float) -> void:
 	for part in _parts:
 		part.set_instance_shader_parameter("hit_flash",_flash)
 		part.set_instance_shader_parameter("power",_power if not dying else absf(sin(_age*31.0)))
+	if dying and popping>0.0:
+		popping -= delta;_model.scale = Vector3.ONE*(1.0+.38*(1.0-maxf(0.0,popping)/.11))
+		for part in _parts: part.set_instance_shader_parameter("hit_flash",1.0)
+		if popping<=0.0: _burst(1.25)
+		return
 	if dying: _fall(delta);return
 	if not is_instance_valid(player): queue_free();return
 	# A hit rocks the whole machine back for an instant (only the picture moves).
 	_model.position = global_basis.orthonormalized().inverse()*_jolt*_flash*_flash
+	_slide(delta)
 	if stunned>0.0: _buckle(delta);return
 	match species:
 		"Skimmer": _fly(delta)
@@ -249,7 +271,9 @@ func _fly(delta: float) -> void:
 	else:
 		_orbit += delta*.42*_orbit_way*(0.25 if state!="move" and state!="approach" else 1.0)
 		if randf()<delta*.10: _orbit_way = -_orbit_way
-		var radius := 10.5+sin(_age*.6+_orbit)*2.0
+		# A scout that only looks hangs almost still in front of him.
+		if watching: _orbit -= delta*.30*_orbit_way
+		var radius := (8.0 if watching else 10.5)+sin(_age*.6+_orbit)*(.6 if watching else 2.0)
 		goal = player.global_position+Vector3(cos(_orbit)*radius,3.6+sin(_age*.9)*.9,sin(_orbit)*radius)
 		goal.y = maxf(goal.y,_sea(goal)+2.4)
 	var to := goal-global_position

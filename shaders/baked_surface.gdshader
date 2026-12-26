@@ -24,6 +24,6 @@ void fragment() {
     METALLIC = orm.b;
     NORMAL_MAP = texture(normal_map, UV).rgb;
     EMISSION = mix(glow, tint.rgb * lamp, tint.a) * glow_energy * power
-        + vec3(1.0, 0.75, 0.5) * hit_flash * 0.9
+        + vec3(1.0, 0.95, 0.88) * hit_flash * hit_flash * 2.2
         + rim_light(NORMAL, VIEW, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, 0.30);
 }

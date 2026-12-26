@@ -128,9 +128,20 @@ func _land() -> void:
 		var damage := float(cut.damage)*edge
 		if target.has_method("take_hit"):
 			target.call("take_hit",damage,at,player);strong = true
+			# Flash (its shader), whack, splinters along the cut, push, and the pop.
+			var way := (ahead+ahead.cross(Vector3.UP)*(.55 if float(cut.twist)>=0.0 else -.55)+Vector3.UP*.25).normalized()
+			if effects!=null: effects.burst_along(at,way,24,Color(1,.80,.46))
+			player.call("play_world_sfx",CONTACT.pick("armor_hit"),-3.0 if damage>80.0 else -7.0,at)
+			if target.has_method("shove"): target.call("shove",ahead,5.0+damage*.045)
+			if target.get("dying")==true and target.has_method("pop"): target.call("pop")
+			_bounce = maxf(_bounce,1.5 if float(cut.damage)<=80.0 else 2.6)
 			if effects!=null: effects.cross_slash(at,-ahead,2.0+.012*damage)
 		elif target.has_method("take_power"):
 			target.call("take_power",damage,player.global_position)
+			_white(target)
+			if effects!=null: effects.burst_along(at,(ahead+Vector3.UP*.3).normalized(),14,Color(.62,.05,.04))
+			player.call("play_world_sfx",CONTACT.pick_action("body_impact"),-3.0,at)
+			_bounce = maxf(_bounce,1.1)
 			if effects!=null: effects.slash(at,ahead.cross(Vector3.UP)*(1.0 if float(cut.twist)>=0.0 else -1.0)+Vector3.UP*.5,1.5)
 			if director!=null: director.show_damage(at,damage)
 		elif target.has_method("shake_tree"):
@@ -149,10 +160,27 @@ func _land() -> void:
 		if player.global_position.y<garden.global_position.y+6.0 and garden.mow(player.global_position+ahead*1.4,1.15) and effects!=null and effects.surfaces!=null:
 			effects.surfaces.leaves(player.global_position+ahead*1.4+Vector3.DOWN*.5,8,Color(.30,.48,.16),.8)
 	_clear = struck.is_empty()
+	# Steel on steel throws him back a little too.
+	if _bounce>0.0 and player.is_on_floor(): player.velocity -= ahead*_bounce
+	_bounce = 0.0
 	if director!=null and not struck.is_empty():
 		director.shake(.42 if strong and float(cut.damage)>80.0 else .22)
-		director.hit_stop(.085 if float(cut.damage)>80.0 else .045)
+		director.hit_stop(.095 if float(cut.damage)>80.0 else .06)
 	if director!=null and director.has_method("noise"): director.noise()
+
+var _bounce := 0.0
+## Animals have no flash in their own paint: a white coat for a few frames.
+static var _coat: StandardMaterial3D
+static func coat() -> StandardMaterial3D:
+	if _coat==null:
+		_coat = StandardMaterial3D.new();_coat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED;_coat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA;_coat.albedo_color = Color(1,1,1,.72)
+	return _coat
+func _white(target: Node) -> void:
+	var worn: Array = target.find_children("*","MeshInstance3D",true,false).filter(func(part: MeshInstance3D) -> bool: return part.visible and part.material_overlay!=coat())
+	var under := worn.map(func(part: MeshInstance3D) -> Material: return part.material_overlay)
+	for part in worn: part.material_overlay = coat()
+	get_tree().create_timer(.07,true,false,true).timeout.connect(func() -> void:
+		for index in worn.size(): if is_instance_valid(worn[index]): worn[index].material_overlay = under[index])
 
 ## The drawn blade itself is followed through the swing. Only where its steel
 ## really goes into the ground does it leave a furrow, on timber and stone a

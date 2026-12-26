@@ -72,6 +72,10 @@ var _btn_help: Button
 var _btn_cam: Button
 var _btn_look: Button
 var _btn_leave: Button
+var _btn_more: Button       # opens the three seldom used ones: LOOK, VIEW, HELP
+var _more_left := 0.0
+var _run_on := false        # RUN stays on until the stick is let go
+var _run_push := 0.0
 var _all_buttons: Array[Button] = []
 
 # --- in-game help panel (the "?" button) ---
@@ -165,6 +169,8 @@ func _process(_delta: float) -> void:
 			queue_redraw()
 			_release_all_actions()
 		return
+	_more_left = maxf(0.0,_more_left-_delta)
+	_keep_running(_delta)
 	_update_movement_actions()
 	_sync_mode()
 
@@ -249,7 +255,7 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 			if _move_id == -1 and _in_dock_zone(event.position):
-				_start_move(event.index)
+				_start_move(event.index,event.position)
 				_update_move(event.position)
 			elif _look_id == -1:
 				_start_look(event.index, event.position)
@@ -269,7 +275,7 @@ func _input(event: InputEvent) -> void:
 				_update_look(event.relative)
 				get_viewport().set_input_as_handled()
 				return
-			if not held.is_visible_in_tree() or not held.get_global_rect().grow(18.0).has_point(event.position):
+			if not held.is_visible_in_tree() or not held.get_global_rect().grow(38.0).has_point(event.position):
 				_release_touch_button(event.index, false)
 			get_viewport().set_input_as_handled()
 			return
@@ -302,7 +308,13 @@ func _button_at(pos: Vector2) -> Button:
 	for b in _all_buttons:
 		if b != null and b.visible and b.get_global_rect().has_point(pos):
 			return b
-	return null
+	# A thumb that lands just beside a button means that button.
+	var near: Button = null;var best := 16.0
+	for b in _all_buttons:
+		if b == null or not b.visible: continue
+		var gap := b.get_global_rect().get_center().distance_to(pos)-b.size.x*.5
+		if gap < best: best = gap;near = b
+	return near
 
 
 func _release_touch_button(index: int, activate: bool) -> void:
@@ -349,15 +361,31 @@ func _notification(what: int) -> void:
 ## True when the touch is inside the joystick dock's grab zone (the ONLY
 ## place movement can start — everywhere else on the screen looks around).
 func _in_dock_zone(pos: Vector2) -> bool:
-	return pos.distance_to(_dock) <= _joy_radius() * dock_zone_scale
+	if pos.distance_to(_dock) <= _joy_radius() * dock_zone_scale: return true
+	# Anywhere low on the left: the stick comes to the thumb.
+	return pos.x < size.x*.30 and pos.y > size.y*.55
+
+## Pushing the stick well past its rim runs, and one tap on RUN keeps running;
+## both end when the stick is let go or pulled back.
+func _keep_running(delta: float) -> void:
+	var ahead := _move_id != -1 and _stick.y > .35
+	_run_push = _run_push+delta if ahead and _far_push else 0.0
+	if _run_push > .18: _run_on = true
+	if not ahead: _run_on = false
+	if _run_on and not _swimming: _press_action("sprint")
+	elif not _run_on and not _btn_run.button_pressed: _release_action("sprint")
 
 
-func _start_move(index: int) -> void:
+var _far_push := false
+func _start_move(index: int, at: Vector2 = Vector2.INF) -> void:
 	_move_id = index
-	# Movement always anchors to the fixed dock (no dynamic spawning) so the
-	# rest of the screen stays free for camera look.
+	_far_push = false
+	# Near its dock the stick stays there; further away it opens under the thumb.
 	_base = _dock
-	_knob = _dock
+	if at.is_finite() and at.distance_to(_dock) > _joy_radius()*dock_zone_scale:
+		var edge := _joy_radius()+8.0
+		_base = at.clamp(Vector2(edge,edge),size-Vector2(edge,edge))
+	_knob = _base
 	_stick = Vector2.ZERO
 	queue_redraw()
 
@@ -366,6 +394,7 @@ func _update_move(pos: Vector2) -> void:
 	var radius := _joy_radius()*0.62
 	var delta := pos - _base
 	var dist := delta.length()
+	_far_push = dist > radius*1.75
 	if dist > radius:
 		delta = delta / dist * radius
 		_knob = _base + delta
@@ -468,10 +497,11 @@ func _build_buttons() -> void:
 	_btn_cam = _make_button("cam")
 	_btn_look = _make_button("look")
 	_btn_leave = _make_button("back")
+	_btn_more = _make_button("more")
 
 	_all_buttons = [_btn_jump, _btn_rope, _btn_recall, _btn_run, _btn_use, _btn_aim, _btn_reload, _btn_blast, _btn_dodge, _btn_sit, _btn_wheel, _btn_fire2, _btn_dive,
 			_btn_climb, _btn_edit, _btn_build, _btn_place, _btn_rotate, _btn_next,
-			_btn_remove, _btn_help, _btn_cam, _btn_look, _btn_leave]
+			_btn_remove, _btn_help, _btn_cam, _btn_look, _btn_leave, _btn_more]
 
 	# Hold-style buttons: press the action on touch-down, release on touch-up.
 	_btn_jump.button_down.connect(_press_action.bind("jump"))
@@ -479,7 +509,8 @@ func _build_buttons() -> void:
 	_btn_rope.button_down.connect(_on_cast_down)
 	_btn_rope.button_up.connect(_release_action.bind("rope_throw"))
 	_btn_run.button_down.connect(_press_action.bind("sprint"))
-	_btn_run.button_up.connect(_release_action.bind("sprint"))
+	_btn_run.button_up.connect(func() -> void: if not _run_on: _release_action("sprint"))
+	_btn_run.pressed.connect(func() -> void: if _move_id != -1 and not _swimming: _run_on = not _run_on)
 	_btn_dive.button_down.connect(_press_action.bind("move_down"))
 	_btn_dive.button_up.connect(_release_action.bind("move_down"))
 	_btn_build.button_down.connect(_press_action.bind("build"))
@@ -520,6 +551,8 @@ func _build_buttons() -> void:
 	_btn_edit.pressed.connect(_on_edit_pressed)
 	_btn_climb.pressed.connect(_on_climb_pressed)
 	_btn_help.pressed.connect(_toggle_help)
+	_btn_more.pressed.connect(func() -> void: _more_left = 0.0 if _more_left > 0.0 else 6.0)
+	for seldom in [_btn_help,_btn_cam,_btn_look]: seldom.pressed.connect(func() -> void: _more_left = minf(_more_left,2.5))
 	_btn_cam.pressed.connect(_on_cam_pressed)
 	_btn_look.pressed.connect(func() -> void:
 		var p := _get_player()
@@ -650,6 +683,7 @@ func _on_aim_pressed() -> void:
 			equipment.call("toggle_aim")
 	queue_redraw()
 
+var _more_open := false
 func _sync_mode() -> void:
 	var p := _get_player()
 	var editing: bool = p != null and p.get("_editing") != null
@@ -692,7 +726,7 @@ func _sync_mode() -> void:
 		can_build = can_build or (can_edit and float(p.get("aim_distance")) <= 5.0)
 	if boating or carrying or cargo_busy:can_build=false;can_climb=false;can_edit=false
 	var can_reload: bool = p != null and bow_equipped and bool(p.get_node("Firearms").call("can_reload"))
-	var can_blast: bool = p != null and not boating and not carrying and bool(p.get_node("ExoSuit").call("active"))
+	var can_blast: bool = p != null and not boating and not carrying and bool(p.get_node("ExoSuit").call("armed"))
 	var flying: bool = can_blast and p.get_node("ExoSuit").flying
 	var fists: bool = p != null and not boating and not carrying and not cargo_busy and not swimming and not (climber != null and climber.active)
 	var fight: bool = fists and (can_blast or bow_equipped or bool(p.get_node("RobotDirector").call("fighting")))
@@ -702,6 +736,8 @@ func _sync_mode() -> void:
 	if away != null:            # flying a robot, or the suit on its own
 		can_interact=false;can_edit=false;can_climb=false;tree_climb=false;can_build=false;rope_equipped=false;swimming=false
 		if away.driving!=null: can_blast=true;flying=true;fight=true;bow_equipped=false;can_reload=false;wheel=false;trigger2=false
+	var more := _more_left > 0.0 or bool(p.get("look_around")) if p != null else _more_left > 0.0
+	if more != _more_open: _more_open = more;_fight_state = []
 	var fight_state := [flying,fight,wheel,trigger2,p.get_node("SuitPowers").chosen if can_blast else "",int(flying and p.get_node("ExoSuit").boosting)+int(flying and p.get_node("ExoSuit").sonic),p!=null and p.has_node("SurvivorMoves") and (p.get_node("SurvivorMoves").sitting or p.get_node("SurvivorMoves").seat_near()!=null),away!=null and away.driving!=null]
 	if fight_state == _fight_state and can_reload == _btn_reload.visible and can_blast == _btn_blast.visible and mode == _mode and rope_busy == _rope_busy and swimming == _swimming \
 			and can_edit == _can_edit and can_interact == _can_interact and can_climb == _can_climb and tree_climb == _tree_climb \
@@ -752,9 +788,10 @@ func _sync_mode() -> void:
 	_btn_remove.visible = mode == "edit"
 	# Help and camera view mode are available in every mode.
 	_btn_build.visible = can_build
-	_btn_help.visible = true
-	_btn_cam.visible = true
-	_btn_look.visible = true
+	_btn_more.visible = true
+	_btn_help.visible = _more_open
+	_btn_cam.visible = _more_open
+	_btn_look.visible = _more_open
 	for index in _button_touches.keys():
 		var held: Button = _button_touches[index]
 		if not held.visible:
@@ -767,6 +804,7 @@ func _sync_mode() -> void:
 	if not _btn_rope.visible:
 		_release_action("rope_throw")
 	if not _btn_run.visible:
+		_run_on = false
 		_release_action("sprint")
 
 	queue_redraw()
@@ -865,12 +903,15 @@ func _layout() -> void:
 	var utility_x := right - utility
 	_btn_build.position = Vector2(utility_x, utility_y)
 	_btn_build.size = Vector2.ONE * utility
-	_btn_help.position = Vector2(utility_x - utility - gap, utility_y)
-	_btn_help.size = Vector2.ONE * utility
-	_btn_cam.position = Vector2(utility_x - utility * 2.0 - gap * 2.0, utility_y)
+	_btn_more.position = Vector2(utility_x - utility - gap, utility_y)
+	_btn_more.size = Vector2.ONE * utility
+	_btn_cam.position = _btn_more.position - Vector2(utility + gap, 0)
 	_btn_cam.size = Vector2.ONE * utility
-	# Square screens have no room for a fourth button in that row.
-	_btn_look.position = _btn_cam.position - Vector2(utility + gap, 0) if vp.x > vp.y * 1.5 else _btn_help.position + Vector2(0, utility + gap)
+	# Square screens have no room for a longer row: the rest hangs under it.
+	var row: bool = vp.x > vp.y * 1.5
+	_btn_look.position = _btn_cam.position - Vector2(utility + gap, 0) if row else _btn_more.position + Vector2(0, utility + gap)
+	_btn_help.position = _btn_look.position - Vector2(utility + gap, 0)
+	_btn_help.size = Vector2.ONE * utility
 	_btn_look.size = Vector2.ONE * utility
 	queue_redraw()
 
@@ -975,14 +1016,14 @@ func _button_caption(b: Button) -> String:
 		return "UN-AIM" if equipment != null and equipment.get("aiming") else "AIM"
 	if b == _btn_blast and _remote() != null and _remote().driving != null: return "FIRE"
 	if b == _btn_dodge and _remote() != null and _remote().driving != null: return str(_remote().driving.spec().power)
-	if b == _btn_blast: return {"Palm Blast":"PALM","Wrist Guns":"GUNS","Missiles":"MISSILES","Chest Beam":"BEAM","Shockwave":"SHOCK"}.get(str(_get_player().get_node("SuitPowers").chosen),"POWER") if _get_player() != null else "POWER"
+	if b == _btn_blast: return {"Palm Blast":"PALM","Wrist Guns":"GUNS","Twin Beams":"BEAMS","Flame":"FLAME","Missiles":"MISSILES","Chest Beam":"BEAM","Shockwave":"SHOCK"}.get(str(_get_player().get_node("SuitPowers").chosen),"POWER") if _get_player() != null else "POWER"
 	if b == _btn_fire2 and _get_player() != null and _get_player().get("active_item") == "Power Sword": return "SWING"
 	if b == _btn_use:
 		var player := _get_player()
 		if player != null and player.has_method("interaction_caption"):
 			return str(player.call("interaction_caption"))
 	var suited: bool = _fight_state.size() > 4 and _fight_state[4] != ""
-	var captions := {"jump": "FLY" if suited else "JUMP", "run": ["FAST FLY","SONIC","SLOW"][_fight_state[5]] if suited and _fight_state[0] else "RUN", "hand": "USE", "down": "DOWN" if _fight_state.size() > 0 and _fight_state[0] else "DIVE", "dodge": "DODGE", "sit": "STAND" if _get_player() != null and _get_player().get_node("SurvivorMoves").sitting else "SIT", "wheel": "WEAPONS", "shoot": "FIRE", "reload": "RELOAD", "blast": "BLAST", "hook": "CAST", "back": "RETURN", "climb": "CLIMB", "hammer": "BUILD", "x": "CANCEL", "check": "PLACE", "rot": "ROTATE", "next": "NEXT", "pencil": "EDIT", "trash": "REMOVE", "help": "HELP", "cam": "VIEW", "look": "BACK" if _get_player() != null and _get_player().look_around else "LOOK"}
+	var captions := {"jump": "FLY" if suited else "JUMP", "run": ["FAST FLY","SONIC","SLOW"][_fight_state[5]] if suited and _fight_state[0] else "RUN", "hand": "USE", "down": "DOWN" if _fight_state.size() > 0 and _fight_state[0] else "DIVE", "dodge": "DODGE", "sit": "STAND" if _get_player() != null and _get_player().get_node("SurvivorMoves").sitting else "SIT", "wheel": "WEAPONS", "shoot": "FIRE", "reload": "RELOAD", "blast": "BLAST", "hook": "CAST", "back": "RETURN", "climb": "CLIMB", "hammer": "BUILD", "x": "CANCEL", "check": "PLACE", "rot": "ROTATE", "next": "NEXT", "pencil": "EDIT", "trash": "REMOVE", "help": "HELP", "cam": "VIEW", "more": "LESS" if _more_open else "MORE", "look": "BACK" if _get_player() != null and _get_player().look_around else "LOOK"}
 	return str(captions.get(_button_icon_kind(b), "USE"))
 
 
@@ -1078,6 +1119,8 @@ func _draw_icon_glyph(b: Button, center: Vector2, r: float, col: Color) -> void:
 			Icons.trash(self, center, r, w, col)
 		"rot":
 			Icons.rotate(self, center, r, w, col)
+		"more":
+			for dot in 3: draw_circle(center + Vector2((dot-1)*r*.62,0),r*.17,col)
 		"help":
 			var font := ThemeDB.fallback_font
 			var fs := int(r * 1.35)
@@ -1140,7 +1183,7 @@ func _dock_center() -> Vector2:
 const GUIDE := preload("res://scripts/survival_guide.gd")
 const HELP_CONTENT := "[center][b]GAME CONTROLS[/b][/center]\n\n" \
 	+ "[b]BIRD HUNTING[/b]\nCraft a Bow and Arrows in BAG → CRAFT. Move the Bow to a hotbar slot and select it; Arrows can stay in the bag. Tap AIM to zoom, drag the view to line up a bird, then hold SHOOT to draw and release to fire. Lead moving birds and aim slightly above distant ones. Tap UN-AIM to return to normal view. Collect the bird where it lands and cook Raw Bird on a bonfire.\n\n" \
-	+ "[b]MOVE[/b]\nJoystick (bottom-left) = walk. Action buttons are on the right. Big button = jump / swim up. Hold RUN above JUMP to sprint; in water it becomes FAST SWIM (3.5 m/s). Release to swim normally. Fast swimming uses stamina.\n\n" \
+	+ "[b]MOVE[/b]\nJoystick (bottom-left) = walk. Action buttons are on the right. Big button = jump / swim up. Push the stick far forward, or tap RUN once, to keep running; let go to stop; in water it becomes FAST SWIM (3.5 m/s). Release to swim normally. Fast swimming uses stamina.\n\n" \
 	+ "[b]DIVING[/b]\nCraft the Handmade Air Tank on the first CRAFT page, select it and tap EQUIP. It supplies 3 minutes of underwater air. Look up/down while moving forward to swim; hold DIVE to descend and JUMP to rise. Surface before breath runs out. With empty hands on dry ground or your raft, tap REFILL AIR and stay still for 6 seconds. Aim a spear at fish, crabs, turtles or rays and tap HUNT; the hit happens during the thrust. Aim at the seabed to collect sand, or use a shovel. Diving sites appear on MAP, where your cyan arrow shows your location and facing direction. Sharks sometimes circle swimmers before attacking. Return to your raft or use a spear to repel them.\n\n" \
 	+ "[b]USE / HAND[/b] (tap or hold)\nCollect debris and open doors. Farming: hold a potato, tomato, carrot, coconut or banana; aim at a suitable empty pot or dry island soil and tap PLANT. Aim away and tap EAT to eat it. Tap a ripe fruit to pick it. Banana bunches can be picked green for cooking or yellow for eating; aim at a banana leaf to CUT LEAF. Hold on a potato to dig it, hold on a tree trunk to chop it, hold on a stump to remove it.\n\n" \
 	+ "[b]BUILD[/b]\nHammer button (left) = enter/exit build mode. NEXT = choose piece (Wall, Roof, ... PlanterPot, PlanterBox, TreePot). Big PLACE button = put the green piece down. ROT = turn it.\n\n" \

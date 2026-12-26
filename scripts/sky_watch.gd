@@ -81,7 +81,6 @@ func _effects(what: String, values: Array) -> void:
 
 func _physics_process(delta: float) -> void:
 	if wing==null:
-		if is_instance_valid(drone) and drone.get("watching")==true and drone._age>75.0: drone.leave()
 		wait -= delta
 		if wait<=0.0:
 			wait = 20.0
@@ -93,7 +92,7 @@ func _physics_process(delta: float) -> void:
 	if not _sent and _gone>FAR-12.0:
 		_sent = true
 		drone = player.get_node("RobotDirector").spawn("Skimmer",wing.global_position+Vector3.DOWN*3.0)
-		if drone!=null: drone.watching = true
+		if drone!=null: player.get_node("CanvasLayer/ScoutCase").begin(drone)
 	if _gone>FAR*2.2: wing.queue_free();wing = null
 
 func _crash(delta: float) -> void:

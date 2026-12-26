@@ -379,6 +379,10 @@ func _best_weapon() -> String:
 ## What main_task.gd shows: machines on their way, or the fight; {} otherwise.
 func threat() -> Dictionary:
 	if not is_instance_valid(player) or not get_tree().get_nodes_in_group("titan").is_empty(): return {}
+	var spy := player.get_node_or_null("CanvasLayer/ScoutCase")
+	if spy!=null and (spy.spying() or robots().is_empty()):
+		var news: Dictionary = spy.threat()
+		if not news.is_empty(): return news
 	var left := robots().size()
 	if left>0: return {"title":"DESTROY THE MACHINES","line":"%d LEFT · SHOOT, DODGE, USE COVER"%left}
 	if _warned and next_raid>0.0 and stand_down<=0.0: return {"title":"ARMED MACHINES IN %d s"%ceili(next_raid),"line":READY[_best_weapon()]}
@@ -387,6 +391,8 @@ func threat() -> Dictionary:
 func _run_raids(delta: float) -> void:
 	if not _reached("THE DROWNED ISLANDS") or not str(_story().get("robot","")).is_empty(): return
 	if stand_down>0.0 or player.is_swimming or not robots().is_empty(): return
+	var spy := player.get_node_or_null("CanvasLayer/ScoutCase")
+	if spy!=null and (spy.peace>0.0 or not spy.plan.is_empty()): _warned = false;return
 	next_raid = maxf(0.0,next_raid-delta)
 	# NOVA hears them first: time to take a weapon.
 	if next_raid<=WARNING and next_raid>0.0 and not _warned and not _moonless() and not _hidden():
@@ -397,6 +403,8 @@ func _run_raids(delta: float) -> void:
 	if next_raid>0.0: return
 	if _moonless() or _hidden(): next_raid = 60.0;_warned = false;return
 	next_raid = randf_range(300.0,460.0);_warned = false
+	# First somebody comes to look. What he does with it decides what follows.
+	if spy!=null and raids%2==1 and spy.send(): raids += 1;return
 	raid(3 if _reached("THE TRUTH") else 2 if _reached("REEF HUNTER") else 1)
 
 # ------------------------------------------------------------------ combat

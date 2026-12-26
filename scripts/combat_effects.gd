@@ -509,6 +509,14 @@ func _take_burst(count: int) -> Dictionary:
 		if float(entry.left)<float(pick.left): pick = entry
 	return pick
 
+## A blow with a direction: the splinters fly on the way the blade went.
+func burst_along(at: Vector3, way: Vector3, count: int, color: Color) -> void:
+	sparks(at,way,count,color)
+	for entry in _bursts:
+		var node := entry.node as CPUParticles3D
+		if node.global_position==at and float(entry.left)>=.74:
+			node.spread = 24.0;node.initial_velocity_min = 4.0;node.initial_velocity_max = 13.0;node.restart()
+
 func sparks(at: Vector3, normal: Vector3, count: int = 8, color: Color = Color.WHITE) -> void:
 	var entry := _take_burst(count)
 	var node := entry.node as CPUParticles3D

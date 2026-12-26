@@ -28,7 +28,7 @@ void vertex() {
 	float part = fract(turn);
 	float inner = mix(near[from], near[to], part);
 	float outer = mix(far[from], far[to], part);
-	VERTEX.y += r < 0.62 ? inner * r / 0.62 : mix(inner, outer, (r - 0.62) / 0.38);
+	VERTEX.y += r < 0.62 ? inner * r / 0.62 : mix(inner, outer, min((r - 0.62) / 0.38, 1.0));
 	eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	// The same place on the screen, only a little nearer: small bumps and short
 	// grass roots between the measured points cannot cover it.
@@ -44,7 +44,7 @@ void fragment() {
 	vec3 up = vec3(0.0, 1.0, 0.0);
 	float r = length(at);
 	if (COLOR.r > 0.5) {
-		float deep = 0.42 * open + 0.001;
+		float deep = 0.50 * open + 0.001;
 		vec3 d = normalize(spot - eye);
 		float a = deep * dot(d.xz, d.xz) / (PIT * PIT);
 		float b = 2.0 * deep * dot(at, d.xz) / (PIT * PIT) - d.y;
@@ -65,7 +65,18 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.1;
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(up, 0.0)).xyz);
-	EMISSION = vec3(0.25, 0.75, 1.0) * heat * (0.5 + n) * 1.6;
+	EMISSION = vec3(1.0, 0.45, 0.14) * heat * (0.5 + n) * 1.6;
 	float edge = 1.0 - smoothstep(0.74, 1.0, r + (n - 0.5) * 0.28);
-	ALPHA = edge * smoothstep(0.0, 0.25, open);
+	// Broken ground round it: cracks that run out from the rim and get thinner,
+	// and earth thrown over the edge.
+	float round_it = atan(spot.z, spot.x);
+	float wander = (clods(spot.xz * 5.0) - 0.5) * 0.9;
+	float ray = round_it * 9.0 / 6.2831853 + wander * smoothstep(0.7, 1.5, r) + 0.5;
+	float line = abs(fract(ray) - 0.5);
+	float reach = 1.05 + 0.5 * grain(vec2(floor(ray) + 3.0, 7.0));
+	float crack = (1.0 - smoothstep(0.010, 0.035, line * r)) * smoothstep(0.80, 0.95, r) * (1.0 - smoothstep(reach - 0.35, reach, r));
+	float spill = smoothstep(0.62, 0.9, n) * (1.0 - smoothstep(0.95, 1.5, r)) * smoothstep(0.8, 1.0, r) * 0.7;
+	ALBEDO *= 1.0 - 0.75 * crack;
+	EMISSION += vec3(1.0, 0.42, 0.10) * crack * hot * 1.4;
+	ALPHA = max(edge, max(crack, spill)) * smoothstep(0.0, 0.25, open);
 }

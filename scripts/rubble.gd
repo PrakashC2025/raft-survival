@@ -34,10 +34,11 @@ func _ready() -> void:
 		_paint = StandardMaterial3D.new()
 		_paint.albedo_texture = preload("res://textures/island/rock_diff.jpg");_paint.albedo_color = Color(.70,.66,.60)
 		_paint.normal_enabled = true;_paint.normal_texture = preload("res://textures/island/rock_nor_gl.jpg")
-		_paint.uv1_triplanar = true;_paint.uv1_scale = Vector3.ONE*.7;_paint.roughness = .95
-	var pool := MultiMesh.new();pool.transform_format = MultiMesh.TRANSFORM_3D;pool.mesh = _chunk();pool.instance_count = COUNT
+		_paint.vertex_color_use_as_albedo = true;_paint.uv1_triplanar = true;_paint.uv1_scale = Vector3.ONE*.7;_paint.roughness = .95
+	var pool := MultiMesh.new();pool.transform_format = MultiMesh.TRANSFORM_3D;pool.use_colors = true;pool.mesh = _chunk();pool.instance_count = COUNT
 	for index in COUNT:
 		pool.set_instance_transform(index,Transform3D(Basis.from_scale(Vector3.ZERO),Vector3.ZERO))
+		pool.set_instance_color(index,Color.WHITE)
 		pieces.append({"live":false})
 	_draw = MultiMeshInstance3D.new();_draw.multimesh = pool;_draw.material_override = _paint
 	_draw.custom_aabb = AABB(Vector3.ONE*-40000,Vector3.ONE*80000)
@@ -63,9 +64,17 @@ func _powder(at: Vector3, radius: float) -> void:
 	for step in 3: effects.dust(at+Vector3(randfn(0,.5),.3*step,randfn(0,.5))*radius,(1.6+.5*step)*radius)
 	if effects.surfaces!=null: effects.surfaces.sand(at,Vector3.UP,1300.0*radius,Color(.50,.47,.43),false)
 
-func _throw(at: Vector3, motion: Vector3, size: float) -> void:
+## Lumps of earth or sand that a blast tears out of the ground.
+func clods(at: Vector3, normal: Vector3, count: int, power: float, sandy: bool) -> void:
+	for index in count:
+		var way := Vector2.from_angle(TAU*index/count+randf()*.5)
+		var out := (normal*randf_range(.9,1.5)+Vector3(way.x,0,way.y)*randf_range(.35,.9)).normalized()
+		_throw(at+normal*.25+Vector3(way.x,0,way.y)*randf_range(.2,.9),out*power*randf_range(.7,1.35),randf_range(.12,.42),Color(1.0,.86,.62) if sandy else Color(.50,.39,.29))
+
+func _throw(at: Vector3, motion: Vector3, size: float, tint: Color = Color.WHITE) -> void:
 	var entry := pieces[_next]
 	entry.index = _next;_next = (_next+1)%COUNT
+	_draw.multimesh.set_instance_color(entry.index,tint)
 	entry.live = true;entry.at = at;entry.motion = motion;entry.size = size;entry.rest = 0.0;entry.age = 0.0
 	entry.turn = Basis.from_euler(Vector3(randf(),randf(),randf())*TAU)
 	entry.spin = Vector3(randfn(0,1),randfn(0,1),randfn(0,1)).normalized();entry.rate = motion.length()/maxf(.15,size)*.6

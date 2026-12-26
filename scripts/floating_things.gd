@@ -2,7 +2,7 @@ extends RefCounted
 ## Everything that can float on the sea, however it is built: drifting salvage,
 ## dropped things, hunted animals, loot bags, cargo cases, bottles, logs and
 ## memory chips. The rope gun and a swimmer collect all of them through here.
-const GROUPS := ["debris","storage_box","drift_cache","message_bottle","tree_log","data_core"]
+const GROUPS := ["debris","storage_box","drift_cache","message_bottle","tree_log","data_core","spy_scout"]
 
 static func height(tree: SceneTree, at: Vector3) -> float:
 	var sea := tree.get_first_node_in_group("ocean")
@@ -21,7 +21,7 @@ static func loose(thing: Node) -> bool:
 
 ## On the water now, not on a deck, a beach or the seabed.
 static func afloat(thing: Node3D) -> bool:
-	if thing is RigidBody3D: return true
+	if thing is RigidBody3D or thing.is_in_group("spy_scout"): return true
 	var at := thing.global_position;var level := height(thing.get_tree(),at)
 	if absf(at.y-level)>1.0: return false
 	var on := thing.get_parent()
@@ -53,6 +53,7 @@ static func label(thing: Node) -> String:
 	if thing.is_in_group("storage_box"): return "Bag"
 	if thing.is_in_group("tree_log"): return "Wood"
 	if thing.is_in_group("data_core"): return "Memory chip"
+	if thing.is_in_group("spy_scout"): return "Scout"
 	if thing.is_in_group("drift_cache"): return "Cargo"
 	if thing.is_in_group("message_bottle"): return "Bottle"
 	return str(thing.get("item_name"))
@@ -64,6 +65,7 @@ static func take(player: CharacterBody3D, thing: Node3D) -> bool:
 	if thing.is_in_group("message_bottle"): return bool(player.get_node("TreasureHunt").call("receive"))
 	if thing.is_in_group("tree_log"): thing.call("_pocket",player);return thing.is_queued_for_deletion()
 	if thing.is_in_group("data_core"): player.get_node("CanvasLayer/DataCores").call("take");return true
+	if thing.is_in_group("spy_scout"): player.get_node("CanvasLayer/ScoutCase").call("caught",thing);return true
 	var got := false;var left := false
 	for entry in thing.contents:
 		if entry.is_empty(): continue

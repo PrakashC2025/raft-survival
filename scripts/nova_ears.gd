@@ -10,14 +10,16 @@ const MODEL := "res://audio/ears/"
 const COPY := "user://ears/"
 const FILES := ["tokens.txt","model.onnx"]
 const RATE := 16000
-const PAUSE := .55                   # seconds of quiet after words: the sentence is over
+const PAUSE := .42                   # seconds of quiet after a whole known question: she answers
+const BREATH := .80                  # ... after words that are nothing whole yet
+const GOES_ON := 1.45                # ... after "and", "so", "because": he only takes a breath
 const PATIENCE := 6.5                # seconds without any voice
 const GLANCE := .8                   # a look at the words so far, this often
 const CLEAR := 2.5                   # misfit per sound up to which a known phrase was meant
 const MAYBE := 4.0                   # ... up to which she asks "did you mean this?"
 const FAR := 7.0                     # ... up to which it is offered as a button
 const CLOSE := 1.2                   # ... if it is hardly worse than the best one
-const LONGEST := 13.0
+const LONGEST := 22.0
 const THINKING := 2.0                # seconds the phone's own recogniser may take
 const SURE := .6                     # misfit up to which nobody else is asked
 const REST := 100.0                  # seconds until the model leaves memory
@@ -37,6 +39,11 @@ var misfit := 99.0                   # how badly the nearest known phrase fits, 
 var readings: PackedStringArray = [] # what the phone's own recogniser read, best first
 var _helper: Variant = null          # tools/nova_voice, only in the Android build
 var _helps := 0                      # 2 on the phone itself, 1 by its service, 0 no
+var judge: Callable                  # tells whether a reading makes sense (nova_mic.gd)
+var trails: Callable                 # ... and whether it stops in the middle
+var tongue := "en-IN"                # what he spoke last; nobody has to switch it
+var _tongues: Array = []             # the languages still to try for this sentence
+var _read: PackedStringArray = []    # what the first of them gave
 var _asked := -1.0                   # seconds since it was asked
 var _misses := 0
 var _pcm := PackedByteArray()
@@ -168,9 +175,16 @@ func _process(delta: float) -> void:
 func _finish(words: String) -> void:
 	if not endless: _close_mic()
 	# Not sure? The phone's own recogniser hears the same sentence again.
-	if _helps>0 and misfit>SURE and _pcm.size()>6400:
-		_asked = 0.0;_shown = words;_helper.ask(_pcm,"\n".join(names_first()),_helps==2);return
+	if _helps>0 and misfit>(SURE if tongue=="en-IN" else SURE*.5) and _pcm.size()>6400:
+		# English that even her own ears nearly know is tried in English first.
+		var first := tongue if misfit>MAYBE else "en-IN"
+		_tongues = [first,"ta-IN" if first=="en-IN" else "en-IN"];_read = [];_shown = words;_ask_next();return
 	listening = false;voice = false;heard.emit(words.strip_edges())
+
+func _ask_next() -> void:
+	_asked = 0.0;tongue_now = _tongues.pop_front()
+	_helper.ask(_pcm,"\n".join(names_first()),tongue_now,_helps==2)
+var tongue_now := ""
 
 func _wait_for_helper(delta: float) -> void:
 	_asked += delta;var told := str(_helper.told())
@@ -181,7 +195,13 @@ func _wait_for_helper(delta: float) -> void:
 		if told!="?7" and told!="?": _misses += 1
 		if _misses>=3:
 			_misses = 0;_helps = 1 if _helps==2 else 0
-	else: _misses = 0;readings = told.split("\n",false)
+	else:
+		_misses = 0;var fresh := told.split("\n",false)
+		var clear := not judge.is_valid() or bool(judge.call(fresh))
+		if clear: tongue = tongue_now;readings = fresh
+		elif _read.is_empty(): _read = fresh
+	if readings.is_empty() and not _tongues.is_empty() and _helps>0: _ask_next();return
+	if readings.is_empty(): readings = _read
 	listening = false;voice = false;heard.emit((_shown if readings.is_empty() else readings[0]).strip_edges())
 
 ## Names and things of this world, so the recogniser expects them.
@@ -219,7 +239,7 @@ func _work() -> void:
 	var step := AudioServer.get_mix_rate()/RATE      # the capture effect hears the bus, not the device
 	var spot := 0.0;var rest := PackedFloat32Array();var take := PackedFloat32Array()
 	var sounds := {};var list := "";var names := []
-	var seen := 0;var quiet := 1.0;var voiced := 0;var first := -1;var past := 0;var looked := 0;var same := 0;var waited := 0;var text := ""
+	var seen := 0;var quiet := 1.0;var voiced := 0;var first := -1;var past := 0;var looked := 0;var same := 0;var waited := 0;var text := "";var patience := BREATH
 	while true:
 		_wake.wait()
 		if _quit: break
@@ -229,7 +249,7 @@ func _work() -> void:
 			if job.is_empty(): break
 			turn = job[0];last = job[2]
 			if job[3]:
-				rest.clear();take.clear();spot = 0.0;seen = 0;quiet = 1.0;voiced = 0;first = -1;past = 0;looked = 0;same = 0;waited = 0;text = ""
+				rest.clear();take.clear();spot = 0.0;seen = 0;quiet = 1.0;voiced = 0;first = -1;past = 0;looked = 0;same = 0;waited = 0;text = "";patience = BREATH
 				if job[1]!=sounds: sounds = job[1];names = sounds.keys();list = "\n".join(names)
 			elif job[1] is PackedByteArray:
 				var bytes: PackedByteArray = job[1]
@@ -272,8 +292,8 @@ func _work() -> void:
 			elif first<0 and take.size()>RATE*2: waited += take.size()-RATE;take = take.slice(take.size()-RATE);seen = RATE
 			continue
 		# Look while she speaks, at the first breath, and at the end.
-		var ended := last or silent>PAUSE
-		if ended or silent>.28 and looked<past or seen-looked>glance*RATE:
+		var ended := last or silent>patience
+		if ended or silent>.28 and looked<past or seen-looked>glance*RATE*maxf(1.0,(seen-first)/float(RATE*5)):
 			if looked<past or text.is_empty() or same==0:
 				var from := maxi(0,first-RATE*3/5);var to := mini(take.size(),past+RATE*3/5)
 				var now: String = mind.hear(take.slice(from,to),to-from).strip_edges()
@@ -293,12 +313,17 @@ func _work() -> void:
 						var other: String = sounds[names[int(row[at])]]
 						var worse := -int(row[at+1])/10.0/maxi(3,int(row[-1]))
 						if worse<FAR and worse-fits<CLOSE and not other in others: others.append(other)
+				patience = GOES_ON if _open_end(text) else PAUSE if fits<SURE*2.0 else BREATH
 			if ended:
 				_lock.lock();_misfit = fits
-				if _helps>0 and fits>SURE: _pcm = _bytes(take.slice(maxi(0,first-RATE*3/5),mini(take.size(),past+RATE*3/10)))
+				if _helps>0 and fits>SURE*.5: _pcm = _bytes(take.slice(maxi(0,first-RATE*3/5),mini(take.size(),past+RATE*3/10)))
 				_lock.unlock()
 			_tell(turn,meant,hunch,ended,others,text)
 	mind.close()
+
+static func _open_end(text: String) -> bool:
+	var words := text.to_lower().split(" ",false)
+	return words.size()>1 and words[-1] in ["and","but","so","then","because","or","if","like","um","uh","the","a","my","to","with","also","of","for","is","apuram","ana"]
 
 static func _bytes(sound: PackedFloat32Array) -> PackedByteArray:
 	var out := PackedByteArray();out.resize(sound.size()*2)

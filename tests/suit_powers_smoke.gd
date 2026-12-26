@@ -87,7 +87,8 @@ func run() -> void:
 	check(foe.health<hp-60.0 or foe.dying,"Wrist guns keep firing while POWER is held")
 	await clear();foe = await target("Warden",14.0);await look(foe.chest())
 	suit.energy = 100.0;powers.chosen = "Chest Beam";powers.wait = 0.0;hp = foe.health
-	check(powers.fire(),"The chest beam starts");await ticks(70)
+	check(powers.fire(),"The chest beam starts")
+	check(powers.beam_left<=0.0 and powers._charging>0.0,"It draws breath first");await ticks(94)
 	check(hp-foe.health>120.0 and powers.beam_left<=0.0,"The beam burns for a second (%d)"%roundi(hp-foe.health))
 	suit.energy = 100.0;powers.chosen = "Missiles";powers.wait = 0.0;hp = foe.health
 	check(powers.fire(),"Missiles leave the shoulders");await ticks(200)

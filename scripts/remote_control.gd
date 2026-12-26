@@ -93,7 +93,8 @@ func enter(robot: Node3D) -> bool:
 		if int(player.cam_mode)==0: _view = 0
 	else:
 		hull = 100.0;suit.worn = true;suit._build();suit.clock = 0.0
-		var up := home_frame().origin-home_frame().basis.z*1.2+Vector3.UP*1.4
+		var up: Vector3 = suit.pieces.place().origin+Vector3.UP*.3 if suit.pieces.out else home_frame().origin-home_frame().basis.z*1.2+Vector3.UP*1.4
+		suit.pieces.snap(true)
 		player.global_position = up;suit.flying = true;suit._air = 1.0;_rise = .5
 	player.call("_apply_camera_mode");fix_view()
 	player.get_node("SurvivalEquipment").call("set_aiming",false)
@@ -125,6 +126,8 @@ func back(why: String = "", at_once: bool = false) -> void:
 	if not on: return
 	GameSettings.release_gameplay_input()
 	if not at_once: _begin_flight()
+	# The empty suit stays where it came down; over open water it flies home.
+	if driving==null and not _wore and why.is_empty(): player.get_node("ExoSuit").pieces.leave(player.global_transform)
 	_let_go()
 	on = false;driving = null;player.get_node("ExoSuit").worn = _wore
 	var home := home_frame()

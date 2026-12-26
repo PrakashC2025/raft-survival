@@ -113,6 +113,14 @@ func run(owner_player: Node3D) -> void:
 	_prepare()
 	var things: Array[Node3D] = []
 	collect(get_tree().current_scene,things)
+	# The white coat of a blow (power_sword.gd) over every kind of animal skin.
+	var coat: Material = preload("res://scripts/power_sword.gd").coat()
+	for animal in get_tree().get_nodes_in_group("huntable_animal"):
+		var skins := animal.find_children("*","MeshInstance3D",true,false)
+		var under := skins.map(func(part: MeshInstance3D) -> Material: return part.material_overlay)
+		for part in skins: part.material_overlay = coat
+		collect(animal,things)
+		for index in skins.size(): skins[index].material_overlay = under[index]
 	await get_tree().process_frame
 	for path in ["res://scripts/robot_visual.gd","res://scripts/weapon_visual.gd"]:
 		var maker: GDScript = load(path)

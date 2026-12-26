@@ -1249,6 +1249,7 @@ func _bag_hold_back(item: String) -> String:
 	var actor:=_get_player()
 	if actor==null:return ""
 	if item=="Exo Suit" and actor.get_node("ExoSuit").worn:return "TAKE THE SUIT OFF FIRST"
+	if item=="Exo Suit" and (actor.get_node("ExoSuit").pieces.out or actor.get_node("ExoSuit").pieces.busy()) and Inventory.total(item)<=1:return "THE SUIT STANDS OUTSIDE"
 	if item=="Diving Tank" and actor.get_node("SurvivalProgression").diving_tank:return "TAKE THE DIVING TANK OFF FIRST"
 	if actor.get_node("SurvivalServices").busy() or actor.get_node("FireActions").busy():return "FINISH WHAT YOU ARE DOING FIRST"
 	return ""
