@@ -4,6 +4,7 @@ const PICKUP := preload("res://scenes/food_pickup.tscn")
 const CONTACT:=preload("res://scripts/contact_audio.gd")
 const DATA:=preload("res://scripts/animal_data.gd")
 const RIG:=preload("res://scripts/animal_rig.gd")
+const IN_VIEW:=preload("res://scripts/in_view.gd")
 var species := "Crab"
 var animal_id := ""
 var home := Vector3.ZERO
@@ -116,7 +117,14 @@ func _build_rig() -> void:
 
 var _turns := 0
 var _owed := 0.0
+var _seen := true
+var every_step := false            # never takes turns (the tests measure step by step)
+var _still := 0.0                 # seconds the legs have stood without a step
+var _asleep := 0                   # steps to leave out while the player is on another island
+var _slept := 0.0
 func _physics_process(delta: float) -> void:
+	if _asleep>0:_asleep-=1;_slept+=delta;return
+	if _slept>0.0:delta+=_slept;_slept=0.0
 	_time += delta
 	_bite = maxf(0, _bite - delta)
 	alarm = maxf(0, alarm - delta)
@@ -137,13 +145,16 @@ func _physics_process(delta: float) -> void:
 		return
 	var distance := global_position.distance_squared_to(_player.global_position)
 	if distance > 4225:
+		_asleep=30 if distance>14400.0 else 6
 		return
 	if not _started:
 		_started=true;_heading=rotation.y-_side_turn();_want_heading=_heading;_last_at=global_position
 	# Up to 41 animals share a frame: those further off take turns, with longer
 	# steps. Only the near ones move in every frame.
 	_turns+=1;_owed+=delta
-	var every:=1 if distance<240.0 or _knock!=Vector3.ZERO or state=="charge" else (2 if distance<784.0 else (4 if distance<1764.0 else 6))
+	# Outside the picture they live on at a slower beat; coming into it they are posed at once.
+	var seen:=IN_VIEW.seen(self,global_position);var fresh:=seen and not _seen;_seen=seen
+	var every:=1 if every_step or fresh or _knock!=Vector3.ZERO or state=="charge" else ((2 if distance<100.0 else 6) if not seen else ((1 if distance<36.0 or state in ["alert","flee"] else 2) if distance<240.0 else (2 if distance<784.0 else (4 if distance<1764.0 else 6))))
 	if (_turns+get_instance_id())%every!=0:return
 	var owed:=minf(_owed,.2);_owed=0.0
 	delta=owed
@@ -155,7 +166,7 @@ func _physics_process(delta: float) -> void:
 	_move(delta)
 	# Beyond 30 m the pose only refreshes every third frame.
 	_frame+=1;_held+=delta
-	if distance<900.0 or _frame%3==0:
+	if seen and distance<900.0 or _frame%3==0:
 		_animate_motion(_held,distance)
 		_held=0.0
 
@@ -325,7 +336,8 @@ func _move(delta: float) -> void:
 		var ocean:=get_tree().get_first_node_in_group("ocean")
 		var water_y: float=float(ocean.call("get_height",global_position)) if ocean!=null else 0.0
 		global_position.y=move_toward(global_position.y,water_y-.23,delta*2);velocity.y=0
-	else:velocity.y = maxf(-3.0, velocity.y - 9.8 * delta)
+	# On the ground the snap holds it down; falling into the floor cost a second slide.
+	else:velocity.y = -.05 if is_on_floor() and species!="Crocodile" else maxf(-3.0, velocity.y - 9.8 * delta)
 	# A resting animal on the ground needs no physics step.
 	if _speed>0.0 or _knock!=Vector3.ZERO or _swimming or not is_on_floor():
 		# move_and_slide() knows one physics step only; a longer turn moves as far.
@@ -373,6 +385,11 @@ func _animate_motion(delta: float,distance: float=0.0) -> void:
 	_ground_speed=lerpf(_ground_speed,moved/delta,1.0-exp(-delta*14.0))
 	_plant(delta,distance)
 	_pose_body(delta)
+	# Standing still some way off: only the breath moves, the legs stay as they were set.
+	if distance>144.0 and moved<.0005 and _move_blend<=0.0 and _flinch<=0.0 and absf(_yaw_rate)<=.35 and state!="alert":
+		_still+=delta
+		if _still>.6:return
+	else:_still=0.0
 	_pose_legs(delta,moved)
 
 ## One full leg cycle per stride of ground covered. Feet that are down stay on

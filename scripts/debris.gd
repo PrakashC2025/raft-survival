@@ -72,8 +72,11 @@ func _ready() -> void:
 	_rot_speed = randf_range(-0.12, 0.12)
 
 	_apply_profile()
+	if is_instance_valid(_model_visual):
+		RESOURCE_VISUAL.weather(_model_visual,item_name)
+		preload("res://scripts/one_piece.gd").join(_model_visual)
+		_cache_visual_geometry();_set_visual_alpha(0.0)
 	_fit_visual_collision()
-	if is_instance_valid(_model_visual):RESOURCE_VISUAL.weather(_model_visual,item_name)
 
 	mass = mass_kg
 	linear_damp = 2.5

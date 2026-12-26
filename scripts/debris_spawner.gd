@@ -105,6 +105,11 @@ func _process(delta: float) -> void:
 
 # Fill the upstream corridor at startup — debris visible from frame 1.
 func _prewarm() -> void:
+	# Every kind is made once behind the loading screen, so none is joined in play.
+	for item in ["Barrel","Wood","Soil","Sponge","Motor","Battery","Screw","Wire","Plastic","Plastic","Plastic","Plastic","Metal","Metal","Metal","Metal"]:
+		var sample: Node3D=preload("res://scripts/resource_visual.gd").create(item);sample.visible=false;add_child(sample)
+		preload("res://scripts/resource_visual.gd").weather(sample,item);preload("res://scripts/one_piece.gd").join(sample)
+		sample.queue_free()
 	var saved: Variant=Inventory.loaded_meta.get("garden_supply",{})
 	if saved is Dictionary and saved.get("boxes",[]) is Array:
 		for entry in saved.get("boxes",[]).slice(0,4):

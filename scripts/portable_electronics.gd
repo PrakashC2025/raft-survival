@@ -218,6 +218,7 @@ func _sun_exposed() -> bool:
 	var hit:=player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(origin,origin+toward*80,1,[player.get_rid()]))
 	return hit.is_empty()
 
+var _power_owed:=0.0
 func _process(delta: float) -> void:
 	# Scene transitions briefly clear current_scene before the player exits.
 	var scene:=get_tree().current_scene
@@ -239,7 +240,8 @@ func _process(delta: float) -> void:
 	var sky:=scene.get_node_or_null("Sky3D")
 	var day_seconds:=absf(float(sky.get("minutes_per_day")))*60.0 if sky!=null else 1440.0
 	if day_seconds<1:day_seconds=1440.0
-	advance_power(delta,day_seconds,solar)
+	_power_owed+=delta
+	if _power_owed>=.25:advance_power(_power_owed,day_seconds,solar);_power_owed=0.0
 	beam.visible=item=="Solar Torch" and working(item) and not blocked
 	led.visible=item=="ElectricLamp" and working(item) and not blocked
 	if battery_animation>0.0:

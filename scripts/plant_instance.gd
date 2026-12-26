@@ -247,6 +247,8 @@ func growth_caption() -> String:
 
 var _owed := 0.0
 var _skip := 0
+var _fruit_owed := 1.0
+var _grown_at := 0.0                # when the size was last brought up to date
 func _process(delta: float) -> void:
 	# A plant some way off is brought up to date a few times a second.
 	_owed += delta;_skip -= 1
@@ -277,14 +279,18 @@ func _process(delta: float) -> void:
 			_grow = _growth_fraction(clampi(_stage, 0, 3))
 			_container.scale = Vector3(_grow, _grow, _grow)
 			_play_grow_pop()
-		else:
+		elif _anim_t - _grown_at >= .25:      # it takes minutes: four sizes a second are smooth
+			_grown_at = _anim_t
 			var from: float = _growth_fraction(_stage)
 			var to: float = _growth_fraction(clampi(_stage + 1, 0, 3))
 			_grow = lerpf(from, to, clampf(_stage_timer / needed, 0.0, 1.0))
 			_container.scale = Vector3(_grow, _grow, _grow)
-		_update_collision()
+			_update_collision()
 	elif _def.get("category", "") == CAT_FRUIT:
-		_update_fruits(delta)
+		# Ripening takes minutes: five looks a second, and at once after a harvest.
+		_fruit_owed += delta;var now := _fruit_owed >= .2
+		for f in _fruits: now = now or float(f["elapsed"]) == 0.0 or f.get("mesh") == null and float(f["elapsed"]) >= float(f["regrow"])*.06
+		if now: _update_fruits(_fruit_owed);_fruit_owed = 0.0
 
 	_update_wind(delta)
 	_update_interaction(delta)

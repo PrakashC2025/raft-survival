@@ -53,6 +53,9 @@ func _ready() -> void:
 		if item_name not in ["Banana Leaf","Banana Stem","Green Banana","Partly Ripe Banana"] and not item_name.begins_with("Leaf Plate ") and item_name!="Cooking Foil" and not item_name.begins_with("Wrapped "):OBJECT_MATERIALS.apply_model(_visual, OBJECT_MATERIALS.kind_for_item(item_name))
 		add_child(_visual)
 		_base_y = _visual.position.y
+		# A coconut on another island is smaller than a dot, yet each was drawn.
+		for part: GeometryInstance3D in _visual.find_children("*","GeometryInstance3D",true,false)+([_visual] if _visual is GeometryInstance3D else []):
+			if part.visibility_range_end==0.0: part.visibility_range_end = 130.0
 	_update_amount_label()
 
 

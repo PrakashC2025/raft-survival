@@ -35,7 +35,7 @@ func ground(at: Vector3,size: Vector3,tilt: float=0.0) -> StaticBody3D:
 	return body
 
 func animal(species: String,at: Vector3,id: String) -> CharacterBody3D:
-	var beast: CharacterBody3D=load(ANIMAL).new();beast.species=species;beast.animal_id=id
+	var beast: CharacterBody3D=load(ANIMAL).new();beast.species=species;beast.every_step=true;beast.animal_id=id
 	current_scene.add_child(beast);beast.global_position=at;beast.home=at
 	return beast
 

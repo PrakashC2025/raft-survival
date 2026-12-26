@@ -2,6 +2,19 @@
 
 Last updated: **2026-12-23**. This is the current project handover for the owner and future coding AIs. Read it before changing gameplay. Paths below are relative to this project; `res://` means the Godot project directory and `user://` means Godot's platform-specific saved-data directory. Live source code remains authoritative if a later change makes this guide outdated. Update this guide when changing behavior, constants, architecture, or saved data.
 
+## After 1.4.4: lighter frames
+
+Same looks and fights, less work for the phone:
+
+- `in_view.gd seen(who, at)`: cheap camera-cone question, answered once a frame per camera. Land animals (`survival_animal.gd`) and sea animals (`dive_creature.gd`) take turns: every step when near, seen, hit or charging; every second to sixth step when far or behind the camera, with the missed time carried over. Animals beyond sight sleep between looks. `every_step = true` turns this off for step-by-step tests. A walking animal is no longer pulled into the ground on every step, which cost a second slide.
+- `one_piece.gd join()`: parts of a floating prop with the same skin become one mesh, kept per kind and made behind the loading screen (`debris_spawner.gd _prewarm()`). Do not look up parts by name in a debris node after `_ready()`.
+- `food_pickup.gd`: items lying on land are not drawn beyond 130 m.
+- `plant_instance.gd` sizes four and fruit five times a second (at once after a harvest); `portable_electronics.gd`, `army_bar.gd` and `island_birds.gd` also work in larger steps.
+
+Measured on a desktop without a screen, script and physics time per frame, two runs each way in turn: raft 2.59 to 2.34 ms, island 3.15 to 2.60, island with four robots 3.35 to 2.80, robot war 3.23 to 2.76, under water 3.11 to 2.13. Draws per frame on the raft 275 to 186; on the island they stay about 260 (trees and ground). A phone was not measured.
+
+Left out on purpose: animation baked into textures, because no scene has a crowd; shoals, grass and shots are already single draws, thinking already runs at intervals, and hit shapes are already simple.
+
 ## Version 1.4.4 (2026-12-26)
 
 **Cooking without a menu** (`survival_services.gd put_on_fire()`, `take_boiled()`, `station_job.gd`, `water_cup.gd`). Raw food in the hand at a fire: COOK puts it in the pan, then LIGHT FIRE, "COOKING · N s", TAKE FOOD, EAT. A finished dish waits on the fire (job kind `ready`, saved) and goes neither into the bag nor on the ground by itself. Food that may be eaten raw also has EAT as the second button. With other things in the hand COOK opens the kitchen, whose first tab COOK NOW shows only dishes the bag has everything for; leaf and foil buttons appear only when they work.

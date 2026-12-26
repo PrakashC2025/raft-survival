@@ -1,5 +1,6 @@
 extends Node3D
 ## Skinned gulls with a jointed wing stroke, and a bounded huntable population.
+const IN_VIEW := preload("res://scripts/in_view.gd")
 const RIG := preload("res://scripts/animal_rig.gd")
 const PICKUP: PackedScene = preload("res://scenes/food_pickup.tscn")
 @export_range(1, 8, 1) var bird_count := 4
@@ -126,7 +127,10 @@ func _physics_process(delta: float) -> void:
 			continue
 		# A bird beyond 60 m is a few pixels: it flies in every third step.
 		data.wait = float(data.wait)+delta
-		if eye != null and (tick+int(float(data["phase"])*7.0))%3 != 0 and eye.global_position.distance_squared_to(bird.global_position) > 3600.0: continue
+		# Behind the player's back it does so from 25 m on.
+		if eye != null and (tick+int(float(data["phase"])*7.0))%3 != 0:
+			var apart := eye.global_position.distance_squared_to(bird.global_position)
+			if apart>3600.0 or apart>625.0 and not IN_VIEW.seen(self,bird.global_position,6.0): continue
 		var phase := _time * float(data["speed"]) + float(data["phase"])
 		var step: float = data.wait;data.wait = 0.0
 		_flee(data,step)

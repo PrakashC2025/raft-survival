@@ -140,14 +140,33 @@ func take_power(amount: float,from: Vector3) -> void:
 	_knock=(push.normalized() if push.length_squared()>.001 else Vector3.BACK)*4.0
 	take_projectile_damage(DATA.power_damage(species,amount),get_tree().get_first_node_in_group("player"))
 
+const IN_VIEW:=preload("res://scripts/in_view.gd")
+var _turns:=0
+var _frame:=0
+var _held:=0.0
+var _owed:=0.0
+var _seen:=true
+var _asleep:=0                      # steps to leave out while the player is far away
+var _slept:=0.0
 func _physics_process(delta: float) -> void:
+	if _asleep>0:_asleep-=1;_slept+=delta;return
+	if _slept>0.0:delta+=_slept;_slept=0.0
 	_time+=delta;_alarm=maxf(0,_alarm-delta)
 	if respawn>0:
 		respawn=maxf(0,respawn-delta)
 		if respawn<=0 and _player!=null and home.distance_to(_player.global_position)<90.0:respawn=5.0
 		if respawn<=0:health=maximum_health();visible=true;collision_layer=2;global_position=home
 		return
-	if _player==null or global_position.distance_squared_to(_player.global_position)>10000:return
+	if _player==null:return
+	if global_position.distance_squared_to(_player.global_position)>10000:_asleep=6;return
+	# Near ones in the picture move in every frame, the others take turns with longer steps.
+	var distance:=global_position.distance_squared_to(_player.global_position)
+	var seen:=IN_VIEW.seen(self,global_position);var fresh:=seen and not _seen;_seen=seen
+	_turns+=1;_owed+=delta
+	var every:=1 if fresh or _knock!=Vector3.ZERO or _lunge>0 else ((2 if distance<64.0 else 6) if not seen else (1 if distance<196.0 else (2 if distance<900.0 else 4)))
+	if (_turns+get_instance_id())%every!=0:return
+	delta=minf(_owed,.2);_owed=0.0
+	_held+=delta;_frame+=1
 	var pace:=velocity.length()
 	# The beat follows the speed, so a fleeing fish really works its tail.
 	_beat=fposmod(_beat+delta*(4.0+pace*5.0),TAU*64.0)
@@ -155,7 +174,7 @@ func _physics_process(delta: float) -> void:
 	var turned:=_turn_rate
 	_turn_rate=0.0
 	# Beyond 25 m the pose only refreshes every third frame.
-	if global_position.distance_squared_to(_player.global_position)<625.0 or Engine.get_physics_frames()%3==0:_pose(delta,pace,turned)
+	if seen and distance<625.0 or _frame%3==0:_pose(_held,pace,turned);_held=0.0
 	_tick+=delta
 	if _tick>=.1:
 		_steer();_tick=0
@@ -172,7 +191,9 @@ func _physics_process(delta: float) -> void:
 			axis=axis.normalized() if axis.length_squared()>.000001 else Vector3.UP
 			course=course.rotated(axis,minf(angle,delta*(3.5 if _alarm>0 else 1.8)))
 	velocity=course*speed+_knock
-	move_and_slide()
+	# move_and_slide() knows one physics step only; a longer turn moves as far.
+	var steps:=clampf(delta*Engine.physics_ticks_per_second,1.0,6.0)
+	velocity*=steps;move_and_slide();velocity/=steps
 	velocity-=_knock
 	_knock=_knock.move_toward(Vector3.ZERO,delta*12.0)
 	if not walker:

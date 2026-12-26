@@ -88,7 +88,7 @@ func _process(delta: float) -> void:
 		if _ask_left<=0.0: asking = -1
 	if _main.visible and (army.remote.on or army.remote.bag.own_flight()): queue_redraw()
 	if _tick>0.0 and army.remote.hurt_flash<=0.0: return
-	_tick = .12;_refresh()
+	_tick = .12 if asking>=0 or army.remote.on else .3;_refresh()
 
 func _refresh() -> void:
 	if army==null: return
