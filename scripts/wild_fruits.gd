@@ -121,7 +121,7 @@ func _bush() -> Node3D:
 		TREES._leaf_ball(leaves,Vector3(0,1.45,0),Vector3(.62,.42,.62),18,.48,rng,Color(1,1,1,.7))
 		bark.generate_normals();bark.generate_tangents()
 		_bushes[kind] = [bark.commit(),TREES._leaf_mesh(leaves)]
-	var root := Node3D.new();root.name = "Bush"
+	var root := Node3D.new();root.name = "Bush";root.add_to_group("wild_bush")
 	for part in 2:
 		var mesh := MeshInstance3D.new();mesh.name = ["Bark","Leaves"][part];mesh.mesh = _bushes[kind][part]
 		mesh.material_override = TREES._bark_material("Mango") if part==0 else TREES._leaf_material({"Arali Pod":"Arali","Oomathai Pod":"Broad","Custard Apple":"Broad"}.get(kind,"Mango"))

@@ -368,6 +368,9 @@ func _in_dock_zone(pos: Vector2) -> bool:
 ## Pushing the stick well past its rim runs, and one tap on RUN keeps running;
 ## both end when the stick is let go or pulled back.
 func _keep_running(delta: float) -> void:
+	# In the air RUN picks the speed; nothing may hold or press it there.
+	if _in_flight():
+		_run_on = false;_run_push = 0.0;_release_action("sprint");return
 	var ahead := _move_id != -1 and _stick.y > .35
 	_run_push = _run_push+delta if ahead and _far_push else 0.0
 	if _run_push > .18: _run_on = true
@@ -508,9 +511,11 @@ func _build_buttons() -> void:
 	_btn_jump.button_up.connect(_release_action.bind("jump"))
 	_btn_rope.button_down.connect(_on_cast_down)
 	_btn_rope.button_up.connect(_release_action.bind("rope_throw"))
-	_btn_run.button_down.connect(_press_action.bind("sprint"))
+	_btn_run.button_down.connect(func() -> void:
+		if _in_flight(): _suit().next_speed()
+		else: _press_action("sprint"))
 	_btn_run.button_up.connect(func() -> void: if not _run_on: _release_action("sprint"))
-	_btn_run.pressed.connect(func() -> void: if _move_id != -1 and not _swimming: _run_on = not _run_on)
+	_btn_run.pressed.connect(func() -> void: if _move_id != -1 and not _swimming and not _in_flight(): _run_on = not _run_on)
 	_btn_dive.button_down.connect(_press_action.bind("move_down"))
 	_btn_dive.button_up.connect(_release_action.bind("move_down"))
 	_btn_build.button_down.connect(_press_action.bind("build"))
@@ -618,6 +623,8 @@ func _open_wheel() -> void:
 	for index in _button_touches.keys(): _release_touch_button(int(index),false)
 	_look_id = -1
 
+func _suit() -> Node: return get_tree().get_first_node_in_group("player").get_node_or_null("ExoSuit") if get_tree().get_first_node_in_group("player")!=null else null
+func _in_flight() -> bool: return _suit()!=null and _suit().flying
 func _press_action(action: StringName) -> void:
 	if visible and not _input_blocked():
 		Input.action_press(action)

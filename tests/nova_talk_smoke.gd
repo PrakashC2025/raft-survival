@@ -71,7 +71,7 @@ func run() -> void:
 		check(clash.is_empty(),"It stays free on a %d x 720 screen (%s) %s"%[wide,clash,mic.button])
 	check(overlay.claims_touch(mic.button.get_center()),"Its touch does not turn the view")
 	var known: Dictionary = talk.phrases(progress);var lame := PackedStringArray()
-	for sound in known: if talk.find(known[sound],progress).is_empty(): lame.append(sound)
+	for sound in known: if talk.find(known[sound],progress).is_empty() and not player.get_node("CanvasLayer/NovaMic/Tasks").wants(known[sound]): lame.append(sound)
 	check(known.size()>2000 and lame.is_empty(),"Her ears know %d phrases, each with an answer %s"%[known.size(),lame.slice(0,5)])
 	var long := known.keys().filter(func(p: String) -> bool: return p.length()>78)
 	check(long.is_empty(),"None is too long for the ears %s"%[long.slice(0,3)])

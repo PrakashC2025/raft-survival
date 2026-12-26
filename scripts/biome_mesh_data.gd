@@ -1,6 +1,7 @@
 extends RefCounted
 ## Pure CPU data; rendering, colliders and nodes stay on the main thread.
 var arrays: Array=[]
+var tall:=PackedFloat32Array()       # kept with the mesh, for digging (dug_ground.gd)
 var shore_bytes:=PackedByteArray()
 ## Metres. The crater is small and its cone low, so a wide shelf stays level.
 const CRATER := 7.0
@@ -61,7 +62,7 @@ func build(biome: String,grid: int,radius: float) -> void:
 				indices.append_array(PackedInt32Array([index,index+1,index+stride,index+1,index+stride+1,index+stride]))
 	var result=[];result.resize(Mesh.ARRAY_MAX)
 	result[Mesh.ARRAY_VERTEX]=vertices;result[Mesh.ARRAY_NORMAL]=normals
-	result[Mesh.ARRAY_TEX_UV]=uv;result[Mesh.ARRAY_INDEX]=indices;arrays=result
+	result[Mesh.ARRAY_TEX_UV]=uv;result[Mesh.ARRAY_INDEX]=indices;arrays=result;tall=heights
 	var shore:=PackedFloat32Array()
 	for z in 32:
 		for x in 32:shore.append(height_at(Vector2(((float(x)+.5)/32*2-1)*radius,((float(z)+.5)/32*2-1)*radius),biome,radius))

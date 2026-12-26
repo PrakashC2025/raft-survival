@@ -97,7 +97,12 @@ func listen(microphone: bool = true) -> void:
 	if not loaded or listening: return
 	_lock.lock();_turn += 1;_words = "";_hunch = "";_near = [];_raw = "";_final = false;_voice = false;_power = 0.0;_misfit = 99.0;_pcm = PackedByteArray();_burst = false;_jobs = [[_turn,known,false,true]];_lock.unlock()
 	_shown = "";guess = "";near = [];raw = "";readings = [];misfit = 99.0;_long = 0.0;_ending = 0.0;_asked = -1.0;loudness = 0.0;voice = false;listening = true
-	if microphone: _open_mic()
+	if not microphone: return
+	_find_helper()
+	if _helps==3 and wants_live and not guard and _helper is Object:
+		_close_mic();_live = true;_live_left = 9.0;_live_line = ""
+		_helper.ask(PackedByteArray(),"",tongue,false);return
+	_open_mic()
 
 ## The class that tools/nova_voice puts into the Android build. Without it, or on
 ## another system, everything works with Godot's microphone and her own ears.
@@ -128,7 +133,8 @@ func _close_mic() -> void:
 	_own = false
 
 func stop() -> void:
-	listening = false;voice = false;_asked = -1.0;_close_mic()
+	if _live and _helper is Object: _helper.leave()
+	listening = false;voice = false;_live = false;_asked = -1.0;_close_mic()
 	_lock.lock();_turn += 1;_jobs.clear();_jobs.append([_turn,PackedFloat32Array(),true,false]);_lock.unlock();_wake.post()
 
 func thinking() -> bool: return listening and _asked>=0.0
@@ -153,7 +159,8 @@ func _process(delta: float) -> void:
 		return
 	_idle = 0.0
 	if _asked>=0.0: _wait_for_helper(delta);return
-	if _own:
+	if _live: pass
+	elif _own:
 		var fresh: PackedByteArray = _helper.take()
 		_still = 0.0 if not fresh.is_empty() else _still+delta
 		if not fresh.is_empty(): feed(fresh)
@@ -164,22 +171,54 @@ func _process(delta: float) -> void:
 		if ready_now>=1024: feed(_capture.get_buffer(ready_now))
 	_lock.lock();var words := _words;var final := _final;guess = _hunch;near = _near;raw = _raw;voice = _voice;power = _power;_power = 0.0;misfit = _misfit;_lock.unlock()
 	_long = _long+delta if voice or not endless else 0.0
-	if words!=_shown: _shown = words;partly.emit(words)
+	if _live: _hear_live(delta);return
+	# A half guess of her English ears is not shown: his Tamil came out as wrong English.
+	if words!=_shown: _shown = words;partly.emit(words if not near.is_empty() and misfit<CLEAR else "")
 	if final or _ending>0.0 and _long-_ending>3.0: _finish(words);return
 	# The thread hears when a sentence ends; this clock is for a microphone that gives nothing.
-	if _ending<=0.0 and (not endless and words.is_empty() and _long>PATIENCE+2.0 or _long>LONGEST):
+	if not _live and _ending<=0.0 and (not endless and words.is_empty() and _long>PATIENCE+2.0 or _long>LONGEST):
 		_ending = _long
 		if not endless: _close_mic()
 		feed(PackedFloat32Array(),true)
 
+## Phones before Android 13 cannot be given a recording: there the recogniser hears
+## the microphone itself, while they talk, and her own ears rest.
+var _live := false
+var _live_left := 0.0
+var wants_live := false              # nova_mic.gd: they are talking
+var _live_line := ""
+func _hear_live(delta: float) -> void:
+	_live_left -= delta;var told := str(_helper.told());var part := str(_helper.partly())
+	voice = not part.is_empty()
+	if part!=_live_line: _live_line = part;partly.emit(part)
+	if told.is_empty() and _live_left>0.0 and not guard: return
+	_live = false;_live_line = "";voice = false
+	if told.is_empty(): _helper.leave()
+	if guard or told.is_empty() or told.begins_with("?"):
+		if told!="?7" and told!="?6" and told.begins_with("?"): _misses += 1
+		if _misses>=4: _helps = 0                 # this phone has no Tamil either way
+		listening = false;return
+	_misses = 0;readings = told.split("\n",false);_speaks(tongue);misfit = 99.0;near = []
+	listening = false;heard.emit(readings[0].strip_edges() if not readings.is_empty() else "")
+
 func _finish(words: String) -> void:
 	if not endless: _close_mic()
 	# Not sure? The phone's own recogniser hears the same sentence again.
-	if _helps>0 and misfit>(SURE if tongue=="en-IN" else SURE*.5) and _pcm.size()>6400:
-		# English that even her own ears nearly know is tried in English first.
-		var first := tongue if misfit>MAYBE else "en-IN"
+	if _helps in [1,2] and misfit>(SURE if tongue=="en-IN" else SURE*.5) and _pcm.size()>6400:
+		# His own tongue first. The Tamil recogniser writes English words too, so
+		# only plain English is settled in English.
+		var first := tongue
 		_tongues = [first,"ta-IN" if first=="en-IN" else "en-IN"];_read = [];_shown = words;_ask_next();return
 	listening = false;voice = false;heard.emit(words.strip_edges())
+
+## What he spoke is remembered, also for the next start of the game.
+var _in_a_row := 0
+func _speaks(which: String) -> void:
+	_in_a_row = _in_a_row+1 if which!=tongue else 0
+	if which==tongue: return
+	if which=="en-IN" and _in_a_row<3: return      # one English sentence changes nothing
+	tongue = which;_in_a_row = 0
+	if GameSettings.nova_tongue!=which: GameSettings.update_setting("nova_tongue",which)
 
 func _ask_next() -> void:
 	_asked = 0.0;tongue_now = _tongues.pop_front()
@@ -194,11 +233,11 @@ func _wait_for_helper(delta: float) -> void:
 		# 7: it understood nothing, which is an answer. Anything else three times: leave it alone.
 		if told!="?7" and told!="?": _misses += 1
 		if _misses>=3:
-			_misses = 0;_helps = 1 if _helps==2 else 0
+			_misses = 0;_helps = 1 if _helps==2 else 3 if _helper is Object and _helper.has_java_method("leave") else 0
 	else:
 		_misses = 0;var fresh := told.split("\n",false)
 		var clear := not judge.is_valid() or bool(judge.call(fresh))
-		if clear: tongue = tongue_now;readings = fresh
+		if clear: readings = fresh;_speaks(tongue_now)
 		elif _read.is_empty(): _read = fresh
 	if readings.is_empty() and not _tongues.is_empty() and _helps>0: _ask_next();return
 	if readings.is_empty(): readings = _read

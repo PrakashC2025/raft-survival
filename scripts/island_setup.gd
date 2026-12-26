@@ -151,6 +151,7 @@ func _home_terrain(island: Node3D) -> void:
 		data.build(key,HOME_GRID,HOME_RADIUS)
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data.arrays)
+		mesh.set_meta("heights",data.tall);mesh.set_meta("radius",HOME_RADIUS)
 		_home_data[key] = {"mesh":mesh,"shape":mesh.create_trimesh_shape(),"shore":Image.create_from_data(32,32,false,Image.FORMAT_RF,data.shore_bytes)}
 	var made: Dictionary = _home_data[key]
 	var terrain := MeshInstance3D.new()

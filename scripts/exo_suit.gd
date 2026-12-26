@@ -21,7 +21,8 @@ var player: CharacterBody3D
 var worn := false
 var energy := CAPACITY
 var chest_off := Vector3.UP*.4        # the chest seen from the survivor, never a frame behind
-var _run_held := 0.0
+var _pulled := 0.0                   # seconds the stick is pulled back
+var _ahead := false                  # flies straight on without the stick
 var boosting := false                # fast flight; RUN goes cruise, fast, sonic, cruise
 var sonic := false
 var _still := 0.0
@@ -283,6 +284,26 @@ func _press_water(delta: float) -> void:
 	effects.surfaces.ring(from,.30+.35*(1.0-near),.35+.75*near)
 	if near>.35: effects.surfaces.splash(from,Vector3(player.velocity.x,0,player.velocity.z)*.2+Vector3.DOWN*(1.6+2.4*near),.22,false,.7)
 
+## RUN in the air: slow, fast, sonic, slow. With the stick at rest it flies
+## straight ahead, so the button alone is enough.
+func next_speed() -> void:
+	if not flying: return
+	if sonic: boosting = false;sonic = false
+	elif boosting: sonic = true
+	else: boosting = true
+	_ahead = boosting and Input.get_vector("move_left","move_right","move_back","move_forward").length()<.15
+	if boosting:
+		player.call("play_world_sfx",CONTACT.pick("explosion" if sonic else "blast"),-6.0)
+		var effects: Node = player.get_node("RobotDirector").effects
+		if is_instance_valid(effects): effects.ring(player.global_position,.4,6.0 if sonic else 3.0,.4,Color(1,.62,.28,.7))
+		if sonic: player.get_node("RobotDirector").shake(.4)
+	player.call("_hud_toast","SONIC · PRESS AGAIN FOR SLOW" if sonic else ("FAST · PRESS AGAIN FOR SONIC" if boosting else "SLOW FLIGHT"),1.0)
+## What the stick asks for in the air. At speed a half pushed stick is full speed.
+func stick(given: Vector2) -> Vector2:
+	if not flying or not boosting: return given
+	if given.length()<.15: return Vector2(0,1) if _ahead else given
+	return given.normalized()
+
 func pace() -> float: return SONIC_SPEED if sonic else (RUSH_SPEED if boosting else FLY_SPEED)
 
 func _depth() -> float:
@@ -295,22 +316,17 @@ func leaving_water() -> bool:
 	return _leaving>0.0 and flying
 
 func _steer(delta: float) -> void:
-	# Back to slow: hold RUN for a moment, or pull the stick back.
-	_run_held = _run_held+delta if Input.is_action_pressed("sprint") else 0.0
-	if (sonic or boosting) and (_run_held>.35 or Input.get_action_strength("move_back")>.5):
+	# Back to slow: RUN once more, or the stick pulled back for a moment. How long
+	# RUN is held never matters: a thumb rests on it.
+	var stick := Input.get_vector("move_left","move_right","move_back","move_forward")
+	_pulled = _pulled+delta if stick.y<-.6 else 0.0
+	if (sonic or boosting) and _pulled>.25:
 		sonic = false;boosting = false;player.call("_hud_toast","SLOW FLIGHT",1.0)
-	if Input.is_action_just_pressed("sprint"):
-		if sonic: boosting = false;sonic = false
-		elif boosting: sonic = true
-		else: boosting = true
-		if boosting:
-			player.call("play_world_sfx",CONTACT.pick("explosion" if sonic else "blast"),-6.0)
-			var effects: Node = player.get_node("RobotDirector").effects
-			if is_instance_valid(effects): effects.ring(player.global_position,.4,6.0 if sonic else 3.0,.4,Color(1,.62,.28,.7))
-			if sonic: player.get_node("RobotDirector").shake(.4)
-		player.call("_hud_toast","FASTEST · RUN AGAIN FOR SLOW" if sonic else ("FAST" if boosting else "SLOW FLIGHT"),1.0)
-	_still = _still+delta if Input.get_vector("move_left","move_right","move_back","move_forward").length()<.15 else 0.0
-	if _still>.6: boosting = false;sonic = false
+	if Input.is_action_just_pressed("sprint"): next_speed()
+	if stick.length()>=.15: _still = 0.0;_ahead = false
+	else: _still += delta
+	if not boosting: _ahead = false
+	elif _still>.6 and not _ahead: boosting = false;sonic = false
 	var sea := get_tree().get_first_node_in_group("ocean")
 	var water := float(sea.call("get_height",player.global_position)) if sea!=null else 0.0
 	var climb := Input.is_action_pressed("jump")

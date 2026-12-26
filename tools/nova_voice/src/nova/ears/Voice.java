@@ -18,6 +18,7 @@ public final class Voice {
 	private static Object echo, noise;
 	private static final ByteArrayOutputStream heard = new ByteArrayOutputStream();
 	private static volatile String told = "";
+	private static volatile String partly = "";
 	private static volatile int turn;
 	private static SpeechRecognizer mind;
 	private static int kind;             // 0 on the phone itself, 1 the phone's usual one
@@ -77,19 +78,20 @@ public final class Voice {
 		echo = noise = null;
 	}
 
-	/** 2: recognises on the phone itself; 1: with the phone's usual service; 0: cannot. */
+	/** 2: recognises on the phone itself; 1: with the phone's usual service;
+	 *  3: only straight from the microphone (before Android 13); 0: cannot. */
 	public static int understands() {
 		try {
-			if (Build.VERSION.SDK_INT < 33) return 0;
+			if (Build.VERSION.SDK_INT < 33) return SpeechRecognizer.isRecognitionAvailable(app()) ? 3 : 0;
 			if (SpeechRecognizer.isOnDeviceRecognitionAvailable(app())) return 2;
 			return SpeechRecognizer.isRecognitionAvailable(app()) ? 1 : 0;
 		} catch (Throwable t) { return 0; }
 	}
 
-	/** One sentence, and words that are likely in it, one a line. */
+	/** One sentence (nothing: it listens to the microphone itself), and words that are likely in it, one a line. */
 	public static void ask(final byte[] sound, final String words, final String language, final boolean phoneOnly) {
 		final int mine = ++turn;
-		told = "";
+		told = ""; partly = "";
 		new Handler(Looper.getMainLooper()).post(new Runnable() { public void run() {
 			try { begin(mine, sound, words, language, phoneOnly && !missing.contains(language)); } catch (Throwable t) { say(mine, "?" + t); }
 		} });
@@ -111,7 +113,10 @@ public final class Voice {
 			public void onRmsChanged(float v) { }
 			public void onBufferReceived(byte[] b) { }
 			public void onEndOfSpeech() { }
-			public void onPartialResults(Bundle b) { }
+			public void onPartialResults(Bundle b) {
+				ArrayList<String> all = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+				if (mine == turn && all != null && !all.isEmpty()) partly = all.get(0);
+			}
 			public void onEvent(int i, Bundle b) { }
 			public void onError(int code) {
 				// 12, 13: not on this phone yet. It is fetched for later, and asked for elsewhere now.
@@ -128,11 +133,18 @@ public final class Voice {
 				say(mine, out.length() == 0 ? "?" : out.toString());
 			}
 		});
-		final ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
 		want.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
 		want.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
 		want.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
 		want.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, phoneOnly || !missing.contains(language));
+		if (sound == null || sound.length == 0) {
+			want.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false);
+			want.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+			want.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1300L);
+			mind.startListening(want);
+			return;
+		}
+		final ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
 		want.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, new ArrayList<String>(Arrays.asList(words.split("\n"))));
 		want.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, pipe[0]);
 		want.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1);
@@ -148,6 +160,14 @@ public final class Voice {
 	}
 
 	private static void say(int mine, String words) { if (mine == turn) told = words; }
+
+	/** What it reads while he still speaks. */
+	public static String partly() { return partly; }
+	/** Nobody waits for that answer any more. */
+	public static void leave() {
+		turn++;
+		new Handler(Looper.getMainLooper()).post(new Runnable() { public void run() { try { if (mind != null) mind.cancel(); } catch (Throwable t) { } } });
+	}
 
 	/** "" while it thinks, "?..." when it failed, else the readings, best first. */
 	public static String told() { return told; }

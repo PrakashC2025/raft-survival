@@ -60,8 +60,9 @@ func _prepare() -> void:
 		if not is_inside_tree():return
 	WorkerThreadPool.wait_for_task_completion(_mesh_task);_mesh_task=-1
 	var arrays: Array=_mesh_data.get("arrays")
-	var shore_bytes: PackedByteArray=_mesh_data.get("shore_bytes");_mesh_data=null
+	var shore_bytes: PackedByteArray=_mesh_data.get("shore_bytes")
 	var mesh := ArrayMesh.new();mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	mesh.set_meta("heights",_mesh_data.get("tall"));mesh.set_meta("radius",radius);_mesh_data=null
 	var material := ShaderMaterial.new();material.shader=preload("res://shaders/biome_terrain.gdshader")
 	material.set_shader_parameter("winter",biome=="winter")
 	if biome=="volcano":material.set_shader_parameter("sand_albedo",preload("res://textures/island/sand_diff.jpg"))

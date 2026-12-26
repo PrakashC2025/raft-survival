@@ -78,6 +78,18 @@ func register_island_shore(island: Node3D, height_texture: Texture2D, extent: fl
 	_shore_zones[index] = Vector4(island.global_position.x, island.global_position.z, extent, extent)
 	_mat.set_shader_parameter("island_shores", _shore_zones)
 	_mat.set_shader_parameter("shore_height_" + str(index), height_texture)
+## Pits that the sea has not filled yet: it is not drawn in them (dug_ground.gd).
+var _kept_out := {}
+func keep_out(who: Node, zones: Array) -> void:
+	if _mat==null: return
+	if zones.is_empty(): _kept_out.erase(who)
+	else: _kept_out[who] = zones
+	var all := PackedVector4Array()
+	for one in _kept_out.keys():
+		if not is_instance_valid(one): _kept_out.erase(one);continue
+		all.append_array(PackedVector4Array(_kept_out[one]))
+	var count := mini(all.size(),8);all.resize(8)
+	_mat.set_shader_parameter("dry_pits",all);_mat.set_shader_parameter("dry_count",count)
 var _sun_light: DirectionalLight3D = null
 var _moon_light: DirectionalLight3D = null
 var _env: Environment = null

@@ -30,6 +30,9 @@ var edge := 1.0                      # sharpness: rock takes a little, a pause g
 var _stuck := 0.0                    # seconds the blade still sits in the wood
 var _guard := 0.0
 var _trail: MeshInstance3D
+var _leaves: Node                    # cuts what it passes through (leaf_cut.gd)
+var _halfway := false
+var _path: Array = []                # guard and tip through this swing, in the world
 var _ribbon: Array = []
 
 func _ready() -> void:
@@ -41,6 +44,7 @@ func _ready() -> void:
 	_trail.extra_cull_margin = 40.0
 	_trail.material_override = preload("res://scripts/combat_effects.gd").paint("fx_slash",{"both_ends":0.0})
 	add_child(_trail)
+	_leaves = preload("res://scripts/leaf_cut.gd").new();_leaves.name = "LeafCut";_leaves.player = player;add_child(_leaves)
 
 func held() -> bool: return str(player.get("active_item"))==ITEM and Inventory.has(ITEM,1)
 func striking() -> bool: return not cut.is_empty()
@@ -65,7 +69,7 @@ func _begin(move: Dictionary) -> void:
 	clock = 0.0
 	swings += 1
 	_leave_marks();_clear = true
-	_landed = false;_next = false
+	_landed = false;_next = false;_halfway = false;_path = []
 	if not _ribbon.is_empty(): _ribbon.append([])      # the last cut goes on fading while this one crosses it
 	var ahead := _facing()
 	player.velocity += ahead*float(move.push)
@@ -88,8 +92,10 @@ func _physics_process(delta: float) -> void:
 	clock += delta
 	var t := clock/float(cut.time)
 	if not _landed and t>=float(cut.at): _landed = true;_land()
-	if not _touch.is_empty() and t>=float(cut.at)+.16 or t>=.84: _leave_marks()
+	if not _touch.is_empty() and t>=float(cut.at)+.16 or _path.size()>3 and t>=float(cut.at)+.17 and not _halfway or t>=.84: _leave_marks()
+	if t>=float(cut.at)+.17: _halfway = true
 	if t<1.0: return
+	_send_path();_path = []
 	cut = {}
 	if _next or Input.is_action_pressed("interact"): swing()
 
@@ -147,6 +153,11 @@ func _land() -> void:
 		elif target.has_method("shake_tree"):
 			# A thin young tree goes down in one cut, a grown one in two.
 			var high: Variant = target.get("tree_height")
+			# Among the leaves, or high on the trunk, the tree is not felled: what the
+			# edge passes through comes off right there.
+			if at.distance_to(chest)>REACH+.4: struck.erase(whole);continue
+			var grown: float = target.garden.tall(target.plant_index) if target.get("garden")!=null else float(high) if high is float else INF
+			if at.y-target.global_position.y>grown*_leaves.HIGH: struck.erase(whole);continue
 			if target.call("shake_tree",130.0 if (high is float and high<3.6) else damage*1.6,player.global_position,at,"blade"):
 				if effects!=null and effects.surfaces!=null:
 					effects.surfaces.wood(at,-ahead,900.0)
@@ -212,7 +223,20 @@ func _follow_edge(guard: Vector3, tip: Vector3) -> void:
 
 const FIRST_PERSON_REACH := 2.35
 
+## Leaves and limbs are cut along the whole way of the blade: once when the edge
+## lands and again for the rest of the swing.
+func _send_path() -> void:
+	if _path.size()<2: return
+	_leaves.strike(_path);_path = [_path[-1]]
+func _note_edge(guard: Vector3, tip: Vector3) -> void:
+	if int(player.cam_mode)==0:
+		var eye: Vector3 = player.camera.global_position
+		guard = eye.lerp(tip,.35);tip = eye+(tip-eye).normalized()*FIRST_PERSON_REACH
+	# A little beyond the point: the wind moves the leaves off their drawn place.
+	_path.append([guard,tip+(tip-guard).normalized()*.22])
+
 func _leave_marks() -> void:
+	_send_path()
 	var touched := _touch;var wet := _wet;_touch = [];_wet = PackedVector3Array();_was = []
 	var director := player.get_node_or_null("RobotDirector")
 	if touched.is_empty() and wet.is_empty() or director==null or director.effects==null or director.effects.surfaces==null: return
@@ -336,11 +360,12 @@ func _process(delta: float) -> void:
 		if not point.is_empty(): point[2] += delta
 	while not _ribbon.is_empty() and (_ribbon[0].is_empty() or _ribbon[0][2]>HANG): _ribbon.pop_front()
 	var t := clock/float(cut.time) if striking() else 1.0
-	if striking() and t>=.20 and t<=.84:
+	if striking() and t>=.20 and t<1.0:
 		var holder: Node = player.get("_hand_item") if int(player.cam_mode)==0 else player.get_node("SurvivalAction").get("_held")
 		var tip := holder.find_child("Tip",true,false) as Node3D if is_instance_valid(holder) else null
 		if tip!=null:
-			_ribbon.append([tip.global_position,tip.global_position.lerp((tip.get_parent() as Node3D).global_position,.30),0.0])
+			_note_edge((tip.get_parent() as Node3D).global_position,tip.global_position)
+			if t<=.84: _ribbon.append([tip.global_position,tip.global_position.lerp((tip.get_parent() as Node3D).global_position,.30),0.0])
 			if t<=float(cut.at)+.16: _follow_edge((tip.get_parent() as Node3D).global_position,tip.global_position)
 			if _ribbon.size()>48: _ribbon.pop_front()
 	var run: Array = []

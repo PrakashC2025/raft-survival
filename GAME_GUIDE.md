@@ -66,7 +66,7 @@ Last updated: **2026-12-23**. This is the current project handover for the owner
 - **Fire:** LIGHT FIRE comes before what is in the hand; with the suit on the palm lights it.
 - **Falling (`falling_body.gd`):** what is let go in the air really falls (carried speed, tumble, one bounce, dust or splash) and rises to the surface when it is under water. Used by carcasses and logs; `blood_mark.gd` marks a kill.
 - **Carrying (`hunting_cargo.gd`):** both arms hold the body on the way up, in flight and on the way down. USE on another body sets the first one down, then lifts that one. While carrying, only the boot jets burn.
-- **Flight speed:** hold RUN or pull the stick back for slow; a tap still goes slow, fast, fastest, slow.
+- **Flight speed:** RUN goes slow, fast (26 m/s), sonic (46 m/s), slow with each press, however long it is held (`exo_suit.gd next_speed()`; the touch button calls it directly). With the stick at rest it flies straight ahead. Pulling the stick back for a moment also slows down.
 - **Bag:** SPLIT halves a pile; dragging out of the bag drops it. Dropped things use their own model (`food_pickup.gd real_look`) and lie flat.
 - **COLLECT:** USE takes the nearest floating thing within 3 m, above or below the raft. Drifting things go round the raft (`raft.gd way_round`).
 - **Climbing:** `trunk_line.gd` reads the trunk from the mesh, so home palms and spruces can be climbed.

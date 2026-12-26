@@ -2,6 +2,7 @@ extends Node3D
 ## Pits that suit powers, missiles and the arc cannon blow in open ground. They
 ## stay as long as the survivor is near or looking, and close later unseen. A pit
 ## with something built in it is never touched. Pooled; nothing is saved.
+const DUG := preload("res://scripts/dug_ground.gd")
 const COUNT := 24
 const STAYS := 180.0
 const CLOSES := 1.0
@@ -22,7 +23,7 @@ func _ready() -> void:
 		paint.shader = preload("res://shaders/blast_crater.gdshader")
 		node.material_override = paint
 		add_child(node)
-		pits.append({"node":node,"paint":paint,"age":INF,"size":0.0})
+		pits.append({"node":node,"paint":paint,"age":INF,"size":0.0,"id":index,"land":null})
 	set_process(false)
 
 ## Unit crater: a flat inner disc (the shader digs it) and a thrown-up rim.
@@ -68,7 +69,7 @@ func dig(at: Vector3, normal: Vector3, size: float) -> Dictionary:
 			return pit
 		if not _used(pit) and (pick.is_empty() or (not pit.node.visible and pick.node.visible) or (pit.node.visible==pick.node.visible and pit.age>pick.age)): pick = pit
 	if pick.is_empty(): return {}
-	pick.kept = false
+	_shut(pick);pick.kept = false
 	pick.size = size*randf_range(.92,1.10);pick.age = 0.0
 	(pick.paint as ShaderMaterial).set_shader_parameter("soil",SAND if at.y<1.7 else EARTH)
 	_place(pick,at,normal)
@@ -80,13 +81,43 @@ func _place(pit: Dictionary, at: Vector3, normal: Vector3) -> void:
 	node.global_transform = Transform3D(Basis(side,normal,side.cross(normal)).scaled_local(Vector3.ONE*float(pit.size)),at)
 	_follow(pit)
 	node.visible = true
+	_dig_real(pit,at,up_side(normal))
 	_show(pit)
 	set_process(true)
+
+static func up_side(normal: Vector3) -> bool: return normal.y>.6
+## On an island's own ground the pit is no drawing but a hole one can walk into.
+func _dig_real(pit: Dictionary, at: Vector3, level: bool) -> void:
+	var land: Node3D = null
+	if level and float(pit.size)>=DUG.LEAST and is_inside_tree():
+		if is_instance_valid(pit.land) and pit.land!=null: land = pit.land
+		else:
+			var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*.5,at-Vector3.UP*.8,1))
+			if not hit.is_empty(): land = DUG.of(hit.collider as Node)
+	if land!=null and not land.open(int(pit.id),at,float(pit.size)): land = null
+	if land==null and is_instance_valid(pit.land) and pit.land!=null: pit.land.close(int(pit.id))
+	pit.land = land
+	(pit.node as MeshInstance3D).mesh = _mesh() if land==null else null
+func _shut(pit: Dictionary) -> void:
+	if is_instance_valid(pit.land) and pit.land!=null: pit.land.close(int(pit.id))
+	pit.land = null
+## The water somebody at `at` stands in, when it is a pit's own.
+func water_at(at: Vector3, sea: float) -> float:
+	for pit in pits: if pit.node.visible and is_instance_valid(pit.land) and pit.land!=null: return _lands(at,sea)
+	return sea
+func _lands(at: Vector3, sea: float) -> float:
+	var out := sea;var seen := {}
+	for pit in pits:
+		if is_instance_valid(pit.land) and pit.land!=null and not seen.has(pit.land): seen[pit.land] = true;out = minf(out,pit.land.water_at(at,sea))
+	return out
+func lowered(at: Vector3) -> float:
+	for pit in pits: if is_instance_valid(pit.land) and pit.land!=null and (pit.node as Node3D).global_position.distance_to(at)<float(pit.size)*1.4: return pit.land.lowered(at)
+	return 0.0
 
 const WAYS := 8
 ## Bends the rim over the real ground, so no slope or bump can bury the pit.
 func _follow(pit: Dictionary) -> void:
-	if not is_inside_tree(): return
+	if not is_inside_tree() or float(pit.size)>=DUG.LEAST and is_instance_valid(pit.land) and pit.land!=null: return
 	var node := pit.node as Node3D
 	var near := PackedFloat32Array();var far := PackedFloat32Array()
 	var space := get_world_3d().direct_space_state
@@ -106,6 +137,7 @@ func _show(pit: Dictionary) -> void:
 	var paint := pit.paint as ShaderMaterial
 	paint.set_shader_parameter("open",1.0-smoothstep(STAYS,STAYS+CLOSES,pit.age))
 	paint.set_shader_parameter("hot",1.0-smoothstep(0.0,2.2,pit.age))
+	if is_instance_valid(pit.land) and pit.land!=null and pit.age<4.0: pit.land.paint(int(pit.id),1.0-smoothstep(0.0,2.2,pit.age),(pit.node as Node3D).global_position.y<1.7)
 
 ## Only a pit the survivor has walked away from, or has behind them, may close.
 func _unseen(pit: Dictionary) -> bool:
@@ -131,7 +163,7 @@ func _process(delta: float) -> void:
 	for pit in pits:
 		if not pit.node.visible: continue
 		pit.age = minf(pit.age+delta,STAYS) if not _unseen(pit) or _used(pit) else pit.age+delta
-		if pit.age>=STAYS+CLOSES: pit.node.visible = false;continue
+		if pit.age>=STAYS+CLOSES: pit.node.visible = false;_shut(pit);continue
 		any = true
 		_show(pit)
 	if not any: set_process(false)

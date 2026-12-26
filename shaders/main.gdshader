@@ -38,6 +38,8 @@ uniform vec3 moon_glint_color = vec3(0.72, 0.82, 1.0);
 uniform float sparkle_strength : hint_range(0.0, 4.0) = 0.35;
 uniform float surface_detail : hint_range(0.0, 1.0) = 1.0;
 uniform sampler2D wave_normals : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec4 dry_pits[8];
+uniform int dry_count = 0;
 uniform vec4 island_shores[8];
 // What the sea mirrors besides the sky: x, z, radius and height of the nearest
 // island and of the raft. A phone cannot draw the scene twice for real mirrors.
@@ -356,6 +358,8 @@ void fragment() {
 			boat_foam *= smoothstep(0.42, 0.78, churn);
 		}
 	}
+	// A fresh pit on the beach is dry until the water has seeped in.
+	for (int i = 0; i < dry_count; i++) { if (distance(world_pos.xz, dry_pits[i].xy) < dry_pits[i].z) { discard; } }
 	// Solid deck volume displaces water; crests cannot flood through timber.
 	// This single compact mask also follows expansions, removal and raft yaw.
 	if (raft_displacement) {

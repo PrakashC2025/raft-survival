@@ -97,7 +97,7 @@ func _follow() -> void:
 	_env = str(index()[key][1]);_want = key;_wait = 0.0;prepare(key)
 	if not _rest.is_empty(): prepare(_rest[0])
 
-## A line without a recording (her Tamil) is read by the phone's own voice.
+## A line without a recording (her Tamil, his own reminders) is read by the phone's own voice.
 var _aloud := -1.0                   # seconds since the phone was asked
 static var _throat := {}             # language -> voice, "" for none
 static func throat(language: String = "ta") -> String:
@@ -111,9 +111,12 @@ static func throat(language: String = "ta") -> String:
 	return _throat[language]
 func read(speaker: String, text: String) -> bool:
 	stop()
-	if not on() or throat().is_empty(): return false
+	# Without a Tamil voice on the phone the English one reads the English letters.
+	var tamil := load("res://scripts/nova_tamil.gd").script(text) as bool;var voice := throat("ta") if tamil else throat("en")
+	if tamil and voice.is_empty(): voice = throat("en");text = load("res://scripts/nova_letters.gd").latin(text)
+	if not on() or voice.is_empty(): return false
 	who = speaker;_aloud = 0.0
-	DisplayServer.tts_speak(text,throat(),int(clampf(GameSettings.volume*130.0,0,100)),1.15,1.08)
+	DisplayServer.tts_speak(text,voice,int(clampf(GameSettings.volume*130.0,0,100)),1.15,1.08)
 	return true
 func _reading() -> bool: return _aloud>=0.0
 

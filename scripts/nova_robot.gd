@@ -39,6 +39,54 @@ func _ready() -> void:
 	_health = Stats.health
 	global_position = player.global_position+Vector3(-.9,1.5,-.6)
 
+# ------------------------------------------------------ battery and damage
+## The sun keeps her full: without any light she lasts for thirty days of the
+## game. Only hits in a fight break her voice, and only after a lot of them. He
+## mends her with parts that every beaten robot and the sea give.
+const DARK_DAYS := 30.0
+const PARTS := {"Metal":2,"Wire":1,"Robot Scrap":2}
+const HIT_SHARE := .30               # how often a blow at him reaches her too
+var charge := 1.0
+var strain := 0.0                    # 1 = broken, she cannot speak
+var _spark := 0.0
+var _low_told := false
+func mute() -> bool: return strain>=1.0 or charge<=.0
+func care() -> Dictionary: return {"charge":charge,"strain":strain}
+func need() -> String:
+	if strain<1.0: return "NOVA IS EMPTY · tap CHARGE NOVA (1 Battery) or wait for the sun"
+	var parts := PackedStringArray();for item in PARTS: parts.append("%s %d/%d"%[item,mini(Inventory.total(item),PARTS[item]),PARTS[item]])
+	return "NOVA IS DAMAGED · "+", ".join(parts)+" · tap REPAIR NOVA. Beaten robots leave scrap; Wire is made in CRAFT."
+## A blow of a machine landed near her.
+func struck(damage: float) -> void:
+	if not present() or strain>=1.0 or randf()>HIT_SHARE: return
+	strain = minf(1.0,strain+clampf(damage,2.0,40.0)*.012)
+	_alarm = 1.0
+	if strain>=1.0: _broke()
+func _broke() -> void:
+	_spark = 0.0;_cheer = 0.0
+	if hud()!=null and hud().voices.who=="NOVA": hud().voices.stop()
+	player.call("_hud_toast","NOVA IS DAMAGED · SHE CANNOT SPEAK",4.0);player.call("_queue_save")
+## He mends or charges her. Returns what to show.
+func mend() -> String:
+	if strain>=1.0:
+		for item in PARTS: if not Inventory.has(item,PARTS[item]): return need()
+		for item in PARTS: Inventory.remove(item,PARTS[item])
+		strain = 0.0;charge = maxf(charge,.5);player.call("play_world_sfx",preload("res://scripts/contact_audio.gd").pick("metal"),-4.0,global_position)
+		_welcome();return "NOVA IS REPAIRED"
+	if not Inventory.has("Battery",1): return need()
+	Inventory.remove("Battery",1);charge = 1.0;_low_told = false;_welcome();return "NOVA · BATTERY 100%"
+func _welcome() -> void:
+	_cheer = 2.0;player.call("_queue_save")
+	if hud()!=null: hud().say("NOVA","என் குரல் திரும்ப வந்துடுச்சு! தேங்க்ஸ் கேப்டன்." if preload("res://scripts/nova_tamil.gd").lately else "My voice is back! Thank you, captain.",0.0,true)
+func _live_on(delta: float) -> void:
+	var day: float = maxf(120.0,float(GameSettings.day_minutes)*60.0)
+	if _sunny(): charge = minf(1.0,charge+delta/90.0)
+	else: charge = maxf(0.0,charge-delta/(day*DARK_DAYS))
+	if strain<1.0: strain = maxf(0.0,strain-delta/900.0)    # small dents she mends herself
+	if charge<.10 and not _low_told: _low_told = true;_nova("My battery is low. A little sun, and I am fine.")
+	elif charge>.3: _low_told = false
+func _sunny() -> bool: return not carried and not player.is_swimming and not _dark() and player.global_position.y>-2.0
+
 func present() -> bool: return visible and _size>.5
 func hud() -> Node: return player.get_node_or_null("CanvasLayer/CombatHUD")
 func _nova(text: String) -> void:
@@ -66,9 +114,11 @@ func _settle() -> void:
 	if carried and not Inventory.has(ITEM,1): carried = false
 	elif not carried and Inventory.has(ITEM,1): Inventory.remove(ITEM,Inventory.carried(ITEM))
 
-func save_state() -> Dictionary: return {"carried":carried}
+func save_state() -> Dictionary: return {"carried":carried,"charge":charge,"strain":strain}
 func restore_state(data: Variant) -> void:
 	carried = data is Dictionary and data.get("carried",false)==true and Inventory.has(ITEM,1)
+	if data is Dictionary:
+		for key in ["charge","strain"]: if (data.get(key) is float or data.get(key) is int) and is_finite(float(data[key])): set(key,clampf(float(data[key]),0.0,1.0))
 	_size = 0.0 if carried else 1.0
 	_settle()
 
@@ -77,7 +127,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(player): return
 	_age += delta;_said = maxf(0.0,_said-delta);_cheer = maxf(0.0,_cheer-delta)
 	_tick -= delta
-	if _tick<=0.0: _tick = .25;_think()
+	if _tick<=0.0: _tick = .25;_think();_live_on(.25)
 	_size = move_toward(_size,0.0 if carried or is_instance_valid(player.boat_vehicle) and player.is_swimming else 1.0,delta*2.4)
 	visible = _size>.02 and Stats.health>0.0
 	if not visible: _light.visible = false;return
@@ -91,6 +141,11 @@ func _process(delta: float) -> void:
 	_pose(delta)
 	_face(delta)
 	_shoot(delta)
+	if strain>=1.0:
+		_spark -= delta
+		if _spark<=0.0:
+			_spark = randf_range(.7,2.4)
+			if director.effects!=null: director.effects.sparks(global_position+Vector3(randf_range(-.08,.08),.05,0),Vector3.UP,5,Color(.6,.85,1))
 
 ## Four times a second: what to look at, is there danger, does a wall stand between.
 func _think() -> void:
@@ -132,6 +187,7 @@ func _goal() -> Vector3:
 func _place() -> Vector3:
 	var goal := _goal()
 	if _wall: goal = player.cam_pivot.global_position.lerp(goal,.38)
+	if mute(): goal += Vector3(sin(_age*5.0)*.03,-.38,0)   # hurt: she hangs low
 	return goal+Vector3(sin(_age*.9)*.035,sin(_age*1.8)*.045+maxf(0.0,sin(_age*9.0))*.10*minf(1.0,_cheer),cos(_age*.7)*.03)
 
 func _pose(delta: float) -> void:
@@ -180,14 +236,14 @@ func _face(delta: float) -> void:
 	visual.mood("talk",_mouth)
 	visual.mood("alarm",_alarm)
 	visual.mood("happy",1.0 if _cheer>.05 and _alarm<.5 else 0.0)
-	visual.mood("sad",1.0 if Stats.health<30.0 and _alarm<.5 else 0.0)
+	visual.mood("sad",1.0 if (Stats.health<30.0 or mute()) and _alarm<.5 else 0.0)
 
 # ---------------------------------------------------------------- fighting
 ## Its beam works again only after the repair chapter; it never needs care.
 func _armed() -> bool: return director._reached("THE DROWNED ISLANDS")
 func _shoot(delta: float) -> void:
 	_wait -= delta
-	if _wait>0.0 or carried or not is_instance_valid(_focus) or not _focus.is_in_group("robot") or _focus.get("watching")==true or not _armed() or player.is_swimming or director._blocked(): return
+	if _wait>0.0 or carried or mute() or not is_instance_valid(_focus) or not _focus.is_in_group("robot") or _focus.get("watching")==true or not _armed() or player.is_swimming or director._blocked(): return
 	_wait = 1.5
 	var from: Vector3 = visual.body.global_transform*Vector3(0,-.09,-.15);var to: Vector3 = _focus.chest()
 	if not player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,to,1,[player.get_rid()])).is_empty(): return

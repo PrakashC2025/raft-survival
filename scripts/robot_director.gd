@@ -432,6 +432,7 @@ func hurt_player(from: Vector3, damage: float, zone: String = "body") -> void:
 			player.call("play_world_sfx",CONTACT.pick("armor_hit"),-1.0)
 			effects.shield(player.global_position+Vector3.UP*.35+sword._facing()*.75,sword._facing())
 			hit_stop(.05)
+	if is_instance_valid(_nova): _nova.struck(damage)
 	var suit := player.get_node_or_null("ExoSuit")
 	var reaches: float = suit.call("absorb",damage) if suit!=null else damage
 	if reaches>=Stats.health and _light_ward(): return

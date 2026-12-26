@@ -1204,11 +1204,13 @@ func _physics_process(delta: float) -> void:
 	var hud := get_node_or_null("CanvasLayer/SurvivalHUD")
 	if GameSettings.is_open or (hud != null and hud.gameplay_input_blocked()):
 		input_dir = Vector2.ZERO
+	input_dir = get_node("ExoSuit").stick(input_dir)
 	var direction := _get_movement_direction(input_dir)
 	var sprinting := Input.is_action_pressed("sprint")
 	var swimming_before:=is_swimming
 	_fall_into_water=velocity.y
 	var grounded_before:=is_on_floor()
+	var pits: Node3D = _pits();if pits!=null: water_y = pits.water_at(global_position,water_y)
 	_update_swimming_state(water_y,has_ocean)
 	if is_swimming:
 		_update_swimming(delta, direction, water_y, sprinting)
@@ -1218,6 +1220,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_climber.watch(delta)
 	if has_ocean: water_y = oc.get_height(global_position)
+	if pits!=null: water_y = pits.water_at(global_position,water_y)
 	_update_swimming_state(water_y, has_ocean)
 	_update_movement_audio(delta,swimming_before,grounded_before)
 	_update_footsteps(delta, sprinting)
@@ -1225,6 +1228,11 @@ func _physics_process(delta: float) -> void:
 	# Held-item sway: accumulate time and pose the hand visual (idle + walk).
 	_hand_time += delta
 	_update_hand_sway(delta)
+
+## The dug pits of the islands, once there are any (blast_craters.gd).
+func _pits() -> Node3D:
+	var effects: Node = get_node("RobotDirector").effects
+	return effects.surfaces.pits if effects!=null and effects.surfaces!=null and effects.surfaces.pits!=null else null
 
 func _update_swimming_state(water_y: float, has_ocean: bool) -> void:
 	was_swimming = is_swimming
@@ -2412,6 +2420,7 @@ func _write_save(slot: String, later := false) -> bool:
 	meta["robots"] = get_node("RobotDirector").call("save_state")
 	meta["recordings"] = get_node("Recordings").save_state()
 	meta["scout_case"] = get_node("CanvasLayer/ScoutCase").save_state()
+	meta["nova_tasks"] = get_node("CanvasLayer/NovaMic/Tasks").save_state()
 	meta["island_missions"] = get_node("IslandMissions").call("save_state")
 	meta["secret_lab"] = get_node("SecretLab").save_state()
 	meta["guard"] = get_node("RobotWorkshop").call("save_state")

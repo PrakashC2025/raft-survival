@@ -17,6 +17,7 @@ var climb := {}                 # radius, fork and top in metres, if it can be c
 var _wounds := 0.0
 var _holes := []                 # [[height, damage], ...] from bullets and plasma
 var _break_at := -1.0
+var _blade_at := -1.0            # where a sword went through the trunk
 var tree_height := 4.6          # metres, for the fall
 var leaf_tint := Color(.20,.36,.14)
 
@@ -73,12 +74,12 @@ func tool_hit(actor: Node3D,item: String) -> bool:
 ## Comes down away from the blow and stays there, whole, until somebody cuts it.
 func topple(away: Vector3) -> void:
 	_clear_stump()
-	_break_at=SPLIT.worst(_holes);_holes.clear();SPLIT.clear_cracks(self)
+	_break_at=_blade_at if _blade_at>0.0 else SPLIT.worst(_holes);_blade_at=-1.0;_holes.clear();SPLIT.clear_cracks(self)
 	var player := get_tree().get_first_node_in_group("player")
 	if player!=null and player.has_node("RobotDirector") and is_instance_valid(player.get_node("RobotDirector").effects):player.get_node("RobotDirector").effects.clear_marks(global_position,1.0,tree_height+1.0)
 	if player!=null:player.call("play_world_sfx",CONTACT_AUDIO.pick("wood"),-4.0,global_position+Vector3.UP)
 	# Roots and stump stay in the ground; what stood above the break falls.
-	var fruits:=_crown();var copy:=_copy();get_parent().add_child(copy);copy.global_transform=visual.global_transform;visual.hide()
+	var fruits:=_crown();var copy:=_copy();get_parent().add_child(copy);copy.global_transform=visual.global_transform;visual.hide();preload("res://scripts/leaf_cut.gd").whole(visual)
 	_fall=BREAK.snap(get_parent(),copy,global_position,tree_height,trunk_radius(),away,_break_at)
 	if fruits!=null:_fruit=fruits.go_with(_fall.top)
 	VINES.let_go(get_tree(),global_position,VINE_REACH,tree_height)
@@ -135,7 +136,7 @@ func shake_tree(damage: float, from: Vector3, at: Vector3=Vector3.INF, kind: Str
 	_wounds+=damage
 	SPLIT.wound_tree(self,_holes,at,from,damage,kind,trunk_radius(),visual)
 	if _wounds<130.0:return true
-	_wounds=0.0
+	_wounds=0.0;_blade_at=at.y-global_position.y if kind=="blade" and at.is_finite() else -1.0
 	health=0;regrow_wait=360;growth=0;collision_layer=0
 	var actor:=get_tree().get_first_node_in_group("player")
 	preload("res://scripts/island_wild_plants.gd").give_or_drop(actor,rewards,global_position)

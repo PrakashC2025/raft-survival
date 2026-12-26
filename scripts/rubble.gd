@@ -29,7 +29,7 @@ static func _chunk() -> ArrayMesh:
 	return _shape
 
 func _ready() -> void:
-	top_level = true
+	top_level = true;add_to_group("lies_on_ground")
 	if _paint==null:
 		_paint = StandardMaterial3D.new()
 		_paint.albedo_texture = preload("res://textures/island/rock_diff.jpg");_paint.albedo_color = Color(.70,.66,.60)
@@ -81,6 +81,11 @@ func _throw(at: Vector3, motion: Vector3, size: float, tint: Color = Color.WHITE
 	_draw.visible = true
 	set_physics_process(true)
 
+## The ground went away under stones that lay there: they roll on into the pit.
+func wake(at: Vector3, reach: float) -> void:
+	for entry in pieces:
+		if not entry.live or entry.rest<=0.0 or entry.rest>=REST or Vector2(entry.at.x-at.x,entry.at.z-at.z).length()>reach: continue
+		entry.rest = 0.0;entry.age = 0.0;entry.motion = Vector3(at.x-entry.at.x,0,at.z-entry.at.z)*.5;set_physics_process(true)
 func moving() -> int: return pieces.filter(func(entry: Dictionary) -> bool: return entry.live and entry.rest<=0.0).size()
 func lying() -> int: return pieces.filter(func(entry: Dictionary) -> bool: return entry.live).size()
 

@@ -215,7 +215,7 @@ func _sync(index: int) -> void:
 		original.visible = original_visible
 		for body in original.find_children("*","StaticBody3D",true,false): body.collision_layer=1 if original_visible else 0
 	for kind in batches.size():
-		batches[kind].multimesh.set_instance_transform(index, transform_value if kind == int(entry.kind) and not original_visible
+		batches[kind].multimesh.set_instance_transform(index, transform_value if kind == int(entry.kind) and not original_visible and not is_instance_valid(_own.get(index))
 			else Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO),entry.at))
 	var target := targets[index]
 	target.position = entry.at
@@ -325,6 +325,17 @@ func trunk_of(index: int, foot: Vector3) -> Dictionary:
 		var paint := mesh.surface_get_material(surface)
 		if paint!=null and "Bark" in paint.resource_name: return TRUNK.read(mesh,surface,Transform3D(Basis.IDENTITY,-foot)*global_transform*Transform3D(Basis(Vector3.UP,float(entry.yaw)).scaled(Vector3.ONE*float(entry.size)),entry.at))
 	return {}
+## The standing model of one tree. Those of the plant kit are drawn all at once;
+## near a drawn sword such a tree gets a drawing of its own, which can be cut.
+var _own := {}
+func own_look(index: int) -> Node3D:
+	var entry := records[index];var original := _original_tree(entry)
+	if original!=null and int(entry.cycle)==0: return original
+	if not is_instance_valid(_own.get(index)):
+		var look := MeshInstance3D.new();look.name = "OwnTree%d"%index;look.mesh = meshes[int(entry.kind)];look.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;look.visibility_range_end = 110.0
+		add_child(look);look.transform = Transform3D(Basis(Vector3.UP,float(entry.yaw)).scaled(Vector3.ONE*float(entry.size)),entry.at);_own[index] = look
+		_sync(index)
+	return _own[index]
 func tall(index: int) -> float:
 	var entry := records[index];var original := _original_tree(entry)
 	if original==null or int(entry.cycle)>0: return (meshes[int(entry.kind)] as Mesh).get_aabb().end.y*float(entry.size)
@@ -343,7 +354,9 @@ func uproot(index: int) -> Node3D:
 		copy = original.duplicate(0);copy.basis = turn
 		for body in copy.find_children("*","CollisionObject3D",true,false): body.get_parent().remove_child(body);body.free()
 	else:
-		copy = MeshInstance3D.new();(copy as MeshInstance3D).mesh = meshes[int(entry.kind)];copy.scale = Vector3.ONE*float(entry.size)
+		copy = MeshInstance3D.new();(copy as MeshInstance3D).mesh = (_own[index] as MeshInstance3D).mesh if is_instance_valid(_own.get(index)) else meshes[int(entry.kind)];copy.scale = Vector3.ONE*float(entry.size)
+	if is_instance_valid(_own.get(index)): _own[index].queue_free()
+	_own.erase(index)
 	copy.position = Vector3.ZERO;copy.visible = true;holder.add_child(copy)
 	entry.growth = 0.0;entry.wait = _delay(entry);entry.cycle = int(entry.cycle)+1;entry.health = 4
 	_sync(index);_refresh_clearings()
@@ -362,7 +375,7 @@ func shoot_tree(index: int, damage: float, from: Vector3, at: Vector3=Vector3.IN
 	if body!=null: SPLIT.wound_tree(targets[index],_holes[index],at,from,damage,kind,.15)
 	if _wounds[index]<FELL: return true
 	give_or_drop(get_tree().get_first_node_in_group("player"),{"Wood":4},to_global(entry.at))
-	_fell(index,from,SPLIT.worst(_holes[index]))
+	_fell(index,from,at.y-to_global(entry.at).y if kind=="blade" and at.is_finite() else SPLIT.worst(_holes[index]))
 	return true
 
 ## The tree itself falls away from `from` and stays lying at its full size.

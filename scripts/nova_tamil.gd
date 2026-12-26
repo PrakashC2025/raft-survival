@@ -4,6 +4,7 @@ extends RefCounted
 ## one), a topic is found by the sounds in it, and she answers in the same mix.
 ## No recordings and no model: the phone's own recogniser and its own voice.
 
+const LETTERS := preload("res://scripts/nova_letters.gd")
 ## How a topic of nova_talk.gd is asked for. All words of a pattern must be heard.
 const ASK := {
 "hello":["=vanakkam","=vanakam nova","=hai","=hello","=hello nova","=nova","dei nova","kekutha","ketkutha","irukiya nova"],
@@ -70,10 +71,97 @@ const ASK := {
 ## Words that carry little by themselves.
 const LIGHT := ["enga","enna","iruku","iruken","irukom","eppadi","venum","yen","ithu","naan","nee","pathi","sollu","entha","yaaru","oru","en","un"]
 ## Words that show which language a sentence is in, whatever letters it has.
-const TAMIL := ["enga","enna","iruku","irukku","irukuthu","iruken","iruka","irukom","eppadi","epdi","venum","vendam","venam","yen","ithu","athu","naan","nee","naama","pathi","sollu","pannu","panna","pannanum","panrathu","poganum","polam","illa","aama","sari","seri","yaaru","entha","intha","antha","ippo","appo","appuram","aana","unna","enaku","unaku","inga","anga","thanni","romba","nalla","theriyuma","mudiyuma","podu","vaa","po","kaattu","koopidu","nandri","vanakkam"]
-const ENGLISH := ["where","is","the","what","how","do","can","you","are","my","tell","need","want","this","we","should","to","make","give","find","please","who","why","i","am","in","of","and","go"]
+const TAMIL := ["enga","enna","iruku","irukku","irukuthu","iruken","iruka","irukom","eppadi","epdi","venum","vendam","venam","yen","ithu","athu","naan","nee","naama","pathi","sollu","pannu","panna","pannanum","panrathu","poganum","polam","illa","aama","sari","seri","yaaru","entha","intha","antha","ippo","appo","appuram","aana","unna","enaku","unaku","inga","anga","thanni","romba","nalla","theriyuma","mudiyuma","podu","vaa","po","kaattu","koopidu","nandri","vanakkam",
+	"varuthu","varuma","vanthuduchu","vara","varum","kudu","edukurathu","edukanum","irukan","irukanga","oru","konjam","mattum","mela","keezha","kulla","ulla","kitta","pakkathula","vendum","mudiyala","theriyala","aachu","pochu","paatu","kathai","anupu","anuppu","kedaikum","enaku","ethuku","evlo","eppo","yaarum","ethavathu","seri","da","dei","machan","nga","thaan","kooda","maram","meen","sapadu","pasikuthu","sura","ponum","pona","porathu","solla","solu","vai","vechu","vitu","iru","irunga","ella","ellam","rendu","moonu"]
+## Endings only Tamil verbs have, on English words too: "use panrathu".
+const TAMIL_ENDS := ["ratu","rutu","kanum","tuchu","tutu","iruku","lama","ranka","riya","nuka"]
+const ENGLISH := ["me","will","story","say","about","there","any","have","has","was","did","does","when","which","get","use","it","on","not","be","us","our","your","they","him","her","that","with","for","from","at","now","let","come","show","take","kill","survive","did","where","is","the","what","how","do","can","you","are","my","tell","need","want","this","we","should","to","make","give","find","please","who","why","i","am","in","of","and","go"]
 ## After these he only takes a breath.
 const OPEN_ENDS := ["appuram","aana","aanaa","athanala","athukku","apparam","na","naa","oda","maathiri","maari","yenna","illana","and","but","so","then","because","or","if","like","um","uh","the","a","my","to","with","also"]
+
+## Tamil and English in one sentence, the way people really talk: whatever the
+## language of each word, what is spoken of (thing) and what is wanted (deed) decide.
+const KINDS := {
+"quiet":["pesama","pesatha","pesadha"],"can":["can"],"cut":["vetturathu","vettanum","vetrathu","cut"],
+"water":["water","thanni","thaagam","thaagama","drink","kudikanum","kudikalama","kudikirathu","thirsty","seawater"],
+"under":["under","underwater","kulla","ulla","adiyila","aazham","deep"],
+"dive":["dive","diving","swim","neechal","neenthurathu","neenthanum","oxygen","moochu"],
+"foe":["robot","enemy","enemies","machine","ethiri","boss","giant","stalker","warden","titan","skimmer","villain"],
+"boss":["boss","giant","titan","warden"],
+"kill":["kill","destroy","attack","fight","defeat","beat","finish","adikirathu","adikanum","adikalam","adikka","kollurathu","kolrathu","kollanum","jeikirathu","jeikanum","odaikirathu","thakkurathu","sanda","azhikirathu"],
+"suit":["suit","armor","armour","kavasam"],
+"call":["call","koopidu","koopdu","anupu","anuppu","vara","varanum","vaa","kondu","venum","vendum","kudu","send","bring","varavai","podanum"],
+"fly":["fly","flying","parakurathu","parakkanum","parakanum","parakka","parakalam"],
+"gun":["gun","guns","thuppaki","weapon","weapons","bullet","bullets","ammo","rifle","pistol","sword","reload","aayutham","shoot","sudurathu","sudanum"],
+"life":["health","hp","life","uyir","heal","udambu"],
+"low":["low","koranjiduchu","koranjuduchu","kuranjiduchu","koranjuthu","kuraiyuthu","kuraiya","kammi","kammiya","increase","eathurathu","ethurathu","eathanum","ethanum","pochu","full","recover"],
+"hurt":["kaayam","valikuthu","adipattuduchu","bleeding","ratham","patruchu","pattuduchu"],
+"wood":["wood","maram","marathai","marathula","tree","trees","katta","kattai","viragu"],
+"metal":["metal","irumbu","plastic","iron"],
+"food":["food","sapadu","saapadu","sapdrathu","saapidurathu","saapidanum","pasikuthu","pasi","hungry","fish","meen","meat","kari","fruit","pazham","cook","samaikirathu","samaikanum"],
+"build":["house","veedu","raft","wall","roof","suvar","kurai","bonfire","neruppu","fire","campfire","torch","theepandham","door","floor","foundation","storage","purifier","stairs","bed"],
+"make":["build","make","craft","kattrathu","katturathu","kattanum","podrathu","podanum","seirathu","seiyurathu","seiyanum","perusa","pathavaikirathu","vaikirathu","vekirathu","create","upgrade"],
+"boat":["boat","padagu","rowboat","ship"],
+"isle":["island","theevu","idam","place","edam"],
+"which":["entha","enna","peru","name","per"],
+"next":["next","adutha","aduthu","mission","task","velai","quest"],
+"now":["ippo","ippa","ipo","now"],
+"what":["enna","panrathu","pannanum","pannalam","seiyanum","seiyalam","solu","sollu"],
+"where":["enga","engae","where","enka"],
+"go":["poganum","ponum","porathu","polam","go"],
+"danger":["danger","aabathu","safe","dangerous"],
+"any":["yaaravathu","yaarachum","ethavathu","iruka","irukangala"],
+"near":["pakkathula","kitta","near","suthi"],
+"shark":["shark","sura","sharks"],
+"story":["story","kathai"],"tell":["sollu","solu","solren","tell","kelu"],
+"joke":["joke","comedy","jokes"],"song":["song","paattu","paatu"],
+"you":["un","unnoda","unga","nee","your"],"name":["peru","per","name"],
+"able":["pannuva","pannuve","mudiyum","seiva","seiviya"],"all":["ellam","ella","ennellam"],
+"clock":["time","mani","neram"],"rain":["mazhai","rain","weather","puyal","storm"],
+"mom":["amma","mother","mom","family"],"sleep":["thookam","thoonganum","tired","sleep"],
+}
+## First that fits. Every kind named must be heard, each from another word.
+const MIXED := [
+["story_time","story tell"],["bye","quiet"],["time","clock what"],["water","can"],["wood","wood cut"],
+["dive","water under"],["dive","dive"],["call_suit","suit call"],["suit","suit"],["suit","fly"],
+["shark","shark"],["beat_robots","foe kill"],["heal","life low"],["heal","life what"],["heal","life make"],["heal","hurt"],
+["isle","isle where"],["where_we","isle which"],["craft","build make"],["boat","boat"],["weapon","gun"],
+["food","food"],["water","water"],["wood","wood"],["metal","metal"],["beat_robots","kill what"],
+["next","next what"],["next","now what"],["next","now where go"],["next","next where"],
+["danger","danger"],["danger","any near"],["who_nova","you name"],["what_can_you","able all"],
+["story_time","story tell"],["joke","joke"],["sing","song"],["weather","rain"],
+["boss","boss"],["mother","mom"],["tired","sleep"],["time","clock which"],
+]
+static var _kinds := {}
+static var _fill := []
+static func _fillers() -> Array:
+	if _fill.is_empty(): for word in ["konjam","romba","nova","da","pa","na"]: _fill.append(key(word))
+	return _fill
+static func _mixed(heard: PackedStringArray) -> String:
+	heard = PackedStringArray(Array(heard).filter(func(w: String) -> bool: return w not in _fillers()))
+	if heard.size()<2: return ""
+	if _kinds.is_empty():
+		for kind: String in KINDS:
+			var list := []
+			for word: String in KINDS[kind]: list.append(key(word))
+			_kinds[kind] = list
+	var found := {}
+	for kind: String in _kinds:
+		var places := []
+		for index in heard.size():
+			for want: String in _kinds[kind]:
+				# Short words must be right: "pani" is not "pannu".
+				if heard[index]==want or want.length()>=4 and near(heard[index],want)>=(.66 if want.length()>=6 else .8): places.append(index);break
+		found[kind] = places
+	for rule in MIXED:
+		var free := range(heard.size());var fits := true
+		for kind in str(rule[1]).split(" "):
+			var spot: int = -1
+			for index in found[kind]: if index in free: spot = index;break
+			if spot<0: fits = false;break
+			free.erase(spot)
+		if fits: return "islands" if rule[0]=="isle" else str(rule[0])
+	return ""
 
 const SAY := {
 "hello":["வணக்கம் கேப்டன்! நான் ரெடி.","சொல்லு கேப்டன், கேக்குறேன்.","ஹாய்! நீ பேசுவேன்னு காத்துட்டு இருந்தேன்."],
@@ -207,6 +295,7 @@ static var _keys := {}
 ## The rough sound of a word, the same for both ways to write it.
 static func key(word: String) -> String:
 	if _keys.has(word): return _keys[word]
+	if EXACT.has(word.to_lower()): return EXACT[word.to_lower()]
 	var out := ""
 	if script(word):
 		var i := 0
@@ -229,6 +318,8 @@ static func key(word: String) -> String:
 	_keys[word] = tight
 	return tight
 
+## Short English words that would sound like another thing.
+const EXACT := {"food":"fud","foods":"fud","ஃபுட்":"fud","can":"kaan","cans":"kaan","கேன்":"kaan","கேன்ல":"kaan","health":"hilt","ஹெல்த்":"hilt","tree":"tree","trees":"tree","ட்ரீ":"tree"}
 static func words(text: String) -> PackedStringArray:
 	var out := PackedStringArray();var plain := text.to_lower()
 	for mark in ["?",".",",","!","'","\"","-","।"]: plain = plain.replace(mark," ")
@@ -263,7 +354,7 @@ static func _table() -> Array:
 
 ## Which topic a sentence is about, or "".
 static func find(text: String) -> String:
-	var heard := words(text);var best := "";var top := 0.0
+	var heard := words(text);var best := "";var top := 0.0;var whole := false
 	for row in _table():
 		var need: PackedStringArray = row[2]
 		if row[1]:
@@ -277,8 +368,12 @@ static func find(text: String) -> String:
 			sum += one*(.45 if _light.has(want) else 1.0+minf(want.length(),8)*.08)
 		if sum<=0.0: continue
 		if row[1]: sum += .8
-		if sum>top: top = sum;best = row[0]
-	return best
+		# Every weighty word of his was in the pattern: nothing to add to that.
+		if sum>top: top = sum;best = row[0];whole = row[1] or need.size()>=heard.size()
+	if whole: return best
+	var mixed := _mixed(heard)
+	# A named place says more than what is there.
+	return best if mixed.is_empty() or best.begins_with("isle_") else mixed
 
 static func _count(heard: PackedStringArray, list: Array, roughly: bool = false) -> int:
 	var sum := 0
@@ -291,10 +386,27 @@ static func _count(heard: PackedStringArray, list: Array, roughly: bool = false)
 ## phone also writes English words with them.
 static func spoken(text: String) -> bool:
 	if sounds().has(text): return true
-	var heard := words(text);var tamil := _count(heard,TAMIL);var english := _count(heard,ENGLISH,script(text))
-	if script(text): return not (tamil==0 and english>=2 and english*2>=heard.size())
-	return tamil>0 and tamil>=english
+	var heard := words(text);var plain := 0
+	if not script(text):                             # an English word is never taken for a Tamil one
+		var rest := ""
+		for word in text.to_lower().replace("?"," ").replace(","," ").replace("."," ").replace("'"," ").split(" ",false):
+			if word in ENGLISH: plain += 1
+			else: rest += word+" "
+		heard = words(rest)
+		if heard.is_empty(): return false
+	else:                                            # "வேர் இஸ்" is English in Tamil letters
+		var rest := ""
+		for word in text.split(" ",false):
+			if LETTERS._word(word.rstrip(".,?!")).to_lower() in ENGLISH: plain += 1
+			else: rest += word+" "
+		heard = words(rest)
+		if heard.is_empty(): return false
+	var tamil := _count(heard,TAMIL);var english := _count(heard,ENGLISH,script(text))
+	for sound in heard: if TAMIL_ENDS.any(func(end: String) -> bool: return sound.length()>end.length()+1 and sound.ends_with(end)): tamil += 1
+	if script(text): return not (tamil==0 and english+plain>=2 and (english+plain)*2>=heard.size()+plain)
+	return tamil>0 and tamil*2>=english+plain
 
+static var lately := false             # his last sentence was Tamil or mixed
 static func trails(text: String) -> bool:
 	var heard := text.to_lower().replace("."," ").replace(","," ").split(" ",false)
 	if heard.size()<2: return false
@@ -336,5 +448,6 @@ static func sounds() -> Dictionary:
 		for pattern: String in ASK[id]:
 			var phrase := pattern.trim_prefix("=")
 			if phrase.length()>=9 and " " in phrase: out[phrase] = phrase
+	for phrase: String in load("res://scripts/nova_tasks.gd").sounds(): out[phrase] = phrase
 	_sounds = out
 	return out
