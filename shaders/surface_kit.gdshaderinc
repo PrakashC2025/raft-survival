@@ -79,3 +79,17 @@ vec3 caustic_light(vec3 at, float t) {
 	float edge = caustic_web(p + vec2(0.0045, 0.003), t);
 	return vec3(edge, mix(edge, web, 0.5), web);
 }
+
+// What the sea throws on a hull, a post or a rock: the sun's net under the
+// waterline, and its weaker, dancing reflection on faces just above it.
+// `n` is the world normal. Costs nothing away from the water.
+vec3 sea_touch(vec3 at, vec3 n) {
+	float day = 1.0 - night_glow;
+	if (at.y > 1.1 || visual_tier < 0.25 || day < 0.02) { return vec3(0.0); }
+	float under = 1.0 - smoothstep(-0.10, 0.06, at.y);
+	float above = (1.0 - under) * (1.0 - smoothstep(0.05, 1.1, at.y)) * clamp(1.0 - n.y * 1.6, 0.0, 1.0) * 0.55;
+	float share = under * clamp(0.55 + n.y * 0.45, 0.12, 1.0) * exp(min(at.y, 0.0) * 0.16) + above;
+	if (share < 0.02) { return vec3(0.0); }                      // a deck seen from above
+	vec3 spot = at + vec3(at.y * 0.8, 0.0, -at.y * 0.6);          // carries the net down walls
+	return caustic_light(spot, TIME * 0.45) * share * day * mix(1.0, 0.35, rain_wet);
+}

@@ -91,4 +91,6 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.6;
 	ROUGHNESS = clamp(rough * (0.55 + 0.5 * texture(grain_rough, UV * 1.3 + seed).r), 0.12, 1.0);
 	SPECULAR = mix(0.35, 0.5, wet);
+	vec3 facing = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	EMISSION = rim_light(NORMAL, VIEW, facing.y, 0.12 + wet * 0.14) + ALBEDO * sea_touch(boat_world, facing);
 }

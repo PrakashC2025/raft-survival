@@ -87,6 +87,9 @@ void fragment() {
 	vec3 foam_col = mix(vec3(0.86, 0.95, 1.0), vec3(0.13, 0.16, 0.24), night_factor);
 	foam_col = mix(foam_col, vec3(0.6, 0.68, 0.78), twilight_factor * 0.35);
 
+	// Thin foam lets the lit water through: turquoise edges, white where it is thick.
+	foam_col = mix(mix(vec3(0.34, 0.80, 0.80), foam_col, night_factor), foam_col, smoothstep(0.06, 0.42, foam));
+
 	// Foam lives on the water: any part of the ring that a trough leaves in
 	// the air disappears instead of floating as a pale sheet beside the hull.
 	float above_water = f_wp.y - (ocean_y + water_y);

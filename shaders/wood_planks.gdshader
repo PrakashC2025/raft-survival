@@ -151,7 +151,10 @@ void fragment() {
 		ALBEDO = mix(ALBEDO, vec3(0.10,0.15,0.07), algae*0.35);
 		ROUGHNESS = mix(ROUGHNESS, 0.16+0.22*grain, wet*0.9);
 		SPECULAR = mix(SPECULAR, 0.5, wet);
+		EMISSION = rim_light(NORMAL, VIEW, v_world_normal.y, 0.08 + wet * 0.12) + ALBEDO * sea_touch(v_world, v_world_normal);
 	}
-	// Real rounded geometry supplies relief; retain its interpolated normals.
-	// Screen derivative normal maps shimmer on the long grazing deck surfaces.
+	// Grain and board joints as relief. It fades out on grazing faces and with
+	// distance: there screen derivatives shimmer on a long deck.
+	float flat_on = smoothstep(0.18, 0.50, dot(NORMAL, VIEW));
+	NORMAL = relief(VERTEX, NORMAL, grain * 0.45 - line_weight, 0.0030 * flat_on);
 }

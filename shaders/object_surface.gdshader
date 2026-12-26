@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley;
 #include "res://shaders/salvage_photo.gdshaderinc"
+#include "res://shaders/surface_kit.gdshaderinc"
 
 // Original inexpensive surface detail, shared by small props and equipment.
 uniform vec4 base_color : source_color = vec4(0.5, 0.4, 0.3, 1.0);
@@ -41,14 +42,14 @@ void fragment() {
     vec3 p = local_position;
     float broad = noise(p * 12.0);
     float fine = noise(p * 95.0);
-    float relief = fine * 0.35;
+    float bump_h = fine * 0.35;
     vec3 color = base_color.rgb * COLOR.rgb;
     float rough = surface_roughness;
     float metal = surface_metallic;
     if (surface_kind == 0) {
         float grain = noise(p * vec3(75.0, 2.0, 75.0));
         color *= 0.78 + grain * 0.33 + broad * 0.12;
-        relief = grain;
+        bump_h = grain;
     } else if (surface_kind == 1) {
         float brushed = noise(p * vec3(100.0, 3.0, 3.0));
         float patina = smoothstep(0.68, 0.90, broad);
@@ -57,19 +58,19 @@ void fragment() {
         metal *= 1.0 - patina * 0.45;
     } else if (surface_kind == 2 || surface_kind == 7) {
         color *= 0.70 + broad * 0.45 + fine * 0.12;
-        relief = fine + broad * 0.3;
+        bump_h = fine + broad * 0.3;
     } else if (surface_kind == 3) {
         float weave = sin(p.x * 440.0) * sin(p.y * 440.0);
         float resolved = 1.0 - smoothstep(0.3, 1.3, length(fwidth(p.xy * 440.0)));
         color *= 0.88 + broad * 0.16 + weave * 0.035 * resolved;
-        relief = weave * resolved * 0.3;
+        bump_h = weave * resolved * 0.3;
     } else if (surface_kind == 4) {
         color *= 0.94 + broad * 0.08;
         rough += fine * 0.07;
     } else if (surface_kind == 5) {
         color *= 0.92 + broad * 0.09 + fine * 0.025;
         rough = max(rough, 0.7);
-        relief *= 0.12;
+        bump_h *= 0.12;
     } else {
         color *= 0.82 + broad * 0.22 + fine * 0.07;
     }
@@ -86,7 +87,8 @@ void fragment() {
     ROUGHNESS = clamp(rough, 0.05, 1.0);
     METALLIC = metal;
     SPECULAR = 0.35;
-    NORMAL_MAP = normalize(vec3(-dFdx(relief) * 0.25, -dFdy(relief) * 0.25, 1.0)) * 0.5 + 0.5;
+    NORMAL_MAP = normalize(vec3(-dFdx(bump_h) * 0.25, -dFdy(bump_h) * 0.25, 1.0)) * 0.5 + 0.5;
     NORMAL_MAP_DEPTH = 0.3;
     }
+    EMISSION = rim_light(NORMAL, VIEW, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, mix(0.16, 0.07, ROUGHNESS));
 }

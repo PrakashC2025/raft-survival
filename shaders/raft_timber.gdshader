@@ -21,4 +21,6 @@ void fragment() {
 	float height = dot(timber,vec3(0.30,0.59,0.11));
 	NORMAL_MAP = normalize(vec3(-dFdx(height)*0.4,-dFdy(height)*0.4,1.0))*0.5+0.5;
 	NORMAL_MAP_DEPTH = 0.4;
+	vec3 facing = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	EMISSION = rim_light(NORMAL, VIEW, facing.y, 0.10 + wet * 0.14) + ALBEDO * sea_touch(world_at, facing);
 }

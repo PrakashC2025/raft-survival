@@ -85,7 +85,7 @@ func _build_visual() -> void:
 	MESH.part(hull, MESH.lathe("whip_pole", PackedVector2Array([Vector2(0,0),Vector2(.016,0),Vector2(.011,1.0),Vector2(.006,1.45),Vector2(0,1.46)]), 8), MAT.make(MAT.Kind.PLASTIC, Color(.90,.88,.80), .5), Vector3(.75, .38, -.30), "WhipPole")
 	_pennant = Node3D.new(); _pennant.name = "Pennant"; _pennant.position = Vector3(.75, 1.61, -.30); hull.add_child(_pennant)
 	var cloth := StandardMaterial3D.new()
-	cloth.albedo_color = signal_color; cloth.roughness = .9; cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cloth.albedo_color = signal_color; cloth.roughness = .9; cloth.backlight_enabled = true; cloth.backlight = signal_color*.55; cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_pennant_mesh = MeshInstance3D.new(); _pennant_mesh.name = "PennantCloth"; _pennant_mesh.material_override = cloth
 	_pennant_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_pennant.add_child(_pennant_mesh)

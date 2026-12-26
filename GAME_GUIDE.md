@@ -2210,6 +2210,8 @@ The owner's rules for every surface, old or new. New shaders include `shaders/su
 11. **Bloom:** only light brighter than white glows. Off on Battery Saver; Auto switches it off first when frames run late (`_drop_bloom`).
 12. **ACES** tone mapping, as before.
 
+**Audit after 1.3.9.** The gaps closed: `sea_touch()` in `surface_kit.gdshaderinc` puts the sun's net on hulls, posts and salvage under the waterline, and its weaker reflection on faces up to 1.1 m above it (rule 8). It is on the rowboat, the raft logs, built timber and salvage, by day only, and off on Battery Saver. The same surfaces and `object_surface.gdshader` (metal, wood and stone things) have a rim that is stronger when wet (rule 9). Built timber has relief from its grain and joints near the camera (rule 2). Thin raft foam shows turquoise water through it and the cargo pennant lets the sun through (rule 6). Stand-ins that stay: no SSAO, no volumetric fog, and the mirror in the sea is drawn from uniforms except on High (`sea_mirror.gd`).
+
 ## Rain and sitting (1.3.3)
 
 - **Rain** (`rain_system.gd`): after a rain ends the next comes one or two whole game days later, picked at random and counted on the game calendar (`game_day()`). One rain at a time. A new game starts with a dry spell. The save holds `next_rain_in` (days); older saves begin a dry spell. The laboratory console and gales can still call rain. Test: `tests/rain_gap_smoke.gd`.
