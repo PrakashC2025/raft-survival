@@ -1359,7 +1359,6 @@ func movement_owns_hands() -> bool:
 	return rope_system == null or not rope_system.is_active()
 
 func _get_movement_direction(input_dir: Vector2) -> Vector3:
-	if get_node("ExoSuit").pieces.leads(): return Vector3.ZERO
 	var forward := -global_transform.basis.z
 	forward.y = 0.0
 	forward = forward.normalized()
@@ -3155,7 +3154,7 @@ func _fire_is_out(fire: Node) -> bool:return not bool(fire.get("burning")) or fl
 func interaction_caption() -> String:
 	var machine: Node = get_node("RobotArmy").remote
 	if machine.on:return machine.bag.caption()
-	if get_node("ExoSuit").aimed():return "GET IN"
+	if get_node("ExoSuit").aimed():return "PUT ON SUIT"
 	var machines := get_node_or_null("RobotDirector")
 	if machines != null and machines.call("finishable") != null:
 		return "FINISH"

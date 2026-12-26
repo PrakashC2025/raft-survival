@@ -87,14 +87,14 @@ func run() -> void:
 	print("NOVA TALK: %d checks, %d failures"%[checks,failures]);quit(1 if failures else 0)
 
 func ears(mic: Control, talk: RefCounted, progress: Node) -> void:
-	var hearing: Node = mic.ears;hearing.prepare()
+	var hearing: Node = mic.ears;hearing.speak("ta-IN" if OS.get_environment("NOVA_EARS_TONGUE")=="ta" else "en-IN");hearing.prepare()
 	for frame in 3600:
 		await process_frame
 		if hearing.loaded: break
 		OS.delay_msec(4)
 	check(hearing.loaded,"The ears open")
 	var folder := OS.get_environment("NOVA_EARS_WAVS");if folder.is_empty(): return
-	hearing.known = talk.sounds(progress)
+	hearing.known = talk.sounds(progress,hearing.tamil())
 	var right := 0;var all := 0;var asked := 0;var spent := 0;var alone := 0;var index := -1
 	var every := maxi(1,int(OS.get_environment("NOVA_EARS_EVERY")))
 	for file in DirAccess.get_files_at(folder):
@@ -114,7 +114,7 @@ func ears(mic: Control, talk: RefCounted, progress: Node) -> void:
 			await process_frame;OS.delay_msec(4)
 		if from<frames.size() or done[0]: alone += 1
 		spent += Time.get_ticks_msec()-began
-		var want := file.get_basename().get_slice("-",1).replace("none","");var found: String = talk.find(got[0],progress).trim_suffix("_met");all += 1;right += int(found==want)
+		var want := file.get_basename().get_slice("-",1).replace("none","");var found: String = talk.find(mic._meant(got[0]) if hearing.tamil() else got[0],progress).trim_suffix("_met");all += 1;right += int(found==want)
 		var maybe: String = talk.find(hearing.guess,progress).trim_suffix("_met") if found.is_empty() and not hearing.guess.is_empty() else "";asked += int(found!=want and maybe==want and not want.is_empty())
 		print("HEARD %s -> \"%s\" -> %s%s"%[file,got[0],found,"" if found==want else "   <<< "+hearing.guess])
 	print("EARS right %d, asks back rightly %d, of %d, %d ms each"%[right,asked,all,spent/maxi(all,1)])

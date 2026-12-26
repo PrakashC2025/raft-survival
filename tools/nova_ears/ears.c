@@ -1,4 +1,4 @@
-// NovaEars: hears one English sentence, offline. A small GDExtension in plain C
+// NovaEars: hears one sentence, offline, in English or Tamil (whatever the model knows). A small GDExtension in plain C
 // round ONNX Runtime (MIT), which is opened only when the mic is first used, so
 // a player who never talks to NOVA pays nothing. Besides the words it can say
 // which of many known phrases sounds most like what was said: that is how she
@@ -10,12 +10,16 @@ void *dlopen(const char *, int);
 void *dlsym(void *, const char *);
 
 typedef struct { uint64_t p; } Name;      // String and StringName: one pointer
-#define VOCAB 1025                        // the last one is CTC's blank
-#define BLANK 1024
+#define VOCAB me->vocab                   // English 1025, Tamil 257; the last one is CTC's blank
+#define BLANK (me->vocab - 1)
+#define PIECES 1025
+#define PIECE 32                          // bytes; a Tamil letter has three
+#define PHRASE 242
+#define ARCS 1200
 #define LONGEST 700                       // frames of 40 ms
 typedef struct {
 	OrtEnv *env; OrtSessionOptions *options; OrtSession *mind; OrtMemoryInfo *here;
-	char pieces[VOCAB][16]; uint8_t size[VOCAB]; int16_t shelf[4096];
+	char pieces[PIECES][PIECE]; uint8_t size[PIECES]; int vocab; int16_t shelf[4096];
 	float mel[80][257], window[400], cosine[256], sine[256];
 	float *odds; int frames, room;          // what the last sentence sounded like: log odds per frame
 	float lead[LONGEST], tail[LONGEST + 1], bare[LONGEST + 1], spot[LONGEST];
@@ -83,15 +87,15 @@ static int piece(const Ears *me, const char *s, int n) {
 // tokens.txt holds "piece id" lines in order.
 static int read_pieces(Ears *me, const char *b) {
 	for (int i = 0; i < 4096; i++) me->shelf[i] = -1;
-	for (int k = 0; k < VOCAB; k++) {
+	me->vocab = 0;
+	for (int k = 0; k < PIECES && *b; k++) {
 		int n = 0;
-		if (!*b) return 0;
 		while (*b && *b != ' ') {
 			char c = *b++;
 			if (c == '\xe2' && b[0] == '\x96' && b[1] == '\x81') { c = '_'; b += 2; }
-			if (n < 15) me->pieces[k][n++] = c;
+			if (n < PIECE - 1) me->pieces[k][n++] = c;
 		}
-		me->size[k] = (uint8_t)n;
+		me->size[k] = (uint8_t)n; me->vocab = k + 1;
 		while (*b && *b != '\n') b++;
 		if (*b) b++;
 		if (!n || me->pieces[k][0] == '<') continue;
@@ -99,7 +103,7 @@ static int read_pieces(Ears *me, const char *b) {
 		while (me->shelf[at] >= 0) at = (at + 1) & 4095;
 		me->shelf[at] = (int16_t)k;
 	}
-	return 1;
+	return me->vocab > 1;
 }
 static double hertz(double mel) { return mel < 15 ? mel * 200 / 3 : 1000 * c_exp((mel - 15) * .06875177742094912); }
 static void tables(Ears *me) {
@@ -224,12 +228,12 @@ static void ears_hear(Ears *me, const float *x, int64_t count) {
 // The frames before it are worth lead[], those behind it tail[] (or nothing: `out`
 // then gets its worth when it ends at each frame).
 static float explain(const Ears *me, const char *s, int L, int start, float *out) {
-	int from[512], to[512], tok[512], first[82], A = 0;
-	float gap[82], next[82], arc[512], best[82], second[82];
-	int who[82];
+	int from[ARCS], to[ARCS], tok[ARCS], first[PHRASE], A = 0;
+	float gap[PHRASE], next[PHRASE], arc[ARCS], best[PHRASE], second[PHRASE];
+	int who[PHRASE];
 	for (int j = 1; j <= L; j++) {                 // arcs in the order of their end
 		first[j] = A;
-		for (int n = 1; n <= j && n < 15 && A < 512; n++) {
+		for (int n = 1; n <= j && n < PIECE && A < ARCS; n++) {
 			int k = piece(me, s + j - n, n);
 			if (k >= 0) { from[A] = j - n; to[A] = j; tok[A] = k; arc[A++] = NONE; }
 		}
@@ -266,15 +270,15 @@ static float explain(const Ears *me, const char *s, int L, int start, float *out
 }
 // A name or a small word before or behind the question costs next to nothing.
 static void edges(Ears *me) {
-	static const struct { const char *s; int n; } front[] = { { "_nova", 5 }, { "_hi_nova", 8 }, { "_hey_nova", 9 }, { "_hello_nova", 11 }, { "_okay_nova", 10 }, { "_okay", 5 }, { "_please", 7 }, { "_now", 4 }, { "_so", 3 }, { "_and", 4 } },
-		back[] = { { "_nova", 5 }, { "_please", 7 }, { "_now", 4 }, { "_here", 5 }, { "_today", 6 } };
+	static const struct { const char *s; int n; } front[] = { { "_nova", 5 }, { "_hi_nova", 8 }, { "_hey_nova", 9 }, { "_hello_nova", 11 }, { "_okay_nova", 10 }, { "_okay", 5 }, { "_please", 7 }, { "_now", 4 }, { "_so", 3 }, { "_and", 4 }, { "_நோவா", 13 }, { "_இப்போ", 16 }, { "_சரி", 10 } },
+		back[] = { { "_nova", 5 }, { "_please", 7 }, { "_now", 4 }, { "_here", 5 }, { "_today", 6 }, { "_நோவா", 13 }, { "_சொல்லு", 19 } };
 	int T = me->frames;
 	float sum = 0;
 	me->tail[T] = 0;
 	me->bare[T] = 0;
 	for (int t = T - 1; t >= 0; t--) me->bare[t] = me->tail[t] = me->tail[t + 1] + SPARED(me->odds + t * VOCAB);
 	for (int t = 0; t < T; t++) me->lead[t] = sum += SPARED(me->odds + t * VOCAB);
-	for (int w = 0; w < 10; w++) {
+	for (int w = 0; w < 13; w++) {
 		explain(me, front[w].s, front[w].n, 0, me->spot);
 		for (int t = 0; t < T; t++) {
 			float v = me->spot[t] - SMALL, u = t ? me->lead[t - 1] + SPARED(me->odds + t * VOCAB) : NONE;
@@ -282,7 +286,7 @@ static void edges(Ears *me) {
 			if (v > me->lead[t]) me->lead[t] = v;
 		}
 	}
-	for (int w = 0; w < 5; w++)
+	for (int w = 0; w < 7; w++)
 		for (int from = T - 1; from > 0; from--) {
 			explain(me, back[w].s, back[w].n, from, me->spot);
 			for (int t = from; t < T; t++) if (me->spot[t] + me->bare[t + 1] - SMALL > me->tail[from]) me->tail[from] = me->spot[t] + me->bare[t + 1] - SMALL;
@@ -295,7 +299,7 @@ static int put(char *o, int v) { char d[12]; int n = 0, m = 0; if (v < 0) { o[m+
 static void ears_match(Ears *me, GDExtensionConstStringPtr phrases) {
 	int size = (int)to_utf8(phrases, NULL, 0), line = 0, top[NEAREST], n = 0, sounds = 0;
 	float worth[NEAREST];
-	char *list = mem(size + 1), one[82];
+	char *list = mem(size + 1), one[PHRASE];
 	for (int i = 0; i < NEAREST; i++) { top[i] = -1; worth[i] = NONE; }
 	text_of(phrases, list, size + 1);
 	edges(me);
@@ -303,7 +307,7 @@ static void ears_match(Ears *me, GDExtensionConstStringPtr phrases) {
 	for (const char *b = list; *b && me->frames; line++) {
 		int L = 1;
 		one[0] = '_';
-		for (; *b && *b != '\n'; b++) if (L < 80) one[L++] = *b == ' ' ? '_' : *b;
+		for (; *b && *b != '\n'; b++) if (L < PHRASE - 2) one[L++] = *b == ' ' ? '_' : *b;
 		if (*b) b++;
 		float v = explain(me, one, L, 0, NULL);
 		for (int i = 0; i < NEAREST; i++) if (v > worth[i]) {

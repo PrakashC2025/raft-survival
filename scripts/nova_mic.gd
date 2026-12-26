@@ -16,6 +16,7 @@ var player: CharacterBody3D
 var ears: Node
 var talk := TALK.new()
 var button := Rect2()
+var tongues := Rect2()                # TAMIL | ENGLISH, while the microphone is on
 var care := Rect2()                   # REPAIR NOVA or CHARGE NOVA, only while she needs it
 var on := false                      # not muted
 var note := ""                       # what is written under the words
@@ -48,7 +49,7 @@ func _ready() -> void:
 		for reading in list: if not talk.find(reading,progress).is_empty() or tasks.wants(reading): return true
 		return false
 	tasks = preload("res://scripts/nova_tasks.gd").new();tasks.name = "Tasks";tasks.player = player;add_child(tasks)
-	ears.tongue = GameSettings.nova_tongue
+	ears.tongue = GameSettings.nova_speech
 	ears.partly.connect(func(text: String) -> void: if near_talk(): words = LETTERS.latin(text);_words_left = 4.0)
 	ears.heard.connect(answer);ears.failed.connect(_failed)
 	get_tree().on_request_permissions_result.connect(func(which: String, given: bool) -> void:
@@ -71,6 +72,16 @@ func begin(aloud: bool = true) -> void:
 	if not ears.loaded:
 		if aloud: _speak(TALK.WAKING)
 		ears.prepare()
+
+## TAMIL hears Tamil, Tanglish and English words between them; ENGLISH only that.
+func choose(which: String) -> void:
+	if GameSettings.nova_speech!=which: GameSettings.update_setting("nova_speech",which)
+	note = "NOVA HEARS TAMIL + TANGLISH NOW" if which=="ta-IN" else "NOVA HEARS ENGLISH NOW";_note_left = 4.0;words = ""
+	_follow_choice()
+func _follow_choice() -> void:
+	if ears.tongue==GameSettings.nova_speech or ears.loading or ears.voice or ears.thinking(): return      # never waits for her thread in play
+	ears.speak(GameSettings.nova_speech);_lost = 0
+	if on: ears.prepare();_talk_until = _clock+NEAR_TALK
 
 func mute() -> void:
 	end();_hud().hush_answers()
@@ -101,6 +112,7 @@ func _meant(text: String) -> String:
 	for reading in ears.readings: if tasks.wants(reading) or not talk.find(reading,progress).is_empty(): return reading
 	if tasks.wants(ears.raw) and ears.misfit>EARS.SURE: return ears.raw
 	if ears.misfit<EARS.CLEAR and not ears.near.is_empty(): return ears.near[0]
+	if ears.tamil() and ears.readings.is_empty() and ears.misfit<EARS.MAYBE and not ears.near.is_empty(): return ears.near[0]
 	for reading in ears.readings: if not talk.hint(reading).is_empty(): return reading
 	if not talk.find(text,progress).is_empty(): return text
 	if near_talk() and ears.misfit<EARS.MAYBE and not ears.near.is_empty(): return ears.near[0]
@@ -138,7 +150,7 @@ func _answer(meant: String, text: String) -> void:
 	var said_all: String = (text+" "+ears.raw+" "+" ".join(ears.readings)).to_lower()
 	# Her own voice out of the speaker is not an answer.
 	if _clock-_broke<8.0 and _is_hers(ears.raw if not ears.raw.is_empty() else text): return
-	if not near_talk() and not "nova" in said_all:
+	if not near_talk() and not "nova" in said_all and not "நோவ" in said_all:
 		var clear: bool = " " in meant and not id.is_empty() and (ears.misfit<1.5 or not ears.readings.is_empty())
 		if not clear: words = "";return
 	# The sentence she understood, as he would type it. A raw guess that means
@@ -180,7 +192,7 @@ func _process(delta: float) -> void:
 	_clock += delta;_note_left -= delta;_words_left -= delta
 	var usable := _usable();var before := button
 	var overlay := player.get_node_or_null("CanvasLayer/SurvivalHUD")
-	button = Rect2();care = Rect2()
+	button = Rect2();care = Rect2();tongues = Rect2()
 	if usable and overlay._pause_btn_rect.has_area() and overlay._vitals_rect.has_area():
 		var side: float = overlay._pause_btn_rect.size.x*1.22
 		var at := Vector2(overlay._vitals_rect.position.x-side*.68,overlay._vitals_rect.get_center().y)
@@ -188,8 +200,9 @@ func _process(delta: float) -> void:
 		var unit := clampf(size.y/720.0,.8,1.5)
 		if at.x-side*.5<size.x*.5+minf(size.x*.42,520.0*unit)*.5+6.0: at.y = 128.0*unit+side*.5
 		button = Rect2(at-Vector2(side,side)*.5,Vector2(side,side))
+		if on: tongues = Rect2(button.position+Vector2(-side*.75,side*1.20),Vector2(side*2.5,side*.50))
 		var mate: Node = player.get_node("RobotDirector").nova()
-		if mate!=null and not mate.carried and (mate.mute() or mate.charge<.12): care = Rect2(button.position+Vector2(-side*.55,side*1.18),Vector2(side*2.1,side*.62))
+		if mate!=null and not mate.carried and (mate.mute() or mate.charge<.12): care = Rect2(button.position+Vector2(-side*.55,side*(1.80 if on else 1.18)),Vector2(side*2.1,side*.62))
 	if on and not usable or _away:
 		if ears.listening: _rest()
 	elif on: _listen(delta)
@@ -199,12 +212,13 @@ func _process(delta: float) -> void:
 	if button!=before or on or care.has_area() or tasks.film.on() or _note_left>-.3 or _words_left>-.3: queue_redraw()
 
 func _listen(delta: float) -> void:
+	_follow_choice()
 	if _held_left>0.0 and not ears.voice and not ears.thinking():
 		_held_left -= delta
 		if _held_left<=0.0: var whole := _held;_held = "";ears.readings = [];_answer(whole,whole)
 	var hud := _hud();var speaking: bool = hud.voices.speaking()
 	if not ears.loaded: return
-	if not ears.listening: ears.known = talk.sounds(player.get_node("SurvivalProgression"));ears.guard = speaking;ears.wants_live = near_talk() and not player.get_node("RobotDirector").fighting();ears.listen()
+	if not ears.listening: ears.known = talk.sounds(player.get_node("SurvivalProgression"),ears.tamil());ears.guard = speaking;ears.wants_live = near_talk() and not player.get_node("RobotDirector").fighting();ears.listen()
 	var fighting: bool = player.get_node("RobotDirector").fighting()
 	ears.glance = EARS.GLANCE if near_talk() and not fighting else 3.0
 	if speaking and near_talk(): _talk_until = maxf(_talk_until,_clock+NEAR_TALK)
@@ -248,6 +262,8 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled();var mate: Node = player.get_node("RobotDirector").nova()
 		if mate!=null: note = mate.mend();_note_left = 6.0
 		return
+	if at!=Vector2.INF and tongues.grow(6).has_point(at):
+		get_viewport().set_input_as_handled();choose("ta-IN" if at.x<tongues.get_center().x else "en-IN");return
 	if at==Vector2.INF or not button.has_point(at): return
 	get_viewport().set_input_as_handled()
 	if on: mute()
@@ -275,6 +291,13 @@ func _draw() -> void:
 		var level: float = nova_now.charge;var from := at+Vector2(-r*.62,r+6.0);var broken: bool = nova_now.mute()
 		draw_line(from,from+Vector2(r*1.24,0),Color(0,0,0,.55),5.0,true)
 		draw_line(from,from+Vector2(r*1.24*level,0),Color(1,.36,.32) if broken or level<.12 else Color(.42,.95,.55),3.0,true)
+	if tongues.has_area():                       # what he speaks: one tap on the other changes it
+		var type := ThemeDB.fallback_font;var tall := int(tongues.size.y*.50);var half := Vector2(tongues.size.x*.5,tongues.size.y)
+		draw_style_box(_glass(1.1),tongues)
+		for index in 2:
+			var part := Rect2(tongues.position+Vector2(half.x*index,0),half);var mine: bool = (GameSettings.nova_speech=="ta-IN")==(index==0)
+			if mine: draw_rect(part.grow(-2),Color(.42,.95,.55,.28))
+			draw_string(type,Vector2(part.position.x,part.get_center().y+tall*.36),"TAMIL" if index==0 else "ENGLISH",HORIZONTAL_ALIGNMENT_CENTER,half.x,tall,Color(.92,1,.95) if mine else Color(.62,.70,.74))
 	if care.has_area():
 		var type := ThemeDB.fallback_font;var tall := int(care.size.y*.44);var name_it := "REPAIR NOVA" if nova_now.mute() and nova_now.strain>=1.0 else "CHARGE NOVA"
 		draw_style_box(_glass(1.25),care);draw_rect(care,Color(1,.55,.30,.55+.3*sin(_clock*4.0)),false,2.0)

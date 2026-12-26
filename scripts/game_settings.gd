@@ -16,8 +16,8 @@ var volume := 0.8
 var third_person := false
 var camera_view := 0          # 0 first person, 1 shoulder, 2 adventure, 3 wide
 var fly_look := true         # flying: the view turns freely round the suit
-## What NOVA's hearing tries first. In India that is Tamil with English in it.
-var nova_tongue := "ta-IN" if OS.get_locale_language()=="ta" or OS.get_locale().contains("_IN") else "en-IN"
+## What he speaks with NOVA: ta-IN is Tamil, Tanglish and English mixed, en-IN English only.
+var nova_speech := "ta-IN" if OS.get_locale_language()=="ta" or OS.get_locale().contains("_IN") else "en-IN"
 var mic_on := false          # NOVA listens all the time, until it is muted
 var aim_lock := true         # the sight stays on what it is aimed at (aim_assist.gd)
 var voices := true            # spoken story lines
@@ -79,7 +79,7 @@ func _ready() -> void:
 		fly_look = bool(config.get_value("game", "fly_look", true))
 		fight_camera = bool(config.get_value("game", "fight_camera", true))
 		mic_on = bool(config.get_value("game", "mic_on", false))
-		nova_tongue = "ta-IN" if str(config.get_value("game", "nova_tongue", nova_tongue))=="ta-IN" else "en-IN"
+		nova_speech = "ta-IN" if str(config.get_value("game", "nova_speech", nova_speech))=="ta-IN" else "en-IN"
 		aim_lock = bool(config.get_value("game", "aim_lock", true))
 		voices = bool(config.get_value("game", "voices", true))
 		day_minutes = valid_day_minutes(float(config.get_value("game", "day_minutes", DEFAULT_DAY_MINUTES)))
@@ -106,7 +106,7 @@ func update_setting(key: String, value: Variant) -> void:
 		"fly_look": fly_look = bool(value)
 		"fight_camera": fight_camera = bool(value)
 		"mic_on": mic_on = bool(value)
-		"nova_tongue": nova_tongue = "ta-IN" if str(value)=="ta-IN" else "en-IN"
+		"nova_speech": nova_speech = "ta-IN" if str(value)=="ta-IN" else "en-IN"
 		"aim_lock": aim_lock = bool(value)
 		"voices": voices = bool(value)
 		"day_minutes": day_minutes = clampf(float(value), MIN_DAY_MINUTES, MAX_DAY_MINUTES)
@@ -114,7 +114,7 @@ func update_setting(key: String, value: Variant) -> void:
 		"smooth_look": smooth_look = bool(value)
 	_apply()
 	var config := ConfigFile.new()
-	for property in ["quality", "fps_auto", "look_speed", "invert_look", "volume", "third_person", "camera_view", "fly_look", "fight_camera", "mic_on", "nova_tongue", "aim_lock", "voices", "day_minutes", "head_bob", "smooth_look"]:
+	for property in ["quality", "fps_auto", "look_speed", "invert_look", "volume", "third_person", "camera_view", "fly_look", "fight_camera", "mic_on", "nova_speech", "aim_lock", "voices", "day_minutes", "head_bob", "smooth_look"]:
 		config.set_value("game", property, get(property))
 	config.set_value("game", "fps", target_fps)
 	if config.save(SETTINGS_PATH) != OK:
@@ -243,6 +243,8 @@ func _build_panel() -> void:
 	fights.toggled.connect(func(value: bool):fights.text="On" if value else "Off";update_setting("fight_camera",value));_add_row(controls,"Fight camera & slow motion",fights)
 	var speech:=CheckButton.new();speech.name="VoicesToggle";speech.text="On" if voices else "Off";speech.button_pressed=voices
 	speech.toggled.connect(func(value: bool):speech.text="On" if value else "Off";update_setting("voices",value));_add_row(controls,"Spoken voices",speech)
+	var tongue:=OptionButton.new();tongue.name="NovaSpeechChoice";tongue.add_item("Tamil + Tanglish");tongue.add_item("English");tongue.selected=0 if nova_speech=="ta-IN" else 1
+	tongue.item_selected.connect(func(index: int):update_setting("nova_speech","ta-IN" if index==0 else "en-IN"));_add_row(controls,"I speak with NOVA in",tongue)
 	var bob:=CheckButton.new();bob.name="HeadBobToggle";bob.text="On" if head_bob else "Off";bob.button_pressed=head_bob
 	bob.toggled.connect(func(value: bool):bob.text="On" if value else "Off";update_setting("head_bob",value));_add_row(controls,"Walking head bob",bob)
 	var sound:=_settings_page(tabs,"Sound","Hear the sea around you")

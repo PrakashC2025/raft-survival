@@ -77,12 +77,11 @@ func armed() -> bool: return active() or (Inventory.has(ITEM,1) and pieces.hands
 var staged := DisplayServer.get_name()!="headless"
 var pieces := preload("res://scripts/suit_pieces.gd").new()
 
-## The suit button: climb out, climb in when it stands here, or call it.
+## The suit button. On or off, the suit does the moving and never he.
 func toggle() -> void:
 	if not Inventory.has(ITEM,1) or pieces.busy(): return
 	_build()
 	if worn: _take_off()
-	elif pieces.near() and staged: pieces.step_in()
 	else: call_suit()
 
 func call_suit() -> void:
@@ -113,9 +112,8 @@ func _take_off() -> void:
 	_dress(false)
 	if pieces.rig==null: settled();return
 	pieces.snap(true)
-	if land and pieces.park(player.global_transform):
-		if staged: pieces.step_out()
-		else: pieces.snap(false);pieces._solid(true);stepped_out()
+	if land and pieces.stand_aside():
+		if not staged: pieces.snap(false);pieces._solid(true);stepped_out()
 	elif staged: pieces.send(pieces.ORDER,false)
 	else: pieces.snap(false);settled()
 
@@ -134,7 +132,6 @@ func settled() -> void:
 func caption() -> String:
 	if pieces.busy(): return ""
 	if worn: return "TAKE OFF"
-	if pieces.near(): return "GET IN"
 	return "CALL SUIT" if pieces.out else "SUIT UP"
 func aimed() -> bool:
 	return pieces.out and not pieces.busy() and is_instance_valid(player.aim_collider) and player.aim_collider==pieces.solid and pieces.near()

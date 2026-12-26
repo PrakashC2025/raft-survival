@@ -473,7 +473,8 @@ func learn(sound: String, phrase: String, progress: Node) -> void:
 	var to := FileAccess.open(LEARNED,FileAccess.WRITE)
 	if to!=null: to.store_string(JSON.stringify(learned))
 ## Everything the ears look for: the known questions and his own way to say them.
-func sounds(progress: Node) -> Dictionary:
+func sounds(progress: Node, tamil: bool = false) -> Dictionary:
+	if tamil: return preload("res://scripts/nova_tamil_ears.gd").sounds()
 	if recall().is_empty(): return phrases(progress)
 	var out := phrases(progress).duplicate()
 	for sound in learned: if _meant.has(learned[sound]) and not out.has(sound): out[sound] = learned[sound]

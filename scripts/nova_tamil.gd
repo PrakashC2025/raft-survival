@@ -353,8 +353,13 @@ static func _table() -> Array:
 	return _rows
 
 ## Which topic a sentence is about, or "".
+static var _said := {}
 static func find(text: String) -> String:
-	var heard := words(text);var best := "";var top := 0.0;var whole := false
+	if _said.is_empty():
+		var lines: Dictionary = preload("res://scripts/nova_tamil_ears.gd").SAID
+		for id: String in lines: for line: String in lines[id]: _said[line] = id
+	if _said.has(text.strip_edges()): return _said[text.strip_edges()]
+	var heard := words(text);var best := "";var top := 0.0;var whole := false;var strict := script(text)
 	for row in _table():
 		var need: PackedStringArray = row[2]
 		if row[1]:
@@ -364,6 +369,7 @@ static func find(text: String) -> String:
 		for want in need:
 			var one := 0.0
 			for sound in heard: one = maxf(one,near(sound,want))
+			if strict and one<.8 and want.length()<6: one = 0.0     # a short word that is only similar is another word
 			if one<=0.0: sum = 0.0;break
 			sum += one*(.45 if _light.has(want) else 1.0+minf(want.length(),8)*.08)
 		if sum<=0.0: continue

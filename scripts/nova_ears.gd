@@ -6,8 +6,8 @@ signal ready_to_hear
 signal partly(text: String)
 signal heard(text: String)          # one finished sentence, "" for silence
 signal failed(why: String)          # "mic" or "model"
-const MODEL := "res://audio/ears/"
-const COPY := "user://ears/"
+const ENGLISH := "res://audio/ears/"
+const TAMIL := "res://audio/ears_ta/"     # AI4Bharat's Tamil model: real Tamil and English words in it
 const FILES := ["tokens.txt","model.onnx"]
 const RATE := 16000
 const PAUSE := .42                   # seconds of quiet after a whole known question: she answers
@@ -41,7 +41,7 @@ var _helper: Variant = null          # tools/nova_voice, only in the Android bui
 var _helps := 0                      # 2 on the phone itself, 1 by its service, 0 no
 var judge: Callable                  # tells whether a reading makes sense (nova_mic.gd)
 var trails: Callable                 # ... and whether it stops in the middle
-var tongue := "en-IN"                # what he spoke last; nobody has to switch it
+var tongue := "en-IN"                # his choice: ta-IN is Tamil with English in it, or en-IN; see speak()
 var _tongues: Array = []             # the languages still to try for this sentence
 var _read: PackedStringArray = []    # what the first of them gave
 var _asked := -1.0                   # seconds since it was asked
@@ -74,7 +74,13 @@ var _idle := 0.0
 var _ending := 0.0
 var _turn := 0                       # a cancelled sentence never answers a later one
 
-static func possible() -> bool: return ClassDB.class_exists("NovaEars") and FileAccess.file_exists(MODEL+FILES[1])
+func tamil() -> bool: return tongue=="ta-IN"
+func home() -> String: return TAMIL if tamil() else ENGLISH
+static func possible(folder: String = ENGLISH) -> bool: return ClassDB.class_exists("NovaEars") and FileAccess.file_exists(folder+FILES[0])
+## He chose the other language: the ears for it are opened.
+func speak(which: String) -> void:
+	if which==tongue: return
+	stop();_leave();tongue = which
 
 static func library() -> String:
 	if OS.has_feature("android"): return "libonnxruntime.so"
@@ -89,7 +95,7 @@ static func allowed() -> bool:
 func prepare() -> void:
 	set_process(true);_idle = 0.0
 	if loaded or loading: return
-	if not possible(): failed.emit("model");return
+	if not possible(home()): failed.emit("model");return
 	loading = true;_load_state = 0;_quit = false
 	_thread = Thread.new();_thread.start(_work,Thread.PRIORITY_LOW)
 
@@ -99,7 +105,7 @@ func listen(microphone: bool = true) -> void:
 	_shown = "";guess = "";near = [];raw = "";readings = [];misfit = 99.0;_long = 0.0;_ending = 0.0;_asked = -1.0;loudness = 0.0;voice = false;listening = true
 	if not microphone: return
 	_find_helper()
-	if _helps==3 and wants_live and not guard and _helper is Object:
+	if _helps==3 and wants_live and not guard and not tamil() and _helper is Object:
 		_close_mic();_live = true;_live_left = 9.0;_live_line = ""
 		_helper.ask(PackedByteArray(),"",tongue,false);return
 	_open_mic()
@@ -198,27 +204,16 @@ func _hear_live(delta: float) -> void:
 		if told!="?7" and told!="?6" and told.begins_with("?"): _misses += 1
 		if _misses>=4: _helps = 0                 # this phone has no Tamil either way
 		listening = false;return
-	_misses = 0;readings = told.split("\n",false);_speaks(tongue);misfit = 99.0;near = []
+	_misses = 0;readings = told.split("\n",false);misfit = 99.0;near = []
 	listening = false;heard.emit(readings[0].strip_edges() if not readings.is_empty() else "")
 
 func _finish(words: String) -> void:
 	if not endless: _close_mic()
 	# Not sure? The phone's own recogniser hears the same sentence again.
-	if _helps in [1,2] and misfit>(SURE if tongue=="en-IN" else SURE*.5) and _pcm.size()>6400:
-		# His own tongue first. The Tamil recogniser writes English words too, so
-		# only plain English is settled in English.
-		var first := tongue
-		_tongues = [first,"ta-IN" if first=="en-IN" else "en-IN"];_read = [];_shown = words;_ask_next();return
+	var plain := judge.is_valid() and not words.is_empty() and bool(judge.call(PackedStringArray([words,raw])))
+	if _helps in [1,2] and (not plain if tamil() else misfit>SURE) and _pcm.size()>6400:
+		_tongues = [tongue];_read = [];_shown = words;_ask_next();return
 	listening = false;voice = false;heard.emit(words.strip_edges())
-
-## What he spoke is remembered, also for the next start of the game.
-var _in_a_row := 0
-func _speaks(which: String) -> void:
-	_in_a_row = _in_a_row+1 if which!=tongue else 0
-	if which==tongue: return
-	if which=="en-IN" and _in_a_row<3: return      # one English sentence changes nothing
-	tongue = which;_in_a_row = 0
-	if GameSettings.nova_tongue!=which: GameSettings.update_setting("nova_tongue",which)
 
 func _ask_next() -> void:
 	_asked = 0.0;tongue_now = _tongues.pop_front()
@@ -237,7 +232,7 @@ func _wait_for_helper(delta: float) -> void:
 	else:
 		_misses = 0;var fresh := told.split("\n",false)
 		var clear := not judge.is_valid() or bool(judge.call(fresh))
-		if clear: readings = fresh;_speaks(tongue_now)
+		if clear: readings = fresh
 		elif _read.is_empty(): _read = fresh
 	if readings.is_empty() and not _tongues.is_empty() and _helps>0: _ask_next();return
 	if readings.is_empty(): readings = _read
@@ -254,26 +249,35 @@ func _leave() -> void:
 func _exit_tree() -> void: _leave()
 
 # ---------------------------------------------------------------- the thread
-static func _unpack() -> bool:
+static func _unpack(folder: String) -> bool:
+	var COPY := folder.replace("res://audio/","user://")
 	DirAccess.make_dir_recursive_absolute(COPY)
-	for name in FILES:
-		var from := FileAccess.open(MODEL+name,FileAccess.READ)
-		if from==null: return false
+	for name: String in FILES:
+		# A big model lies in the game in pieces: model.onnx.0, .1, ...
+		var parts: Array[FileAccess] = [];var size := 0
+		if FileAccess.file_exists(folder+name): parts.append(FileAccess.open(folder+name,FileAccess.READ))
+		while parts.size()<9 and FileAccess.file_exists("%s%s.%d"%[folder,name,parts.size()]): parts.append(FileAccess.open("%s%s.%d"%[folder,name,parts.size()],FileAccess.READ))
+		if parts.is_empty() or null in parts: return false
+		for part in parts: size += part.get_length()
 		if FileAccess.file_exists(COPY+name):
 			var there := FileAccess.open(COPY+name,FileAccess.READ)
-			if there!=null and there.get_length()==from.get_length(): continue
+			if there!=null and there.get_length()==size: continue
 		var to := FileAccess.open(COPY+name+".part",FileAccess.WRITE)
 		if to==null: return false
-		while from.get_position()<from.get_length(): to.store_buffer(from.get_buffer(mini(1<<20,from.get_length()-from.get_position())))
-		var whole := to.get_error()==OK and to.get_length()==from.get_length();to.close()
+		for from in parts:
+			while from.get_position()<from.get_length(): to.store_buffer(from.get_buffer(mini(1<<20,from.get_length()-from.get_position())))
+		var whole := to.get_error()==OK and to.get_length()==size;to.close()
 		if not whole or DirAccess.rename_absolute(COPY+name+".part",COPY+name)!=OK: return false
+	# Only the ears in use keep a copy on the phone.
+	var other := "user://ears/model.onnx" if folder==TAMIL else "user://ears_ta/model.onnx"
+	if FileAccess.file_exists(other): DirAccess.remove_absolute(other)
 	return true
 
 func _work() -> void:
-	var mind: Variant = ClassDB.instantiate("NovaEars")
+	var mind: Variant = ClassDB.instantiate("NovaEars");var folder := home();var COPY := folder.replace("res://audio/","user://")
 	for old in ["encoder.onnx","decoder.onnx","joiner.onnx"]:      # the ears of 1.3.9
-		if FileAccess.file_exists(COPY+old): DirAccess.remove_absolute(COPY+old)
-	if not _unpack() or not mind.load_model(library(),ProjectSettings.globalize_path(COPY),FileAccess.get_file_as_string(MODEL+FILES[0]),2): _load_state = -1;return
+		if FileAccess.file_exists("user://ears/"+old): DirAccess.remove_absolute("user://ears/"+old)
+	if not _unpack(folder) or not mind.load_model(library(),ProjectSettings.globalize_path(COPY),FileAccess.get_file_as_string(folder+FILES[0]),2): _load_state = -1;return
 	_load_state = 1
 	var step := AudioServer.get_mix_rate()/RATE      # the capture effect hears the bus, not the device
 	var spot := 0.0;var rest := PackedFloat32Array();var take := PackedFloat32Array()
@@ -332,7 +336,7 @@ func _work() -> void:
 			continue
 		# Look while she speaks, at the first breath, and at the end.
 		var ended := last or silent>patience
-		if ended or silent>.28 and looked<past or seen-looked>glance*RATE*maxf(1.0,(seen-first)/float(RATE*5)):
+		if ended or silent>.28 and looked<past or seen-looked>glance*(1.8 if folder==TAMIL else 1.0)*RATE*maxf(1.0,(seen-first)/float(RATE*5)):
 			if looked<past or text.is_empty() or same==0:
 				var from := maxi(0,first-RATE*3/5);var to := mini(take.size(),past+RATE*3/5)
 				var now: String = mind.hear(take.slice(from,to),to-from).strip_edges()
@@ -362,7 +366,7 @@ func _work() -> void:
 
 static func _open_end(text: String) -> bool:
 	var words := text.to_lower().split(" ",false)
-	return words.size()>1 and words[-1] in ["and","but","so","then","because","or","if","like","um","uh","the","a","my","to","with","also","of","for","is","apuram","ana"]
+	return words.size()>1 and words[-1] in ["and","but","so","then","because","or","if","like","um","uh","the","a","my","to","with","also","of","for","is","apuram","ana","அப்புறம்","ஆனா","அதனால","அப்போ","மற்றும்","இல்லனா"]
 
 static func _bytes(sound: PackedFloat32Array) -> PackedByteArray:
 	var out := PackedByteArray();out.resize(sound.size()*2)

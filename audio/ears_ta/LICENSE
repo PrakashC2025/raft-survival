@@ -1,0 +1,3 @@
+IndicConformer by AI4Bharat, MIT License.
+Source: https://huggingface.co/ai4bharat/indicconformer_stt_ta_hybrid_ctc_rnnt_large
+Converted to ONNX (CTC decoder, single-language vocabulary) for sherpa-onnx.

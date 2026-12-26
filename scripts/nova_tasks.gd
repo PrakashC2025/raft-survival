@@ -183,7 +183,7 @@ static func order(text: String) -> Dictionary:
 		if fact.split(" ",false).size()>=2: return {"do":"fact","say":fact}
 		if fact.is_empty(): return {"do":"place","name":""}
 	if words.has("save") and _any(words,"game")<0 and place: return {"do":"place","name":called(words)}
-	if _any(words,"battery charge")>=0 and _any(words,"evlo evalo how much level status your un unnoda full iruka percent")>=0 and _any(words,"make craft seiyanum")<0: return {"do":"battery"}
+	if _any(words,"battery charge")>=0 and _any(words,"evlo evalo evvalavu how much level status your un unnoda full iruka percent")>=0 and _any(words,"make craft seiyanum")<0: return {"do":"battery"}
 	return {}
 
 ## "boss vantha ...", "when it is night ...": the moment he means.
